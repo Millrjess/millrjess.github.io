@@ -70,6 +70,9 @@ const DEFAULTS = {
     heightFt: "", // v168: feet, for BMI on the Weight tab
     heightIn: "", // v168: inches, for BMI on the Weight tab
     movementPlan: null, // v042: null or empty means no routine yet; the user picks their own moves; otherwise [{ name, detail }]
+    strengthPlan: "4day", // v088: "4day", "3day", or "ymca"; which strength routine shows on Today
+    strengthCustom: {}, // v088: routine swaps and removals, { "4day:1": { "Band Row": { swap: "Floor Press" } | { removed: true } } }
+    fitnessRows: { movement: false, strength: false, steps: false }, // v094: which Fitness rows are open on Today; v096 adds steps
     routineMinutes: 5, // v004: minutes the daily routine is worth when finished
     customExercises: [], // v169: the user's own exercises [{ name, pattern, detail }], shown in the plan picker
     refillDate: "",
@@ -94,6 +97,7 @@ const DEFAULTS = {
   sideEffects: [],  // { id, date, symptom, severity, notes }
   moods: {},        // { "YYYY-MM-DD": "Good" }
   movementDone: {}, // v168: { "YYYY-MM-DD": { done: [move names], bonus: true/false } }
+  steps: {}, // v096: { "YYYY-MM-DD": steps } typed in by hand; a web app cannot read iPhone Health data
   recipes: [],      // sandbox: { id, title, body, date } saved recipes
   hiddenKitchen: [],  // [recipe id] built-in Kitchen recipes this user hid; ids only, never the recipes themselves
   foodLibrary: {},   // v028: foods already scanned, keyed by barcode: { barcode: { barcode, name, brand, protein, carbs, fat, calories, savedAt } }
@@ -239,6 +243,50 @@ function validateStore(parsed, strict) {
     } else {
       out.settings.movementPlan = null;
     }
+    // v088: the strength routine plan. "4day", "3day", or "ymca"; anything else
+    // falls back to the 4-day split.
+    if (out.settings.strengthPlan !== "4day" && out.settings.strengthPlan !== "3day" && out.settings.strengthPlan !== "ymca") out.settings.strengthPlan = "4day";
+    // v088: strength routine customizations. { "4day:1": { "Band Row": { swap: "Floor Press" } | { removed: true } } }.
+    // v094: an exercise added to a day is stored as { add: "Name" } under
+    // the slot "__add:Name", optionally with a swap: { add: "Name", swap: "Other" }.
+    // Shape only: a swap target that names no known exercise is
+    // ignored when the routine renders, so it can never break Today.
+    const sc = out.settings.strengthCustom;
+    if (sc === null || sc === undefined) {
+      out.settings.strengthCustom = {};
+    } else if (typeof sc === "object" && !Array.isArray(sc)) {
+      const clean = {};
+      for (const [dayKey, dayCustom] of Object.entries(sc)) {
+        if (!/^(3day|4day|ymca):[0-6]$/.test(dayKey)) continue;
+        if (!dayCustom || typeof dayCustom !== "object" || Array.isArray(dayCustom)) continue;
+        const cleanDay = {};
+        for (const [exName, c] of Object.entries(dayCustom)) {
+          if (!c || typeof c !== "object" || Array.isArray(c)) continue;
+          if (c.removed === true) { cleanDay[String(exName).slice(0, 80)] = { removed: true }; continue; }
+          if (typeof c.add === "string" && c.add.trim() !== "") {
+            const entry = { add: c.add.trim().slice(0, 80) };
+            if (typeof c.swap === "string" && c.swap.trim() !== "" && c.swap.trim() !== entry.add) entry.swap = c.swap.trim().slice(0, 80);
+            cleanDay[String(exName).slice(0, 80)] = entry;
+            continue;
+          }
+          if (typeof c.swap === "string" && c.swap.trim() !== "") cleanDay[String(exName).slice(0, 80)] = { swap: c.swap.trim().slice(0, 80) };
+        }
+        if (Object.keys(cleanDay).length) clean[dayKey] = cleanDay;
+      }
+      out.settings.strengthCustom = clean;
+    } else {
+      out.settings.strengthCustom = {};
+    }
+    // v094: Fitness card rows. Which of the Movement, Strength, and
+    // Steps rows is open. { movement, strength, steps } booleans; all
+    // start closed, so the card is short on first view. The Plan the
+    // week row is not stored: it opens fresh each load.
+    const fr = out.settings.fitnessRows;
+    if (!fr || typeof fr !== "object" || Array.isArray(fr)) {
+      out.settings.fitnessRows = { movement: false, strength: false, steps: false };
+    } else {
+      out.settings.fitnessRows = { movement: fr.movement === true, strength: fr.strength === true, steps: fr.steps === true };
+    }
     // v169: the user's own exercises. Kept as [{ name, pattern, detail }]
     // only; anything else is dropped. A bad pattern falls back to Other.
     const ce = out.settings.customExercises;
@@ -316,6 +364,19 @@ function validateStore(parsed, strict) {
       };
     }
     out.movementDone = cleanDone;
+  }
+  // v096: steps typed in by hand, one count per day. Keep only real
+  // dates with a non-negative whole number; anything else is dropped.
+  if (parsed.steps !== undefined && (typeof parsed.steps !== "object" || Array.isArray(parsed.steps))) {
+    lastValidateDropped.push("steps");
+  } else if (parsed.steps && typeof parsed.steps === "object" && !Array.isArray(parsed.steps)) {
+    const cleanSteps = {};
+    for (const [d, n] of Object.entries(parsed.steps)) {
+      if (!isValidDateStr(d)) continue;
+      const v = Math.floor(Number(n));
+      if (Number.isFinite(v) && v >= 0) cleanSteps[d] = v;
+    }
+    out.steps = cleanSteps;
   }
   // v049: the Medicines tab was removed. Any stored entries and per-day
   // check-offs are dropped on load: they are never copied into the
@@ -499,6 +560,9 @@ function mergeStores(persisted, local) {
   // v168: routine done-state merges the same way: a day done in either
   // copy stays done.
   out.movementDone = Object.assign({}, local.movementDone || {}, persisted.movementDone || {});
+  // v096: steps merge the same way: a count in either copy is kept,
+  // and the persisted copy wins when both have the same day.
+  out.steps = Object.assign({}, local.steps || {}, persisted.steps || {});
   // v028: food library merges by barcode; a food saved in either copy
   // is kept, and the persisted copy wins when both have the same barcode.
   out.foodLibrary = Object.assign({}, local.foodLibrary || {}, persisted.foodLibrary || {});
@@ -557,7 +621,7 @@ function saveStore() {
       storeDamaged = false;
       allowEmptySave = true;
       loadedGen = persistedGen;
-      showStorageWarning("Your data was deleted in another window or tab. This copy was cleared to match. If that was a mistake, a safety copy is in Settings, then Backup and restore.");
+      showStorageWarning("Your data was deleted in another window or tab. This copy was cleared to match. If that was a mistake, a safety copy is in Settings, then Backup & restore.");
       return true; // the delete stands; nothing to write
     }
     // (1) Another copy saved since this one loaded: merge instead of
@@ -596,7 +660,7 @@ function saveStore() {
     // let a save make the drop permanent before the user has seen the
     // warning and checked Settings, Backup and restore.
     if (storeDamaged) {
-      showStorageWarning("Some of your saved entries could not be read. Before adding new entries, check Settings, then Backup and restore, for a backup to restore.");
+      showStorageWarning("Some of your saved entries could not be read. Before adding new entries, check Settings, then Backup & restore, for a backup to restore.");
       return false;
     }
     // Second layer of the safety net: if this load could not read the saved
@@ -705,7 +769,7 @@ function saveAutoSnapshot() {
     localStorage.setItem(SNAP_KEY, JSON.stringify(snaps));
     localStorage.setItem("nct-sandbox-last-snapshot-day", todayStr());
   } catch {
-    showStorageWarning("A backup copy could not be saved inside this app. Your entries are still saved. Download a backup from Settings, then Backup and restore, to keep a copy.");
+    showStorageWarning("A backup copy could not be saved inside this app. Your entries are still saved. Download a backup from Settings, then Backup & restore, to keep a copy.");
   }
 }
 
@@ -829,6 +893,16 @@ function formatDateShort(iso) {
   if (isNaN(d.getTime())) return "";
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
+function formatDateWeekdayShort(iso) {
+  // Same as formatDateShort, with the weekday: "Fri, Nov 13". Used where
+  // a status names the day, for example the Copy yesterday empty result.
+  if (!iso || typeof iso !== "string") return "";
+  const parts = iso.split("-");
+  if (parts.length !== 3) return "";
+  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
 
 
 function escapeHtml(s) {
@@ -853,7 +927,7 @@ const ENCOURAGEMENTS = [
   "Small habits, repeated daily, last.",
   "Progress is not always visible, but it is happening.",
   "You earned the wisdom. Your body is catching up.",
-  "Protein at every meal protects a lot.",
+  "Protein at every meal protects muscle.",
   "Water first. The rest of the day feels easier.",
   "Movement counts, even a short walk.",
   "Your routine keeps the progress steady.",
@@ -1465,6 +1539,121 @@ function renderWeekStrip() {
   }));
 }
 
+/* ---------- Weekly digest ---------- */
+/* A short weekly report: protein and water averages, movement total,
+   weight trend, shots, and side effects. Monday to Sunday, with
+   previous and next week navigation. Plain facts only, no failure
+   language. */
+let digestWeekStart = null; // Date of the Monday starting the shown week
+let digestAutoOpened = false; // the digest opens itself once, on first render, when there is something to celebrate
+function weekMonday(d) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = x.getDay(); // 0 Sunday, 1 Monday
+  x.setDate(x.getDate() - ((day + 6) % 7));
+  return x;
+}
+function dateStrOf(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function renderWeeklyDigest() {
+  const body = document.getElementById("digest-body");
+  if (!body) return;
+  const now = new Date();
+  if (!digestWeekStart) digestWeekStart = weekMonday(now);
+  const thisWeek = weekMonday(now);
+  if (digestWeekStart > thisWeek) digestWeekStart = thisWeek;
+  const start = new Date(digestWeekStart);
+  const end = new Date(start); end.setDate(end.getDate() + 6);
+  const fmt = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const isCurrent = dateStrOf(start) === dateStrOf(thisWeek);
+  document.getElementById("digest-title").textContent = isCurrent
+    ? "This week"
+    : fmt(start) + " to " + fmt(end);
+
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(start); d.setDate(d.getDate() + i);
+    days.push(dateStrOf(d));
+  }
+  const inWeek = (d) => d && days.includes(d);
+
+  const daysLogged = new Set();
+  ["water", "protein", "exercise", "weight", "injections", "journal", "sideEffects"].forEach((k) => {
+    (store[k] || []).forEach((e) => { if (inWeek(e.date)) daysLogged.add(e.date); });
+  });
+  Object.keys(store.moods || {}).forEach((d) => { if (inWeek(d)) daysLogged.add(d); });
+
+  const sumField = (key, field) => (store[key] || []).reduce((t, e) => inWeek(e.date) ? t + (Number(e[field]) || 0) : t, 0);
+  const proteinTotal = sumField("protein", "grams");
+  const waterTotal = sumField("water", "oz");
+  const moveTotal = sumField("exercise", "minutes");
+  const shots = (store.injections || []).filter((e) => inWeek(e.date)).length;
+  const effects = (store.sideEffects || []).filter((e) => inWeek(e.date));
+
+  const weights = (store.weight || []).filter((e) => inWeek(e.date)).sort(byDate);
+  let weightLine = "";
+  if (weights.length >= 2) {
+    const startW = Number(weights[0].value), endW = Number(weights[weights.length - 1].value);
+    const change = startW - endW;
+    weightLine = change > 0
+      ? "Weight went from " + startW + " to " + endW + " lbs, down " + change.toFixed(1) + "."
+      : change < 0
+        ? "Weight went from " + startW + " to " + endW + " lbs, up " + Math.abs(change).toFixed(1) + "."
+        : "Weight held steady at " + endW + " lbs.";
+  } else if (weights.length === 1) {
+    weightLine = "You logged your weight at " + weights[0].value + " lbs.";
+  }
+
+  let effectLine = "";
+  if (effects.length) {
+    const counts = {};
+    effects.forEach((e) => { const s = (e.symptom || "Side effect").trim(); counts[s] = (counts[s] || 0) + 1; });
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    effectLine = effects.length + " side effect" + (effects.length === 1 ? "" : "s") + " noted" +
+      (top ? ", most often " + top[0] + " (" + top[1] + ")." : ".");
+  }
+
+  const lines = [];
+  lines.push("You showed up " + daysLogged.size + " of 7 days.");
+  if (proteinTotal) lines.push("Protein averaged " + Math.round(proteinTotal / daysLogged.size) + " grams a day across the " + daysLogged.size + (daysLogged.size === 1 ? " day" : " days") + " you logged.");
+  if (waterTotal) lines.push("Water averaged " + Math.round(waterTotal / daysLogged.size) + " ounces a day across the " + daysLogged.size + (daysLogged.size === 1 ? " day" : " days") + " you logged.");
+  if (moveTotal) lines.push("Movement totaled " + moveTotal + " minutes.");
+  if (shots) lines.push(shots + " shot" + (shots === 1 ? "" : "s") + " logged.");
+  if (effectLine) lines.push(effectLine);
+  if (weightLine) lines.push(weightLine);
+
+  const closing = daysLogged.size === 0
+    ? "A quiet week. Next week is yours to write."
+    : isCurrent
+      ? "The week isn't over yet. Keep logging."
+      : "That's a week worth keeping.";
+
+  body.innerHTML = (lines.length ? `<ul style="margin:0 0 4px;padding-left:20px">${lines.map((l) => `<li style="margin:0 0 8px">${l}</li>`).join("")}</ul>` : "") +
+    `<p style="margin:12px 0 0;font-style:italic;color:var(--sage-deep)">${closing}</p>`;
+
+  document.getElementById("digest-next").style.visibility = isCurrent ? "hidden" : "";
+  // v049, PM-32: when there is something to celebrate (a streak of 3
+  // or more, or 3 or more days logged), the digest opens itself the
+  // first time it renders, so the good week is seen, not missed.
+  // v063: the auto-open respects a close she chose herself. If she
+  // closed the digest, it stays closed until she reopens it.
+  if (!digestAutoOpened && isCurrent && (currentStreak() >= 3 || daysLogged.size >= 3) && !sectionPersistedClosed("digest-details")) {
+    digestAutoOpened = true;
+    const d = document.getElementById("digest-details");
+    if (d) d.open = true;
+  }
+}
+
+document.getElementById("digest-prev").addEventListener("click", () => {
+  if (!digestWeekStart) digestWeekStart = weekMonday(new Date());
+  digestWeekStart.setDate(digestWeekStart.getDate() - 7);
+  renderWeeklyDigest();
+});
+document.getElementById("digest-next").addEventListener("click", () => {
+  if (!digestWeekStart) digestWeekStart = weekMonday(new Date());
+  digestWeekStart.setDate(digestWeekStart.getDate() + 7);
+  renderWeeklyDigest();
+});
 /* Weight card on Today: the latest weigh-in and the change since the
    one before it. Log weight goes to the Weight tab, where the weight
    is logged with the date. */
@@ -1536,7 +1725,9 @@ function renderToday() {
   syncGoalSlider("exercise-slider", "exercise-today", "exercise-num-btn", "Movement", "minutes", exMin, moveGoal);
 
   renderMacros();
+  renderScanUndo();
   renderMovement();
+  clearStrengthStatus();
   renderStrength();
   renderFoodLog();
   renderWeekStrip();
@@ -1555,6 +1746,7 @@ function renderToday() {
   if (saveFailed) showStorageWarning("Your latest change could not be saved on this device. It may be out of space. Try downloading a backup from Settings, then deleting a few old photos.");
   renderCoachInsight();
   renderMonthlyReview();
+  renderWeeklyDigest();
 }
 
 /* Streak count (v166): consecutive days with at least one logged entry
@@ -1596,7 +1788,9 @@ function renderStreak() {
    stages 1-4 are intermediates in the same brushed gold, stage 5 is
    the brand lotus itself, unchanged. The images carry the opening now,
    so the scale and opacity progression in the CSS is subtle. Plain and
-   factual, no pressure language. */
+   factual, no pressure language. v089: stage 5 now carries a golden
+   halo and glow in the CSS, and the stage line celebrates the full
+   bloom, so the bloom reads as a destination, not just one more step. */
 function bloomProgress() {
   const days = loggedDates().size;
   const strengthDays = new Set((store.strength || []).map((e) => e.date)).size;
@@ -1636,7 +1830,8 @@ function renderBloom() {
   if (img) img.src = BLOOM_IMAGES[stage];
   const line = document.getElementById("bloom-stage-line");
   if (line) {
-    if (stage === 0) line.textContent = "Your lotus starts to open when you log. Fully open at 90 days of logging.";
+    if (stage === 5) line.textContent = "Your lotus is in full bloom. 90 days of logging. A new cycle begins.";
+    else if (stage === 0) line.textContent = "Your lotus starts to open when you log. Fully open at 90 days of logging.";
     else if (progress.blooms > 0) line.textContent = "Stage " + stage + " of 5. " + progress.blooms + (progress.blooms === 1 ? " bloom" : " blooms") + " completed.";
     else line.textContent = "Stage " + stage + " of 5. Fully open at 90 days of logging.";
   }
@@ -1654,7 +1849,7 @@ function renderTodayFocus() {
   const t = viewedDateStr();
   const due = nextShotDue();
   if (due && (due.daysUntil === 0 || due.overdueDays > 0)) {
-    el.textContent = due.overdueDays > 0 ? "Today's focus: your shot is due." : "Today's focus: your shot is due today.";
+    el.textContent = due.overdueDays > 0 ? "Today's focus: your shot is overdue." : "Today's focus: your shot is due today.";
     return;
   }
   const targets = macroTargets();
@@ -2024,7 +2219,7 @@ function renderMacros() {
     const pCal = targets.protein * 4, cCal = targets.carbs * 4, fCal = targets.fat * 9;
     const tCal = pCal + cCal + fCal;
     balanceEl.textContent = tCal > 0
-      ? "Target balance (share of target calories): " + Math.round(100 * pCal / tCal) + "% protein · " + Math.round(100 * cCal / tCal) + "% carbohydrates · " + Math.round(100 * fCal / tCal) + "% healthy fats"
+      ? "Target balance (share of target calories): " + Math.round(100 * pCal / tCal) + "% protein · " + Math.round(100 * cCal / tCal) + "% carbs · " + Math.round(100 * fCal / tCal) + "% fat"
       : "";
   }
   document.getElementById("macro-center-grams").textContent = totals[selectedMacro];
@@ -2298,22 +2493,22 @@ document.getElementById("macro-food-form").addEventListener("submit", (e) => {
   clearFoodPhoto();
 });
 
-/* ---------- Copy yesterday (v071) ---------- */
-/* Copy yesterday's food into the day being viewed, as new entries.
-   Tapping twice does not duplicate: a food already copied today with
-   the same name and protein grams is skipped. */
-function copyYesterdayFoods() {
+/* ---------- Copy a day's food (v071, day picker v096) ---------- */
+/* Copy one day's food into the day being viewed, as new entries.
+   Tapping twice does not duplicate: a food already logged today with
+   the same name and protein grams is skipped. Copy yesterday is the
+   one-tap path; the day picker copies any earlier day. Foods only. */
+function copyFoodsFromDate(source, label) {
   const msg = document.getElementById("copy-yesterday-food-msg");
   const target = viewedDateStr();
-  const source = todayStr(viewOffset - 1);
-  const yesterdays = (store.protein || []).filter((e) => e.date === source);
-  if (!yesterdays.length) {
-    if (msg) msg.textContent = "Nothing logged yesterday.";
+  const sourceFoods = (store.protein || []).filter((e) => e.date === source);
+  if (!sourceFoods.length) {
+    if (msg) msg.textContent = "Nothing logged " + label + ".";
     return;
   }
   const todays = (store.protein || []).filter((e) => e.date === target);
   let copied = 0;
-  yesterdays.forEach((e) => {
+  sourceFoods.forEach((e) => {
     const already = todays.some((x) => (x.food || "").trim().toLowerCase() === (e.food || "").trim().toLowerCase() && Number(x.grams) === Number(e.grams));
     if (already) return;
     store.protein.push({ id: uid(), date: target, grams: e.grams, carbs: e.carbs, fat: e.fat, food: e.food, meal: e.meal, calories: e.calories, ...(e.serving ? { serving: e.serving } : {}) });
@@ -2325,9 +2520,26 @@ function copyYesterdayFoods() {
   }
   saveStore();
   renderToday();
-  if (msg) msg.textContent = "Copied " + copied + (copied === 1 ? " food" : " foods") + " from yesterday.";
+  if (msg) msg.textContent = "Copied " + copied + (copied === 1 ? " food" : " foods") + " from " + label + ".";
+}
+function copyYesterdayFoods() {
+  copyFoodsFromDate(todayStr(viewOffset - 1), "yesterday");
 }
 document.getElementById("copy-yesterday-food").addEventListener("click", copyYesterdayFoods);
+document.getElementById("copy-food-day").addEventListener("click", () => {
+  const input = document.getElementById("copy-food-date");
+  const picked = input ? input.value : "";
+  const msg = document.getElementById("copy-yesterday-food-msg");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(picked)) {
+    if (msg) msg.textContent = "Pick a day to copy from.";
+    return;
+  }
+  if (picked >= viewedDateStr()) {
+    if (msg) msg.textContent = "Pick an earlier day to copy from.";
+    return;
+  }
+  copyFoodsFromDate(picked, formatDateWeekdayShort(picked));
+});
 
 /* ---------- Food library (v028) ---------- */
 /* Foods already logged, saved on this device only and reused instantly.
@@ -2484,7 +2696,7 @@ function renderFoodLibrary() {
     const sug = document.createElement("p");
     sug.className = "muted";
     sug.style.cssText = "font-size:.9em;margin:0 0 6px";
-    sug.textContent = "Your foods is getting long. Archive the ones you no longer use to keep it quick.";
+    sug.textContent = "Your foods are getting long. Archive the ones you no longer use to keep it quick.";
     list.appendChild(sug);
     const ab = document.createElement("button");
     ab.type = "button";
@@ -3051,6 +3263,10 @@ async function lookupBarcode(code) {
     document.getElementById("scan-fat").value = saved.fat || "";
     document.getElementById("scan-result").classList.remove("hidden");
     status.textContent = "Found in your foods.";
+    // v095: a known food logs itself, so the macros and calories
+    // update at once. All-zero values fall back to the manual form:
+    // logScanForm leaves the form open when there is nothing to log.
+    logScanForm(name);
     return;
   }
   status.textContent = "Looking up barcode, free from Open Food Facts...";
@@ -3083,9 +3299,12 @@ async function lookupBarcode(code) {
     document.getElementById("scan-carbs").value = carbs || "";
     document.getElementById("scan-fat").value = fat || "";
     document.getElementById("scan-result").classList.remove("hidden");
-    status.textContent = hasServing
-      ? "Found. Check the label and edit the grams before logging. No calories are shown or logged."
-      : "Found, but only per 100 g values were available. Scale them to your portion before logging. No calories are shown or logged.";
+    // v095: per-serving values log themselves, so the macros and
+    // calories update at once. Per-100 g values stay manual: the user
+    // must scale them to the portion first, so they are never logged
+    // as if they were the portion.
+    if (hasServing) { logScanForm(name); return; }
+    status.textContent = "Found, but only per 100 g values were available. Scale them to your portion before logging. No calories are shown or logged.";
   } catch (e) {
     status.textContent = "The food database is temporarily unavailable. Try again, or enter the grams by hand.";
   }
@@ -3267,16 +3486,42 @@ document.getElementById("scan-action-btn").addEventListener("click", () => {
   else captureBarcodeFrame();
 });
 document.getElementById("scan-barcode-input").addEventListener("input", updateScanActionBtn);
-document.getElementById("scan-log-btn").addEventListener("click", () => {
+/* v095: the last barcode auto-log, for the Undo banner on Today. Only
+   the most recent auto-log can be undone; a manual Log never sets it. */
+let lastScanLog = null;
+function renderScanUndo() {
+  const banner = document.getElementById("scan-undo");
+  if (!banner) return;
+  banner.style.display = lastScanLog ? "flex" : "none";
+  if (lastScanLog) document.getElementById("scan-undo-food").textContent = lastScanLog.food;
+}
+document.getElementById("scan-undo-btn").addEventListener("click", () => {
+  if (!lastScanLog) return;
+  store.protein = store.protein.filter((e) => e.id !== lastScanLog.id);
+  lastScanLog = null;
+  saveStore();
+  renderToday();
+});
+document.getElementById("scan-undo-dismiss-btn").addEventListener("click", () => {
+  lastScanLog = null;
+  renderScanUndo();
+});
+/* Log the food in the scan form, exactly as the Log button did. Returns
+   the new entry id, or null when there is nothing to log. When autoFood
+   is given, the log came from a barcode lookup (v095) and the Undo
+   banner on Today offers to take it back. */
+function logScanForm(autoFood) {
   const food = document.getElementById("scan-food").value.trim() || "Scanned food";
   const grams = Math.max(0, Math.round(Number(document.getElementById("scan-protein").value) || 0));
   const carbs = Math.max(0, Math.round(Number(document.getElementById("scan-carbs").value) || 0));
   const fat = Math.max(0, Math.round(Number(document.getElementById("scan-fat").value) || 0));
   if (!grams && !carbs && !fat) {
     document.getElementById("scan-status").textContent = "Add at least one macro above zero first.";
-    return;
+    return null;
   }
-  store.protein.push({ id: uid(), date: viewedDateStr(), grams, carbs, fat, food, calories: Math.round(grams * 4 + carbs * 4 + fat * 9), ...(scanServing ? { serving: scanServing } : {}) });
+  const id = uid();
+  store.protein.push({ id, date: viewedDateStr(), grams, carbs, fat, food, calories: Math.round(grams * 4 + carbs * 4 + fat * 9), ...(scanServing ? { serving: scanServing } : {}) });
+  if (autoFood) lastScanLog = { id, food: autoFood };
   // Save the logged values to Your foods, so an edit made here wins
   // over the lookup values saved earlier. Uses the barcode when there
   // is one, otherwise saves by name.
@@ -3286,7 +3531,9 @@ document.getElementById("scan-log-btn").addEventListener("click", () => {
   closeScanModal();
   document.getElementById("scan-result").classList.add("hidden");
   document.getElementById("scan-barcode-input").value = "";
-});
+  return id;
+}
+document.getElementById("scan-log-btn").addEventListener("click", () => { logScanForm(); });
 
 /* Scan form: the calories line follows the macros (4/4/9) as they
    are edited, so it always matches what is about to be logged. */
@@ -3388,7 +3635,8 @@ document.getElementById("plate-log-btn").addEventListener("click", () => {
    5 minutes to the Movement total; unticking a move takes it back. */
 /* The picker list: bodyweight, popular weights, and resistance bands,
    across the six movement patterns (squat, hinge, push, pull, carry,
-   core). Research-backed picks for adults over 50; defaults first. */
+   core), plus the cardio machines and activities people use most.
+   Research-backed picks for adults over 50; defaults first. */
 const EXERCISE_LIBRARY = [
   { name: "Sit-to-stands", detail: "10 reps", pattern: "Squat" },
   { name: "Wall push-ups", detail: "10 reps", pattern: "Push" },
@@ -3407,7 +3655,27 @@ const EXERCISE_LIBRARY = [
   { name: "Band chest press", detail: "12 reps", pattern: "Push" },
   { name: "Farmer's carry", detail: "1 minute", pattern: "Carry" },
   { name: "Calf raise", detail: "15 reps", pattern: "Squat" },
-  { name: "Lateral band walk", detail: "10 steps each way", pattern: "Squat" }
+  { name: "Lateral band walk", detail: "10 steps each way", pattern: "Squat" },
+  /* v100: cardio machines and activities people use most. */
+  { name: "Treadmill walk", detail: "10 minutes", pattern: "Other" },
+  { name: "Treadmill run", detail: "10 minutes", pattern: "Other" },
+  { name: "Elliptical", detail: "10 minutes", pattern: "Other" },
+  { name: "Stationary bike", detail: "10 minutes", pattern: "Other" },
+  { name: "Recumbent bike", detail: "10 minutes", pattern: "Other" },
+  { name: "Spin bike", detail: "10 minutes", pattern: "Other" },
+  { name: "Rowing machine", detail: "10 minutes", pattern: "Other" },
+  { name: "Stair climber", detail: "10 minutes", pattern: "Other" },
+  { name: "Swimming", detail: "10 minutes", pattern: "Other" },
+  { name: "Water aerobics", detail: "10 minutes", pattern: "Other" },
+  { name: "Outdoor walk", detail: "10 minutes", pattern: "Other" },
+  { name: "Outdoor run", detail: "10 minutes", pattern: "Other" },
+  { name: "Outdoor cycling", detail: "10 minutes", pattern: "Other" },
+  { name: "Hiking", detail: "10 minutes", pattern: "Other" },
+  { name: "Dance", detail: "10 minutes", pattern: "Other" },
+  { name: "Aerobics class", detail: "10 minutes", pattern: "Other" },
+  { name: "Jump rope", detail: "5 minutes", pattern: "Other" },
+  { name: "Yoga", detail: "10 minutes", pattern: "Other" },
+  { name: "Tai chi", detail: "10 minutes", pattern: "Other" },
 ];
 const MOVEMENT_BONUS_LABEL = "Daily movement routine";
 const MOVEMENT_BONUS_MINUTES = 5;
@@ -3526,8 +3794,8 @@ function renderMovementSummary() {
   const date = viewedDateStr();
   const mins = sumForDate(store.exercise, date, "minutes");
   const goal = Number(store.settings.movementGoal) || 30;
-  const count = (store.strength || []).filter((e) => e.date === date).length;
-  el.textContent = mins + " of " + goal + " min" + (count ? " · " + count + " strength" : " · No strength yet");
+  el.textContent = mins + " of " + goal + " min";
+  renderFitnessRows();
 }
 function setMovementSectionOpen(open) {
   movementSectionOpen = open;
@@ -3540,6 +3808,108 @@ function setMovementSectionOpen(open) {
     if (chev) chev.textContent = open ? "▾" : "▸";
   }
 }
+
+/* ---------- Fitness card rows (v094) ---------- */
+/* The Fitness card shows three short summary rows (Movement, Strength,
+   Plan the week). Each row opens its detail one tap away, so the card
+   is short on first view. Movement and Strength remember whether they
+   are open in settings.fitnessRows, so a row stays as the user left
+   it across reloads. Plan the week is not stored: it opens fresh each
+   load, and the week view itself is still the module variable
+   weekViewOpen. */
+function fitnessRows() {
+  const fr = store.settings && store.settings.fitnessRows;
+  if (!fr || typeof fr !== "object" || Array.isArray(fr)) return { movement: false, strength: false, steps: false };
+  return { movement: fr.movement === true, strength: fr.strength === true, steps: fr.steps === true };
+}
+function setFitnessRow(key, open) {
+  if (!store.settings.fitnessRows || typeof store.settings.fitnessRows !== "object" || Array.isArray(store.settings.fitnessRows)) {
+    store.settings.fitnessRows = { movement: false, strength: false, steps: false };
+  }
+  store.settings.fitnessRows[key] = !!open;
+  saveStore();
+  renderFitnessRows();
+}
+/* Show or hide the Movement and Strength detail panels from the
+   stored row state, and refresh the one-line status on each row. */
+function renderFitnessRows() {
+  const rows = fitnessRows();
+  const map = {
+    movement: { btn: "movement-row", panel: "movement-detail" },
+    strength: { btn: "strength-row", panel: "strength-detail" },
+    steps: { btn: "steps-row", panel: "steps-detail" }
+  };
+  Object.keys(map).forEach((key) => {
+    const btn = document.getElementById(map[key].btn);
+    const panel = document.getElementById(map[key].panel);
+    const open = !!rows[key];
+    if (btn) {
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      const chev = btn.querySelector(".section-toggle-chevron");
+      if (chev) chev.textContent = open ? "▾" : "▸";
+    }
+    if (panel) panel.hidden = !open;
+  });
+  updateFitnessRowStatus();
+}
+/* The one-line status on each row: Movement minutes and moves done,
+   the Strength routine and how much is logged, and the week's workout
+   count. All in our own words. */
+function updateFitnessRowStatus() {
+  const date = viewedDateStr();
+  const mEl = document.getElementById("movement-row-status");
+  if (mEl) {
+    const mins = sumForDate(store.exercise, date, "minutes");
+    const goal = Number(store.settings.movementGoal) || 30;
+    const plan = getMovementPlan();
+    const state = movementDayState(date);
+    const done = state.done.filter((n) => plan.some((m) => m.name === n));
+    mEl.textContent = plan.length
+      ? mins + " of " + goal + " min · " + done.length + " of " + plan.length + " moves"
+      : mins + " of " + goal + " min";
+  }
+  const sEl = document.getElementById("strength-row-status");
+  if (sEl) {
+    const eff = effectiveStrengthRoutine();
+    if (!eff) sEl.textContent = "Rest day";
+    else {
+      const logged = (store.strength || []).filter((e) => e.date === date).length;
+      sEl.textContent = eff.name + " · " + eff.exercises.length + " exercises" + (logged > 0 ? " · " + logged + " logged" : "");
+    }
+  }
+  const wEl = document.getElementById("strength-week-row-status");
+  if (wEl) {
+    wEl.textContent = getStrengthPlan() === "4day"
+      ? "4 workouts · Mon, Tue, Thu, Fri"
+      : "3 workouts · Mon, Wed, Fri";
+  }
+  renderStepsRow();
+}
+/* ---------- Steps, typed in by hand (v096) ---------- */
+/* A web app cannot read iPhone Health data, so steps are typed in by
+   hand: tap the Steps row on Today and type the count from the phone.
+   One count per day, stored as store.steps[date]. Saving zero clears
+   the day, so an empty day reads "Not logged" again. */
+function stepsForDate(date) {
+  const n = (store.steps || {})[date];
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+}
+function saveStepsForDate(date, count) {
+  if (!store.steps || typeof store.steps !== "object" || Array.isArray(store.steps)) store.steps = {};
+  if (!count || count <= 0) delete store.steps[date];
+  else store.steps[date] = Math.floor(count);
+  saveStore();
+}
+function renderStepsRow() {
+  const date = viewedDateStr();
+  const n = stepsForDate(date);
+  const status = document.getElementById("steps-row-status");
+  if (status) status.textContent = n > 0 ? n.toLocaleString("en-US") + " steps" : "Not logged";
+  const input = document.getElementById("steps-inline-input");
+  if (input && document.activeElement !== input) input.value = n > 0 ? String(n) : "";
+  const preview = document.getElementById("steps-inline-preview");
+  if (preview) preview.textContent = n > 0 ? n.toLocaleString("en-US") + " steps saved for " + formatDateWeekdayShort(date) + "." : "Type a whole number.";
+}
 function setStrengthFormOpen(open) {
   strengthFormOpen = open;
   const form = document.getElementById("strength-form");
@@ -3547,13 +3917,902 @@ function setStrengthFormOpen(open) {
   const toggle = document.getElementById("strength-toggle");
   if (toggle) {
     toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    toggle.textContent = open ? "Hide form" : "Add exercise";
+    toggle.classList.toggle("hidden", open);
   }
+  if (open) setStrengthTab("history");
 }
 const movementToggleBtn = document.getElementById("movement-toggle");
 if (movementToggleBtn) movementToggleBtn.addEventListener("click", () => setMovementSectionOpen(!movementSectionOpen));
 const strengthToggleBtn = document.getElementById("strength-toggle");
 if (strengthToggleBtn) strengthToggleBtn.addEventListener("click", () => setStrengthFormOpen(!strengthFormOpen));
+const movementRowBtn = document.getElementById("movement-row");
+if (movementRowBtn) movementRowBtn.addEventListener("click", () => setFitnessRow("movement", !fitnessRows().movement));
+const strengthRowBtn = document.getElementById("strength-row");
+if (strengthRowBtn) strengthRowBtn.addEventListener("click", () => setFitnessRow("strength", !fitnessRows().strength));
+const stepsRowBtn = document.getElementById("steps-row");
+if (stepsRowBtn) stepsRowBtn.addEventListener("click", () => setFitnessRow("steps", !fitnessRows().steps));
+const stepsSaveBtn = document.getElementById("steps-inline-save-btn");
+if (stepsSaveBtn) stepsSaveBtn.addEventListener("click", () => {
+  const input = document.getElementById("steps-inline-input");
+  const n = input ? Math.floor(Number(input.value)) : NaN;
+  const preview = document.getElementById("steps-inline-preview");
+  if (!Number.isFinite(n) || n < 0) {
+    if (preview) preview.textContent = "Type a whole number of steps.";
+    return;
+  }
+  saveStepsForDate(viewedDateStr(), n);
+  renderStepsRow();
+});
+const stepsClearBtn = document.getElementById("steps-inline-clear-btn");
+if (stepsClearBtn) stepsClearBtn.addEventListener("click", () => {
+  saveStepsForDate(viewedDateStr(), 0);
+  renderStepsRow();
+});
+document.querySelectorAll("[data-strength-tab]").forEach((b) => b.addEventListener("click", () => setStrengthTab(b.dataset.strengthTab)));
+
+/* ---------- Strength routine (v088) ---------- */
+/* Built-in routine library: the 4-day upper/lower split, the 3-day
+   starter, and the YMCA machine routine, from the research-based
+   design (ACSM 2026 Position Stand:
+   each muscle twice a week, about 10 sets per muscle per week, 2 to 3
+   sets of 8 to 12 reps, stop 2 to 3 reps short of failure). Static
+   data only. Logging reuses the existing strength store, so no new
+   log model is needed. The day follows the weekday of the date being
+   viewed and the user's plan choice in Settings
+   (settings.strengthPlan, default 4-day). */
+const STRENGTH_ROUTINES = {
+  "4day": {
+    1: { name: "Upper A", exercises: [
+      { name: "Dumbbell Bench Press", muscle: "Chest", sets: 3, reps: 10, detail: "3 x 10", cue: "Lower with control, press up without bouncing." },
+      { name: "One-Arm Dumbbell Row", muscle: "Lats, upper back", sets: 3, reps: 10, detail: "3 x 10 each side", cue: "Pull to your hip, keep your back flat." },
+      { name: "Dumbbell Shoulder Press", muscle: "Shoulders", sets: 3, reps: 10, detail: "3 x 10", cue: "Press overhead, ribs down, do not arch your back." },
+      { name: "Dumbbell Chest Fly", muscle: "Chest", sets: 2, reps: 12, detail: "2 x 12", cue: "Open wide, keep a soft bend in the elbows." },
+      { name: "Band Row", muscle: "Upper back, biceps", sets: 2, reps: 12, detail: "2 x 12", cue: "Squeeze your shoulder blades, pull to your ribs." },
+      { name: "Dumbbell Biceps Curl", muscle: "Biceps", sets: 3, reps: 12, detail: "3 x 12", cue: "Elbows still, curl slowly, lower slowly." }
+    ] },
+    2: { name: "Lower A", exercises: [
+      { name: "Goblet Squat", muscle: "Quads, glutes", sets: 3, reps: 10, detail: "3 x 10", cue: "Chest up, knees track over toes, sit back." },
+      { name: "Romanian Deadlift", muscle: "Hamstrings, glutes", sets: 3, reps: 10, detail: "3 x 10", cue: "Hinge at the hips, keep your back flat." },
+      { name: "Dumbbell Reverse Lunge", muscle: "Quads, glutes", sets: 3, reps: 10, detail: "3 x 10 each leg", cue: "Step back, lower until both knees bend." },
+      { name: "Glute Bridge", muscle: "Glutes, hamstrings", sets: 3, reps: 12, detail: "3 x 12", cue: "Squeeze glutes at the top, do not arch your back." },
+      { name: "Standing Calf Raise", muscle: "Calves", sets: 3, reps: 12, detail: "3 x 12", cue: "Rise onto your toes, lower slowly." },
+      { name: "Plank", muscle: "Core", sets: 2, reps: 30, detail: "2 x 30 seconds", cue: "Body in a straight line, breathe, do not let hips sag." }
+    ] },
+    4: { name: "Upper B", exercises: [
+      { name: "Bent-Over Dumbbell Row, two-arm", muscle: "Lats, upper back", sets: 3, reps: 10, detail: "3 x 10", cue: "Hinge forward, pull to your ribs, back flat." },
+      { name: "Dumbbell Incline Press", muscle: "Upper chest, shoulders", sets: 3, reps: 10, detail: "3 x 10", cue: "Press up and slightly back, keep feet flat." },
+      { name: "Lateral Raise", muscle: "Shoulders, side", sets: 3, reps: 12, detail: "3 x 12", cue: "Lift to shoulder height, lead with your elbows." },
+      { name: "Push-up, or knee push-up", muscle: "Chest, triceps", sets: 3, reps: 10, detail: "3 x 10", cue: "Body in a straight line, chest to the floor." },
+      { name: "Hammer Curl", muscle: "Biceps, forearms", sets: 2, reps: 12, detail: "2 x 12", cue: "Palms face each other, curl slowly." },
+      { name: "Overhead Triceps Extension", muscle: "Triceps", sets: 3, reps: 12, detail: "3 x 12", cue: "Elbows close to your head, lower behind your neck." }
+    ] },
+    5: { name: "Lower B", exercises: [
+      { name: "Dumbbell Deadlift", muscle: "Hamstrings, glutes, back", sets: 3, reps: 10, detail: "3 x 10", cue: "Push the floor away, keep the weight close to your legs." },
+      { name: "Bulgarian Split Squat", muscle: "Quads, glutes", sets: 3, reps: 10, detail: "3 x 10 each leg", cue: "Back foot on a chair, lower straight down. Hold a wall for balance if needed." },
+      { name: "Hip Thrust", muscle: "Glutes", sets: 3, reps: 12, detail: "3 x 12", cue: "Drive through your heels, squeeze at the top." },
+      { name: "Single-Leg Romanian Deadlift", muscle: "Hamstrings, glutes", sets: 2, reps: 10, detail: "2 x 10 each leg", cue: "Hinge on one leg, keep your hips level, hold a wall if needed." },
+      { name: "Seated Calf Raise, or standing", muscle: "Calves", sets: 3, reps: 12, detail: "3 x 12", cue: "Full range, pause at the bottom." },
+      { name: "Dead Bug", muscle: "Core", sets: 2, reps: 10, detail: "2 x 10 each side", cue: "Press your lower back to the floor, move slowly." }
+    ] }
+  },
+  "3day": {
+    1: { name: "Upper", exercises: [
+      { name: "Dumbbell Bench Press", muscle: "Chest", sets: 3, reps: 10, detail: "3 x 10", cue: "Lower with control, press up without bouncing." },
+      { name: "One-Arm Dumbbell Row", muscle: "Lats, upper back", sets: 3, reps: 10, detail: "3 x 10 each side", cue: "Pull to your hip, keep your back flat." },
+      { name: "Dumbbell Shoulder Press", muscle: "Shoulders", sets: 3, reps: 10, detail: "3 x 10", cue: "Press overhead, ribs down, do not arch your back." },
+      { name: "Dumbbell Chest Fly", muscle: "Chest", sets: 2, reps: 12, detail: "2 x 12", cue: "Open wide, keep a soft bend in the elbows." },
+      { name: "Band Row", muscle: "Upper back, biceps", sets: 2, reps: 12, detail: "2 x 12", cue: "Squeeze your shoulder blades, pull to your ribs." },
+      { name: "Dumbbell Biceps Curl", muscle: "Biceps", sets: 3, reps: 12, detail: "3 x 12", cue: "Elbows still, curl slowly, lower slowly." }
+    ] },
+    3: { name: "Lower", exercises: [
+      { name: "Goblet Squat", muscle: "Quads, glutes", sets: 3, reps: 10, detail: "3 x 10", cue: "Chest up, knees track over toes, sit back." },
+      { name: "Romanian Deadlift", muscle: "Hamstrings, glutes", sets: 3, reps: 10, detail: "3 x 10", cue: "Hinge at the hips, keep your back flat." },
+      { name: "Dumbbell Reverse Lunge", muscle: "Quads, glutes", sets: 3, reps: 10, detail: "3 x 10 each leg", cue: "Step back, lower until both knees bend." },
+      { name: "Glute Bridge", muscle: "Glutes, hamstrings", sets: 3, reps: 12, detail: "3 x 12", cue: "Squeeze glutes at the top, do not arch your back." },
+      { name: "Standing Calf Raise", muscle: "Calves", sets: 3, reps: 12, detail: "3 x 12", cue: "Rise onto your toes, lower slowly." },
+      { name: "Plank", muscle: "Core", sets: 2, reps: 30, detail: "2 x 30 seconds", cue: "Body in a straight line, breathe, do not let hips sag." }
+    ] },
+    5: { name: "Full-body", exercises: [
+      { name: "Goblet Squat", muscle: "Quads, glutes", sets: 3, reps: 10, detail: "3 x 10", cue: "Chest up, knees track over toes, sit back." },
+      { name: "Dumbbell Bench Press", muscle: "Chest", sets: 3, reps: 10, detail: "3 x 10", cue: "Lower with control, press up without bouncing." },
+      { name: "One-Arm Dumbbell Row", muscle: "Lats, upper back", sets: 3, reps: 10, detail: "3 x 10 each side", cue: "Pull to your hip, keep your back flat." },
+      { name: "Romanian Deadlift", muscle: "Hamstrings, glutes", sets: 3, reps: 10, detail: "3 x 10", cue: "Hinge at the hips, keep your back flat." },
+      { name: "Dumbbell Shoulder Press", muscle: "Shoulders", sets: 2, reps: 10, detail: "2 x 10", cue: "Press overhead, ribs down, do not arch your back." },
+      { name: "Plank", muscle: "Core", sets: 2, reps: 30, detail: "2 x 30 seconds", cue: "Body in a straight line, breathe, do not let hips sag." }
+    ] }
+  },
+  /* v099: Jessica's YMCA routine on Precor machines, Mon Upper, Wed
+     Lower, Fri Full-body. Each exercise carries its planned starting
+     weight in pounds; the row shows it until she logs a weight for
+     that exercise, and the Log input pre-fills it. The same exercise
+     name can carry a different weight on a different day, so the
+     weight lives on the plan-day exercise, never on the name alone. */
+  "ymca": {
+    1: { name: "Upper", exercises: [
+      { name: "Chest Press machine", muscle: "Chest", sets: 3, reps: 12, detail: "3 x 12", cue: "Sit tall, press forward, control the return.", weight: 20 },
+      { name: "Seated Row machine", muscle: "Lats, upper back", sets: 3, reps: 12, detail: "3 x 12", cue: "Pull to your ribs, squeeze your shoulder blades.", weight: 30 },
+      { name: "Lat Pulldown", muscle: "Lats, upper back", sets: 3, reps: 12, detail: "3 x 12", cue: "Pull the bar to your chest, control the return, do not lean back.", weight: 30 },
+      { name: "Shoulder Press machine", muscle: "Shoulders", sets: 2, reps: 10, detail: "2 x 10", cue: "Press overhead, ribs down, do not arch your back.", weight: 10 },
+      { name: "Pec Fly machine", muscle: "Chest", sets: 2, reps: 12, detail: "2 x 12", cue: "Open wide, keep a soft bend in the elbows.", weight: 15 },
+      { name: "Biceps Curl machine", muscle: "Biceps", sets: 2, reps: 12, detail: "2 x 12", cue: "Elbows still, curl slowly, lower slowly.", weight: 10 },
+      { name: "Triceps Extension", muscle: "Triceps", sets: 2, reps: 12, detail: "2 x 12", cue: "Elbows close to your body, extend fully, control the return.", weight: 15 }
+    ] },
+    3: { name: "Lower", exercises: [
+      { name: "Leg Press", muscle: "Quads, glutes", sets: 3, reps: 12, detail: "3 x 12", cue: "Push through your heels, keep your back on the pad.", weight: 60 },
+      { name: "Seated Leg Curl machine", muscle: "Hamstrings", sets: 3, reps: 12, detail: "3 x 12", cue: "Curl slowly, control the return, keep your hips down.", weight: 20 },
+      { name: "Leg Extension", muscle: "Quads", sets: 2, reps: 12, detail: "2 x 12", cue: "Extend fully, lower slowly, do not lock your knees.", weight: 20 },
+      { name: "Hip Abduction", muscle: "Glutes, outer hips", sets: 3, reps: 15, detail: "3 x 15", cue: "Push out slowly, control the return.", weight: 30 },
+      { name: "Hip Adduction", muscle: "Inner thighs", sets: 2, reps: 12, detail: "2 x 12", cue: "Squeeze in slowly, control the return.", weight: 25 },
+      { name: "Glute Machine", muscle: "Glutes", sets: 2, reps: 12, detail: "2 x 12", cue: "Drive back slowly, squeeze at the top.", weight: 20 },
+      { name: "Abdominal Machine", muscle: "Core", sets: 2, reps: 12, detail: "2 x 12", cue: "Crunch slowly, breathe out on the lift, control the return.", weight: 20 }
+    ] },
+    5: { name: "Full-body", exercises: [
+      { name: "Leg Press", muscle: "Quads, glutes", sets: 2, reps: 12, detail: "2 x 12", cue: "Push through your heels, keep your back on the pad.", weight: 50 },
+      { name: "Chest Press machine", muscle: "Chest", sets: 2, reps: 12, detail: "2 x 12", cue: "Sit tall, press forward, control the return.", weight: 15 },
+      { name: "Seated Row machine", muscle: "Lats, upper back", sets: 2, reps: 12, detail: "2 x 12", cue: "Pull to your ribs, squeeze your shoulder blades.", weight: 25 },
+      { name: "Lat Pulldown", muscle: "Lats, upper back", sets: 2, reps: 12, detail: "2 x 12", cue: "Pull the bar to your chest, control the return, do not lean back.", weight: 25 },
+      { name: "Seated Leg Curl machine", muscle: "Hamstrings", sets: 2, reps: 12, detail: "2 x 12", cue: "Curl slowly, control the return, keep your hips down.", weight: 15 },
+      { name: "Shoulder Press machine", muscle: "Shoulders", sets: 2, reps: 10, detail: "2 x 10", cue: "Press overhead, ribs down, do not arch your back.", weight: 10 },
+      { name: "Abdominal Machine", muscle: "Core", sets: 2, reps: 12, detail: "2 x 12", cue: "Crunch slowly, breathe out on the lift, control the return.", weight: 15 }
+    ] }
+  }
+};
+/* Swap-only alternatives: exercises that are not in any built-in day
+   but can replace one. Merged into the exercise index below, so a
+   swap target always resolves to full data. Dumbbell, band,
+   bodyweight, machine, barbell, kettlebell, cable, and Smith machine options. */
+const STRENGTH_SWAP_ALTS = {
+  "Floor Press": { name: "Floor Press", muscle: "Chest", sets: 3, reps: 10, detail: "3 x 10", cue: "Lie on the floor, press up, lower until your elbows touch the floor." },
+  "Band Chest Press": { name: "Band Chest Press", muscle: "Chest", sets: 3, reps: 12, detail: "3 x 12", cue: "Band behind your back, press forward, control the return." },
+  "Band Shoulder Press": { name: "Band Shoulder Press", muscle: "Shoulders", sets: 3, reps: 12, detail: "3 x 12", cue: "Stand on the band, press overhead, ribs down." },
+  "Pike Push-up": { name: "Pike Push-up", muscle: "Shoulders, chest", sets: 3, reps: 8, detail: "3 x 8", cue: "Hips high, lower your head toward the floor." },
+  "Band Chest Fly": { name: "Band Chest Fly", muscle: "Chest", sets: 2, reps: 12, detail: "2 x 12", cue: "Band behind your back, open wide, soft elbows." },
+  "Band Biceps Curl": { name: "Band Biceps Curl", muscle: "Biceps", sets: 3, reps: 12, detail: "3 x 12", cue: "Stand on the band, curl slowly, elbows still." },
+  "Bodyweight Squat": { name: "Bodyweight Squat", muscle: "Quads, glutes", sets: 3, reps: 12, detail: "3 x 12", cue: "Chest up, sit back, knees track over toes." },
+  "Split Squat": { name: "Split Squat", muscle: "Quads, glutes", sets: 3, reps: 10, detail: "3 x 10 each leg", cue: "Long stance, lower straight down, torso tall." },
+  "Single-Leg Glute Bridge": { name: "Single-Leg Glute Bridge", muscle: "Glutes, hamstrings", sets: 3, reps: 10, detail: "3 x 10 each leg", cue: "One foot down, lift your hips, squeeze at the top." },
+  "Single-Leg Calf Raise": { name: "Single-Leg Calf Raise", muscle: "Calves", sets: 3, reps: 12, detail: "3 x 12 each leg", cue: "Rise onto your toes, lower slowly, hold a wall if needed." },
+  "Side Plank": { name: "Side Plank", muscle: "Core", sets: 2, reps: 20, detail: "2 x 20 seconds each side", cue: "Body in a straight line, hips lifted, breathe." },
+  "Band Lateral Raise": { name: "Band Lateral Raise", muscle: "Shoulders, side", sets: 3, reps: 12, detail: "3 x 12", cue: "Stand on the band, lift to shoulder height." },
+  "Band Triceps Extension": { name: "Band Triceps Extension", muscle: "Triceps", sets: 3, reps: 12, detail: "3 x 12", cue: "Elbows close to your head, extend overhead." },
+  "Dumbbell Kickback": { name: "Dumbbell Kickback", muscle: "Triceps", sets: 3, reps: 12, detail: "3 x 12", cue: "Hinge forward, extend your arm back, squeeze." },
+  "Seated Calf Raise": { name: "Seated Calf Raise", muscle: "Calves", sets: 3, reps: 12, detail: "3 x 12", cue: "Full range, pause at the bottom." },
+  "Chest Press machine": { name: "Chest Press machine", muscle: "Chest", sets: 3, reps: 10, detail: "3 x 10", cue: "Sit tall, press forward, control the return." },
+  "Seated Row machine": { name: "Seated Row machine", muscle: "Lats, upper back", sets: 3, reps: 10, detail: "3 x 10", cue: "Pull to your ribs, squeeze your shoulder blades." },
+  "Shoulder Press machine": { name: "Shoulder Press machine", muscle: "Shoulders", sets: 3, reps: 10, detail: "3 x 10", cue: "Press overhead, ribs down, do not arch your back." },
+  "Pec Fly machine": { name: "Pec Fly machine", muscle: "Chest", sets: 2, reps: 12, detail: "2 x 12", cue: "Open wide, keep a soft bend in the elbows." },
+  "Biceps Curl machine": { name: "Biceps Curl machine", muscle: "Biceps", sets: 3, reps: 12, detail: "3 x 12", cue: "Elbows still, curl slowly, lower slowly." },
+  "Leg Press": { name: "Leg Press", muscle: "Quads, glutes", sets: 3, reps: 10, detail: "3 x 10", cue: "Push through your heels. One leg at a time for a lunge replacement." },
+  "Seated Leg Curl machine": { name: "Seated Leg Curl machine", muscle: "Hamstrings", sets: 3, reps: 10, detail: "3 x 10", cue: "Curl slowly, control the return, keep your hips down." },
+  "Calf Raise machine": { name: "Calf Raise machine", muscle: "Calves", sets: 3, reps: 12, detail: "3 x 12", cue: "Rise onto your toes, lower slowly, full range." },
+  "Abdominal machine": { name: "Abdominal machine", muscle: "Core", sets: 2, reps: 12, detail: "2 x 12", cue: "Crunch slowly, breathe out on the lift, control the return." },
+  /* v100: the full gym library, so the All Exercises list and Swap have the whole gym to offer. */
+  "Cable Crossover": { name: "Cable Crossover", muscle: "Chest", sets: 3, reps: 12, detail: "3 x 12", cue: "Stand tall, bring the handles together in front of you, control the return." },
+  "Smith Machine Squat": { name: "Smith Machine Squat", muscle: "Quads, glutes", sets: 3, reps: 10, detail: "3 x 10", cue: "Feet forward, sit back, drive up through your heels." },
+  "Smith Machine Bench Press": { name: "Smith Machine Bench Press", muscle: "Chest", sets: 3, reps: 10, detail: "3 x 10", cue: "Lower the bar to your chest, press up, keep your wrists straight." },
+  "Assisted Pull-up": { name: "Assisted Pull-up", muscle: "Lats, upper back", sets: 3, reps: 8, detail: "3 x 8", cue: "Kneel on the platform, pull your chest to the bar, lower slowly." },
+  "Assisted Dip": { name: "Assisted Dip", muscle: "Chest, triceps", sets: 3, reps: 10, detail: "3 x 10", cue: "Kneel on the platform, lower slowly, press up without locking your elbows." },
+  "Back Extension machine": { name: "Back Extension machine", muscle: "Lower back, glutes", sets: 2, reps: 12, detail: "2 x 12", cue: "Hinge at your hips, lift slowly, do not overextend." },
+  "Torso Rotation machine": { name: "Torso Rotation machine", muscle: "Core", sets: 2, reps: 12, detail: "2 x 12 each side", cue: "Rotate slowly, keep your hips still, breathe out as you turn." },
+  "Lateral Raise machine": { name: "Lateral Raise machine", muscle: "Shoulders", sets: 3, reps: 12, detail: "3 x 12", cue: "Lift to shoulder height, lower slowly, do not shrug." },
+  "Triceps Pushdown": { name: "Triceps Pushdown", muscle: "Triceps", sets: 3, reps: 12, detail: "3 x 12", cue: "Elbows pinned to your sides, press down, control the return." },
+  "Cable Row": { name: "Cable Row", muscle: "Lats, upper back", sets: 3, reps: 10, detail: "3 x 10", cue: "Pull the handle to your ribs, squeeze your shoulder blades." },
+  "Preacher Curl machine": { name: "Preacher Curl machine", muscle: "Biceps", sets: 3, reps: 10, detail: "3 x 10", cue: "Upper arms on the pad, curl slowly, lower fully." },
+  "Hack Squat machine": { name: "Hack Squat machine", muscle: "Quads, glutes", sets: 3, reps: 10, detail: "3 x 10", cue: "Back flat on the pad, lower slowly, drive up through your heels." },
+  "Lying Leg Curl machine": { name: "Lying Leg Curl machine", muscle: "Hamstrings", sets: 3, reps: 12, detail: "3 x 12", cue: "Curl slowly, control the return, keep your hips down." },
+  "Incline Chest Press machine": { name: "Incline Chest Press machine", muscle: "Chest", sets: 3, reps: 10, detail: "3 x 10", cue: "Press up and slightly forward, control the return." },
+  "T-Bar Row": { name: "T-Bar Row", muscle: "Lats, upper back", sets: 3, reps: 10, detail: "3 x 10", cue: "Hinge forward, pull the bar to your chest, squeeze your back." },
+  "Rear Delt Fly machine": { name: "Rear Delt Fly machine", muscle: "Rear shoulders", sets: 3, reps: 12, detail: "3 x 12", cue: "Open wide, squeeze your shoulder blades, control the return." },
+  "Barbell Bench Press": { name: "Barbell Bench Press", muscle: "Chest", sets: 3, reps: 10, detail: "3 x 10", cue: "Lower the bar to your chest, press up, keep your wrists straight." },
+  "Barbell Squat": { name: "Barbell Squat", muscle: "Quads, glutes", sets: 3, reps: 10, detail: "3 x 10", cue: "Chest up, sit back, knees track over toes." },
+  "Barbell Deadlift": { name: "Barbell Deadlift", muscle: "Hamstrings, glutes, back", sets: 3, reps: 8, detail: "3 x 8", cue: "Hinge at your hips, keep your back flat, drive through your heels." },
+  "Barbell Row": { name: "Barbell Row", muscle: "Lats, upper back", sets: 3, reps: 10, detail: "3 x 10", cue: "Hinge forward, pull the bar to your ribs, keep your back flat." },
+  "Barbell Overhead Press": { name: "Barbell Overhead Press", muscle: "Shoulders", sets: 3, reps: 10, detail: "3 x 10", cue: "Press overhead, ribs down, do not arch your back." },
+  "Dumbbell Forward Lunge": { name: "Dumbbell Forward Lunge", muscle: "Quads, glutes", sets: 3, reps: 10, detail: "3 x 10 each leg", cue: "Step forward, lower straight down, push back through your front heel." },
+  "Dumbbell Walking Lunge": { name: "Dumbbell Walking Lunge", muscle: "Quads, glutes", sets: 3, reps: 10, detail: "3 x 10 each leg", cue: "Step forward and through, keep your torso tall." },
+  "Dumbbell Lateral Lunge": { name: "Dumbbell Lateral Lunge", muscle: "Inner thighs, glutes", sets: 3, reps: 10, detail: "3 x 10 each side", cue: "Step wide to the side, sit back into the hip, keep the other leg straight." },
+  "Dumbbell Front Raise": { name: "Dumbbell Front Raise", muscle: "Shoulders", sets: 3, reps: 12, detail: "3 x 12", cue: "Lift to shoulder height, lower slowly, do not swing." },
+  "Concentration Curl": { name: "Concentration Curl", muscle: "Biceps", sets: 3, reps: 12, detail: "3 x 12", cue: "Elbow braced on your inner thigh, curl slowly, lower fully." },
+  "Dumbbell Pullover": { name: "Dumbbell Pullover", muscle: "Chest, lats", sets: 3, reps: 10, detail: "3 x 10", cue: "Lower the weight behind your head, pull back over your chest." },
+  "Kettlebell Swing": { name: "Kettlebell Swing", muscle: "Glutes, hamstrings", sets: 3, reps: 12, detail: "3 x 12", cue: "Hinge and snap your hips, let the bell float, do not lift with your arms." },
+  "Kettlebell Deadlift": { name: "Kettlebell Deadlift", muscle: "Hamstrings, glutes", sets: 3, reps: 10, detail: "3 x 10", cue: "Hinge at your hips, keep your back flat, stand tall." },
+  "Band Pull-Apart": { name: "Band Pull-Apart", muscle: "Upper back, rear shoulders", sets: 3, reps: 15, detail: "3 x 15", cue: "Hold the band at shoulder height, pull apart, squeeze your shoulder blades." },
+  "Band Squat": { name: "Band Squat", muscle: "Quads, glutes", sets: 3, reps: 12, detail: "3 x 12", cue: "Stand on the band, squat down, drive up through your heels." },
+  "Band Pull-Through": { name: "Band Pull-Through", muscle: "Glutes, hamstrings", sets: 3, reps: 12, detail: "3 x 12", cue: "Hinge forward, pull the band through your legs, squeeze your glutes." },
+  "Step-ups": { name: "Step-ups", muscle: "Quads, glutes", sets: 3, reps: 10, detail: "3 x 10 each leg", cue: "Step up tall, drive through your heel, lower slowly." },
+  "Wall Sit": { name: "Wall Sit", muscle: "Quads", sets: 2, reps: 30, detail: "2 x 30 seconds", cue: "Back flat on the wall, knees at 90 degrees, breathe." },
+  "Bird Dog": { name: "Bird Dog", muscle: "Core", sets: 2, reps: 10, detail: "2 x 10 each side", cue: "Opposite arm and leg out, keep your hips level." },
+  "Bench Dip": { name: "Bench Dip", muscle: "Triceps", sets: 3, reps: 10, detail: "3 x 10", cue: "Hands on the bench, lower slowly, press up." },
+  "Diamond Push-up": { name: "Diamond Push-up", muscle: "Triceps, chest", sets: 3, reps: 10, detail: "3 x 10", cue: "Hands together under your chest, lower slowly, press up." },
+  "Russian Twist": { name: "Russian Twist", muscle: "Core", sets: 3, reps: 15, detail: "3 x 15 each side", cue: "Lean back slightly, twist slowly, keep your chest up." },
+  "Bicycle Crunch": { name: "Bicycle Crunch", muscle: "Core", sets: 3, reps: 15, detail: "3 x 15 each side", cue: "Opposite elbow to knee, slow and controlled." },
+  "Hanging Knee Raise": { name: "Hanging Knee Raise", muscle: "Core", sets: 3, reps: 10, detail: "3 x 10", cue: "Hang still, lift your knees, lower slowly without swinging." },
+  "Leg Raise": { name: "Leg Raise", muscle: "Core", sets: 3, reps: 12, detail: "3 x 12", cue: "Legs straight, lift slowly, lower without letting your back arch." },
+  "Cable Kickback": { name: "Cable Kickback", muscle: "Glutes", sets: 3, reps: 12, detail: "3 x 12", cue: "Kick back slowly, squeeze at the top, keep your hips still." },
+  "Face Pull": { name: "Face Pull", muscle: "Rear shoulders, upper back", sets: 3, reps: 15, detail: "3 x 15", cue: "Pull the rope to your forehead, elbows high, squeeze your upper back." },
+  "Cable Lateral Raise": { name: "Cable Lateral Raise", muscle: "Shoulders", sets: 3, reps: 12, detail: "3 x 12", cue: "Lift to shoulder height, lower slowly, do not shrug." },
+};
+/* Exercise index, built from the routine days plus the swap-only
+   alternatives. A swap is stored by name; this index resolves it. */
+const STRENGTH_EXERCISES = {};
+Object.values(STRENGTH_ROUTINES).forEach((plan) => {
+  Object.values(plan).forEach((day) => {
+    day.exercises.forEach((ex) => { STRENGTH_EXERCISES[ex.name] = ex; });
+  });
+});
+Object.values(STRENGTH_SWAP_ALTS).forEach((ex) => { STRENGTH_EXERCISES[ex.name] = ex; });
+/* Sensible swaps for each exercise. Most exercises have two
+   options; exercises with a machine alternative have three, so
+   swapping can continue from a swapped-in exercise. */
+const STRENGTH_SWAPS = {
+  "Dumbbell Bench Press": ["Floor Press", "Band Chest Press", "Chest Press machine"],
+  "One-Arm Dumbbell Row": ["Bent-Over Dumbbell Row, two-arm", "Band Row", "Seated Row machine"],
+  "Dumbbell Shoulder Press": ["Band Shoulder Press", "Pike Push-up", "Shoulder Press machine"],
+  "Dumbbell Chest Fly": ["Band Chest Fly", "Push-up, or knee push-up", "Pec Fly machine"],
+  "Band Row": ["One-Arm Dumbbell Row", "Bent-Over Dumbbell Row, two-arm", "Seated Row machine"],
+  "Dumbbell Biceps Curl": ["Hammer Curl", "Band Biceps Curl", "Biceps Curl machine"],
+  "Goblet Squat": ["Bodyweight Squat", "Split Squat", "Leg Press"],
+  "Romanian Deadlift": ["Dumbbell Deadlift", "Single-Leg Romanian Deadlift", "Seated Leg Curl machine"],
+  "Dumbbell Reverse Lunge": ["Split Squat", "Bulgarian Split Squat", "Leg Press"],
+  "Glute Bridge": ["Hip Thrust", "Single-Leg Glute Bridge"],
+  "Standing Calf Raise": ["Seated Calf Raise", "Single-Leg Calf Raise", "Calf Raise machine"],
+  "Plank": ["Dead Bug", "Side Plank", "Abdominal machine"],
+  "Bent-Over Dumbbell Row, two-arm": ["One-Arm Dumbbell Row", "Band Row"],
+  "Dumbbell Incline Press": ["Dumbbell Bench Press", "Push-up, or knee push-up"],
+  "Lateral Raise": ["Band Lateral Raise", "Dumbbell Shoulder Press"],
+  "Push-up, or knee push-up": ["Dumbbell Bench Press", "Band Chest Press"],
+  "Hammer Curl": ["Dumbbell Biceps Curl", "Band Biceps Curl"],
+  "Overhead Triceps Extension": ["Band Triceps Extension", "Dumbbell Kickback"],
+  "Dumbbell Deadlift": ["Romanian Deadlift", "Goblet Squat"],
+  "Bulgarian Split Squat": ["Split Squat", "Goblet Squat"],
+  "Hip Thrust": ["Glute Bridge", "Single-Leg Glute Bridge"],
+  "Single-Leg Romanian Deadlift": ["Romanian Deadlift", "Dumbbell Deadlift"],
+  "Seated Calf Raise, or standing": ["Standing Calf Raise", "Single-Leg Calf Raise"],
+  "Dead Bug": ["Plank", "Side Plank"],
+  "Floor Press": ["Dumbbell Bench Press", "Band Chest Press"],
+  "Band Chest Press": ["Dumbbell Bench Press", "Floor Press"],
+  "Band Shoulder Press": ["Dumbbell Shoulder Press", "Pike Push-up"],
+  "Pike Push-up": ["Dumbbell Shoulder Press", "Band Shoulder Press"],
+  "Band Chest Fly": ["Dumbbell Chest Fly", "Push-up, or knee push-up"],
+  "Band Biceps Curl": ["Dumbbell Biceps Curl", "Hammer Curl"],
+  "Bodyweight Squat": ["Goblet Squat", "Split Squat"],
+  "Split Squat": ["Goblet Squat", "Dumbbell Reverse Lunge"],
+  "Single-Leg Glute Bridge": ["Glute Bridge", "Hip Thrust"],
+  "Single-Leg Calf Raise": ["Standing Calf Raise", "Seated Calf Raise"],
+  "Side Plank": ["Plank", "Dead Bug"],
+  "Band Lateral Raise": ["Lateral Raise", "Dumbbell Shoulder Press"],
+  "Band Triceps Extension": ["Overhead Triceps Extension", "Dumbbell Kickback"],
+  "Dumbbell Kickback": ["Overhead Triceps Extension", "Band Triceps Extension"],
+  "Seated Calf Raise": ["Standing Calf Raise", "Single-Leg Calf Raise"],
+  "Chest Press machine": ["Dumbbell Bench Press", "Floor Press"],
+  "Seated Row machine": ["One-Arm Dumbbell Row", "Band Row"],
+  "Shoulder Press machine": ["Dumbbell Shoulder Press", "Band Shoulder Press"],
+  "Pec Fly machine": ["Dumbbell Chest Fly", "Band Chest Fly"],
+  "Biceps Curl machine": ["Dumbbell Biceps Curl", "Hammer Curl"],
+  "Leg Press": ["Goblet Squat", "Dumbbell Reverse Lunge"],
+  "Seated Leg Curl machine": ["Romanian Deadlift", "Dumbbell Deadlift"],
+  "Calf Raise machine": ["Standing Calf Raise", "Seated Calf Raise"],
+  "Abdominal machine": ["Plank", "Dead Bug"],
+  "Lat Pulldown": ["Seated Row machine", "One-Arm Dumbbell Row"],
+  "Leg Extension": ["Goblet Squat", "Leg Press"],
+  "Hip Abduction": ["Glute Bridge", "Hip Thrust"],
+  "Hip Adduction": ["Glute Bridge", "Split Squat"],
+  "Glute Machine": ["Hip Thrust", "Glute Bridge"],
+  "Triceps Extension": ["Overhead Triceps Extension", "Band Triceps Extension"],
+  /* v100: swaps for the full gym library. Every new exercise has two alternatives by muscle group. */
+  "Cable Crossover": ["Dumbbell Chest Fly", "Pec Fly machine"],
+  "Smith Machine Squat": ["Goblet Squat", "Leg Press"],
+  "Smith Machine Bench Press": ["Dumbbell Bench Press", "Chest Press machine"],
+  "Assisted Pull-up": ["Lat Pulldown", "Seated Row machine"],
+  "Assisted Dip": ["Push-up, or knee push-up", "Bench Dip"],
+  "Back Extension machine": ["Romanian Deadlift", "Glute Bridge"],
+  "Torso Rotation machine": ["Russian Twist", "Bicycle Crunch"],
+  "Lateral Raise machine": ["Lateral Raise", "Band Lateral Raise"],
+  "Triceps Pushdown": ["Overhead Triceps Extension", "Triceps Extension"],
+  "Cable Row": ["One-Arm Dumbbell Row", "Seated Row machine"],
+  "Preacher Curl machine": ["Dumbbell Biceps Curl", "Biceps Curl machine"],
+  "Hack Squat machine": ["Leg Press", "Goblet Squat"],
+  "Lying Leg Curl machine": ["Seated Leg Curl machine", "Romanian Deadlift"],
+  "Incline Chest Press machine": ["Dumbbell Incline Press", "Chest Press machine"],
+  "T-Bar Row": ["Bent-Over Dumbbell Row, two-arm", "Barbell Row"],
+  "Rear Delt Fly machine": ["Face Pull", "Band Pull-Apart"],
+  "Barbell Bench Press": ["Dumbbell Bench Press", "Smith Machine Bench Press"],
+  "Barbell Squat": ["Goblet Squat", "Smith Machine Squat"],
+  "Barbell Deadlift": ["Romanian Deadlift", "Dumbbell Deadlift"],
+  "Barbell Row": ["Bent-Over Dumbbell Row, two-arm", "T-Bar Row"],
+  "Barbell Overhead Press": ["Dumbbell Shoulder Press", "Shoulder Press machine"],
+  "Dumbbell Forward Lunge": ["Dumbbell Reverse Lunge", "Split Squat"],
+  "Dumbbell Walking Lunge": ["Dumbbell Forward Lunge", "Dumbbell Reverse Lunge"],
+  "Dumbbell Lateral Lunge": ["Dumbbell Forward Lunge", "Hip Adduction"],
+  "Dumbbell Front Raise": ["Lateral Raise", "Dumbbell Shoulder Press"],
+  "Concentration Curl": ["Dumbbell Biceps Curl", "Hammer Curl"],
+  "Dumbbell Pullover": ["Dumbbell Bench Press", "Lat Pulldown"],
+  "Kettlebell Swing": ["Romanian Deadlift", "Hip Thrust"],
+  "Kettlebell Deadlift": ["Dumbbell Deadlift", "Romanian Deadlift"],
+  "Band Pull-Apart": ["Face Pull", "Band Row"],
+  "Band Squat": ["Bodyweight Squat", "Goblet Squat"],
+  "Band Pull-Through": ["Glute Bridge", "Hip Thrust"],
+  "Step-ups": ["Split Squat", "Dumbbell Forward Lunge"],
+  "Wall Sit": ["Bodyweight Squat", "Leg Extension"],
+  "Bird Dog": ["Dead Bug", "Plank"],
+  "Bench Dip": ["Triceps Extension", "Overhead Triceps Extension"],
+  "Diamond Push-up": ["Push-up, or knee push-up", "Bench Dip"],
+  "Russian Twist": ["Bicycle Crunch", "Torso Rotation machine"],
+  "Bicycle Crunch": ["Russian Twist", "Leg Raise"],
+  "Hanging Knee Raise": ["Leg Raise", "Plank"],
+  "Leg Raise": ["Hanging Knee Raise", "Dead Bug"],
+  "Cable Kickback": ["Glute Machine", "Hip Thrust"],
+  "Face Pull": ["Band Pull-Apart", "Rear Delt Fly machine"],
+  "Cable Lateral Raise": ["Lateral Raise", "Lateral Raise machine"],
+};
+function getStrengthPlan() {
+  const p = store.settings && store.settings.strengthPlan;
+  return (p === "3day" || p === "ymca") ? p : "4day";
+}
+/* The routine for any ISO date under the current plan, or null on a
+   rest day. Today is the day being viewed; the week view uses the
+   same lookup for any day of the week. */
+function strengthRoutineForDate(iso) {
+  const plan = STRENGTH_ROUTINES[getStrengthPlan()];
+  const parts = String(iso).split("-");
+  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  return plan[d.getDay()] || null;
+}
+function todaysStrengthRoutine() {
+  return strengthRoutineForDate(viewedDateStr());
+}
+/* ---------- Strength routine customization (v088) ---------- */
+/* Swaps and removals persist in settings.strengthCustom, keyed by
+   routine day ("4day:1" is Monday Upper A) and by the built-in
+   exercise name in that slot. The built-in routine stays the
+   default; customizations only change what shows. */
+function strengthDayKeyForDate(iso) {
+  const parts = String(iso).split("-");
+  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  return getStrengthPlan() + ":" + d.getDay();
+}
+function strengthDayKey() {
+  return strengthDayKeyForDate(viewedDateStr());
+}
+function getStrengthCustom(dayKey) {
+  const all = (store.settings && store.settings.strengthCustom) || {};
+  const day = all[dayKey];
+  return (day && typeof day === "object" && !Array.isArray(day)) ? day : {};
+}
+function setStrengthCustom(dayKey, slot, value) {
+  if (!store.settings.strengthCustom || typeof store.settings.strengthCustom !== "object" || Array.isArray(store.settings.strengthCustom)) store.settings.strengthCustom = {};
+  if (!store.settings.strengthCustom[dayKey] || typeof store.settings.strengthCustom[dayKey] !== "object") store.settings.strengthCustom[dayKey] = {};
+  if (value === null) {
+    delete store.settings.strengthCustom[dayKey][slot];
+    if (!Object.keys(store.settings.strengthCustom[dayKey]).length) delete store.settings.strengthCustom[dayKey];
+  } else {
+    store.settings.strengthCustom[dayKey][slot] = value;
+  }
+}
+/* The routine for the day being viewed, with the user's swaps and
+   removals applied. Each entry carries the exercise and the slot
+   (the built-in exercise name), so a swap still knows its slot. */
+/* The routine for any ISO date, with the user's swaps, removals, and
+   added exercises applied. Added exercises are stored under the slot
+   "__add:Name" and are appended after the built-in exercises. */
+function effectiveRoutineForDate(iso) {
+  const base = strengthRoutineForDate(iso);
+  if (!base) return null;
+  const dayKey = strengthDayKeyForDate(iso);
+  const custom = getStrengthCustom(dayKey);
+  const exercises = [];
+  base.exercises.forEach((ex) => {
+    const c = custom[ex.name];
+    if (c && c.removed) return;
+    if (c && typeof c.swap === "string" && STRENGTH_EXERCISES[c.swap]) {
+      exercises.push({ ex: STRENGTH_EXERCISES[c.swap], slot: ex.name, swappedFrom: ex.name });
+      return;
+    }
+    exercises.push({ ex, slot: ex.name, swappedFrom: null });
+  });
+  Object.keys(custom).forEach((slot) => {
+    if (slot.indexOf("__add:") !== 0) return;
+    const c = custom[slot];
+    if (!c || typeof c.add !== "string" || !STRENGTH_EXERCISES[c.add]) return;
+    if (c.removed) return;
+    const current = (typeof c.swap === "string" && STRENGTH_EXERCISES[c.swap]) ? STRENGTH_EXERCISES[c.swap] : STRENGTH_EXERCISES[c.add];
+    exercises.push({ ex: current, slot, swappedFrom: current.name === c.add ? null : c.add, added: true });
+  });
+  return { name: base.name, dayKey, exercises };
+}
+function effectiveStrengthRoutine() {
+  return effectiveRoutineForDate(viewedDateStr());
+}
+/* Swap options for an exercise, excluding anything already in
+   today's routine, so a day never shows the same exercise twice. */
+function swapOptionsFor(name, eff) {
+  const names = (STRENGTH_SWAPS[name] || []).filter((n) => STRENGTH_EXERCISES[n] && !eff.exercises.some((e) => e.ex.name === n));
+  return names.map((n) => STRENGTH_EXERCISES[n]);
+}
+/* The exercise whose swap picker is open: { dayKey, slot }, or null. */
+let strengthSwapPicker = null;
+/* A swap that keeps an added exercise added: swapping an exercise
+   that was added to a day stores { add, swap }, never just { swap },
+   so the added exercise survives the store validation. */
+function setRoutineSwap(dayKey, slot, target) {
+  if (slot.indexOf("__add:") === 0) {
+    const original = slot.slice("__add:".length);
+    if (target === original) setStrengthCustom(dayKey, slot, { add: original });
+    else setStrengthCustom(dayKey, slot, { add: original, swap: target });
+  } else {
+    setStrengthCustom(dayKey, slot, { swap: target });
+  }
+}
+/* Removing an added exercise deletes its entry; removing a built-in
+   exercise records { removed: true } so Reset can bring it back. */
+function removeRoutineExercise(dayKey, slot, isAdded) {
+  if (isAdded) setStrengthCustom(dayKey, slot, null);
+  else setStrengthCustom(dayKey, slot, { removed: true });
+}
+/* Reset one day to the built-in exercises. The label reads as the
+   day: "today's" for Today, "Monday" for a week view day. */
+function resetRoutineDay(dayKey, label, rerender) {
+  if (!window.confirm("Reset " + label + " routine to the built-in exercises?")) return;
+  if (store.settings.strengthCustom) delete store.settings.strengthCustom[dayKey];
+  strengthSwapPicker = null;
+  weekSwapPicker = null;
+  saveStore();
+  rerender();
+}
+function resetStrengthDay() {
+  const eff = effectiveStrengthRoutine();
+  if (!eff) return;
+  resetRoutineDay(eff.dayKey, "today's", renderStrength);
+}
+/* Last weight logged for an exercise, so a routine Log tap can
+   pre-fill it. Blank when the exercise was never logged with a weight. */
+function lastWeightForExercise(name) {
+  const entries = (store.strength || []).filter((e) => e.name === name && e.weight !== "" && e.weight !== undefined && e.weight !== null);
+  if (!entries.length) return "";
+  entries.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return entries[entries.length - 1].weight;
+}
+/* Last weight to show on a routine row, as "20 lbs", or blank when the
+   exercise was never logged with a weight. Zero counts as no weight. */
+function lastWeightDisplay(name) {
+  const w = lastWeightForExercise(name);
+  if (w === "" || w === undefined || w === null) return "";
+  if (Number(w) === 0) return "";
+  return String(w) + " lbs";
+}
+/* v099: whether a routine exercise was logged on a given date, by
+   name and sets and reps, the same match the Log button uses. */
+function isRoutineExerciseLogged(name, sets, reps, dateStr) {
+  return (store.strength || []).some((e) => e.date === dateStr && e.name === name && Number(e.sets) === sets && Number(e.reps) === reps);
+}
+/* v099: the day is complete when every exercise on the effective
+   routine was logged on that date. Checkmarks reset each day
+   because they come from that day's logged entries, not stored state. */
+function routineDayComplete(eff, dateStr) {
+  return !!eff && eff.exercises.length > 0 && eff.exercises.every((item) => isRoutineExerciseLogged(item.ex.name, item.ex.sets, item.ex.reps, dateStr));
+}
+const ROUTINE_COMPLETE_LINE = '<p class="routine-complete" style="margin:8px 0 0;font-weight:600">✓ Workout complete.</p>';
+function logRoutineExercise(name, weightOverride) {
+  const eff = effectiveStrengthRoutine();
+  if (!eff) return;
+  const item = eff.exercises.find((e) => e.ex.name === name);
+  if (!item) return;
+  const ex = item.ex;
+  clearStrengthStatus();
+  // v096: the weight comes from the row input when given, so it can be
+  // changed before logging; otherwise it is the last weight, as before.
+  const weight = weightOverride === undefined ? lastWeightForExercise(ex.name) : weightOverride;
+  store.strength.push({ id: uid(), date: viewedDateStr(), name: ex.name.slice(0, 80), sets: ex.sets, reps: ex.reps, weight });
+  saveStore();
+  renderStrength();
+  const msg = document.getElementById("strength-saved-msg");
+  if (msg) setStrengthStatus(msg, ex.name + " logged.");
+}
+/* One routine row, shared by Today and the week view. opts: showLog
+   (the week view never logs, so it passes false), alreadyLogged
+   (whether this exercise was logged on the day shown), pickerOpen,
+   pickerOptions. */
+function routineRowHtml(item, eff, opts) {
+  const ex = item.ex;
+  const lastW = lastWeightDisplay(ex.name);
+  /* v099: a checkmark on a logged exercise, derived from the day's
+     logged entries; it resets each day because the entries do. */
+  const doneMark = opts.alreadyLogged ? '<span class="routine-done" role="img" aria-label="Logged today">✓</span> ' : "";
+  /* v099: a planned starting weight from the routine (the YMCA plan
+     carries one per exercise per day) shows when nothing was ever
+     logged for this exercise; a logged weight always wins. The
+     weight lives on the plan-day exercise, so the same name can show
+     a different starting weight on a different day. */
+  const plannedW = (ex.weight !== undefined && ex.weight !== null && Number(ex.weight) > 0) ? String(ex.weight) : "";
+  const showW = lastW || (plannedW ? plannedW + " lbs" : "");
+  const picker = opts.pickerOpen
+    ? (opts.pickerOptions.length
+      ? '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">' + opts.pickerOptions.map((o) => `<button type="button" class="btn btn-small" data-swap-to="${escapeHtml(o.name)}" data-swap-slot="${escapeHtml(item.slot)}">${escapeHtml(o.name)}, ${escapeHtml(o.detail)}</button>`).join("") + "</div>"
+      : '<p class="muted" style="margin:8px 0 0">No other alternatives for this exercise.</p>')
+    : "";
+  // v096: the weight is shown and can be changed before logging.
+  // It starts at the last weight for this exercise, then at the
+  // planned starting weight for this day, or blank when neither
+  // exists. The week view never logs, so it gets no input.
+  const lastWVal = lastWeightForExercise(ex.name);
+  const prefillW = lastWVal !== "" ? lastWVal : plannedW;
+  const logBtn = opts.showLog
+    ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:.9rem">Weight (lbs) <input type="number" class="routine-weight-input" style="width:64px" data-weight-for="${escapeHtml(ex.name)}" value="${escapeHtml(String(prefillW))}" min="0" step="0.5" aria-label="Weight in pounds for ${escapeHtml(ex.name)}"${opts.alreadyLogged ? " disabled" : ""}></label><button type="button" class="btn btn-small"${opts.alreadyLogged ? " disabled" : ""} data-log-routine="${escapeHtml(ex.name)}" aria-label="Log ${escapeHtml(ex.name)}">${opts.alreadyLogged ? "Logged" : "Log"}</button>`
+    : "";
+  return `<div class="entry">
+      <p class="entry-title">${doneMark}${escapeHtml(ex.name)}, ${escapeHtml(ex.detail)}${showW ? ", " + escapeHtml(showW) : ""}</p>
+      <p class="entry-sub">${escapeHtml(ex.muscle)}</p>
+      <p class="entry-sub">${escapeHtml(ex.cue)}</p>
+      ${item.swappedFrom ? `<p class="entry-sub">Swapped from ${escapeHtml(item.swappedFrom)}.</p>` : ""}
+      <div class="entry-actions">
+        ${logBtn}
+        <button type="button" class="btn btn-small" data-swap-routine="${escapeHtml(item.slot)}" aria-label="Swap ${escapeHtml(ex.name)}">Swap</button>
+        <button type="button" class="btn btn-small btn-danger" data-remove-routine="${escapeHtml(item.slot)}" aria-label="Remove ${escapeHtml(ex.name)} from this routine">Remove</button>
+      </div>
+      ${picker}
+    </div>`;
+}
+/* ---------- Strength detail tabs (v094) ---------- */
+/* The Strength detail has three tabs, in our own words: My Exercises
+   (the routine for the day being viewed), History (the strength logged
+   for that day), and All Exercises (the full library, with an Add
+   button for each exercise). My Exercises is the default tab. */
+let strengthTab = "mine"; // "mine" | "history" | "all"
+function setStrengthTab(tab) {
+  strengthTab = tab;
+  document.querySelectorAll("[data-strength-tab]").forEach((b) => {
+    const selected = b.dataset.strengthTab === tab;
+    b.setAttribute("aria-selected", selected ? "true" : "false");
+    b.tabIndex = selected ? 0 : -1;
+  });
+  const panels = { mine: "strength-tab-panel-mine", history: "strength-tab-panel-history", all: "strength-tab-panel-all" };
+  Object.keys(panels).forEach((key) => {
+    const p = document.getElementById(panels[key]);
+    if (p) p.hidden = key !== tab;
+  });
+  if (tab === "all") renderStrengthAllExercises();
+}
+/* The full exercise library, with an Add button for each exercise not
+   already in the day's routine. Adding puts the exercise in the day's
+   routine (the same { add } store as the week view), then shows the
+   My Exercises tab so the addition is visible. */
+function renderStrengthAllExercises() {
+  const wrap = document.getElementById("strength-all-exercises");
+  if (!wrap) return;
+  const eff = effectiveStrengthRoutine();
+  if (!eff) {
+    wrap.innerHTML = '<p class="muted" style="margin:0">Rest day. Pick a workout day to add an exercise.</p>';
+    return;
+  }
+  const inRoutine = {};
+  eff.exercises.forEach((item) => { inRoutine[item.ex.name] = true; });
+  const all = Object.values(STRENGTH_EXERCISES).sort((a, b) => a.name.localeCompare(b.name));
+  wrap.innerHTML = all.map((ex) => {
+    const added = !!inRoutine[ex.name];
+    return `<div class="entry">
+      <p class="entry-title">${escapeHtml(ex.name)}, ${escapeHtml(ex.detail)}</p>
+      <p class="entry-sub">${escapeHtml(ex.muscle)}</p>
+      <p class="entry-sub">${escapeHtml(ex.cue)}</p>
+      <div class="entry-actions">
+        <button type="button" class="btn btn-small"${added ? " disabled" : ""} data-add-all-exercise="${escapeHtml(ex.name)}" aria-label="Add ${escapeHtml(ex.name)} to today's routine">${added ? "Added" : "Add"}</button>
+      </div>
+    </div>`;
+  }).join("");
+  wrap.querySelectorAll("[data-add-all-exercise]").forEach((b) => b.addEventListener("click", () => {
+    const name = b.dataset.addAllExercise;
+    if (!name || !STRENGTH_EXERCISES[name]) return;
+    setStrengthCustom(eff.dayKey, "__add:" + name, { add: name });
+    saveStore();
+    renderStrength();
+    setStrengthTab("mine");
+  }));
+}
+
+function renderStrengthRoutine() {
+  const wrap = document.getElementById("strength-routine");
+  if (!wrap) return;
+  showFitnessStrengthPlan();
+  const title = document.getElementById("strength-routine-title");
+  const warmup = document.getElementById("strength-routine-warmup");
+  const list = document.getElementById("strength-routine-list");
+  const note = document.getElementById("strength-routine-note");
+  const shot = document.getElementById("strength-routine-shot");
+  const resetWrap = document.getElementById("strength-routine-reset");
+  const eff = effectiveStrengthRoutine();
+  if (!eff) {
+    if (title) title.textContent = "Today's routine: Rest day";
+    if (warmup) warmup.hidden = true;
+    if (list) list.innerHTML = '<p class="muted" style="margin:0">Rest day. Walking counts today.</p>';
+    if (note) note.hidden = true;
+    if (shot) shot.hidden = true;
+    if (resetWrap) resetWrap.innerHTML = "";
+    if (weekViewOpen) renderWeekView();
+    return;
+  }
+  if (title) title.textContent = "Today's routine: " + eff.name;
+  if (warmup) warmup.hidden = false;
+  if (note) note.hidden = false;
+  if (shot) shot.hidden = false;
+  if (resetWrap) {
+    const hasCustom = Object.keys(getStrengthCustom(eff.dayKey)).length > 0;
+    resetWrap.innerHTML = hasCustom ? '<button type="button" class="btn btn-small" id="strength-routine-reset-btn">Reset routine</button>' : "";
+    const rb = document.getElementById("strength-routine-reset-btn");
+    if (rb) rb.addEventListener("click", resetStrengthDay);
+  }
+  if (!list) return;
+  const date = viewedDateStr();
+  list.innerHTML = eff.exercises.map((item) => {
+    const ex = item.ex;
+    const already = isRoutineExerciseLogged(ex.name, ex.sets, ex.reps, date);
+    const pickerOpen = strengthSwapPicker && strengthSwapPicker.dayKey === eff.dayKey && strengthSwapPicker.slot === item.slot;
+    const options = pickerOpen ? swapOptionsFor(ex.name, eff) : [];
+    return routineRowHtml(item, eff, { showLog: true, alreadyLogged: already, pickerOpen, pickerOptions: options });
+  }).join("");
+  if (routineDayComplete(eff, date)) list.innerHTML += ROUTINE_COMPLETE_LINE;
+  list.querySelectorAll("[data-log-routine]").forEach((b) => b.addEventListener("click", () => {
+    const entry = b.closest(".entry");
+    const input = entry ? entry.querySelector(".routine-weight-input") : null;
+    const raw = input ? input.value.trim() : "";
+    logRoutineExercise(b.dataset.logRoutine, raw === "" ? "" : raw);
+  }));
+  list.querySelectorAll("[data-swap-routine]").forEach((b) => b.addEventListener("click", () => {
+    const slot = b.dataset.swapRoutine;
+    if (strengthSwapPicker && strengthSwapPicker.dayKey === eff.dayKey && strengthSwapPicker.slot === slot) {
+      strengthSwapPicker = null;
+    } else {
+      strengthSwapPicker = { dayKey: eff.dayKey, slot };
+    }
+    renderStrengthRoutine();
+  }));
+  list.querySelectorAll("[data-swap-to]").forEach((b) => b.addEventListener("click", () => {
+    setRoutineSwap(eff.dayKey, b.dataset.swapSlot, b.dataset.swapTo);
+    strengthSwapPicker = null;
+    saveStore();
+    renderStrength();
+  }));
+  list.querySelectorAll("[data-remove-routine]").forEach((b) => b.addEventListener("click", () => {
+    const slot = b.dataset.removeRoutine;
+    const item = eff.exercises.find((e) => e.slot === slot);
+    if (!window.confirm("Remove " + (item ? item.ex.name : "this exercise") + " from today's routine?")) return;
+    removeRoutineExercise(eff.dayKey, slot, !!(item && item.added));
+    strengthSwapPicker = null;
+    saveStore();
+    renderStrength();
+  }));
+  /* The week view shows the same routine data, so it refreshes with
+     Today: a plan switch or an edit on Today updates it too. */
+  if (weekViewOpen) renderWeekView();
+}
+
+/* ---------- Strength week view (v094) ---------- */
+/* Plan the week ahead: Mon to Sun with workout or rest labels, and a
+   day's routine can be opened and edited in advance. Planning only:
+   Log is never offered here, so a workout can never be logged before
+   it happens. Edits use the same settings.strengthCustom store as
+   Today, keyed by plan and weekday, so a swap made on Saturday for
+   Monday is still there on Monday. */
+let weekViewOpen = false;
+let weekViewDate = null; // ISO date of the day shown in the week view
+let weekSwapPicker = null; // { dayKey, slot } or null
+let weekAddPickerOpen = false;
+/* Monday of the week holding an ISO date, as a local Date. */
+function weekMondayFor(iso) {
+  const parts = String(iso).split("-");
+  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+/* The routine for a weekday number under the current plan, or null
+   on a rest day. */
+function routineForWeekday(weekday) {
+  const plan = STRENGTH_ROUTINES[getStrengthPlan()];
+  return plan[weekday] || null;
+}
+/* The next workout day from today, as an ISO date, so the week view
+   opens on the day the user most likely wants to plan. */
+function nextWorkoutDayIso() {
+  for (let i = 0; i < 7; i++) {
+    const iso = todayStr(i);
+    const parts = iso.split("-");
+    const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (routineForWeekday(d.getDay())) return iso;
+  }
+  return todayStr(0);
+}
+function renderWeekView() {
+  const panel = document.getElementById("strength-week-view");
+  const btn = document.getElementById("strength-week-row");
+  if (!panel || !btn) return;
+  panel.hidden = !weekViewOpen;
+  btn.setAttribute("aria-expanded", weekViewOpen ? "true" : "false");
+  const chev = btn.querySelector(".section-toggle-chevron");
+  if (chev) chev.textContent = weekViewOpen ? "▾" : "▸";
+  if (!weekViewOpen) return;
+  if (!weekViewDate) weekViewDate = nextWorkoutDayIso();
+  const monday = weekMondayFor(weekViewDate);
+  const titleEl = document.getElementById("strength-week-title");
+  if (titleEl) {
+    const thisMonday = weekMondayFor(todayStr(0));
+    titleEl.textContent = (localDateStr(monday) === localDateStr(thisMonday))
+      ? "This week"
+      : "Week of " + monday.toLocaleDateString("en-US", { month: "long", day: "numeric" });
+  }
+  const daysWrap = document.getElementById("strength-week-days");
+  const todayS = todayStr(0);
+  const letters = "SMTWTFS";
+  let html = "";
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const iso = localDateStr(d);
+    const weekday = d.getDay();
+    const routine = routineForWeekday(weekday);
+    const label = routine ? routine.name : "Rest";
+    const isSelected = iso === weekViewDate;
+    const isToday = iso === todayS;
+    html += '<button type="button" class="week-day' + (isSelected ? " viewed" : "") + (isToday ? " today" : "") + '" data-week-view-day="' + iso + '"' + (isSelected ? ' aria-current="date"' : "") + ' aria-label="' + d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) + ", " + label + '"><span class="week-letter">' + letters[weekday] + '</span><span class="week-num">' + d.getDate() + '</span><span class="week-plan-label">' + label + "</span></button>";
+  }
+  daysWrap.innerHTML = html;
+  daysWrap.querySelectorAll("[data-week-view-day]").forEach((b) => b.addEventListener("click", () => {
+    weekViewDate = b.dataset.weekViewDay;
+    weekSwapPicker = null;
+    weekAddPickerOpen = false;
+    renderWeekView();
+  }));
+  renderWeekViewDay();
+}
+function renderWeekViewDay() {
+  const title = document.getElementById("strength-week-day-title");
+  const warmup = document.getElementById("strength-week-day-warmup");
+  const list = document.getElementById("strength-week-day-list");
+  const addWrap = document.getElementById("strength-week-day-add");
+  const resetWrap = document.getElementById("strength-week-day-reset");
+  const note = document.getElementById("strength-week-day-note");
+  const shot = document.getElementById("strength-week-day-shot");
+  if (!title || !list) return;
+  const iso = weekViewDate || nextWorkoutDayIso();
+  const parts = iso.split("-");
+  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  const weekday = d.getDay();
+  const dayKey = getStrengthPlan() + ":" + weekday;
+  const dayName = d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const eff = effectiveRoutineForDate(iso);
+  if (!eff) {
+    title.textContent = dayName + ": Rest day";
+    if (warmup) warmup.hidden = true;
+    list.innerHTML = '<p class="muted" style="margin:0">Rest day. Walking counts today.</p>';
+    if (addWrap) addWrap.innerHTML = "";
+    if (resetWrap) resetWrap.innerHTML = "";
+    if (note) note.hidden = true;
+    if (shot) shot.hidden = true;
+    return;
+  }
+  title.textContent = dayName + ": " + eff.name;
+  if (warmup) warmup.hidden = false;
+  if (note) note.hidden = false;
+  if (shot) shot.hidden = false;
+  if (resetWrap) {
+    const hasCustom = Object.keys(getStrengthCustom(dayKey)).length > 0;
+    resetWrap.innerHTML = hasCustom ? '<button type="button" class="btn btn-small" id="strength-week-day-reset-btn">Reset routine</button>' : "";
+    const rb = document.getElementById("strength-week-day-reset-btn");
+    if (rb) rb.addEventListener("click", () => resetRoutineDay(dayKey, d.toLocaleDateString("en-US", { weekday: "long" }), renderStrength));
+  }
+  list.innerHTML = eff.exercises.map((item) => {
+    const pickerOpen = weekSwapPicker && weekSwapPicker.dayKey === dayKey && weekSwapPicker.slot === item.slot;
+    const options = pickerOpen ? swapOptionsFor(item.ex.name, eff) : [];
+    const already = isRoutineExerciseLogged(item.ex.name, item.ex.sets, item.ex.reps, iso);
+    return routineRowHtml(item, eff, { showLog: false, alreadyLogged: already, pickerOpen, pickerOptions: options });
+  }).join("");
+  if (routineDayComplete(eff, iso)) list.innerHTML += ROUTINE_COMPLETE_LINE;
+  list.querySelectorAll("[data-swap-routine]").forEach((b) => b.addEventListener("click", () => {
+    const slot = b.dataset.swapRoutine;
+    if (weekSwapPicker && weekSwapPicker.dayKey === dayKey && weekSwapPicker.slot === slot) weekSwapPicker = null;
+    else weekSwapPicker = { dayKey, slot };
+    weekAddPickerOpen = false;
+    renderWeekViewDay();
+  }));
+  list.querySelectorAll("[data-swap-to]").forEach((b) => b.addEventListener("click", () => {
+    setRoutineSwap(dayKey, b.dataset.swapSlot, b.dataset.swapTo);
+    weekSwapPicker = null;
+    saveStore();
+    renderStrength();
+  }));
+  list.querySelectorAll("[data-remove-routine]").forEach((b) => b.addEventListener("click", () => {
+    const slot = b.dataset.removeRoutine;
+    const item = eff.exercises.find((e) => e.slot === slot);
+    if (!window.confirm("Remove " + (item ? item.ex.name : "this exercise") + " from this routine?")) return;
+    removeRoutineExercise(dayKey, slot, !!(item && item.added));
+    weekSwapPicker = null;
+    weekAddPickerOpen = false;
+    saveStore();
+    renderStrength();
+  }));
+  if (addWrap) {
+    const addOptions = Object.values(STRENGTH_EXERCISES)
+      .filter((ex) => !eff.exercises.some((e) => e.ex.name === ex.name))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (weekAddPickerOpen) {
+      addWrap.innerHTML = '<label style="display:block">Add an exercise to this routine <select id="strength-week-add-select" style="margin-top:4px">' + addOptions.map((o) => `<option value="${escapeHtml(o.name)}">${escapeHtml(o.name)}, ${escapeHtml(o.detail)}</option>`).join("") + '</select></label><div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn btn-small btn-primary" id="strength-week-add-btn">Add</button><button type="button" class="btn btn-small" id="strength-week-add-cancel">Cancel</button></div>';
+      const addBtn = document.getElementById("strength-week-add-btn");
+      if (addBtn) addBtn.addEventListener("click", () => {
+        const sel = document.getElementById("strength-week-add-select");
+        const name = sel ? sel.value : "";
+        if (!name || !STRENGTH_EXERCISES[name]) return;
+        setStrengthCustom(dayKey, "__add:" + name, { add: name });
+        weekAddPickerOpen = false;
+        saveStore();
+        renderStrength();
+      });
+      const cancelBtn = document.getElementById("strength-week-add-cancel");
+      if (cancelBtn) cancelBtn.addEventListener("click", () => { weekAddPickerOpen = false; renderWeekViewDay(); });
+    } else {
+      addWrap.innerHTML = '<button type="button" class="btn btn-small" id="strength-week-add-open">Add exercise</button>';
+      const openBtn = document.getElementById("strength-week-add-open");
+      if (openBtn) openBtn.addEventListener("click", () => { weekAddPickerOpen = true; weekSwapPicker = null; renderWeekViewDay(); });
+    }
+  }
+}
+const weekBtn = document.getElementById("strength-week-row");
+if (weekBtn) weekBtn.addEventListener("click", () => {
+  weekViewOpen = !weekViewOpen;
+  if (weekViewOpen) {
+    weekViewDate = nextWorkoutDayIso();
+    weekSwapPicker = null;
+    weekAddPickerOpen = false;
+    renderWeekView();
+    const panel = document.getElementById("strength-week-view");
+    if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else {
+    renderWeekView();
+  }
+});
+const weekCloseBtn = document.getElementById("strength-week-close");
+if (weekCloseBtn) weekCloseBtn.addEventListener("click", () => {
+  weekViewOpen = false;
+  weekSwapPicker = null;
+  weekAddPickerOpen = false;
+  renderWeekView();
+});
+
+/* ---------- Strength status messages (v087) ---------- */
+/* The Strength card shows one short-lived status at a time. A new
+   action, a date change, or a removal clears the old message first,
+   so messages never stack and never go stale. Success messages also
+   clear themselves after a few seconds. */
+let strengthStatusTimer = null;
+let editingStrengthId = null;
+function clearStrengthStatus() {
+  if (strengthStatusTimer) { clearTimeout(strengthStatusTimer); strengthStatusTimer = null; }
+  ["strength-saved-msg", "copy-yesterday-exercise-msg"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = ""; el.classList.remove("success"); }
+  });
+}
+function setStrengthStatus(el, text, isError) {
+  clearStrengthStatus();
+  setFormStatus(el, text, isError);
+  if (!isError) {
+    strengthStatusTimer = setTimeout(() => {
+      if (el) { el.textContent = ""; el.classList.remove("success"); }
+      strengthStatusTimer = null;
+    }, 6000);
+  }
+}
+function resetStrengthForm() {
+  editingStrengthId = null;
+  const form = document.getElementById("strength-form");
+  if (form) form.reset();
+  const saveBtn = document.getElementById("strength-save-btn");
+  if (saveBtn) saveBtn.textContent = "Save";
+}
+function updateCopyYesterdayButton() {
+  const btn = document.getElementById("copy-yesterday-exercise");
+  if (!btn) return;
+  const source = todayStr(viewOffset - 1);
+  const hasYesterday = (store.exercise || []).some((e) => e.date === source) || (store.strength || []).some((e) => e.date === source);
+  btn.disabled = !hasYesterday;
+}
 
 /* ---------- Strength log (v033) ---------- */
 /* One form: exercise name, sets, reps, weight in pounds (optional).
@@ -3567,76 +4826,114 @@ function renderStrength() {
   list.innerHTML = today.length
     ? today.map((e) => `
       <div class="entry">
-        <p class="entry-title">${escapeHtml(e.name)}, ${escapeHtml(String(e.sets))} sets of ${escapeHtml(String(e.reps))}${e.weight !== "" && e.weight !== undefined && e.weight !== null ? " at " + escapeHtml(String(e.weight)) + " lbs" : ""}</p>
+        <p class="entry-title">${escapeHtml(e.name)}, ${escapeHtml(String(e.sets))} ${Number(e.sets) === 1 ? "set" : "sets"} of ${escapeHtml(String(e.reps))} ${Number(e.reps) === 1 ? "rep" : "reps"}${e.weight !== "" && e.weight !== undefined && e.weight !== null ? " at " + escapeHtml(String(e.weight)) + " lbs" : ""}</p>
         <p class="entry-sub">${escapeHtml(formatDate(e.date))}</p>
         <div class="entry-actions">
+          <button class="btn btn-small" data-edit-strength="${e.id}" aria-label="Edit strength entry: ${escapeHtml(e.name)}">Edit</button>
           <button class="btn btn-small btn-danger" data-del-strength="${e.id}" aria-label="Remove strength entry: ${escapeHtml(e.name)}">Remove</button>
         </div>
       </div>`).join("")
-    : '<p class="empty-state">No strength yet.</p>';
+    : '<p class="empty-state">No strength logged yet.</p>';
   list.querySelectorAll("[data-del-strength]").forEach((b) => b.addEventListener("click", () => {
+    if (!window.confirm("Remove this exercise?")) return;
+    clearStrengthStatus();
     store.strength = (store.strength || []).filter((x) => x.id !== b.dataset.delStrength);
     saveStore();
     renderStrength();
   }));
+  list.querySelectorAll("[data-edit-strength]").forEach((b) => b.addEventListener("click", () => {
+    const e = (store.strength || []).find((x) => x.id === b.dataset.editStrength);
+    if (!e) return;
+    clearStrengthStatus();
+    editingStrengthId = e.id;
+    document.getElementById("strength-name").value = e.name;
+    document.getElementById("strength-sets").value = e.sets;
+    document.getElementById("strength-reps").value = e.reps;
+    document.getElementById("strength-weight").value = (e.weight === "" || e.weight === undefined || e.weight === null) ? "" : e.weight;
+    const saveBtn = document.getElementById("strength-save-btn");
+    if (saveBtn) saveBtn.textContent = "Update";
+    setStrengthFormOpen(true);
+    document.getElementById("strength-name").focus();
+  }));
+  updateCopyYesterdayButton();
+  renderStrengthRoutine();
   renderMovementSummary();
 }
 document.getElementById("strength-form").addEventListener("submit", (ev) => {
   ev.preventDefault();
+  clearStrengthStatus();
   const name = document.getElementById("strength-name").value.trim();
   const sets = Math.round(Number(document.getElementById("strength-sets").value));
   const reps = Math.round(Number(document.getElementById("strength-reps").value));
   const weightRaw = document.getElementById("strength-weight").value;
   const weight = weightRaw === "" ? "" : Number(weightRaw);
   const msg = document.getElementById("strength-saved-msg");
-  if (!name) { setFormStatus(msg, "Give your exercise a name first.", true); return; }
-  if (!Number.isFinite(sets) || sets < 1) { setFormStatus(msg, "Sets must be at least 1.", true); return; }
-  if (!Number.isFinite(reps) || reps < 1) { setFormStatus(msg, "Reps must be at least 1.", true); return; }
-  if (weight !== "" && (!Number.isFinite(weight) || weight < 0)) { setFormStatus(msg, "Weight must be 0 or more, or left blank.", true); return; }
+  if (!name) { setStrengthStatus(msg, "Give your exercise a name first.", true); return; }
+  if (!Number.isFinite(sets) || sets < 1) { setStrengthStatus(msg, "Sets must be at least 1.", true); return; }
+  if (!Number.isFinite(reps) || reps < 1) { setStrengthStatus(msg, "Reps must be at least 1.", true); return; }
+  if (weight !== "" && (!Number.isFinite(weight) || weight < 0)) { setStrengthStatus(msg, "Weight must be 0 or more, or left blank.", true); return; }
+  if (editingStrengthId) {
+    const e = (store.strength || []).find((x) => x.id === editingStrengthId);
+    if (e) { e.name = name.slice(0, 80); e.sets = sets; e.reps = reps; e.weight = weight; }
+    saveStore();
+    resetStrengthForm();
+    setStrengthStatus(msg, "Strength exercise updated.");
+    renderStrength();
+    setStrengthFormOpen(false);
+    return;
+  }
   store.strength.push({ id: uid(), date: viewedDateStr(), name: name.slice(0, 80), sets, reps, weight });
   saveStore();
-  document.getElementById("strength-form").reset();
-  setFormStatus(msg, "Strength exercise saved.");
+  resetStrengthForm();
+  setStrengthStatus(msg, "Strength exercise saved.");
   renderStrength();
   setStrengthFormOpen(false);
 });
+document.getElementById("strength-cancel").addEventListener("click", () => {
+  clearStrengthStatus();
+  resetStrengthForm();
+  setStrengthFormOpen(false);
+});
 
-/* ---------- Copy yesterday for exercises (v071) ---------- */
+/* ---------- Copy yesterday for exercises (v071, warning v096) ---------- */
 /* Copy yesterday's movement minutes and strength entries into the day
    being viewed, as new entries. Same duplicate rule as foods: an entry
    already copied today is skipped, so a second tap adds nothing. */
 function copyYesterdayExercises() {
+  clearStrengthStatus();
   const msg = document.getElementById("copy-yesterday-exercise-msg");
   const target = viewedDateStr();
   const source = todayStr(viewOffset - 1);
   const yesterdaysEx = (store.exercise || []).filter((e) => e.date === source);
   const yesterdaysSt = (store.strength || []).filter((e) => e.date === source);
   if (!yesterdaysEx.length && !yesterdaysSt.length) {
-    if (msg) msg.textContent = "Nothing logged yesterday.";
+    if (msg) setStrengthStatus(msg, "Nothing logged " + formatDateWeekdayShort(source) + ".");
     return;
   }
   const todaysEx = (store.exercise || []).filter((e) => e.date === target);
   const todaysSt = (store.strength || []).filter((e) => e.date === target);
+  const pendingEx = yesterdaysEx.filter((e) => !todaysEx.some((x) => (x.label || "") === (e.label || "") && Number(x.minutes) === Number(e.minutes)));
+  const pendingSt = yesterdaysSt.filter((e) => !todaysSt.some((x) => (x.name || "") === (e.name || "") && Number(x.sets) === Number(e.sets) && Number(x.reps) === Number(e.reps) && String(x.weight) === String(e.weight)));
+  if (!pendingEx.length && !pendingSt.length) {
+    if (msg) setStrengthStatus(msg, "Already copied. Nothing new to add.");
+    return;
+  }
+  // v096: copying yesterday's strength into today can work the same
+  // muscles two days in a row. Ask first when strength is in the copy;
+  // movement alone copies without a warning.
+  if (pendingSt.length && !window.confirm("You worked these muscles yesterday. Copy anyway?")) return;
   let copied = 0;
-  yesterdaysEx.forEach((e) => {
-    const already = todaysEx.some((x) => (x.label || "") === (e.label || "") && Number(x.minutes) === Number(e.minutes));
-    if (already) return;
+  pendingEx.forEach((e) => {
     store.exercise.push({ id: uid(), date: target, minutes: e.minutes, label: e.label });
     copied++;
   });
-  yesterdaysSt.forEach((e) => {
-    const already = todaysSt.some((x) => (x.name || "") === (e.name || "") && Number(x.sets) === Number(e.sets) && Number(x.reps) === Number(e.reps) && String(x.weight) === String(e.weight));
-    if (already) return;
+  pendingSt.forEach((e) => {
     store.strength.push({ id: uid(), date: target, name: e.name, sets: e.sets, reps: e.reps, weight: e.weight });
     copied++;
   });
-  if (!copied) {
-    if (msg) msg.textContent = "Already copied. Nothing new to add.";
-    return;
-  }
   saveStore();
   renderToday();
-  if (msg) msg.textContent = "Copied " + copied + (copied === 1 ? " entry" : " entries") + " from yesterday.";
+  if (msg) setStrengthStatus(msg, "Copied " + copied + (copied === 1 ? " entry" : " entries") + " from yesterday.");
 }
 document.getElementById("copy-yesterday-exercise").addEventListener("click", copyYesterdayExercises);
 
@@ -3718,8 +5015,35 @@ function closeMovementPlanEditor() {
 }
 document.getElementById("movement-customize").addEventListener("click", () => {
   const editor = document.getElementById("movement-plan-editor");
-  if (editor && editor.classList.contains("hidden")) openMovementPlanEditor();
-  else closeMovementPlanEditor();
+  if (editor && editor.classList.contains("hidden")) { openMovementPlanEditor(); showFitnessStrengthPlan(); }
+  else { closeMovementPlanEditor(); }
+});
+/* v091: the merged Fitness card has one Customize button for the day.
+   On rest days it also shows the strength plan switcher, so the plan
+   can change from the card; on workout days the routine list already
+   shows Swap and Remove for each exercise. */
+function showFitnessStrengthPlan() {
+  const wrap = document.getElementById("fitness-strength-plan");
+  if (!wrap) return;
+  if (effectiveStrengthRoutine()) { wrap.classList.add("hidden"); return; }
+  const sel = document.getElementById("fitness-strength-plan-select");
+  if (sel) sel.value = getStrengthPlan();
+  wrap.classList.remove("hidden");
+}
+function hideFitnessStrengthPlan() {
+  const wrap = document.getElementById("fitness-strength-plan");
+  if (wrap) wrap.classList.add("hidden");
+}
+const fitnessPlanSel = document.getElementById("fitness-strength-plan-select");
+if (fitnessPlanSel) fitnessPlanSel.addEventListener("change", () => {
+  const v = fitnessPlanSel.value;
+  store.settings.strengthPlan = (v === "3day" || v === "ymca") ? v : "4day";
+  saveStore();
+  const sp = document.getElementById("set-strength-plan");
+  if (sp) sp.value = store.settings.strengthPlan;
+  renderStrengthRoutine();
+  if (effectiveStrengthRoutine()) hideFitnessStrengthPlan();
+  else showFitnessStrengthPlan();
 });
 document.getElementById("movement-plan-cancel").addEventListener("click", closeMovementPlanEditor);
 // v169: removing a custom exercise from the picker. Staged like every
@@ -3741,7 +5065,7 @@ document.getElementById("custom-ex-add").addEventListener("click", () => {
   const detailInput = document.getElementById("custom-ex-detail");
   const msg = document.getElementById("custom-ex-msg");
   const name = nameInput.value.trim();
-  if (!name) { setFormStatus(msg, "Type an exercise name first.", true); nameInput.focus(); return; }
+  if (!name) { setFormStatus(msg, "Give your exercise a name first.", true); nameInput.focus(); return; }
   const list = document.getElementById("movement-plan-list");
   let duplicate = false;
   list.querySelectorAll("input[type='checkbox']").forEach((cb) => {
@@ -3835,7 +5159,15 @@ function renderNextInjection() {
   const el = document.getElementById("next-injection-line");
   const shotDay = store.settings.shotDay;
   if (!shotDay) {
-    el.textContent = "Set your shot day in Settings.";
+    el.textContent = "Set your shot day below.";
+    // v098: the picker toggle at the bottom of this function is never
+    // reached from this early return, so show the picker here too,
+    // unless a shot was already logged today.
+    const shotDayBtn = document.getElementById("goto-shot-day-btn");
+    if (shotDayBtn) shotDayBtn.classList.add("hidden");
+    const shotDayPicker = document.getElementById("next-shot-day-picker");
+    const alreadyLoggedToday = store.injections.some((e) => e.date === todayStr() && (e.status || "On time") !== "Missed");
+    if (shotDayPicker) shotDayPicker.classList.toggle("hidden", alreadyLoggedToday);
     return;
   }
   const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -3867,7 +5199,11 @@ function renderNextInjection() {
   const alreadyLogged = store.injections.some((e) => e.date === todayStr() && (e.status || "On time") !== "Missed");
   gotoBtn.style.display = alreadyLogged ? "none" : "";
   const shotDayBtn = document.getElementById("goto-shot-day-btn");
-  if (shotDayBtn) shotDayBtn.classList.toggle("hidden", alreadyLogged || !!shotDay);
+  // v098: the "Set shot day" button is superseded by the inline picker
+  // on this card, so it stays hidden. The picker is the path now.
+  if (shotDayBtn) shotDayBtn.classList.add("hidden");
+  const shotDayPicker = document.getElementById("next-shot-day-picker");
+  if (shotDayPicker) shotDayPicker.classList.toggle("hidden", alreadyLogged || !!shotDay);
   // v073 Phase 1 ticket 1: this week's shot day passed with no shot
   // ever logged. Flag it gently, name the date, point to the Shots
   // tab, and suggest the prescribing doctor if unsure. Never dose
@@ -3891,6 +5227,19 @@ document.getElementById("goto-shots-btn").addEventListener("click", () => {
   document.getElementById("show-injection-form").click();
 });
 document.getElementById("goto-shot-day-btn").addEventListener("click", () => openSettingsAt("settings-goals-card"));
+// v098: the Next shot card has its own shot-day picker, so the day can
+// be set without leaving Today. It writes the same setting Settings
+// writes (store.settings.shotDay). renderSettings() keeps the Settings
+// form in sync, so leaving Settings later cannot autosave a stale
+// blank day over the day picked here.
+document.getElementById("next-shot-day-select").addEventListener("change", (e) => {
+  const v = e.target.value;
+  if (!v) return;
+  store.settings.shotDay = v;
+  saveStore();
+  renderSettings();
+  renderToday();
+});
 document.getElementById("today-refill-settings-btn").addEventListener("click", () => openSettingsAt("settings-goals-card"));
 
 /* GLP-1 quick actions (v035): three links on Today to the flows
@@ -4140,7 +5489,7 @@ function downloadShotReminder() {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   try { localStorage.setItem(REMINDER_SHOT_DAY_KEY, shotDay); } catch {}
   if (note) {
-    note.textContent = "Reminder downloaded for " + shotDay + "s. Open the downloaded file to add it to your calendar. The reminder lives in your phone's calendar. Change or remove it there.";
+    note.textContent = "Reminder downloaded for " + shotDay + ". Open the downloaded file to add it to your calendar. The reminder lives in your phone's calendar. Change or remove it there.";
     note.classList.remove("hidden");
   }
   renderShotReminderMismatch();
@@ -4157,7 +5506,7 @@ function renderShotReminderMismatch() {
   const shotDay = store.settings.shotDay;
   const mismatch = saved && shotDay && saved !== shotDay;
   if (line) {
-    line.textContent = mismatch ? "Your downloaded reminder is for " + saved + "s. Your shot day is now " + shotDay + "s." : "";
+    line.textContent = mismatch ? "Your downloaded reminder is for " + saved + ". Your shot day is now " + shotDay + "." : "";
     line.classList.toggle("hidden", !mismatch);
   }
   if (btn) btn.classList.toggle("hidden", !mismatch);
@@ -4326,7 +5675,7 @@ function renderRotationGuide() {
   const last = lastInjection();
   const next = nextInjectionSite();
   if (!last || !next) {
-    el.textContent = "Log your first shot and I will suggest the next site to rotate to.";
+    el.textContent = "Log your first shot to get a suggestion for the next site to rotate to.";
     if (btn) btn.classList.add("hidden");
     return;
   }
@@ -4516,14 +5865,14 @@ function renderWeight() {
     /* Starting weight is frozen (K3). It is read from settings, not from
        the earliest weigh-in, so deleting or backdating entries never
        moves it. */
-    document.getElementById("starting-weight").textContent = start ? Number(start.value).toFixed(1) : "--";
+    document.getElementById("starting-weight").textContent = start ? Number(start.value).toFixed(1) : "-";
     document.getElementById("starting-weight-date").textContent = start ? formatDate(start.date) : "";
   } else {
     const curWEl2 = document.getElementById("current-weight");
-    if (curWEl2) curWEl2.textContent = "--";
+    if (curWEl2) curWEl2.textContent = "-";
     document.getElementById("weight-hero-value").textContent = "—";
     document.getElementById("weight-hero-date").textContent = "No weigh-ins yet";
-    document.getElementById("starting-weight").textContent = "--";
+    document.getElementById("starting-weight").textContent = "-";
     document.getElementById("starting-weight-date").textContent = "";
   }
   renderBMI();
@@ -4545,11 +5894,11 @@ function renderWeight() {
     noteEl.textContent = "";
   } else {
     document.getElementById("total-lost-label").textContent = "Total lost";
-    document.getElementById("total-lost").textContent = "--";
+    document.getElementById("total-lost").textContent = "-";
     document.getElementById("percent-lost-label").textContent = "Percent lost";
-    document.getElementById("percent-lost").textContent = "--";
+    document.getElementById("percent-lost").textContent = "-";
     noteEl.textContent = sorted.length === 1
-      ? "Log a second weigh-in to see your change."
+      ? "Log another weigh-in to see your change."
       : "Log a weigh-in to get started.";
   }
 
@@ -4682,7 +6031,7 @@ function buildDoctorSummary(fromDate, toDate) {
   const from = ok(fromDate) ? fromDate : todayStr(-30);
   const rangeLabel = formatDateShort(from) + " to " + formatDateShort(to);
   const inRange = (d) => d >= from && d <= to;
-  const lines = ["New Chapter: GLP-1 Tracker \u2014 Visit summary", "Prepared " + formatDate(todayStr()), "Dates: " + formatDate(from) + " to " + formatDate(to) + ".", ""];
+  const lines = ["New Chapter: GLP-1 Tracker - Visit summary", "Prepared " + formatDate(todayStr()), "Dates: " + formatDate(from) + " to " + formatDate(to) + ".", ""];
   // Weight
   const sortedW = [...(store.weight || [])].sort(byDate);
   const latest = sortedW[sortedW.length - 1];
@@ -4725,7 +6074,7 @@ function buildDoctorSummary(fromDate, toDate) {
   lines.push("Side effects (" + rangeLabel + ")");
   if (recentE.length) {
     recentE.forEach((s) => {
-      lines.push("- " + formatDate(s.date) + ": " + s.symptom + " (" + s.severity + ")" + (s.notes ? " \u2014 " + s.notes : ""));
+      lines.push("- " + formatDate(s.date) + ": " + s.symptom + " (" + s.severity + ")" + (s.notes ? ": " + s.notes : ""));
     });
   } else {
     lines.push("None logged from " + rangeLabel + ".");
@@ -4754,10 +6103,49 @@ function buildDoctorSummary(fromDate, toDate) {
     const stDays = new Set(recentSt.map((e) => e.date)).size;
     const stSets = recentSt.reduce((t, e) => t + (Number(e.sets) || 0), 0);
     lines.push("Strength: " + recentSt.length + " exercise" + (recentSt.length === 1 ? "" : "s") + " logged across " + stDays + " day" + (stDays === 1 ? "" : "s") + ", " + stSets + " sets in total.");
+    // v096: the count line stays as the header; underneath, one line
+    // per day naming what was lifted, with sets, reps, and weight,
+    // so the doctor can see the work itself, not just the count.
+    const byDay = {};
+    recentSt.forEach((e) => {
+      if (!byDay[e.date]) byDay[e.date] = [];
+      byDay[e.date].push(e);
+    });
+    Object.keys(byDay).sort().forEach((d) => {
+      const parts = byDay[d].map((e) => {
+        const w = e.weight !== "" && e.weight !== undefined && e.weight !== null && Number(e.weight) !== 0 ? ", " + e.weight + " lbs" : "";
+        return e.name + " " + (Number(e.sets) || 0) + "x" + (Number(e.reps) || 0) + w;
+      });
+      lines.push(formatDate(d) + ": " + parts.join("; ") + ".");
+    });
   }
   lines.push("");
   lines.push("This summary is from your own log. It is not medical advice.");
   return lines.join("\n");
+}
+/* Doctor summary (v085): the summary is shown to a clinician, so it must
+   reflect the saved log, not just this copy's in-memory store. This copy
+   can go stale when another copy of the app saves entries after this one
+   loaded (a second tab, or the app left open in the background), and the
+   summary would then wrongly say nothing is logged. Re-read the saved
+   copy on every rebuild and merge it in when it holds entries this copy
+   lacks, so the summary always reflects the latest saved data. Read-only:
+   it never writes to storage, it only updates the in-memory store. A merge
+   is a union, so it can never remove entries. */
+function refreshDoctorStore() {
+  let persistedStore = null;
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    persistedStore = validateStore(JSON.parse(raw));
+  } catch { return; }
+  if (!persistedStore) return;
+  try {
+    if (countStoreEntries(persistedStore) > countStoreEntries(store)) {
+      store = mergeStores(persistedStore, store);
+      try { loadedGen = Number(localStorage.getItem(GEN_KEY)) || loadedGen; } catch {}
+    }
+  } catch { /* keep the in-memory store; the summary builds from it */ }
 }
 function openDoctorModal() {
   const modal = document.getElementById("doctor-modal");
@@ -4783,6 +6171,7 @@ function openDoctorModal() {
 function rebuildDoctorText() {
   const text = document.getElementById("doctor-text");
   if (!text) return;
+  refreshDoctorStore();
   const fromEl = document.getElementById("doctor-from");
   const toEl = document.getElementById("doctor-to");
   text.value = buildDoctorSummary(fromEl ? fromEl.value : "", toEl ? toEl.value : "");
@@ -4791,10 +6180,10 @@ function closeDoctorModal() {
   document.getElementById("doctor-modal").classList.add("hidden");
   returnDialogFocus("doctor-modal", "doctor-summary-btn");
 }
-/* v079: the summary button appears on Weight, Shots, and Side Effects,
-   so bind all of them by class. Focus returns to the button that
-   opened the modal (recordDialogOpener); the Weight button id is the
-   fallback only. */
+/* v095: one Doctor visit summary button, on Shots. The strength-area
+   link and the Today hint open the same modal, so bind by class.
+   Focus returns to the button that opened the modal
+   (recordDialogOpener); the Shots button id is the fallback only. */
 document.querySelectorAll(".doctor-summary-btn").forEach((b) => b.addEventListener("click", openDoctorModal));
 document.getElementById("doctor-close").addEventListener("click", closeDoctorModal);
 document.getElementById("doctor-x").addEventListener("click", closeDoctorModal);
@@ -4962,14 +6351,14 @@ function downloadDoctorPdf() {
     line("Side effects (last 30 days)", { size: 12, bold: true });
     if (recentE.length) {
       recentE.forEach((s) => {
-        line("- " + formatDate(s.date) + ": " + s.symptom + " (" + s.severity + ")" + (s.notes ? " — " + s.notes : ""));
+        line("- " + formatDate(s.date) + ": " + s.symptom + " (" + s.severity + ")" + (s.notes ? ": " + s.notes : ""));
       });
     } else {
       line("None logged in the last 30 days.");
     }
     line("", { size: 11 });
     line("This summary is from your own log. It is not medical advice.", { size: 10 });
-    line("Your tracked data stays on this device. When you message the Companion, your message and a short summary of today go to Cloudflare for a reply. Chat messages are not stored.", { size: 10 });
+    line("Your tracked data stays on this device. When you message the Companion, your message and a short summary of today go to Cloudflare for a reply. Chat messages are not stored on our servers.", { size: 10 });
     doc.save("doctor-visit-summary-" + todayStr() + ".pdf");
     setFormStatus(msg, "Downloaded as a PDF.", false);
   } catch (e) {
@@ -5036,14 +6425,14 @@ function renderWeightVisuals() {
   perWeekEl.textContent = "";
   goalDateEl.textContent = "";
   if (sorted.length < 2) {
-    perWeekEl.textContent = "Log two weigh-ins a week apart to see your pounds per week.";
+    perWeekEl.textContent = "Log two weigh-ins a week apart to see your weight change per week.";
     return;
   }
   const first = sorted[0];
   const last = sorted[sorted.length - 1];
   const days = (new Date(last.date + "T12:00:00") - new Date(first.date + "T12:00:00")) / 86400000;
   if (!(days >= 7)) {
-    perWeekEl.textContent = "Log two weigh-ins a week apart to see your pounds per week.";
+    perWeekEl.textContent = "Log two weigh-ins a week apart to see your weight change per week.";
     return;
   }
   const change = Number(first.value) - Number(last.value); // positive means lost
@@ -5053,14 +6442,14 @@ function renderWeightVisuals() {
     ? "Losing about " + absWeek + " lbs per week."
     : perWeek < -0.05
     ? "Gaining about " + absWeek + " lbs per week."
-    : "Holding steady, about 0 lbs per week.";
+    : "Holding steady, 0 lbs per week.";
   const goalW = Number(store.settings.goalWeight) || 0;
   const current = Number(last.value);
   if (perWeek > 0.05 && goalW > 0 && current > goalW) {
     const weeksToGo = (current - goalW) / perWeek;
     const d = new Date();
     d.setDate(d.getDate() + Math.round(weeksToGo * 7));
-    goalDateEl.textContent = "At this pace, about " + formatDate(localDateStr(d)) + " to reach " + goalW + " lbs.";
+    goalDateEl.textContent = "At this pace, you will reach " + goalW + " lbs around " + formatDate(localDateStr(d)) + ".";
   }
 }
 
@@ -5629,7 +7018,7 @@ seForm.addEventListener("submit", (e) => {
   const seMsg = document.getElementById("se-saved-msg");
   if (!entry.date) { setFormStatus(seMsg, "Add a date first.", true); return; }
   if (!entry.symptom) { setFormStatus(seMsg, "Add the symptom first.", true); return; }
-  if (!entry.severity) { setFormStatus(seMsg, "Choose how bad it was first.", true); return; }
+  if (!entry.severity) { setFormStatus(seMsg, "Choose the severity first.", true); return; }
   if (editingSeId) {
     const i = store.sideEffects.findIndex((x) => x.id === editingSeId);
     if (i === -1) {
@@ -9275,7 +10664,7 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 24, "carbs": 36, "fat": 13, "saturatedFat": 4.3, "calories": 357, "sodium": 800,
+    "protein": 24, "carbs": 33, "fat": 13, "saturatedFat": 4.3, "calories": 340, "sodium": 450,
     "tags": [
       "breakfast",
       "high-protein",
@@ -9289,8 +10678,8 @@ const KITCHEN_RECIPES = [
       "1 egg",
       "2 egg whites",
       "1 small corn tortilla",
-      "80 g canned black beans, drained (about 1/3 cup)",
-      "80 g salsa (about 1/3 cup)",
+      "80 g canned black beans, drained and rinsed (about 1/3 cup)",
+      "80 g fresh pico de gallo (tomato, onion, cilantro, lime, no added salt)",
       "14 g crumbled feta (about 1/2 oz)",
       "1 teaspoon olive oil",
       "A pinch of cumin and pepper"
@@ -9299,7 +10688,7 @@ const KITCHEN_RECIPES = [
       "Warm the beans in a small pan with the cumin.",
       "Warm the tortilla in a dry pan until soft.",
       "Fry the egg and egg whites in the olive oil the way you like them.",
-      "Lay the tortilla on a plate, spoon the beans over it, top with the eggs, salsa, and feta."
+      "Lay the tortilla on a plate, spoon the beans over it, top with the eggs, pico de gallo, and feta."
     ]
   },
   {
@@ -10793,7 +12182,7 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 17, "carbs": 29, "fat": 8, "saturatedFat": 3.5, "calories": 256, "sodium": 660,
+    "protein": 17, "carbs": 29, "fat": 8, "saturatedFat": 3.5, "calories": 256, "sodium": 300,
     "tags": [
       "breakfast",
       "high-protein",
@@ -10804,18 +12193,18 @@ const KITCHEN_RECIPES = [
     ],
     "ingredients": [
       "1 slice whole-grain bread",
-      "1/2 cup cottage cheese",
+      "1/2 cup low-sodium cottage cheese",
       "1 tomato, sliced",
       "4 fresh basil leaves",
       "1 teaspoon olive oil",
-      "A pinch of salt (optional) and pepper"
+      "Pepper"
     ],
     "steps": [
       "Toast the bread until golden.",
       "Spread the cottage cheese over the toast.",
       "Lay the tomato slices on top.",
       "Tear the basil over the top and drizzle with the olive oil.",
-      "Season lightly and eat right away."
+      "Season with pepper and eat right away."
     ]
   },
   {
@@ -11772,6 +13161,42 @@ const KITCHEN_RECIPES = [
       "Use no more than 1 tbsp per person as a flavour condiment on grilled fish or vegetables, not as a spread in quantity.",
       "Do not make it a daily item for high blood pressure or kidney disease."
     ]
+  },
+  {
+    "id": "sicilian-sardines-chickpeas-lemon",
+    "image": "kitchen/sicilian-sardines-chickpeas-lemon.jpg",
+    "credit": "",
+    "name": "Sicilian Sardines with Chickpeas and Lemon",
+    "category": "Dinner",
+    "time": 15,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 32, "carbs": 33, "fat": 21, "saturatedFat": 3, "calories": 445, "sodium": 570,
+    "tags": [
+      "dinner",
+      "high-protein",
+      "gluten-free",
+      "dairy-free",
+      "easy-prep"
+    ],
+    "ingredients": [
+      "2 cans (3.75 oz each) sardines in olive oil, drained",
+      "1 can (15 oz) chickpeas, drained and rinsed",
+      "1 cup cherry tomatoes, halved",
+      "1 tbsp olive oil",
+      "1 lemon, juiced",
+      "2 garlic cloves, thinly sliced",
+      "1/4 cup fresh parsley, chopped",
+      "1/4 tsp red pepper flakes",
+      "Black pepper"
+    ],
+    "steps": [
+      "Warm the olive oil in a wide pan over medium heat. Add the garlic and cook 30 seconds.",
+      "Add the chickpeas and tomatoes. Cook 5 minutes until the tomatoes soften.",
+      "Take the pan off the heat. Stir in the lemon juice and half the parsley.",
+      "Spoon the chickpeas onto two plates. Lay the sardines on top.",
+      "Scatter the rest of the parsley and the pepper flakes over each plate."
+    ]
   }
 ];
 let kitchenFilter = "all";
@@ -11847,7 +13272,7 @@ function renderMealIdeas() {
             return "<div class=\"entry-row\" data-meal-idea=\"" + r.id + "\">"
               + "<div style=\"flex:1\"><strong>" + escapeHtml(r.name) + "</strong>"
               + " <span class=\"muted\" style=\"font-size:.85em\">" + r.protein + "g protein, " + r.carbs + "g carbs, " + r.fat + "g fat, " + r.calories + " cal</span></div>"
-              + "<button type=\"button\" class=\"btn btn-small btn-primary\" data-kitchen-add=\"" + r.id + "\">" + (added ? "Added to today \u2713" : "Add to Today's Nutrition") + "</button>"
+              + "<button type=\"button\" class=\"btn btn-small btn-primary\" data-kitchen-add=\"" + r.id + "\">" + (added ? "Added to today \u2713" : "Add to today") + "</button>"
               + "</div>";
           }).join("")
           + "<p class=\"muted\" style=\"font-size:.85em\">Per serving. Nutrition is estimated from USDA values.</p>";
@@ -12087,7 +13512,7 @@ document.querySelectorAll("#kitchen-filters [data-filter]").forEach((chip) => ch
   const moreSummary = document.getElementById("kitchen-more-filters-summary");
   if (moreSummary) {
     const dietary = ["fresh-picks", "quick-and-easy", "high-protein", "vegetarian", "vegan", "gluten-free", "dairy-free", "low-sodium", "nut-free", "egg-free"];
-    moreSummary.textContent = dietary.includes(kitchenFilter) ? "More filters · " + chip.textContent : "More filters";
+    moreSummary.textContent = dietary.includes(kitchenFilter) ? "More filters (" + chip.textContent + ")" : "More filters";
   }
   renderKitchen();
 }));
@@ -12562,7 +13987,7 @@ function openRecipeModal(id) {
       <p class="muted" style="font-size:.85em;margin:6px 0 0">Adds ${n} serving${n === 1 ? "" : "s"}: ${kr.protein * n}g protein, ${kr.carbs * n}g carbs, ${kr.fat * n}g fat, ${kr.calories * n} cal.</p>
       ${kr.credit ? `<p class="kitchen-credit">Photo: ${escapeHtml(kr.credit)}</p>` : ""}${recipeSourceHtml(kr)}
       <div class="kitchen-sticky-add">
-        <button type="button" class="btn btn-block btn-primary" data-modal-kitchen-add="${kr.id}">${added ? "Added to today ✓" : "Add to Today's Nutrition"}</button>
+        <button type="button" class="btn btn-block btn-primary" data-modal-kitchen-add="${kr.id}">${added ? "Added to today ✓" : "Add to today"}</button>
       </div>`;
   } else {
     const r = (store.recipes || []).find((x) => x.id === id);
@@ -12670,7 +14095,7 @@ function recipeMacrosHtml(r) {
     <div class="kitchen-macro"><b>${calories}</b><span>Calories</span></div>
   </div>
   <p class="muted" style="font-size:.8em;margin:6px 0 0">Per serving${r.servings ? " · Serves " + r.servings : ""}</p>
-  <div style="margin-top:8px"><button type="button" class="btn btn-small btn-primary" data-recipe-add="${r.id}">${added ? "Added to today ✓" : "Add to Today's Nutrition"}</button></div>`;
+  <div style="margin-top:8px"><button type="button" class="btn btn-small btn-primary" data-recipe-add="${r.id}">${added ? "Added to today ✓" : "Add to today"}</button></div>`;
 }
 /* Calories for a saved recipe card: the entered calories, or the 4/4/9
    calculation when they were not entered. Zero when it has no macros. */
@@ -12946,6 +14371,10 @@ function renderSettings() {
   document.getElementById("set-water-goal").value = s.waterGoal || 92;
   document.getElementById("set-protein-goal").value = s.proteinGoal || 90;
   document.getElementById("set-movement-goal").value = s.movementGoal || 30;
+  const sp = document.getElementById("set-strength-plan");
+  if (sp) sp.value = (s.strengthPlan === "3day" || s.strengthPlan === "ymca") ? s.strengthPlan : "4day";
+  const sra = document.getElementById("strength-reset-all");
+  if (sra) sra.disabled = !Object.keys(s.strengthCustom || {}).length;
   // v168: carbs and fat targets for the Your Macros card, and height
   // in feet and inches for BMI.
   document.getElementById("set-carbs-goal").value = s.carbGoal || 150;
@@ -13182,6 +14611,10 @@ function collectSettingsFromForm() {
   store.settings.proteinGoal = keepMacroTarget(document.getElementById("set-protein-goal").value, store.settings.proteinGoal, 90);
   const mg = Number(document.getElementById("set-movement-goal").value);
   store.settings.movementGoal = mg > 0 ? mg : 30;
+  // v088: the strength routine plan. The select only offers the valid
+  // values, so anything else falls back to the 4-day split.
+  const spSel = document.getElementById("set-strength-plan");
+  if (spSel) store.settings.strengthPlan = (spSel.value === "3day" || spSel.value === "ymca") ? spSel.value : "4day";
   // v168: carbs and fat targets for the Your Macros card, and height
   // for BMI. A height with no feet and no inches stays blank.
   // (Number("") is 0, so the raw field value is checked first.)
@@ -13286,6 +14719,36 @@ document.getElementById("settings-form").addEventListener("change", () => {
   settingsAutosaveTimer = setTimeout(autosaveSettings, 300);
 });
 
+/* ---------- Strength routine: reset all changes (v088) ---------- */
+/* Clears every routine swap, removal, and added exercise, so all
+   days show the built-in routine again. Disabled in Settings when
+   there is nothing to reset. */
+const strengthResetAllBtn = document.getElementById("strength-reset-all");
+if (strengthResetAllBtn) strengthResetAllBtn.addEventListener("click", () => {
+  const msg = document.getElementById("strength-reset-msg");
+  if (!Object.keys(store.settings.strengthCustom || {}).length) {
+    if (msg) msg.textContent = "No routine changes to reset.";
+    return;
+  }
+  if (!window.confirm("Remove all routine changes?")) return;
+  store.settings.strengthCustom = {};
+  saveStore();
+  renderSettings();
+  renderToday();
+  const msg2 = document.getElementById("strength-reset-msg");
+  if (msg2) msg2.textContent = "Routine changes reset.";
+});
+
+/* ---------- Strength routine: plan change refreshes Today (v088) ---------- */
+/* The Settings autosave does not re-render Today, so switching the
+   plan would leave the old routine showing until the
+   next Today render. Re-render after the autosave flushes (300 ms),
+   so Today shows the new plan the moment the user goes back to it. */
+const strengthPlanSel = document.getElementById("set-strength-plan");
+if (strengthPlanSel) strengthPlanSel.addEventListener("change", () => {
+  setTimeout(() => { renderToday(); }, 350);
+});
+
 /* ---------- Companion access code ---------- */
 
 const WORKER_URL = "https://github-fetcher.millrjess.workers.dev";
@@ -13363,7 +14826,7 @@ async function redeemAccessCode() {
         return;
       }
       document.getElementById("set-companion-key").value = maskToken(data.token);
-      msg.textContent = "Your AI Wellness Companion is connected.";
+      msg.textContent = "Your AI Wellness Companion is connected and ready.";
       msg.classList.add("success");
       if (input) input.setAttribute("aria-invalid", "false");
       input.value = "";
@@ -13970,6 +15433,7 @@ function countStoreEntries(s) {
   keys.forEach((k) => { if (Array.isArray(s[k])) total += s[k].length; });
   if (s.moods) total += Object.keys(s.moods).length;
   if (s.movementDone) total += Object.keys(s.movementDone).length;
+  if (s.steps) total += Object.keys(s.steps).length;
   return total;
 }
 function snapshotSummary(s) {
@@ -14025,7 +15489,7 @@ function renderCorruptNotice() {
   if ((!loadFailed && !storeDamaged) || restoredFromSnapshot) { card.classList.add("hidden"); return; }
   if (storeDamaged) {
     document.getElementById("corrupt-notice-text").textContent =
-      "Some of your saved entries could not be read, so those entries are not showing. Your other entries are safe. Before adding new entries, check Settings, then Backup and restore, for a backup to restore. Nothing new will be saved until you tap Got it.";
+      "Some of your saved entries could not be read, so those entries are not showing. Your other entries are safe. Before adding new entries, check Settings, then Backup & restore, for a backup to restore. Nothing new will be saved until you tap Got it.";
   } else {
     document.getElementById("corrupt-notice-text").textContent =
       "Your saved entries could not be read, so the app started fresh to keep your old data safe. Your old data is still saved on this device. Before adding new entries, check Settings, then Backup & restore, for a backup to restore.";
@@ -14582,13 +16046,12 @@ if (setupBackBtn) setupBackBtn.addEventListener("click", () => {
   if (setupStep > 1) showSetupStep(setupStep - 1);
 });
 if (setupSkipBtn) setupSkipBtn.addEventListener("click", () => {
-  if (!setupTermsChecked()) { setupTermsMsg("Please agree to the Terms to continue."); return; }
-  setupTermsMsg("");
-  logTermsAcceptance();
+  /* Skip needs no Terms agreement: using the app is agreement under
+     the Terms. Only Finish on step 5 logs explicit acceptance. */
   finishSetup(false);
 });
-/* Escape acts as Skip: it triggers the Skip button, so the Terms
-   check still applies and nothing is marked done without it. */
+/* Escape acts as Skip: it triggers the Skip button, so it follows
+   the same path and needs no Terms agreement. */
 if (setupOverlayEl) setupOverlayEl.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { e.preventDefault(); if (setupSkipBtn) setupSkipBtn.click(); }
 });
