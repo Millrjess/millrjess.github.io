@@ -23,6 +23,7 @@
   --ink-soft: #4A4840;
   --muted: #6E6A5E;
   --border: #E8E2D4;
+  --input-border: #51604A; /* v154: uniform 90% shade of brand sage #5A6B52, about 6.4:1 on white, so field boundaries clear WCAG 1.4.11 (3:1) */
   --sage-border: #DEE1DC;
   --danger: #87692B;
   --focus: #5A6B52;
@@ -39,11 +40,12 @@
 /* Plain links use the brand sage dark, never the browser default blue. */
 a, a:visited {
   color: var(--sage-dark);
+  text-decoration: underline;
 }
 /* Dark theme plain links (v049, R-08): sage dark is too dark on dark
    cards, so links use the light sage from the dark-theme palette. */
 html[data-theme="dark"] a, html[data-theme="dark"] a:visited {
-  color: #9DB894;
+  color: #A4AEA0;
 }
 
 :focus-visible {
@@ -302,6 +304,7 @@ input[aria-invalid="true"]:focus-visible {
 
 .btn {
   font: inherit;
+  text-decoration: none;
   border: 1px solid var(--border);
   background: #fff;
   color: var(--ink);
@@ -353,6 +356,19 @@ input[aria-invalid="true"]:focus-visible {
   transform: scale(0.97);
 }
 
+/* Settings per-section Save (v147): the button sits quiet until
+   its section has unsaved changes, then it takes the brand gold so
+   the next step is obvious. Flat gold, no shadow. */
+.settings-save-btn { opacity: .55; }
+.settings-save-btn.settings-dirty {
+  background: var(--gold);
+  border-color: var(--gold-dark);
+  color: #2D2D2D;
+  font-weight: 600;
+  opacity: 1;
+  box-shadow: none;
+}
+
 .btn-link {
   border: none;
   background: none;
@@ -396,7 +412,7 @@ label textarea {
   font: inherit;
   font-weight: 400;
   padding: 10px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--input-border);
   border-radius: 10px;
   background: #fff;
   color: var(--ink);
@@ -426,7 +442,7 @@ label textarea {
   font: inherit;
   font-weight: 400;
   padding: 10px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--input-border);
   border-radius: 10px;
   background: #fff;
   color: var(--ink);
@@ -450,7 +466,7 @@ label textarea {
   font: inherit;
   font-weight: 400;
   padding: 10px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--input-border);
   border-radius: 10px;
   background: #fff;
   color: var(--sage-dark);
@@ -669,6 +685,55 @@ label textarea {
   color: #FDFBF7;
 }
 
+/* v170: the daily side-effect check-in on Today. One tap per symptom
+   cycles None, Mild, Moderate, Severe. The level pill reuses the
+   side-effect badge colors, so the check-in and the Effects tab read
+   the same. */
+.feel-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.feel-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-bg);
+  color: inherit;
+  font: inherit;
+  font-size: .95rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.feel-level {
+  font-size: .78rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.feel-level-0 { background: var(--sage-soft); color: var(--sage-dark); }
+.feel-level-1 { background: var(--sage-soft); color: var(--sage-dark); }
+.feel-level-2 { background: #FBEFD2; color: #87692B; }
+.feel-level-3 { background: #87692B; color: #FDFBF7; }
+
+html[data-theme="dark"] .feel-level-1 { color: #A4AEA0; }
+
+.feel-flag {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-left: 4px solid #87692B;
+  background: var(--gold-soft);
+  font-size: .9rem;
+}
+
 .stats-row {
   display: flex;
   flex-wrap: wrap;
@@ -792,7 +857,7 @@ label textarea {
 
 @media (min-width: 480px) {
   .tab-label {
-    font-size: 0.7rem;
+    font-size: 0.78rem;
   }
 }
 
@@ -840,7 +905,7 @@ label textarea {
 .modal-card label input[type="checkbox"] { width: 24px; height: 24px; flex: none; }
 .modal-card label select, .modal-card label input {
   display: block; width: 100%; margin-top: 6px; padding: 10px 12px;
-  border: 1px solid var(--border, #ddd); border-radius: 10px; font-size: 1rem;
+  border: 1px solid var(--input-border, #51604A); border-radius: 10px; font-size: 1rem;
 }
 
 /* Today dashboard: encouragement banner and summary grid */
@@ -929,7 +994,7 @@ label textarea {
   flex: 1;
   min-height: 48px;
   padding: 12px;
-  border: 1px solid var(--border, #ddd);
+  border: 1px solid var(--input-border, #51604A);
   border-radius: 12px;
   font-size: 1rem;
   font-family: inherit;
@@ -1072,7 +1137,7 @@ body {
 .tab-label {
   font-weight: 600;
   white-space: nowrap;
-  font-size: 0.68rem;
+  font-size: 0.78rem;
 }
 .tab-btn {
   flex: 1 0 auto;
@@ -1536,7 +1601,7 @@ html[data-theme="dark"] {
   --gold-soft: #3A3220;
   --gold-dark: #E8B54A;
   --danger: #E8B54A;
-  --focus: #9DB894;
+  --focus: #A4AEA0;
   /* --sage stays #5A6B52: white text on it is 5.9:1, so the user
      bubbles and buttons keep their contrast on dark backgrounds. */
 }
@@ -1550,14 +1615,15 @@ html[data-theme="dark"] label textarea,
 html[data-theme="dark"] .modal-card label input,
 html[data-theme="dark"] .modal-card label select,
 html[data-theme="dark"] .chat-form textarea { background: #2B332A; }
-html[data-theme="dark"] .btn-link { color: #9DB894; }
-html[data-theme="dark"] .streak-line { color: #9DB894; }
+html[data-theme="dark"] label input, html[data-theme="dark"] label select, html[data-theme="dark"] label textarea, html[data-theme="dark"] .modal-card label input, html[data-theme="dark"] .modal-card label select, html[data-theme="dark"] .chat-form textarea, html[data-theme="dark"] #mood-select, html[data-theme="dark"] .field-group select { border-color: #A4AEA0; }
+html[data-theme="dark"] .btn-link { color: #A4AEA0; }
+html[data-theme="dark"] .streak-line { color: #A4AEA0; }
 html[data-theme="dark"] .se-timeline-item::before { border-color: #2B332A; }
 /* v055 WCAG 2.2 AA: dark-theme contrast fixes (SC 1.4.3). The tab bar,
    More sheet, modals, and the selected macro row keep a light
    background in dark mode while their text goes light; give them a
    dark background. Sage text that fails on dark card/page backgrounds
-   goes to the established dark light-sage #9DB894. */
+   goes to the established dark light-sage #A4AEA0. */
 html[data-theme="dark"] .tab-bar { background: rgba(43, 51, 42, 0.96); }
 html[data-theme="dark"] .tab-btn.active,
 html[data-theme="dark"] .tab-btn.active .tab-icon { color: var(--gold); }
@@ -1581,7 +1647,7 @@ html[data-theme="dark"] .week-bar-val,
 html[data-theme="dark"] .stack-legend,
 html[data-theme="dark"] .food-note,
 html[data-theme="dark"] .stat-value.loss,
-html[data-theme="dark"] li.done-move .move-name { color: #9DB894; }
+html[data-theme="dark"] li.done-move .move-name { color: #A4AEA0; }
 html[data-theme="dark"] .movement-sub { color: var(--gold); }
 
 html[data-theme="cream"] {
@@ -1945,7 +2011,7 @@ canvas { max-width: 100%; height: auto; display: block; }
 .macro-stepper-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
 .macro-stepper-row .macro-bar { flex: 1; min-width: 0; margin: 0; }
 .stepper-btn {
-  flex: none; width: 32px; height: 32px; border-radius: 50%;
+  flex: none; width: 44px; height: 44px; border-radius: 50%;
   border: 1px solid var(--border); background: transparent; color: var(--sage);
   font-size: 1.15rem; font-weight: 400; line-height: 1; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; padding: 0;
@@ -1953,13 +2019,13 @@ canvas { max-width: 100%; height: auto; display: block; }
 }
 .stepper-btn:active { background: var(--sage-soft); border-color: var(--sage); }
 /* v080: the Movement steppers are 44px, a comfortable tap target. */
-#movement-card .stepper-btn { width: 44px; height: 44px; }
+#fitness-card .stepper-btn { width: 44px; height: 44px; }
 .stepper-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* The macro steppers carry their row's color, darker for contrast. */
 .stepper-protein { color: #87692B; }
 .stepper-carbs { color: var(--sage); }
 .stepper-fat { color: #87692B; }
-html[data-theme="dark"] .stepper-btn { color: #9DB894; }
+html[data-theme="dark"] .stepper-btn { color: #A4AEA0; }
 html[data-theme="dark"] .stepper-protein { color: #E8B54A; }
 html[data-theme="dark"] .stepper-fat { color: #DCC9A3; }
 
@@ -2009,6 +2075,9 @@ html[data-theme="dark"] .stepper-fat { color: #DCC9A3; }
    The setup Terms checkbox has no scoped rule, so this generic rule
    covers it too. */
 input[type="checkbox"] { width: 24px; height: 24px; }
+/* Radios and checkboxes take the brand sage accent everywhere; the
+   Appearance settings radios otherwise render in the system blue. */
+input[type="radio"], input[type="checkbox"] { accent-color: var(--sage); }
 .shopping-row input[type="checkbox"] { width: 24px; height: 24px; flex: none; accent-color: var(--sage); }
 .shopping-text { flex: 1; }
 .shopping-done { text-decoration: line-through; color: var(--muted); }
@@ -2061,3 +2130,29 @@ input[type="checkbox"] { width: 24px; height: 24px; }
 .lib-ex-muscle { margin: 2px 0 0; font-size: .82rem; color: var(--muted); }
 .ex-tag { display: inline-block; font-size: 0.75rem; line-height: 1.2; padding: 2px 6px; margin-left: 6px; border: 1px solid var(--sage); border-radius: 999px; color: var(--sage-dark); background: var(--sage-tint); white-space: nowrap; }
 .lib-chip-active { background: var(--gold); border-color: var(--gold-dark); color: #2D2D2D; font-weight: 600; }
+
+/* ---------- v152: your own entries ("Add your own") ---------- */
+.custom-list-box { margin-top: 10px; }
+.custom-list-title { font-weight: 600; margin: 0 0 6px; color: var(--sage-dark, #44503E); }
+.custom-list-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.custom-list-name { flex: 1 1 auto; }
+.custom-list-input { flex: 1 1 160px; padding: .55em .7em; border: 1px solid var(--input-border, #51604A); border-radius: 10px; font: inherit; color: var(--ink, #2B2B28); background: var(--cream, #FDFBF7); }
+.custom-list-msg { min-height: 1.2em; margin: 2px 0 0; }
+.custom-food-macros { display: flex; gap: 6px; flex-wrap: wrap; flex: 1 1 100%; }
+.custom-food-macro { display: flex; flex-direction: column; font-size: .85rem; color: var(--muted, #6E6A5E); }
+.custom-food-macro input { width: 92px; padding: .4em .5em; border: 1px solid var(--input-border, #51604A); border-radius: 10px; font: inherit; color: var(--ink, #2B2B28); background: var(--cream, #FDFBF7); }
+
+/* Meal Planner (v001): the planner card in the Kitchen. Action
+   buttons keep the 44px touch target floor. */
+.planner-length { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.planner-snack-toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .95rem; }
+.planner-snack-toggle input { width: 22px; height: 22px; flex: none; }
+.planner-day { border-top: 1px solid var(--input-border); margin-top: 14px; padding-top: 12px; }
+.planner-day-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.planner-meal { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; }
+.planner-meal-slot { font-weight: 600; min-width: 76px; }
+.planner-meal-main { flex: 1; min-width: 170px; display: flex; flex-direction: column; gap: 2px; }
+.planner-meal-name { text-align: left; font-weight: 600; min-height: 44px; }
+.planner-meal-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.planner-day-actions, .planner-plan-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+#meal-planner .btn { min-height: 44px; }
