@@ -1,4 +1,4 @@
-/* Live-session accessibility watcher for millrjess.github.io.
+/* Live-session accessibility watcher for millerwebcare.com.
    Spec: accessibility-catch-and-heal-spec-2026-11-18.md.
    Watches the rendered page while a visitor uses it, for issues that only
    appear in a live session: images without alt text, buttons and links
