@@ -1,6 +1,6 @@
 # Security headers for Cloudflare Pages.
 # GitHub Pages ignores this file. The headers take effect when the site is
-# served from Cloudflare Pages (staging deploy at millrjess.pages.dev).
+# served from Cloudflare Pages (staging deploy at millerwebcare.com).
 # Policy built from what the pages actually load, November 26, 2026.
 
 /*
