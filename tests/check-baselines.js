@@ -1,18 +1,31 @@
 /* Run the tracker app and demo suites SEQUENTIALLY (parallel runs crash
    Chrome) and compare pass counts to the recorded baselines.
-   The suites exit nonzero unless EVERY check passes, and a few checks
-   are known pre-existing failures (app: speaker/auto-read empty spoken
-   array, no headless voices; demo: talking-voice (read-aloud control
-   not visible in headless); two V000 name checks; mic hide check
-   expects no SpeechRecognition API in headless), so a nonzero exit
-   from a suite is NOT itself a failure here. What matters is the
-   pass count:
-     app  >= 72/98
-     demo >= 60/88
-   (Totals rose from 96/86: the v095 test edits restored checks the
-   v094 doctor-button move had been swallowing, and the suite fix
-   restored two more app checks the #movement-plan-modal TypeError
-   had been swallowing. Pass bars are unchanged.)
+   The suites exit nonzero unless EVERY check passes, and a set of
+   checks are known failures, so a nonzero exit from a suite is NOT
+   itself a failure here. The known failures, after the Dec 2026
+   locator repairs:
+     both suites: the V000 voice checks (speaker, auto-read, talking
+       voice: empty spoken array, no headless voices) and the mic hide
+       check (the headless Chromium here exposes the SpeechRecognition
+       API the check expects to be absent); checks premised on the
+       retired Today goals card (V165 shape) and on a header lotus
+       (V168 header); checks premised on the default five-move
+       movement plan removed at v042 (the V168 movement family and
+       the V169 plan picker family: the counts and controls they
+       assert, 37 exercises, #movement-plan-x, #movement-plan-reset,
+       no longer exist; the editor now opens with 38 exercises and
+       none checked);
+     demo only: the V169 ring type-in block (written against the
+       removed add-amount modal sheet) and the V169 macro bar role
+       check (the bar is a deliberate accessible slider).
+   What matters is the pass count:
+     app  >= 72/101
+     demo >= 60/92
+   (Totals: app 98 -> 101 and demo 88 -> 92 in Dec 2026, when the
+   repaired V165 and V166 blocks began recording checks the dead
+   #goals-water-add, #goals-exercise-add, and #water-plus-1 locators
+   had been swallowing. Earlier, totals rose from 96/86 at v095.
+   Pass bars are unchanged.)
    Exit 0 only when both suites meet their baselines at the expected
    totals; anything else (a crash, a missing count line, a changed
    total, a pass count below baseline) exits 1. */
@@ -22,8 +35,8 @@ const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
 const BASELINES = {
-  app: { script: path.join(__dirname, "app", "runTests.js"), args: ["after"], pass: 72, total: 98, pattern: /(\d+)\/(\d+) passed \(after\)/ },
-  demo: { script: path.join(__dirname, "demo", "runTests.js"), args: [], pass: 60, total: 88, pattern: /(\d+)\/(\d+) checks passed\./ },
+  app: { script: path.join(__dirname, "app", "runTests.js"), args: ["after"], pass: 72, total: 101, pattern: /(\d+)\/(\d+) passed \(after\)/ },
+  demo: { script: path.join(__dirname, "demo", "runTests.js"), args: [], pass: 60, total: 92, pattern: /(\d+)\/(\d+) checks passed\./ },
 };
 
 function runSuite(name, cfg) {
