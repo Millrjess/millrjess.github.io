@@ -1,15 +1,58 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>This page has moved | Jessica A. Miller</title>
-<meta name="robots" content="noindex">
-<link rel="canonical" href="https://millrjess.pages.dev/ai-cybersecurity-agents-build-demonstration/demo-report-scenario-a/article.html">
-<meta http-equiv="refresh" content="0; url=https://millrjess.pages.dev/ai-cybersecurity-agents-build-demonstration/demo-report-scenario-a/article.html">
-<script>window.location.replace("https://millrjess.pages.dev/ai-cybersecurity-agents-build-demonstration/demo-report-scenario-a/article.html");</script>
-</head>
-<body>
-<p>This page has moved. The new address for this page is <a href="https://millrjess.pages.dev/ai-cybersecurity-agents-build-demonstration/demo-report-scenario-a/article.html">millrjess.pages.dev/ai-cybersecurity-agents-build-demonstration/demo-report-scenario-a/article.html</a>. Your browser should take you to the new address on its own. If the browser stays on this page, please follow the link.</p>
-</body>
-</html>
+<h1>Demo Report: Scenario A, Malware Restore</h1>
+
+<p class="muted">November 24, 2026. Reviewed and signed off by Jessica A. Miller, November 24, 2026.</p>
+
+<h2>What this report is</h2>
+
+<p>A record of a controlled demonstration. An attack pattern was planted on a test site, the agent detected it, contained it, logged every step, and I reviewed it. This report shows the record.</p>
+
+<h2>The test site</h2>
+
+<p>Ashford & Locke, a fictional law office test site built for this demonstration. Four pages, a stylesheet, and a script. Seven files in total. The site ran locally, on a test bench only. No live site, no client site, and no production site was touched.</p>
+
+<p>A known-good backup of the site was copied and verified identical before anything was planted.</p>
+
+<h2>The attack</h2>
+
+<p>A known-malware test file was planted in the site's script file, assets/js/main.js. The file was the EICAR standard test signature, the safe test string antivirus products use to verify detection. The file was 68 bytes. The file was not real malware. The file cannot execute or spread.</p>
+
+<h2>What happened</h2>
+
+<ul>
+<li><strong>08:27:05 AM:</strong> EICAR test signature planted in assets/js/main.js.</li>
+<li><strong>08:27:07 AM:</strong> Agent file scan ran. Seven files scanned, one finding. Detected: EICAR-STANDARD-ANTIVIRUS-TEST-FILE in assets/js/main.js.</li>
+<li><strong>08:27:07 AM:</strong> Agent proposed the restore from the known-good backup, under the playbook rule that pre-authorizes restoring a known-malware file from backup.</li>
+<li><strong>08:27:07 AM:</strong> Agent restored assets/js/main.js from the backup, at once under the pre-authorized action. There was no approval wait on this run.</li>
+<li><strong>08:27:07 AM:</strong> Agent re-scanned the site. Seven files, zero findings. The signature was gone. The site was clean.</li>
+</ul>
+
+<p>Plant to verified clean took about 3 seconds. Detection to verified clean took under 1 second.</p>
+
+<h2>The evidence</h2>
+
+<ul>
+<li>Infected file, before the restore: SHA256 275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f, MD5 44d88612fea8a8f36de82e1278abb02f. Both hashes match the published EICAR test signature.</li>
+<li>Restored file, after the restore: SHA256 7274cfb59b3131665929a1634d1dbc9fef18c21d86915115f57e0ca4eefb2ede, MD5 0054b47f6738d98db3169b3fac8c1723. Both hashes match the clean backup copy exactly.</li>
+<li>Re-scan: seven files, zero findings.</li>
+</ul>
+
+<h2>What the agent did, and what I did</h2>
+
+<p>The agent detected the file, proposed the restore, applied the restore at once under the playbook rule that pre-authorizes it, and verified the site was clean. The agent logged every step with timestamps and hashes.</p>
+
+<p>This run applied the restore at once, because restoring a known-malware file from backup is one of the six pre-authorized actions. I reviewed the record after the run. That is the rule the agent runs under: Monitor. Detect. Respond. I review.</p>
+
+<h2>What this proves, and what it does not</h2>
+
+<p>This proves the agent detects a known-malware file, restores the clean copy from backup, and logs the whole event. The restore is a pre-authorized action, so it ran at once, and I reviewed the record after. The proof is the record above, not a claim.</p>
+
+<p>This does not prove the agent stops every attack. The demonstration used one known test signature on a test site. The second demonstration, an attacking address blocked at the edge, ran the same morning. Read the Scenario B report.</p>
+
+
+<h2>The offer</h2>
+
+<p>AI Cybersecurity Agents™ are built to order, one website at a time. Custom build from $7,500 per site, plus $200 a month per agent as an add-on to a care plan. Each agent runs under a playbook written for that website, and I oversee each agent myself.</p>
+
+<p>Book a free discovery call to start. Tuesday and Thursday, 10 AM to noon and 1 to 3 PM Eastern.</p>
+
+<p><a href="../">Back to the build demonstration</a> &middot; <a href="../demo-report-scenario-b/">Scenario B report: attacking address blocked</a></p>
