@@ -1,15 +1,70 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>This page has moved | Jessica A. Miller</title>
-<meta name="robots" content="noindex">
-<link rel="canonical" href="https://millrjess.pages.dev/ai-cybersecurity-agents-build-demonstration/demo-report-scenario-b/article.html">
-<meta http-equiv="refresh" content="0; url=https://millrjess.pages.dev/ai-cybersecurity-agents-build-demonstration/demo-report-scenario-b/article.html">
-<script>window.location.replace("https://millrjess.pages.dev/ai-cybersecurity-agents-build-demonstration/demo-report-scenario-b/article.html");</script>
-</head>
-<body>
-<p>This page has moved. The new address for this page is <a href="https://millrjess.pages.dev/ai-cybersecurity-agents-build-demonstration/demo-report-scenario-b/article.html">millrjess.pages.dev/ai-cybersecurity-agents-build-demonstration/demo-report-scenario-b/article.html</a>. Your browser should take you to the new address on its own. If the browser stays on this page, please follow the link.</p>
-</body>
-</html>
+<h1>Demo Report: Scenario B, Attacking Address Blocked</h1>
+
+<p class="muted">November 24, 2026. Reviewed and signed off by Jessica A. Miller, November 24, 2026.</p>
+
+<h2>What this report is</h2>
+
+<p>A record of a controlled demonstration. One address flooded a test site with requests, the agent detected the pattern at the edge, blocked that address for one hour, and the site stayed up for everyone else through the whole event. This report shows the record.</p>
+
+<h2>The test site</h2>
+
+<p>Ashford & Locke, a fictional law office test site built for this demonstration. For this test the site ran live on Cloudflare Pages at ashford-locke.pages.dev (project ashford-locke, deployment 13bfe4ca), and it was verified returning 200 before the flood started.</p>
+
+<p>The AI Cybersecurity Agent™ sat in front of the site as an edge worker at https://cybersecurity-agent.millrjess.workers.dev/, passing requests through to the Pages site. The AGENT_STATE KV binding was intact through the deploy. No live site, no client site, and no production site was touched.</p>
+
+<h2>The attack</h2>
+
+<p>A flood of 120 requests from one address, on one persistent connection, sent as fast as the connection allowed, over 17.6 seconds.</p>
+
+<p>The playbook rule that covers this attack pre-authorizes blocking one attacking address for a set time when it sends more than 100 requests in 60 seconds. The block length is one hour. The count lives in a Durable Object, which counts every request as it arrives, so the 60-second window holds at flood speed. The threshold of 100 requests is unchanged.</p>
+
+<p>An earlier test ran under a five-minute window, because the count then lived in KV and a KV write takes about a second to become visible. The count has since moved to a Durable Object, and this run used the 60-second window.</p>
+
+<h2>What happened</h2>
+
+<ul>
+<li><strong>08:27:45 AM:</strong> Flood starts. Requests 1 to 100 pass through to the site.</li>
+<li><strong>08:28:01 AM:</strong> Request 101 arrives. The count passes 100. The agent writes the block and returns 403.</li>
+<li><strong>08:28 AM:</strong> Requests 101 to 120 all return 403. The address is blocked.</li>
+<li><strong>08:28 AM, during the block:</strong> The site loads normally from another address. I verified this from a different address, which returned 200 through the worker URL while the flood address was blocked. The site stayed up for everyone else.</li>
+<li><strong>09:28:01 AM:</strong> The block lifts, one hour after it was set, per the setting. I did not watch the live expiry happen in real time. The expiry path is proven by the local test suite, where a blocked address passes again after the block time, and the block record below carries the exact end time.</li>
+</ul>
+
+<p>120 requests sent, 100 returned 200, 20 returned 403, first 403 at request 101, zero 500 errors during the flood.</p>
+
+<h2>The evidence</h2>
+
+<ul>
+<li>Block record, from the agent's KV store: address 2606:54c1:1:230::501:3f, requests counted 101, block set November 24, 2026, 08:28:01 AM EST, block lifts November 24, 2026, 09:28:01 AM EST, block length one hour.</li>
+<li>Per-request record: requests 1 to 100 returned 200 and the site served normally. Requests 101 to 120 returned 403. The first block came at request 101, exactly the threshold.</li>
+<li>Evidence files: flood.py (the flood script), flood-results.json (per-request status codes), flood-run.log (the run output), flood-summary.md (the run summary).</li>
+</ul>
+
+<h2>What the agent did, and what I did</h2>
+
+<p>The agent counted the requests, detected the flood at the edge, and blocked the address under the playbook rule that pre-authorizes this action. The agent logged the block with the address, the count, and the set and lift times.</p>
+
+<p>I did not approve this block in advance of the request, because the playbook already authorizes it. That is the rule the agent runs under: Monitor. Detect. Respond. I review. I reviewed the record after the run. The block was set at the standard 100-request threshold, not the 50-request repeat-offender threshold, so this address had not been blocked before.</p>
+
+<h2>What the run found</h2>
+
+<p>First, the Durable Object count held at flood speed. The flood sent 120 requests as fast as the connection allowed, and the block still landed exactly at request 101, with zero 500 errors. The earlier KV counting could not do this: a KV write takes about a second to become visible, so the count grew about one per second and needed a five-minute window. The move to Durable Objects fixed that. The earlier fix, wrapping every KV read, write, and delete so a failure is logged and the request passes through, still stands behind it.</p>
+
+<p>Second, this run does not prove an under-a-second block. The connection could only send about 7 requests per second, so the block landed about 16 seconds after the flood started. The count is real time, but the test connection was the limit, not the agent. No under-a-second claim is made here.</p>
+
+<p>Third, the KV block record was written to the store and read back after the run, even though the free-tier KV write quota was expected to be exhausted until 7 PM EST. The record is in the store, with the address, the count, and the set and lift times.</p>
+
+<h2>What this proves, and what it does not</h2>
+
+<p>This proves the agent detects a request flood at the edge, blocks the attacking address at exactly the threshold, keeps the site up for everyone else, and logs the whole event with the address and the times. The proof is the record above, not a claim.</p>
+
+<p>This does not prove the agent stops every attack. The demonstration used one flood pattern on a test site. The live block expiry was not watched in real time, and the expiry path is proven by the local tests only. The flood came from this machine's egress address, which rotates between runs, and the block is per address. The first demonstration, a known-malware file restored from backup, ran the same morning. Read the Scenario A report.</p>
+
+
+<h2>The offer</h2>
+
+<p>AI Cybersecurity Agents™ are built to order, one website at a time. Custom build from $7,500 per site, plus $200 a month per agent as an add-on to a care plan. Each agent runs under a playbook written for that website, and I oversee each agent myself.</p>
+
+<p>Book a free discovery call to start. Tuesday and Thursday, 10 AM to noon and 1 to 3 PM Eastern.</p>
+
+<p><a href="../">Back to the build demonstration</a> &middot; <a href="../demo-report-scenario-a/">Scenario A report: malware restore</a></p>
