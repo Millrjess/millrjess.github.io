@@ -89,7 +89,8 @@ const DEFAULTS = {
     readAloud: false, // v000: read Companion replies aloud with the phone's own voice
     companionVoice: "azure:en-US-JennyNeural", // v001: the chosen speech voice name; v114: "azure:..." picks an Azure voice; v118: Azure voices only, Jenny is the default
     yourName: "", // v004: your own first name, for the greeting on Today; blank means just "Good morning."
-    myAllergens: [] // v141: the allergen keys picked in Settings (milk, egg, peanut, tree-nuts, soy, gluten, fish, shellfish, sesame); a database food carrying one gets a warning before the food is logged
+    myAllergens: [], // v141: the allergen keys picked in Settings (milk, egg, peanut, tree-nuts, soy, gluten, fish, shellfish, sesame); a database food carrying one gets a warning before the food is logged
+    lastBackupAt: "" // v005: ISO timestamp of the last backup file made in Backup & restore (download or share); blank means no backup file yet. The stamp lives in settings so the stamp survives validation, and a restored file carries the stamp of the copy the file was made from.
   },
   water: [],        // { id, date: "YYYY-MM-DD", oz: number }
   protein: [],      // { id, date, grams, food, carbs, fat, calories } (carbs/fat added v168, calories v042; grams is protein)
@@ -109,7 +110,7 @@ const DEFAULTS = {
   favoriteKitchen: [],  // [recipe id] built-in Kitchen recipes this user marked as favorites; ids only, never the recipes themselves
   foodLibrary: {},   // v028: foods already scanned, keyed by barcode: { barcode: { barcode, name, brand, protein, carbs, fat, calories, savedAt } }
   foodArchive: {},   // v031: archived foods, same entry shape as foodLibrary. Archiving never deletes a food.
-  mealPlan: null // v001: the current meal plan { startDate, includeSnack, createdAt, days: [{ date, meals: { breakfast|lunch|dinner|snack: { recipeId, servings, logged } | null } }] }; null means no plan yet. On this device only, like everything else in the store.
+  mealPlan: null // v001: the current meal plan { startDate, includeSnack, createdAt, days: [{ date, meals: { breakfast|lunch|dinner|snack: { recipeId, servings, logged } | null }, shown: { breakfast|lunch|dinner|snack: [recipe id] } }] }; shown (v003) lists the recipes each slot has already offered in this plan, so Swap walks the pool before repeating a dish. null means no plan yet. On this device only, like everything else in the store.
 };
 
 /* v000: the Companion's chosen name and avatar. The variants are
@@ -429,6 +430,12 @@ function validateStore(parsed, strict) {
       : [];
     const yn = out.settings.yourName;
     out.settings.yourName = typeof yn === "string" ? yn.trim().slice(0, 60) : "";
+    // v005: the last-backup stamp. A parseable timestamp string, or
+    // blank. Anything else (a number, a crafted restore value) becomes
+    // blank, so a bad value can never break the backup line, the
+    // reminder, or the snapshot dedup.
+    const lb = out.settings.lastBackupAt;
+    out.settings.lastBackupAt = (typeof lb === "string" && lb.length <= 40 && !isNaN(new Date(lb).getTime())) ? lb : "";
     const ca = out.settings.companionAvatar;
     out.settings.companionAvatar = ["gold", "sage", "deep-gold", "sage-tile"].includes(ca) ? ca : "gold";
     const th = out.settings.theme;
@@ -577,7 +584,11 @@ function validateStore(parsed, strict) {
   // Meal Planner (v001): one current plan, or null. Days keep real
   // dates and one entry per meal slot; an entry keeps a recipe id, a
   // servings count on the half-step ladder, and whether the meal was
-  // logged. Anything else is dropped, never a crash.
+  // logged. Each day also keeps a shown list per slot (v003): the
+  // recipe ids that slot has already offered in this plan, so Swap
+  // can walk the pool before repeating a dish. A plan saved before
+  // v003 has no shown lists; the placed dish seeds its slot's list.
+  // Anything else is dropped, never a crash.
   if (parsed.mealPlan !== undefined && parsed.mealPlan !== null && (typeof parsed.mealPlan !== "object" || Array.isArray(parsed.mealPlan))) {
     lastValidateDropped.push("mealPlan");
   } else if (parsed.mealPlan && typeof parsed.mealPlan === "object" && !Array.isArray(parsed.mealPlan)) {
@@ -586,6 +597,7 @@ function validateStore(parsed, strict) {
     for (const d of rawDays) {
       if (!d || typeof d !== "object" || Array.isArray(d) || !isValidDateStr(d.date)) continue;
       const meals = {};
+      const shown = {};
       for (const slotKey of ["breakfast", "lunch", "dinner", "snack"]) {
         const m = d.meals && typeof d.meals === "object" && !Array.isArray(d.meals) ? d.meals[slotKey] : null;
         if (m && typeof m === "object" && !Array.isArray(m) && typeof m.recipeId === "string" && m.recipeId.trim() !== "") {
@@ -598,8 +610,15 @@ function validateStore(parsed, strict) {
         } else {
           meals[slotKey] = null;
         }
+        const rawShown = d.shown && typeof d.shown === "object" && !Array.isArray(d.shown) && Array.isArray(d.shown[slotKey]) ? d.shown[slotKey] : [];
+        const seenShown = new Set();
+        shown[slotKey] = rawShown
+          .filter((id) => typeof id === "string" && id.trim() !== "" && !seenShown.has(id.trim()) && seenShown.add(id.trim()))
+          .map((id) => id.trim().slice(0, 120))
+          .slice(0, 200);
+        if (meals[slotKey] && !shown[slotKey].includes(meals[slotKey].recipeId)) shown[slotKey].push(meals[slotKey].recipeId);
       }
-      cleanDays.push({ date: d.date, meals });
+      cleanDays.push({ date: d.date, meals, shown });
     }
     if (cleanDays.length && isValidDateStr(parsed.mealPlan.startDate)) {
       out.mealPlan = {
@@ -4225,27 +4244,58 @@ async function startScanCamera() {
       } catch {}
     }
     setScanView("video");
-    if (!window.ZXingBrowser) {
-      await loadScriptLocalFirst("assets/js/zxing-browser.min.js", "https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js");
-    }
-    const ZX = window.ZXingBrowser;
-    scanZxingReader = new ZX.BrowserMultiFormatReader();
-    status.textContent = "Backup camera reader loaded. Hold the barcode inside the frame. If nothing happens, tap Capture below or type the number.";
-    const onResult = (result) => {
-      if (result) {
-        const code = result.getText();
-        document.getElementById("scan-barcode-input").value = code;
-        stopScanCamera(); lookupBarcode(code);
+    // v002: the backup reader loads and starts inside its own try,
+    // so a reader that fails to load says the reader did not load.
+    // The outer catch below is only for the camera itself (the
+    // getUserMedia call at the top) and must not blame the camera
+    // for a reader failure.
+    try {
+      if (!window.ZXingBrowser) {
+        await loadScriptLocalFirst("assets/js/zxing-browser.min.js", "https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js");
       }
-    };
-    if (scanStream && typeof scanZxingReader.decodeFromStream === "function") {
-      scanZxingReader.decodeFromStream(scanStream, video, onResult);
-    } else {
-      scanZxingReader.decodeFromVideoDevice(null, video, onResult);
+      const ZX = window.ZXingBrowser;
+      scanZxingReader = new ZX.BrowserMultiFormatReader();
+      status.textContent = "Backup camera reader loaded. Hold the barcode inside the frame. If nothing happens, tap Capture below or type the number.";
+      const onResult = (result) => {
+        if (result) {
+          const code = result.getText();
+          document.getElementById("scan-barcode-input").value = code;
+          stopScanCamera(); lookupBarcode(code);
+        }
+      };
+      if (scanStream && typeof scanZxingReader.decodeFromStream === "function") {
+        scanZxingReader.decodeFromStream(scanStream, video, onResult);
+      } else {
+        scanZxingReader.decodeFromVideoDevice(null, video, onResult);
+      }
+    } catch (e) {
+      status.textContent = "Camera reader did not load. Type the number below, or try again.";
     }
   } catch (e) {
     status.textContent = "Camera is not available here. Type the barcode number below instead.";
   }
+}
+/* v002: the reader's not-found error. ZXing throws the error when a
+   photo simply contains no readable barcode, and html5-qrcode
+   rejects with the same error from its bundled ZXing. The shipped
+   zxing-browser.min.js is minified and does not export the
+   NotFoundException class, and the class name itself is minified,
+   so a not-found is recognized by the error name where that
+   survives and by the message the reader always throws ("No
+   MultiFormat Readers were able to detect the code."). A script
+   that fails to load never reaches a decode, so a decode throw is
+   never a load failure and must not be labeled as one. */
+function isBarcodeNotFoundError(e) {
+  if (!e) return false;
+  if (e.name === "NotFoundException") return true;
+  const ZX = window.ZXingBrowser;
+  if (ZX && typeof ZX.NotFoundException === "function") {
+    try { if (e instanceof ZX.NotFoundException) return true; } catch {}
+  }
+  const msg = String((e && e.message) || e || "");
+  return /no multiformat readers were able to detect/i.test(msg)
+    || /no barcode or qr code detected/i.test(msg)
+    || /notfoundexception/i.test(msg);
 }
 /* Manual capture: when automatic detection does not fire, the user
    taps Capture barcode to take a still photo of the current camera
@@ -4273,12 +4323,22 @@ async function captureBarcodeFrame() {
       }
     } catch {}
   }
+  // v002: loading the reader and reading the photo are separate
+  // steps with separate messages. A failure to load or build the
+  // reader is the only "did not load". A decode that finds nothing
+  // throws the not-found error (see isBarcodeNotFoundError) and
+  // lands on the not-found message below, never on "did not load".
+  let reader = null;
   try {
     if (!window.ZXingBrowser) {
       await loadScriptLocalFirst("assets/js/zxing-browser.min.js", "https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js");
     }
-    const ZX = window.ZXingBrowser;
-    const reader = new ZX.BrowserMultiFormatReader();
+    reader = new window.ZXingBrowser.BrowserMultiFormatReader();
+  } catch (e) {
+    status.textContent = "Camera reader did not load. Type the number below, or try again.";
+    return;
+  }
+  try {
     let result = null;
     if (typeof reader.decodeFromCanvas === "function") {
       result = await reader.decodeFromCanvas(canvas);
@@ -4292,8 +4352,10 @@ async function captureBarcodeFrame() {
       stopScanCamera(); lookupBarcode(code); return;
     }
   } catch (e) {
-    status.textContent = "Camera reader did not load. Type the number below, or try again.";
-    return;
+    if (!isBarcodeNotFoundError(e)) {
+      status.textContent = "Camera reader did not load. Type the number below, or try again.";
+      return;
+    }
   }
   status.textContent = "No barcode found in this photo. Hold it steady and try again, or type the number below.";
 }
@@ -4442,18 +4504,96 @@ function downscalePlatePhoto(dataUrl) {
   });
 }
 
-/* Match one food name to Open Food Facts for real nutrition: the
-   first ranked result that carries any nutrition values. Null when
-   the database has nothing usable for the name. */
+/* A database food is usable for the plate draft when its per-100 g
+   values carry at least one macro, the test the Open Food Facts
+   match has always applied. */
+function plateFoodUsable(food) {
+  const b = food && food.per100;
+  if (!b) return false;
+  return (b.protein !== null && b.protein !== undefined)
+    || (b.carbs !== null && b.carbs !== undefined)
+    || (b.fat !== null && b.fat !== undefined)
+    || (b.kcal !== null && b.kcal !== undefined);
+}
+
+/* A saved food in the standard food shape. The library stores the
+   values the user logged for the food, and the main search fills
+   those same values from Your foods, so the values stand as the
+   per-100 g basis for the draft estimate, which the user checks
+   and edits like every plate estimate. A saved food whose values
+   are all zero carries nothing to estimate with, so the food is
+   not a match and the databases still get their look. */
+function plateFoodFromLibrary(f) {
+  if (!f || typeof f.name !== "string") return null;
+  const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
+  const per100 = {
+    kcal: num(f.calories), protein: num(f.protein), carbs: num(f.carbs), fat: num(f.fat),
+    fiber: null, sugars: null, sodium: null,
+  };
+  if (!plateFoodUsable({ per100 })) return null;
+  const nulls = { kcal: null, protein: null, carbs: null, fat: null, fiber: null, sugars: null, sodium: null };
+  return {
+    name: f.name,
+    brand: typeof f.brand === "string" ? f.brand : "",
+    barcode: "",
+    servingSize: "",
+    per100,
+    perServing: nulls,
+    allergens: Array.isArray(f.allergens) ? f.allergens : [],
+    nova: [1, 2, 3, 4].includes(f.nova) ? f.nova : null,
+    source: "Your foods",
+  };
+}
+
+/* Match one food name to real nutrition, through the same sources
+   in the same order as the main food search: the user's own saved
+   foods first, then Open Food Facts, then FatSecret, then USDA.
+   A plate holds ingredients, not packages, so a generic entry (a
+   USDA entry, or an entry with no brand) beats a branded packaged
+   product: an unbranded Open Food Facts match returns at once,
+   while a branded one is held until the generic sources have had
+   their look. Null only when no source has anything usable. */
 async function plateMatchFood(name) {
+  const query = String(name || "").trim();
+  if (!query) return null;
+  // Your foods first, as in the main search: a food already saved
+  // wins over every database, with no network wait. An exact name
+  // match leads, then the rest in the library's own order.
   try {
-    const data = await fetchFoodJson("https://world.openfoodfacts.org/cgi/search.pl?search_terms=" + encodeURIComponent(name) + "&search_simple=1&action=process&json=1&page_size=5&countries_tags_en=united-states&fields=" + OFF_FIELDS);
-    const products = rankFoodSearchResults((data && data.products) || [], name);
-    for (const p of products) {
-      const food = offFoodFromProduct(p);
-      if (food.per100.protein !== null || food.per100.carbs !== null || food.per100.fat !== null || food.per100.kcal !== null) return food;
+    const mine = libraryFoodsMatching(query);
+    const exact = mine.find((f) => typeof f.name === "string" && f.name.trim().toLowerCase() === query.toLowerCase());
+    const ordered = exact ? [exact].concat(mine.filter((f) => f !== exact)) : mine;
+    for (const f of ordered) {
+      const food = plateFoodFromLibrary(f);
+      if (food) return food;
     }
   } catch {}
+  // Open Food Facts, exactly as the match has always run: the
+  // ranked list, a page of five, the first products with usable
+  // per-100 g values.
+  let offBranded = null;
+  try {
+    const data = await fetchFoodJson("https://world.openfoodfacts.org/cgi/search.pl?search_terms=" + encodeURIComponent(query) + "&search_simple=1&action=process&json=1&page_size=5&countries_tags_en=united-states&fields=" + OFF_FIELDS);
+    const products = rankFoodSearchResults((data && data.products) || [], query);
+    for (const p of products) {
+      const food = offFoodFromProduct(p);
+      if (!plateFoodUsable(food)) continue;
+      if (!food.brand) return food;
+      if (!offBranded) offBranded = food;
+    }
+  } catch {}
+  // FatSecret and USDA run together. Their search helpers return
+  // an empty list on any failure or timeout, so a source going
+  // wrong only falls through to the next one, never breaks the
+  // match. USDA entries are generic by construction, and a
+  // FatSecret entry with no brand is generic too; either beats
+  // the branded Open Food Facts product held above.
+  const pair = await Promise.all([fatSecretSearchFoods(query), usdaSearchFoods(query)]);
+  const fsFoods = pair[0], usdaFoods = pair[1];
+  for (const food of usdaFoods) if (plateFoodUsable(food)) return food;
+  for (const food of fsFoods) if (plateFoodUsable(food) && !food.brand) return food;
+  if (offBranded) return offBranded;
+  for (const food of fsFoods) if (plateFoodUsable(food)) return food;
   return null;
 }
 
@@ -16346,7 +16486,10 @@ function printPantry() {
    whose ingredients name one of the user's allergens stay out,
    favorites get a small boost, and the protein goal in Settings
    steers the picks toward protein. No recipe repeats on consecutive
-   days while the library offers another choice. */
+   days while the library offers another choice. Swap walks the
+   pool (v003): each day and slot remembers the dishes it has shown,
+   and a swap offers a dish the slot has not shown yet, so repeated
+   swaps tour the whole category before any dish comes back. */
 const PLANNER_SLOTS = [
   { key: "breakfast", label: "Breakfast", meal: "Breakfast", categories: ["Breakfast"] },
   { key: "lunch", label: "Lunch", meal: "Lunch", categories: ["Lunch"] },
@@ -16430,19 +16573,22 @@ function plannerPick(pool, usedCounts, avoidIds) {
 }
 function plannerBuildDay(dateStr, includeSnack, usedCounts, avoidIds) {
   const meals = {};
+  const shown = {};
   for (const slot of PLANNER_SLOTS) {
-    if (slot.key === "snack" && !includeSnack) { meals[slot.key] = null; continue; }
+    if (slot.key === "snack" && !includeSnack) { meals[slot.key] = null; shown[slot.key] = []; continue; }
     const pool = plannerPool(slot.categories);
     let pick = plannerPick(pool, usedCounts, avoidIds);
     if (!pick) pick = plannerPick(pool, usedCounts, null);
     if (pick) {
       meals[slot.key] = { recipeId: pick.id, servings: 1, logged: false };
+      shown[slot.key] = [pick.id];
       usedCounts[pick.id] = (usedCounts[pick.id] || 0) + 1;
     } else {
       meals[slot.key] = null;
+      shown[slot.key] = [];
     }
   }
-  return { date: dateStr, meals };
+  return { date: dateStr, meals, shown };
 }
 function plannerGenerate() {
   if (plannerGuard()) return;
@@ -16488,8 +16634,8 @@ function plannerSwap(dayIdx, slotKey) {
   if (!slot) return;
   const day = plan.days[dayIdx];
   const current = day.meals[slotKey];
-  const pool = plannerPool(slot.categories).filter((r) => !current || r.id !== current.recipeId);
-  if (!pool.length) {
+  const others = plannerPool(slot.categories).filter((r) => !current || r.id !== current.recipeId);
+  if (!others.length) {
     plannerMsg = "The library has no other " + slot.label.toLowerCase() + " recipe that fits your allergen picks.";
     renderMealPlanner();
     return;
@@ -16504,9 +16650,29 @@ function plannerSwap(dayIdx, slotKey) {
       if (i === dayIdx - 1 || i === dayIdx + 1) avoid.add(m.recipeId);
     });
   });
-  const pick = plannerPick(pool, used, avoid) || plannerPick(pool, used, null);
+  /* The walk (v003): the slot offers only dishes it has not shown
+     yet in this plan, so repeated swaps tour the pool instead of
+     bouncing between the same few dishes. The shown list clears
+     (the current dish stays excluded) only when every dish the
+     slot could offer has been shown, and the walk starts over.
+     Neighboring days stay avoided while another candidate remains,
+     as before. A refill of an empty slot walks the same way, and
+     the dish the refill places counts as shown. */
+  if (!day.shown || typeof day.shown !== "object" || Array.isArray(day.shown)) day.shown = {};
+  let shownList = Array.isArray(day.shown[slotKey])
+    ? day.shown[slotKey].filter((id) => typeof id === "string" && id !== "")
+    : [];
+  if (current && !shownList.includes(current.recipeId)) shownList.push(current.recipeId);
+  const shownSet = new Set(shownList);
+  let pick = plannerPick(others.filter((r) => !shownSet.has(r.id) && !avoid.has(r.id)), used, null);
+  if (!pick) {
+    shownList = current ? [current.recipeId] : [];
+    pick = plannerPick(others.filter((r) => !avoid.has(r.id)), used, null) || plannerPick(others, used, null);
+  }
   if (pick) {
     day.meals[slotKey] = { recipeId: pick.id, servings: current ? current.servings : 1, logged: false };
+    if (!shownList.includes(pick.id)) shownList.push(pick.id);
+    day.shown[slotKey] = shownList;
     plannerMsg = "";
   }
   saveStore();
@@ -18915,6 +19081,7 @@ function loadSnapshots() {
    net. The backup-download handler now calls saveAutoSnapshot() instead,
    which warns in plain words when it cannot save. */
 function renderSnapshots() {
+  renderBackupStamp(); // v005: the backup file stamp and reminder ride along with this section's renders
   const box = document.getElementById("snapshot-list");
   // v150: show the newest backup in plain words, so it is visible that
   // backups are being recorded, and when the last one was saved.
@@ -18998,9 +19165,116 @@ function renderSnapshots() {
   }));
 }
 
+/* ---------- Last backup stamp and reminder (v005) ---------- */
+
+/* The per-copy keys for the backup day marker and the reminder
+   snooze. The day marker predates the settings stamp: copies from
+   before v005 recorded only the day a backup file was made, and the
+   Today backup nudge still reads that key, so a finished backup
+   keeps both records in step. */
+const LAST_BACKUP_KEY = "nct-sandbox-last-backup";
+const BACKUP_REMINDER_SNOOZE_KEY = "nct-sandbox-backup-reminder-snooze";
+
+/* When the last backup file was made, as a Date, or null when no
+   backup file exists. The settings stamp is the record; the older
+   day-only key is the fallback for a copy upgraded from before v005,
+   read as midday so the day math never straddles midnight. */
+function lastBackupDate() {
+  const iso = store && store.settings ? store.settings.lastBackupAt : "";
+  if (typeof iso === "string" && iso) {
+    const d = new Date(iso);
+    if (!isNaN(d.getTime())) return d;
+  }
+  try {
+    const legacy = localStorage.getItem(LAST_BACKUP_KEY);
+    if (legacy && isValidDateStr(legacy)) return new Date(legacy + "T12:00:00");
+  } catch {}
+  return null;
+}
+
+/* Distinct days with entries, the same day set the Today backup
+   nudge counts: a few days of entries is data worth protecting. */
+function loggedDayCount() {
+  const days = new Set();
+  ["water", "protein", "exercise", "weight", "injections", "journal", "sideEffects"].forEach((k) => {
+    (store[k] || []).forEach((e) => { if (e && e.date) days.add(e.date); });
+  });
+  Object.keys(store.moods || {}).forEach((d) => days.add(d));
+  return days.size;
+}
+
+/* Record a finished backup file: stamp the settings, keep the older
+   day marker in step for the nudge, and save, so the stamp survives
+   a reload. A save blocked by the damage guard leaves the stamp in
+   memory; the stamp is then written by the next save that goes
+   through. */
+function markBackupDone() {
+  try { store.settings.lastBackupAt = new Date().toISOString(); } catch {}
+  try { localStorage.setItem(LAST_BACKUP_KEY, todayStr()); } catch {}
+  saveStore();
+  renderBackupStamp();
+  renderBackupNudge();
+}
+
+function backupDateLabel(d) {
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+/* The stamp line and the quiet reminder in Backup & restore. The
+   reminder shows when the last backup file is more than 30 days old,
+   or when no backup file exists and at least 3 days of entries are
+   logged. Dismissing the reminder snoozes the reminder for 30 days.
+   The reminder lives only in this section: no modal, no popup. */
+function renderBackupStamp() {
+  const line = document.getElementById("backup-stamp-line");
+  const stamp = lastBackupDate();
+  if (line) {
+    line.textContent = stamp
+      ? "Last backup file: " + backupDateLabel(stamp) + "."
+      : "No backup file yet. Your records live only on this phone, and a backup file is the copy that survives the phone.";
+  }
+  const reminder = document.getElementById("backup-reminder");
+  if (!reminder) return;
+  let snoozed = false;
+  try {
+    const s = localStorage.getItem(BACKUP_REMINDER_SNOOZE_KEY);
+    snoozed = !!s && isValidDateStr(s) && s >= todayStr();
+  } catch {}
+  let text = "";
+  if (!snoozed) {
+    if (stamp) {
+      const stampDay = stamp.getFullYear() + "-" + String(stamp.getMonth() + 1).padStart(2, "0") + "-" + String(stamp.getDate()).padStart(2, "0");
+      if (daysBetween(stampDay, todayStr()) > 30) {
+        text = "Your last backup file is from " + backupDateLabel(stamp) + ". Your records live only on this phone, and a fresh backup file is the copy that survives the phone.";
+      }
+    } else if (loggedDayCount() >= 3) {
+      text = "You have not made a backup file yet. Your records live only on this phone, and a backup file is the copy that survives the phone.";
+    }
+  }
+  if (text) {
+    const t = document.getElementById("backup-reminder-text");
+    if (t) t.textContent = text;
+    reminder.classList.remove("hidden");
+  } else {
+    reminder.classList.add("hidden");
+  }
+}
+
+const backupReminderNowBtn = document.getElementById("backup-reminder-now");
+if (backupReminderNowBtn) backupReminderNowBtn.addEventListener("click", () => {
+  const b = document.getElementById("backup-data");
+  if (b) b.click();
+});
+const backupReminderLaterBtn = document.getElementById("backup-reminder-later");
+if (backupReminderLaterBtn) backupReminderLaterBtn.addEventListener("click", () => {
+  try { localStorage.setItem(BACKUP_REMINDER_SNOOZE_KEY, todayStr(30)); } catch {}
+  const reminder = document.getElementById("backup-reminder");
+  if (reminder) reminder.classList.add("hidden");
+});
+
 /* ---------- Backup & restore (JSON) ---------- */
 
-document.getElementById("backup-data").addEventListener("click", () => {
+document.getElementById("backup-data").addEventListener("click", async () => {
   // v155: appVersion stamps which app version made the file, so a
   // backup sent in for help says which version it came from. It is
   // separate from version: 1, which is the backup file format version.
@@ -19011,24 +19285,57 @@ document.getElementById("backup-data").addEventListener("click", () => {
   // quietly while the file download looks like it worked.
   saveAutoSnapshot();
   const msg = document.getElementById("backup-msg");
+  const setMsg = (text, ok) => {
+    if (!msg) return;
+    msg.textContent = text;
+    msg.classList.toggle("success", !!ok);
+  };
+  const json = JSON.stringify(backup);
+  const fileName = "new-chapter-backup-" + todayStr() + ".json";
+  // v005: where the phone can share files, offer the share sheet
+  // first, so the backup can go straight to the user's own iCloud,
+  // Drive, or email. A cancelled share saves nothing and stamps
+  // nothing. Any other share failure falls back to the download.
+  // The backup file format is the same either way.
+  let shareFile = null;
+  try { if (typeof File === "function") shareFile = new File([json], fileName, { type: "application/json" }); } catch {}
+  if (shareFile && typeof navigator !== "undefined" && navigator.share && navigator.canShare) {
+    let canShareFile = false;
+    try { canShareFile = !!navigator.canShare({ files: [shareFile] }); } catch {}
+    if (canShareFile) {
+      try {
+        await navigator.share({ files: [shareFile] });
+        // Only a finished share counts as a backup (S10).
+        markBackupDone();
+        setMsg("Backup shared. Keep the file somewhere safe, like iCloud, Drive, or your email.", true);
+        renderSnapshots();
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          setMsg("Sharing was cancelled, so no backup was saved this time.", false);
+          return;
+        }
+        // Any other share failure falls through to the download.
+      }
+    }
+  }
   try {
-    const blob = new Blob([JSON.stringify(backup)], { type: "application/json;charset=utf-8" });
+    const blob = new Blob([json], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "new-chapter-backup-" + todayStr() + ".json";
+    a.download = fileName;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     // Only a backup file counts as a backup: mark it done now that the
     // download was started (S10).
-    try { localStorage.setItem("nct-sandbox-last-backup", todayStr()); } catch {}
-    if (msg) { msg.textContent = "Backup downloaded. Check your Downloads folder."; msg.classList.add("success"); }
+    markBackupDone();
+    setMsg("Backup downloaded. Check your Downloads folder.", true);
   } catch (err) {
-    if (msg) { msg.textContent = "That download did not work. Try again."; msg.classList.remove("success"); }
+    setMsg("That download did not work. Try again.", false);
   }
-  renderBackupNudge();
   renderSnapshots();
 });
 
@@ -19460,6 +19767,7 @@ document.getElementById("clear-all-data").addEventListener("click", () => {
   localStorage.removeItem("nc_custom_activities");
   localStorage.removeItem("nct-sandbox-last-backup");
   localStorage.removeItem("nct-sandbox-backup-snooze");
+  localStorage.removeItem(BACKUP_REMINDER_SNOOZE_KEY); // v005: the backup reminder snooze goes with everything else
   localStorage.removeItem(CHAT_KEY);
   localStorage.removeItem("nct-sandbox-setup-done");
   try { localStorage.removeItem(SNAP_KEY); } catch {}
@@ -19581,6 +19889,32 @@ function azureVoiceFor(value) {
   const voice = value.slice(AZURE_PREFIX.length);
   return AZURE_VOICES.find((v) => v.voice === voice) || null;
 }
+
+/* v005: ask the browser to keep this app's storage, so the records
+   are not first in line when the browser frees space. Silent and
+   fully guarded: an unsupported browser is a no-op, a refused or
+   failed request changes nothing, and no app state depends on the
+   answer. */
+(function requestPersistentStorage() {
+  try {
+    const st = navigator.storage;
+    if (!st || typeof st.persist !== "function") return;
+    const ask = () => {
+      try {
+        const p = st.persist();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch {}
+    };
+    if (typeof st.persisted === "function") {
+      try {
+        const done = st.persisted();
+        if (done && typeof done.then === "function") {
+          done.then((already) => { if (!already) ask(); }).catch(() => {});
+        } else ask();
+      } catch { ask(); }
+    } else ask();
+  } catch {}
+})();
 
 maybeRestoreFromSnapshot();
 if (ensureEntryIds()) saveStore(); // persist ids given to old entries (F27)

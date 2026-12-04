@@ -1427,6 +1427,14 @@
         </label>
         <button type="button" class="btn" id="export-diary-csv">Download diary (CSV)</button>
       </div>
+      <p class="muted" id="backup-stamp-line" style="margin-top:10px"></p>
+      <div id="backup-reminder" class="hidden" style="margin-top:10px;padding:10px 12px;border:1px solid var(--border);border-left:4px solid #E8B54A;border-radius:8px">
+        <p style="margin:0 0 8px" id="backup-reminder-text"></p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button type="button" class="btn btn-primary btn-small" id="backup-reminder-now">Download backup</button>
+          <button type="button" class="btn btn-small" id="backup-reminder-later">Remind me in 30 days</button>
+        </div>
+      </div>
       <p class="muted" style="margin:8px 0 0;font-size:.9rem">One row per food entry per day, with water, movement, weight, mood, and journal notes. The diary file opens in Google Sheets.</p>
       <p class="code-msg" id="csv-msg" role="status" style="min-height:1.2em"></p>
       <p class="muted" id="last-backup-line" style="margin-top:10px"></p>

@@ -21,7 +21,7 @@
       "type": "image/png"
     }
   ],
-  "name": "New Chapter: GLP-1 Tracker (Sandbox)",
+  "name": "New Chapter GLP-1 Tracker (Sandbox)",
   "short_name": "GLP-1 Tracker SB",
   "theme_color": "#5A6B52",
   "scope": "./"
