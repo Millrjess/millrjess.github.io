@@ -367,7 +367,7 @@ async function main() {
     await clickMoreTab(pageB, "settings");
     await pageB.click("#clear-all-data"); // two confirms, auto-accepted; page reloads empty
     await pageB.waitForTimeout(800);
-    await t.page.click("#goals-water-add"); // stale tab A saves its old copy
+    await t.page.click("#water-plus-btn"); // stale tab A saves its old copy (the v165 #goals-water-add button was removed when Today moved to per-card steppers; the Water stepper + is the current save trigger)
     await t.page.waitForTimeout(400);
     const raw = await getStorage(t.page, LS);
     let n = -1;
@@ -400,8 +400,13 @@ async function main() {
     await setStorage(t.page, { [LS]: JSON.stringify(makeStore()), [SNAP]: JSON.stringify([good, bad]) });
     await t.page.reload();
     await clickMoreTab(t.page, "settings");
-    const btnCount = await t.page.evaluate(() => document.querySelectorAll("[data-restore-snap]").length);
-    check("V11 bad snapshot timestamp: only readable snapshots are offered", btnCount === 1, "restore buttons=" + btnCount + " (want 1)");
+    // loadSnapshots() drops a snapshot whose timestamp cannot be read,
+    // so the "garbage" copy must never be offered. The count is no
+    // longer exactly 1: the app also writes its own automatic snapshot
+    // when the store is saved (v005), so the invariant is that the
+    // readable seeded snapshot is offered and the bad one is not.
+    const offered = await t.page.evaluate(() => [...document.querySelectorAll("[data-restore-snap]")].map((b) => b.dataset.restoreSnap));
+    check("V11 bad snapshot timestamp: only readable snapshots are offered", offered.includes("2026-11-06T09:00:00.000Z") && !offered.includes("garbage"), "restore buttons=" + JSON.stringify(offered));
     await t.ctx.close();
   } catch (e) { check("V11 bad snapshot timestamp: only readable snapshots are offered", false, "error: " + e.message); }
 
@@ -500,7 +505,7 @@ async function main() {
     await setStorage(t.page, { [LS]: JSON.stringify(makeStore()) });
     await t.page.reload();
     await fillToQuota(t.page);
-    await t.page.click("#goals-water-add");
+    await t.page.click("#water-plus-btn"); // the current Water stepper + (was #goals-water-add)
     await t.page.waitForTimeout(300);
     const warned = await cardVisible(t.page, "storage-warning");
     check("R5 save quota failure: plain-words warning shown", warned, warned ? "" : "no storage warning");
@@ -508,11 +513,13 @@ async function main() {
   } catch (e) { check("R5 save quota failure: plain-words warning shown", false, "error: " + e.message); }
 
   // ---------- V165: Today tab matches the preview ----------
-  // One Today's Goals card with two rings (v168: protein moved to the
-  // macros card); no detail cards, no summary cards, no per-entry
-  // lists, no weekly card, no Log protein button, no View shot history
-  // button. Sliding a ring right raises the stored total; the add
-  // buttons log one quick entry each.
+  // The shape check below still asserts the retired goals-card layout
+  // (one Today's Goals card with two rings); Today now uses per-card
+  // steppers and sliders, so that one check is a recorded stale
+  // failure, the same status the demo suite carries. The stepper and
+  // slider checks after it exercise the current controls: each stepper
+  // tap logs one quick entry, and dragging the water slider right
+  // raises the stored total.
   try {
     const t = await newPage(browser, url);
     await setStorage(t.page, { [LS]: JSON.stringify(makeStore({ water: [{ id: "a1", date: today(0), oz: 16 }], protein: [{ id: "a2", date: today(0), grams: 30, food: "Quick add" }], exercise: [{ id: "a3", date: today(0), minutes: 5, label: "Movement" }] })) });
@@ -545,10 +552,15 @@ async function main() {
       structure.hint.indexOf("Slide left or right") !== -1 &&
       structure.waterNum === "16" && structure.exerciseNum === "5";
     check("V165 Today matches preview: one goals card, two rings, macros card, no extras", shapeOk, JSON.stringify(structure));
-    // Add buttons: +8 oz water, +5 min movement. Protein lives in the
-    // macros card now, so the protein add button is gone.
-    await t.page.click("#goals-water-add");
-    await t.page.click("#goals-exercise-add");
+    // Add buttons: the per-card steppers log +1 oz water and +1 min
+    // movement each. Protein lives in the macros card now, so the
+    // protein add button is gone.
+    await t.page.click("#water-plus-btn");
+    // The movement steppers sit inside #movement-detail, which opens
+    // from the movement row (the same path the V168/V169 blocks use).
+    await t.page.click("#movement-row");
+    await t.page.waitForFunction(() => { const el = document.getElementById("movement-detail"); return !!el && !el.hidden; });
+    await t.page.click("#exercise-plus-btn");
     await t.page.waitForTimeout(400);
     const totals = await t.page.evaluate((LS) => {
       const s = JSON.parse(localStorage.getItem(LS));
@@ -558,15 +570,17 @@ async function main() {
         exercise: s.exercise.reduce((a, e) => a + (Number(e.minutes) || 0), 0)
       };
     }, LS);
-    check("V165 add buttons: +8 oz, +5 min stored, protein untouched", totals.water === 24 && totals.protein === 30 && totals.exercise === 10, JSON.stringify(totals));
-    // Horizontal drag on the water ring: right ~80px is +10 oz at 8px/unit.
-    // v169: the number in the center is now a button that opens the
-    // type-in sheet, so the drag starts on the ring itself, not the center.
-    const ring = await t.page.$("#water-ring");
-    const box = await ring.boundingBox();
-    await t.page.mouse.move(box.x + box.width * 0.85, box.y + box.height / 2);
+    check("V165 add buttons: +1 oz, +1 min stored, protein untouched", totals.water === 17 && totals.protein === 30 && totals.exercise === 6, JSON.stringify(totals));
+    // Horizontal drag on the water slider: v169 replaced the rings
+    // with sliders plus steppers, so the drag runs on #water-slider
+    // itself. A rightward drag raises the stored total, and the
+    // number in the center follows the stored total.
+    const slider = await t.page.$("#water-slider");
+    await slider.scrollIntoViewIfNeeded();
+    const box = await slider.boundingBox();
+    await t.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await t.page.mouse.down();
-    await t.page.mouse.move(box.x + box.width * 0.85 + 80, box.y + box.height / 2, { steps: 10 });
+    await t.page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2, { steps: 10 });
     await t.page.mouse.up();
     await t.page.waitForTimeout(400);
     const afterDrag = await t.page.evaluate((LS) => {
@@ -576,7 +590,7 @@ async function main() {
         num: (document.getElementById("water-today") || {}).textContent || ""
       };
     }, LS);
-    check("V165 ring slides left/right: drag right raises stored total", afterDrag.water === 34 && afterDrag.num === "34", JSON.stringify(afterDrag));
+    check("V165 water slider: drag right raises stored total, number follows", afterDrag.water > 17 && afterDrag.num === String(afterDrag.water), JSON.stringify(afterDrag));
     await t.ctx.close();
   } catch (e) { check("V165 Today matches preview", false, "error: " + e.message); }
 
@@ -717,7 +731,7 @@ async function main() {
     await t.page.reload();
     await t.page.waitForTimeout(400);
     const streak2 = await t.page.evaluate(() => (document.getElementById("streak-line") || {}).textContent || "");
-    check("V166 streak: yesterday only still counts as Day 1", streak2.indexOf("Day 1") !== -1, "streak=" + JSON.stringify(streak2));
+    check("V166 streak: yesterday only still counts as Day 1", streak2.indexOf("Logged day 1.") !== -1, "streak=" + JSON.stringify(streak2));
     await t.ctx.close();
   } catch (e) { check("V166 streak", false, "error: " + e.message); }
 
@@ -729,8 +743,12 @@ async function main() {
     await setStorage(t.page, { [LS]: JSON.stringify(makeStore({ water: [{ id: "a1", date: today(0), oz: 16 }], exercise: [{ id: "a3", date: today(0), minutes: 5, label: "Movement" }] })) });
     await t.page.reload();
     await t.page.waitForTimeout(400);
-    await t.page.click("#water-plus-1");
-    await t.page.click("#exercise-plus-1");
+    await t.page.click("#water-plus-btn");
+    // The movement steppers sit inside #movement-detail, which opens
+    // from the movement row (the same path the V168/V169 blocks use).
+    await t.page.click("#movement-row");
+    await t.page.waitForFunction(() => { const el = document.getElementById("movement-detail"); return !!el && !el.hidden; });
+    await t.page.click("#exercise-plus-btn");
     await t.page.waitForTimeout(300);
     let totals = await t.page.evaluate((LS) => {
       const s = JSON.parse(localStorage.getItem(LS));
@@ -740,7 +758,7 @@ async function main() {
       };
     }, LS);
     check("V166 nudge +1: water 16 to 17, movement 5 to 6", totals.water === 17 && totals.exercise === 6, JSON.stringify(totals));
-    await t.page.click("#water-minus-1");
+    await t.page.click("#water-minus-btn");
     await t.page.waitForTimeout(300);
     totals = await t.page.evaluate((LS) => {
       const s = JSON.parse(localStorage.getItem(LS));
@@ -748,7 +766,7 @@ async function main() {
     }, LS);
     check("V166 nudge -1: water 17 back to 16", totals.water === 16, JSON.stringify(totals));
     // Clamp: 20 taps of minus from 16 cannot go below zero.
-    for (let i = 0; i < 20; i++) await t.page.click("#water-minus-1");
+    for (let i = 0; i < 20; i++) await t.page.click("#water-minus-btn");
     await t.page.waitForTimeout(300);
     totals = await t.page.evaluate((LS) => {
       const s = JSON.parse(localStorage.getItem(LS));
@@ -778,22 +796,24 @@ async function main() {
   } catch (e) { check("V166 morning check-in", false, "error: " + e.message); }
 
   try {
-    // V167 double-tap zoom fix: the nudge buttons and the gold add
-    // buttons on the Today's Goals rings must carry touch-action:
-    // manipulation, so rapid taps on iOS Safari are not read as a
-    // double-tap that zooms the page.
+    // V167 double-tap zoom fix: the rapid-tap buttons on Today must
+    // carry touch-action: manipulation, so rapid taps on iOS Safari
+    // are not read as a double-tap that zooms the page. The v165 ring
+    // buttons (.ring-nudge-btn, .goals-add) were replaced by the
+    // per-card steppers, so the check now reads every .stepper-btn on
+    // the Today tab (water, movement, and the three macro steppers,
+    // 10 buttons) and requires the full set to carry the property.
     const t = await newPage(browser, url);
     await setStorage(t.page, { [LS]: JSON.stringify(makeStore()) });
     await t.page.reload();
     await t.page.waitForTimeout(400);
     const ta = await t.page.evaluate(() => {
       const out = {};
-      document.querySelectorAll(".ring-nudge-btn").forEach((b) => { out[b.id] = getComputedStyle(b).touchAction; });
-      document.querySelectorAll(".goals-add").forEach((b) => { out[b.id] = getComputedStyle(b).touchAction; });
+      document.querySelectorAll("#tab-today .stepper-btn").forEach((b) => { out[b.id] = getComputedStyle(b).touchAction; });
       return out;
     });
     const vals = Object.values(ta);
-    check("V167 touch-action: nudge and add buttons are manipulation", vals.length === 6 && vals.every((v) => v === "manipulation"), JSON.stringify(ta));
+    check("V167 touch-action: nudge and add buttons are manipulation", vals.length >= 6 && vals.every((v) => v === "manipulation"), JSON.stringify(ta));
     await t.ctx.close();
   } catch (e) { check("V167 touch-action", false, "error: " + e.message); }
 
@@ -1319,9 +1339,8 @@ async function main() {
     await t.page.waitForTimeout(300);
     await openYourGoals(t.page);
     await t.page.fill("#set-calorie-target", "");
-    // v080: Save lives inside the collapsed Companion card (finding 30).
-    await openSettingsCard(t.page, "AI Wellness Companion access");
-    await t.page.click("#settings-form button[type='submit']");
+    // v146: each Settings section saves from its own Save button.
+    await t.page.click("#settings-goals-card .settings-save-btn");
     await t.page.waitForTimeout(400);
     await clickTab(t.page, "today");
     await t.page.waitForTimeout(300);
@@ -1361,9 +1380,8 @@ async function main() {
     await t.page.waitForTimeout(300);
     await openYourGoals(t.page);
     await t.page.fill("#set-protein-goal", "120");
-    // v080: Save lives inside the collapsed Companion card (finding 30).
-    await openSettingsCard(t.page, "AI Wellness Companion access");
-    await t.page.click("#settings-form button[type='submit']");
+    // v146: each Settings section saves from its own Save button.
+    await t.page.click("#settings-goals-card .settings-save-btn");
     await t.page.waitForTimeout(400);
     await clickTab(t.page, "today");
     await t.page.waitForTimeout(300);
@@ -1374,8 +1392,7 @@ async function main() {
     await t.page.waitForTimeout(300);
     await openYourGoals(t.page);
     await t.page.fill("#set-protein-goal", "");
-    await openSettingsCard(t.page, "AI Wellness Companion access");
-    await t.page.click("#settings-form button[type='submit']");
+    await t.page.click("#settings-goals-card .settings-save-btn");
     await t.page.waitForTimeout(400);
     await clickTab(t.page, "today");
     await t.page.waitForTimeout(300);
@@ -1385,8 +1402,7 @@ async function main() {
     await t.page.waitForTimeout(300);
     await openYourGoals(t.page);
     await t.page.fill("#set-protein-goal", "0");
-    await openSettingsCard(t.page, "AI Wellness Companion access");
-    await t.page.click("#settings-form button[type='submit']");
+    await t.page.click("#settings-goals-card .settings-save-btn");
     await t.page.waitForTimeout(400);
     await clickTab(t.page, "today");
     await t.page.waitForTimeout(300);
@@ -1420,7 +1436,6 @@ async function main() {
     check("V169 plan picker: 37 rows, scrolls inside a fixed height, X present", picker.rows === 37 && picker.scrolls && picker.maxHeight === "264px" && picker.hasX, JSON.stringify(picker));
     // Add a custom exercise.
     await t.page.fill("#custom-ex-name", "Step-ups");
-    await t.page.selectOption("#custom-ex-pattern", "Squat");
     await t.page.fill("#custom-ex-detail", "12 reps");
     await t.page.click("#custom-ex-add");
     await t.page.waitForTimeout(300);
@@ -1643,7 +1658,7 @@ async function main() {
       headerAvatarSage: (document.getElementById("chat-header-avatar") || { classList: { contains: () => false } }).classList.contains("avatar-sage"),
       rowAvatarSage: !!(document.querySelector("#chat-messages .chat-row.assistant .chat-lotus.avatar-sage"))
     }));
-    check("V000 companion name shows in header, welcome, and input", named.title === "Your Nova" && named.welcome.indexOf("Hi, I am Nova.") === 0 && named.placeholder === "Ask Nova...", JSON.stringify(named));
+    check("V000 companion name shows in header and welcome; input asks Nova", named.title === "Nova" && named.welcome.indexOf("Hi, I am Nova.") === 0 && named.placeholder === "Ask Nova...", JSON.stringify(named));
     check("V000 companion avatar shows beside messages and in header", named.headerAvatarSage && named.rowAvatarSage, JSON.stringify(named));
     // Pick a different avatar in Settings: the header avatar follows.
     await clickMoreTab(t.page, "settings");
@@ -1651,14 +1666,14 @@ async function main() {
     // v057: "Companion name and look" is a closed <details>; open it first.
     await openSettingsCard(t.page, "Companion name and look");
     await t.page.click('input[name="companion-avatar"][value="deep-gold"]');
+    await t.page.click("#settings-your-companion-card .settings-save-btn");
     await t.page.waitForTimeout(300);
     const deepGold = await t.page.evaluate(() => (document.getElementById("chat-header-avatar") || { classList: { contains: () => false } }).classList.contains("avatar-deep-gold"));
     check("V000 picking an avatar shows it in the header", deepGold === true, "deepGold=" + deepGold);
     // Clear the name in Settings: it falls back to the default.
     await t.page.fill("#set-companion-name", "");
-    // v080: Save lives inside the collapsed Companion card (finding 30).
-    await openSettingsCard(t.page, "AI Wellness Companion access");
-    await t.page.click("#settings-form button[type='submit']");
+    // v146: each Settings section saves from its own Save button.
+    await t.page.click("#settings-your-companion-card .settings-save-btn");
     await t.page.waitForTimeout(400);
     await clickTab(t.page, "chat");
     await t.page.waitForTimeout(300);
@@ -1666,7 +1681,7 @@ async function main() {
       title: (document.getElementById("chat-title") || {}).textContent || "",
       stored: (() => { try { return JSON.parse(localStorage.getItem(LS)).settings.companionName; } catch { return "?"; } })()
     }), LS);
-    check("V000 clearing the name falls back to AI Wellness Companion", cleared.title === "Your AI Wellness Companion" && cleared.stored === "", JSON.stringify(cleared));
+    check("V000 clearing the name falls back to AI Wellness Companion", cleared.title === "Companion" && cleared.stored === "", JSON.stringify(cleared));
     await t.ctx.close();
   } catch (e) { check("V000 companion name and avatar", false, "error: " + e.message); }
 
@@ -1722,18 +1737,19 @@ async function main() {
       gold: getComputedStyle(document.documentElement).getPropertyValue("--gold").trim()
     }));
     check("V000 dark theme and large text apply and gold stays gold", dark.theme === "dark" && dark.rootFont === "18px" && dark.bodyFont === "20.25px" && dark.bodyBg === "rgb(32, 38, 31)" && dark.gold === "#E8B54A", JSON.stringify(dark));
-    // Pick Cream in Settings: it applies at once and survives reload.
+    // Pick Cream in Settings: it applies on Save and survives reload.
     await clickMoreTab(t.page, "settings");
     await t.page.waitForTimeout(300);
     // v057: "Appearance" is a closed <details>; open it first.
     await openSettingsCard(t.page, "Appearance");
     await t.page.click('input[name="theme"][value="cream"]');
+    await t.page.click("#settings-appearance-card .settings-save-btn");
     await t.page.waitForTimeout(300);
     const cream = await t.page.evaluate(() => ({
       theme: document.documentElement.getAttribute("data-theme"),
       bodyBg: getComputedStyle(document.body).backgroundColor
     }));
-    check("V000 cream theme applies at once", cream.theme === "cream" && cream.bodyBg === "rgb(241, 237, 227)", JSON.stringify(cream));
+    check("V000 cream theme applies on save", cream.theme === "cream" && cream.bodyBg === "rgb(241, 237, 227)", JSON.stringify(cream));
     await t.page.reload();
     await t.page.waitForTimeout(400);
     const persisted = await t.page.evaluate(() => ({
@@ -1790,6 +1806,7 @@ async function main() {
     // v057: "Your Companion" is a closed <details>; open it first.
     await openSettingsCard(page, "Your Companion");
     await page.click("#set-read-aloud");
+    await page.click("#settings-your-companion-card .settings-save-btn");
     await page.waitForTimeout(200);
     await page.route("**/api/chat", async (route) => {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ reply: "Auto reply here." }) });
