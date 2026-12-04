@@ -1,10 +1,10 @@
 /*
  * A New Chapter Tracker
  * Copyright (c) 2026 Jessica A. Miller. All rights reserved.
- * https://millrjess.github.io/tracker/
+ * https://millerwebcare.com/tracker/
  *
  * Freshness strategy (S16/S17/S18/S19):
- * - The page requests styles.css?v=134 and app.js?v=134, so the precache
+ * - The page requests styles.css?v=001 and app.js?v=001, so the precache
  *   lists those exact versioned URLs; a bare "./app.js" would never match.
  * - App shell files (HTML, JS, CSS) are network-first with a cache fallback,
  *   so an installed app picks up new code instead of serving old code forever.
@@ -31,12 +31,12 @@
  *   a waiting worker to take over, then reloads; it never unregisters.
  */
 
-const CACHE_NAME = "new-chapter-tracker-v134";
+const CACHE_NAME = "new-chapter-tracker-v005";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=134",
-  "./app.js?v=134",
+  "./styles.css?v=005",
+  "./app.js?v=005",
   "./assets/js/html5-qrcode.min.js",
   "./assets/js/zxing-browser.min.js",
   "./manifest.json",
@@ -120,6 +120,15 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+/* A stalled network must not hang a page load (v153): if the network
+   has not answered in 8 seconds, the request aborts and the handler's
+   catch serves the cached copy instead. */
+function fetchWithTimeout(request, ms) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => { try { ctrl.abort(); } catch {} }, ms);
+  return fetch(request, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
@@ -135,7 +144,7 @@ self.addEventListener("fetch", (event) => {
   if (isAppShell(url) || event.request.mode === "navigate") {
     // Network-first: fresh code when online, cached copy when offline.
     event.respondWith(
-      fetch(event.request).then((response) => {
+      fetchWithTimeout(event.request, 8000).then((response) => {
         if (cacheable(response, url)) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
