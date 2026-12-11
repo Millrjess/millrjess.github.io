@@ -14,6 +14,9 @@
  * - Only successful same-origin responses are cached, and the index.html
  *   fallback is for page navigations only, never for JS/CSS.
  * - Install adds assets one by one, so one failed asset cannot block the update.
+ * - v025: Help videos are not precached. A video streams on tap and
+ *   may runtime-cache after a watch; posters and captions stay
+ *   precached, so Help renders at once and the install stays small.
  * - Nothing here touches localStorage: a service worker update can never
  *   wipe saved entries (S20).
  * - v150: the page also calls registration.update() on every load and
@@ -31,54 +34,60 @@
  *   a waiting worker to take over, then reloads; it never unregisters.
  */
 
-const CACHE_NAME = "new-chapter-tracker-v005";
+const CACHE_NAME = "new-chapter-tracker-v042";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=005",
-  "./app.js?v=005",
+  "./styles.css?v=042",
+  "./app.js?v=042",
+  "./support-agent.js?v=042",
   "./assets/js/html5-qrcode.min.js",
   "./assets/js/zxing-browser.min.js",
   "./manifest.json",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
-  "./icons/apple-touch-icon.png",
+  "./icons/lotus-icon-192.png",
+  "./icons/lotus-icon-512.png",
+  "./icons/lotus-touch-icon.png",
+  "./icons/favicon.ico",
+  "./icons/favicon-32.png",
   "./icons/lotus-gold-only-transparent.png",
-  "./icons/lotus-bud-closed.png",
-  "./icons/lotus-open-1.png",
-  "./icons/lotus-open-2.png",
-  "./icons/lotus-open-3.png",
-  "./icons/lotus-open-4.png",
-  "./assets/videos/getting-started.mp4",
   "./assets/videos/getting-started.vtt",
   "./assets/videos/getting-started-poster.jpg",
-  "./assets/videos/entering-your-code.mp4",
-  "./assets/videos/entering-your-code.vtt",
-  "./assets/videos/entering-your-code-poster.jpg",
-  "./assets/videos/today.mp4",
   "./assets/videos/today.vtt",
   "./assets/videos/today-poster.jpg",
-  "./assets/videos/shots.mp4",
   "./assets/videos/shots.vtt",
   "./assets/videos/shots-poster.jpg",
-  "./assets/videos/weight.mp4",
   "./assets/videos/weight.vtt",
   "./assets/videos/weight-poster.jpg",
-  "./assets/videos/journal.mp4",
   "./assets/videos/journal.vtt",
   "./assets/videos/journal-poster.jpg",
-  "./assets/videos/companion.mp4",
   "./assets/videos/companion.vtt",
   "./assets/videos/companion-poster.jpg",
-  "./assets/videos/kitchen.mp4",
   "./assets/videos/kitchen.vtt",
   "./assets/videos/kitchen-poster.jpg",
-  "./assets/videos/settings.mp4",
   "./assets/videos/settings.vtt",
   "./assets/videos/settings-poster.jpg",
-  "./assets/videos/side-effects.mp4",
   "./assets/videos/side-effects.vtt",
   "./assets/videos/side-effects-poster.jpg",
+  "./assets/videos/log-food.vtt",
+  "./assets/videos/log-food-poster.jpg",
+  "./assets/videos/food-search.vtt",
+  "./assets/videos/food-search-poster.jpg",
+  "./assets/videos/data-safety.vtt",
+  "./assets/videos/data-safety-poster.jpg",
+  "./assets/videos/fitness.vtt",
+  "./assets/videos/fitness-poster.jpg",
+  "./assets/videos/meal-planner.vtt",
+  "./assets/videos/meal-planner-poster.jpg",
+  "./assets/videos/progress.vtt",
+  "./assets/videos/progress-poster.jpg",
+  "./assets/videos/support.vtt",
+  "./assets/videos/support-poster.jpg",
+  "./assets/videos/maintenance.vtt",
+  "./assets/videos/maintenance-poster.jpg",
+  "./assets/videos/maintenance-holding-steady.vtt",
+  "./assets/videos/maintenance-holding-steady-poster.jpg",
+  "./assets/videos/reporting-a-companion-reply.vtt",
+  "./assets/videos/reporting-a-companion-reply-poster.jpg",
 ];
 
 /* App shell: always try the network first so updates reach the user. */
@@ -169,7 +178,10 @@ self.addEventListener("fetch", (event) => {
       return fetch(event.request).then((response) => {
         if (cacheable(response, url)) {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          // A ranged media response cannot be stored; the catch keeps
+          // that from surfacing as an error. The response itself
+          // returns either way, so a streamed video plays the same.
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
         }
         return response;
       });

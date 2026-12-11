@@ -12,7 +12,7 @@
    phone can be checked at a glance. Bump with every tracker-app change,
    together with CACHE_NAME in sw.js, the ?v= tokens in index.html, and
    version.json (the staleness check compares against this value). */
-const APP_VERSION = "v005";
+const APP_VERSION = "v042";
 
 const LS_KEY = "newChapterTracker.v1";
 /* Generation counter for the store (v150): bumped on every successful
@@ -61,6 +61,7 @@ const DEFAULTS = {
     medication: "Zepbound",
     dose: "",
     shotDay: "",
+    leadForm: "", // v038: the Settings lead-form choice ("", "shot", "pill"); "" follows the logged doses
     waterGoal: 92,
     proteinGoal: "", // v005: no preset; the user sets their own target in Settings
     movementGoal: 30,
@@ -75,6 +76,8 @@ const DEFAULTS = {
     strengthDateRoutine: {}, // v109: routine picked for one date, { "2026-11-13": "Upper A" }
     strengthCustomPlan: null, // v110: the user's own plan { days: { "1": { name, exercises: [{ name, sets, reps, weight? }] } } }
     strengthCustomPlanActive: false, // v110: true while "My plan" is the plan in use
+    strengthRoutines: [], // v018: the user's own routine library [{ id, name, days }] beside the built-in presets
+    strengthUserRoutineId: "", // v018: the user routine in use, or "" when a built-in or My plan is in use
     fitnessRows: { movement: false, strength: false, steps: false }, // v094: which Fitness rows are open on Today; v096 adds steps
     routineMinutes: 5, // v004: minutes the daily routine is worth when finished
     customExercises: [], // v169: the user's own exercises [{ name, pattern, detail }], shown in the plan picker
@@ -82,20 +85,40 @@ const DEFAULTS = {
     refillDate: "",
     goalWeight: "",
     startingWeight: null, // { value, date } frozen from the first weigh-in (K3); null until the first weigh-in
-    companionName: "", // v000: the Companion's chosen name; blank means the default "AI Wellness Companion"
+    companionName: "", // v000: the Companion's chosen name; blank means the default "Wellness Companion"
     companionAvatar: "gold", // v000: gold | sage | deep-gold | sage-tile
     theme: "sage", // v000: sage | dark | cream
     textSize: "normal", // v000: normal | large
     readAloud: false, // v000: read Companion replies aloud with the phone's own voice
     companionVoice: "azure:en-US-JennyNeural", // v001: the chosen speech voice name; v114: "azure:..." picks an Azure voice; v118: Azure voices only, Jenny is the default
     yourName: "", // v004: your own first name, for the greeting on Today; blank means just "Good morning."
+    watchSymptoms: [], // v013: the side effects the user chose to watch in onboarding; the picks lead the Side Effects lists. Names only.
+    movementPresets: null, // v016: the user's own Quick add presets [{ label, minutes, intensity }]; null means the shipped set (Walk 10, 20, 30)
+    movementRecentsDismissed: [], // v023 item 45: entry ids behind removed Quick add recents; the logged entries themselves are never touched
+    todayCards: null, // v016: { order: [card id], hidden: [card id] } for the Today tab; null means the shipped order, all shown
     myAllergens: [], // v141: the allergen keys picked in Settings (milk, egg, peanut, tree-nuts, soy, gluten, fish, shellfish, sesame); a database food carrying one gets a warning before the food is logged
-    lastBackupAt: "" // v005: ISO timestamp of the last backup file made in Backup & restore (download or share); blank means no backup file yet. The stamp lives in settings so the stamp survives validation, and a restored file carries the stamp of the copy the file was made from.
+    allergenList: null, // v028 finding 8: the person's own allergen list [{ key, label }]; null means the shipped list
+    plannerPrefList: null, // v028 finding 8: the person's own Meal Planner preference list [{ key, label }]; null means the shipped list
+    customListRemoved: { symptoms: [], sites: [], moods: [], meals: [], medications: [], foods: [] }, // v041: removed custom entry ids per kind
+    companionIncludeProfile: false, // v041: profile facts ride in a Companion message only where the person turned this choice on
+    companionPromptsHidden: false, // v028 finding 7: the Companion prompt ideas row, hidden by the person's own choice
+    plannerFilters: [], // v021: the standing Meal Planner filter keys; every new plan starts from these
+    mealPlannerOpen: false, // v034 item 19: the Meal Planner card's remembered open choice; false and absent both read closed, so the card starts closed
+    plannerFilterSet: ["glp1-friendly", "low-sodium", "no-refined-sugar"], // v023 item 39: the built-in filters in a new user's row; kidney friendly and low oxalate wait in the add list. A store written before this field existed keeps all five (see validateStore).
+    customPlannerFilters: [], // v023: the user's own Meal Planner filters [{ id, label, excludeWords, sodiumMax, sugarMax, proteinMin }]
+    plannerSnack: true, // v021: the standing Meal Planner snack choice
+    lastBackupAt: "", // v005: ISO timestamp of the last backup file made in Backup & restore (download or share); blank means no backup file yet. The stamp lives in settings so the stamp survives validation, and a restored file carries the stamp of the copy the file was made from.
+    portionMemory: {}, // v006: the portion last chosen for a food, keyed by the food's lowercased name: { serving, grams, protein, carbs, fat, calories, at }. Offered first the next time the food is picked. On this device only, like everything else in the store.
+    strengthProgram: "", // v025: "" or the date the user joined the Strength preservation program
+    maintenanceMode: null, // v025: null, or { since, trigger: "reduced" or "last", entryId, lastDate }; set only from a dose mark on a logged entry
+    maintenanceBand: null, // v031: null, or { low, high } in lbs; the person's own holding range, read by the Weight view in maintenance mode
+    maintenancePlan: "" // v031: the person's written regain plan, in their own words; on this device only, like everything else in the store
   },
   water: [],        // { id, date: "YYYY-MM-DD", oz: number }
   protein: [],      // { id, date, grams, food, carbs, fat, calories } (carbs/fat added v168, calories v042; grams is protein)
   exercise: [],     // { id, date, minutes, label }
   strength: [],     // v033: { id, date, name, sets, reps, weight } strength exercises
+  maintCheckins: [], // v031: { id, date, hunger, foodNoise, energy } the thirty second maintenance check-in; one entry per day, re-saving a day edits that day
   injections: [],   // { id, date, medication, dose, site, notes, status: "On time" | "Missed" | "Delayed" }
   weight: [],       // { id, date, value }
   measurements: [], // { id, date, waist, hips, chest, arm, thigh, neck }
@@ -106,8 +129,10 @@ const DEFAULTS = {
   movementDone: {}, // v168: { "YYYY-MM-DD": { done: [move names], bonus: true/false } }
   steps: {}, // v096: { "YYYY-MM-DD": steps } typed in by hand; a web app cannot read iPhone Health data
   recipes: [],       // { id, title, body, date } saved recipes
+  savedMeals: [],    // v020: { id, name, meal, items: [{ food, grams, carbs, fat, calories, serving }] } meals saved from the log, re-logged in one tap
   hiddenKitchen: [],  // [recipe id] built-in Kitchen recipes this user hid; ids only, never the recipes themselves
   favoriteKitchen: [],  // [recipe id] built-in Kitchen recipes this user marked as favorites; ids only, never the recipes themselves
+  savedOnlineRecipes: [],  // [FatSecret recipe id] online recipes this user saved from the Kitchen search; ids only, never the recipes themselves (FatSecret's terms allow storing the recipe ID and nothing more; the recipe is fetched live by ID every time it opens)
   foodLibrary: {},   // v028: foods already scanned, keyed by barcode: { barcode: { barcode, name, brand, protein, carbs, fat, calories, savedAt } }
   foodArchive: {},   // v031: archived foods, same entry shape as foodLibrary. Archiving never deletes a food.
   mealPlan: null // v001: the current meal plan { startDate, includeSnack, createdAt, days: [{ date, meals: { breakfast|lunch|dinner|snack: { recipeId, servings, logged } | null }, shown: { breakfast|lunch|dinner|snack: [recipe id] } }] }; shown (v003) lists the recipes each slot has already offered in this plan, so Swap walks the pool before repeating a dish. null means no plan yet. On this device only, like everything else in the store.
@@ -126,7 +151,7 @@ const COMPANION_AVATARS = {
   "deep-gold": { label: "Deep gold lotus", filter: "avatar-deep-gold", tile: false },
   "sage-tile": { label: "Gold lotus on sage", filter: "", tile: true }
 };
-const COMPANION_DEFAULT_NAME = "AI Wellness Companion";
+const COMPANION_DEFAULT_NAME = "Wellness Companion";
 function companionDisplayName() {
   const n = (store.settings.companionName || "").trim();
   return n ? n : COMPANION_DEFAULT_NAME;
@@ -146,7 +171,7 @@ function companionAvatarImg(className) {
 
 /* Collections that must be arrays, and the settings keys with their defaults.
    Used to validate anything loaded from storage or from a file (S3/S11). */
-const COLLECTION_KEYS = ["water", "protein", "exercise", "strength", "injections", "weight", "measurements", "photos", "journal", "sideEffects", "recipes"];
+const COLLECTION_KEYS = ["water", "protein", "exercise", "strength", "injections", "weight", "measurements", "photos", "journal", "sideEffects", "recipes", "maintCheckins"];
 
 /* Validate a parsed store shape: arrays must be arrays (bad entries dropped),
    settings must be an object merged key-by-key over the defaults so a bad or
@@ -155,6 +180,33 @@ const COLLECTION_KEYS = ["water", "protein", "exercise", "strength", "injections
    Strict mode (restore files) rejects the whole store when any key that is
    present has the wrong shape, instead of quietly repairing it into an
    empty store that would wipe the user's data (S11). */
+/* v016: the Today cards a user can reorder, and which of them
+   can be hidden. The core four (shots, water, fitness, weight)
+   can move but never hide: the day's GLP-1 basics stay one tap
+   away. The shipped order is the settled one: GLP-1 things
+   first. Defined before loadStore, because the store validator
+   checks saved layouts against this list. */
+const TODAY_CARDS = [
+  { id: "affirmation-card", label: "Daily affirmation" },
+  { id: "welcome-card", label: "Welcome" },
+  { id: "discover-card", label: "What you can do" },
+  { id: "next-shot-card", label: "Next shot", core: true },
+  { id: "feel-card", label: "How do you feel today?" },
+  { id: "water-card", label: "Water", core: true },
+  { id: "fitness-card", label: "Fitness", core: true },
+  { id: "strength-program-card", label: "Strength program" },
+  { id: "weight-today-card", label: "Weight", core: true },
+  { id: "macros-card", label: "Macros" },
+  { id: "foods-card", label: "Food" },
+  { id: "nutrient-week-card", label: "Nutrition this week" },
+  { id: "coach-insight-card", label: "Companion insight" },
+  { id: "digest-details", label: "Your week at a glance" },
+];
+const TODAY_CARD_IDS = TODAY_CARDS.map((c) => c.id);
+const TODAY_CORE_IDS = TODAY_CARDS.filter((c) => c.core).map((c) => c.id);
+
+
+
 function validateStore(parsed, strict) {
   lastValidateDropped = [];
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
@@ -171,13 +223,14 @@ function validateStore(parsed, strict) {
     if (parsed[k] === undefined) return; // missing is fine: a fresh or older store
     if (!Array.isArray(parsed[k])) { lastValidateDropped.push(k); return; } // present but the wrong shape: dropped, and recorded (v150)
     const kept = [];
+    const repairSeen = {};
     for (const e of parsed[k]) {
       if (!e || typeof e !== "object") continue;
       // A bad date bricks every tab that sorts or formats it (formatDate
       // and localeCompare both throw on a non-string date). Drop the one
       // entry, keep the rest, and record the loss.
       if (!isValidDateStr(e.date)) continue;
-      e.id = safeEntryId(e);
+      e.id = safeEntryId(e, k, repairSeen);
       // A photo URL that is not an in-app data URL would load a remote
       // image from the app's origin. Strip it; keep the dated entry.
       if (k === "photos" && e.dataUrl !== undefined && !(typeof e.dataUrl === "string" && e.dataUrl.startsWith("data:image/"))) {
@@ -192,12 +245,12 @@ function validateStore(parsed, strict) {
         e.fat = Number.isFinite(Number(e.fat)) && Number(e.fat) >= 0 ? Number(e.fat) : 0;
         e.calories = Number.isFinite(Number(e.calories)) && Number(e.calories) >= 0 ? Number(e.calories) : 0;
         // v141: extended nutrients ride on entries filled from USDA
-        // FoodData Central; sanitize the same way, and keep the
-        // source tag only when the tag names USDA.
+        // FoodData Central or FatSecret; sanitize the same way, and
+        // keep the source tag only when the tag names one of them.
         for (const nk of ["fiber", "calcium", "iron", "vitaminD"]) {
           if (e[nk] !== undefined) e[nk] = Number.isFinite(Number(e[nk])) && Number(e[nk]) >= 0 ? Number(e[nk]) : 0;
         }
-        if (e.nutrientSource !== undefined && e.nutrientSource !== "USDA") delete e.nutrientSource;
+        if (e.nutrientSource !== undefined && e.nutrientSource !== "USDA" && e.nutrientSource !== "FatSecret") delete e.nutrientSource;
       }
       // v033: strength entries keep a name and counts only; sets and
       // reps are whole numbers of at least 1, weight is pounds or
@@ -209,6 +262,15 @@ function validateStore(parsed, strict) {
         e.reps = Number.isFinite(Number(e.reps)) ? Math.max(1, Math.round(Number(e.reps))) : 1;
         const wgt = Number(e.weight);
         e.weight = (e.weight === "" || e.weight === undefined || e.weight === null) ? "" : (Number.isFinite(wgt) && wgt >= 0 ? wgt : "");
+      }
+      // v031: maintenance check-ins keep three whole-number scores,
+      // each clamped to 1..5, so a bad value can never break the
+      // maintenance card or the summary.
+      if (k === "maintCheckins") {
+        const sc031 = (v) => Math.min(5, Math.max(1, Math.round(Number(v) || 3)));
+        e.hunger = sc031(e.hunger);
+        e.foodNoise = sc031(e.foodNoise);
+        e.energy = sc031(e.energy);
       }
       kept.push(e);
     }
@@ -225,6 +287,26 @@ function validateStore(parsed, strict) {
     // able to break the countdowns or the settings form.
     const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
     if (typeof out.settings.shotDay !== "string" || (out.settings.shotDay !== "" && !dayNames.includes(out.settings.shotDay))) out.settings.shotDay = "";
+    if (!["", "shot", "pill"].includes(out.settings.leadForm)) out.settings.leadForm = "";
+    // v013: watched side effects from onboarding; plain names only.
+    const ws = out.settings.watchSymptoms;
+    out.settings.watchSymptoms = Array.isArray(ws) ? ws.filter((s) => typeof s === "string" && s.trim() !== "").slice(0, 12).map((s) => s.trim().slice(0, 40)) : [];
+    // v016: personalisation. Presets keep a plain name, a sane
+    // duration, and one of the named intensities; the card layout
+    // keeps known card ids only, and the core cards can never be
+    // hidden.
+    const mpv = out.settings.movementPresets;
+    out.settings.movementPresets = Array.isArray(mpv) ? mpv.filter((p) => p && typeof p.label === "string" && p.label.trim() !== "" && Number(p.minutes) > 0).slice(0, 12).map((p) => ({ label: p.label.trim().slice(0, 40), minutes: Math.min(600, Math.max(1, Math.round(Number(p.minutes)))), intensity: ["Gentle", "Moderate", "Brisk"].includes(p.intensity) ? p.intensity : "" })) : null;
+    out.settings.movementRecentsDismissed = Array.isArray(out.settings.movementRecentsDismissed) ? [...new Set(out.settings.movementRecentsDismissed.filter((x) => typeof x === "string" && x).map((x) => x.slice(0, 64)))].slice(0, 100) : [];
+    const tcv = out.settings.todayCards;
+    if (tcv && typeof tcv === "object" && !Array.isArray(tcv)) {
+      const known = TODAY_CARD_IDS;
+      const core = TODAY_CORE_IDS;
+      out.settings.todayCards = {
+        order: Array.isArray(tcv.order) ? tcv.order.filter((id) => known.includes(id)) : [],
+        hidden: Array.isArray(tcv.hidden) ? tcv.hidden.filter((id) => known.includes(id) && !core.includes(id)) : [],
+      };
+    } else out.settings.todayCards = null;
     if (typeof out.settings.refillDate !== "string" || (out.settings.refillDate !== "" && !isValidDateStr(out.settings.refillDate))) out.settings.refillDate = "";
     for (const g of ["waterGoal", "proteinGoal", "movementGoal", "carbGoal", "fatGoal", "routineMinutes"]) {
       const n = Number(out.settings[g]);
@@ -262,7 +344,25 @@ function validateStore(parsed, strict) {
     }
     // v088: the strength routine plan. "4day", "3day", or "ymca"; anything else
     // falls back to the 4-day split.
-    if (out.settings.strengthPlan !== "4day" && out.settings.strengthPlan !== "3day" && out.settings.strengthPlan !== "ymca") out.settings.strengthPlan = "4day";
+    if (out.settings.strengthPlan !== "4day" && out.settings.strengthPlan !== "3day" && out.settings.strengthPlan !== "ymca" && out.settings.strengthPlan !== "home") out.settings.strengthPlan = "4day";
+    // v025: Strength preservation program enrollment: "" or the join date.
+    if (typeof out.settings.strengthProgram !== "string" || (out.settings.strengthProgram !== "" && !isValidDateStr(out.settings.strengthProgram))) out.settings.strengthProgram = "";
+    // v025: maintenance mode. Only the exact shape survives a restore:
+    // a start date, a trigger of "reduced" or "last", and the last-dose
+    // date when the trigger is "last".
+    const mmv = out.settings.maintenanceMode;
+    out.settings.maintenanceMode = (mmv && typeof mmv === "object" && !Array.isArray(mmv) && isValidDateStr(mmv.since) && (mmv.trigger === "reduced" || mmv.trigger === "last" || mmv.trigger === "manual"))
+      ? { since: mmv.since, trigger: mmv.trigger, entryId: typeof mmv.entryId === "string" ? mmv.entryId.slice(0, 64) : "", lastDate: isValidDateStr(mmv.lastDate) ? mmv.lastDate : "" }
+      : null;
+    // v031: the maintenance band survives a restore only as two
+    // sane numbers with low below high; the regain plan is plain
+    // text, capped, and anything else becomes the empty string.
+    const mbv = out.settings.maintenanceBand;
+    out.settings.maintenanceBand = (mbv && typeof mbv === "object" && !Array.isArray(mbv) && Number.isFinite(Number(mbv.low)) && Number.isFinite(Number(mbv.high)) && Number(mbv.low) > 0 && Number(mbv.high) > Number(mbv.low) && Number(mbv.high) <= 2000)
+      ? { low: Number(mbv.low), high: Number(mbv.high) }
+      : null;
+    if (typeof out.settings.maintenancePlan !== "string") out.settings.maintenancePlan = "";
+    out.settings.maintenancePlan = out.settings.maintenancePlan.slice(0, 1200);
     // v088: strength routine customizations. { "4day:1": { "Band Row": { swap: "Floor Press" } | { removed: true } } }.
     // v094: an exercise added to a day is stored as { add: "Name" } under
     // the slot "__add:Name", optionally with a swap: { add: "Name", swap: "Other" }.
@@ -276,7 +376,7 @@ function validateStore(parsed, strict) {
       for (const [dayKey, dayCustom] of Object.entries(sc)) {
         // v109: a date key ("date:2026-11-13") holds a one-day swap,
         // removal, or add, the same shape as a weekday key.
-        if (!/^(3day|4day|ymca|custom):[0-6]$/.test(dayKey) && !(dayKey.indexOf("date:") === 0 && isValidDateStr(dayKey.slice(5)))) continue;
+        if (!/^(3day|4day|ymca|home|custom):[0-6]$/.test(dayKey) && !/^user:[a-z0-9]+:[0-6]$/.test(dayKey) && !(dayKey.indexOf("date:") === 0 && isValidDateStr(dayKey.slice(5)))) continue;
         if (!dayCustom || typeof dayCustom !== "object" || Array.isArray(dayCustom)) continue;
         const cleanDay = {};
         for (const [exName, c] of Object.entries(dayCustom)) {
@@ -297,8 +397,14 @@ function validateStore(parsed, strict) {
       out.settings.strengthCustom = {};
     }
     // v110: "My plan", the user's own plan. One plan only, days keyed
-    // by weekday number. Anything that does not resolve to a real
-    // exercise is dropped; a plan with no usable days is dropped.
+    // by weekday number. The checker keeps bounded name strings, sets,
+    // and reps, and never consults the exercise index: the index stands
+    // later in the file than the first load, and a checker that reached
+    // for the index failed on every saved plan (December 10, 2026). The
+    // screens resolve a known exercise by name and show an unknown name
+    // as the person saved the name. A blank day name stays blank here;
+    // the screens name the day from the exercises. A plan with no
+    // usable days is dropped.
     if (out.settings.strengthCustomPlan && typeof out.settings.strengthCustomPlan === "object" && !Array.isArray(out.settings.strengthCustomPlan)) {
       const rawPlan = out.settings.strengthCustomPlan;
       const cleanDays = {};
@@ -312,7 +418,6 @@ function validateStore(parsed, strict) {
             if (!e || typeof e !== "object" || typeof e.name !== "string") return null;
             const name = e.name.trim();
             if (!name || name.length > 200) return null;
-            if (!strengthExercise(name)) return null;
             const sets = Math.max(1, Math.min(6, Math.round(Number(e.sets)) || 2));
             const reps = Math.max(1, Math.min(30, Math.round(Number(e.reps)) || 10));
             const w = (e.weight === "" || e.weight === undefined || e.weight === null) ? undefined : Number(e.weight);
@@ -321,7 +426,7 @@ function validateStore(parsed, strict) {
             return entry;
           }).filter(Boolean);
           if (!exercises.length) return;
-          cleanDays[String(wk)] = { name: String(day.name || "").slice(0, 20) || defaultCustomDayName(exercises), exercises };
+          cleanDays[String(wk)] = { name: String(day.name || "").trim().slice(0, 20), exercises };
         });
       }
       if (Object.keys(cleanDays).length) {
@@ -335,6 +440,46 @@ function validateStore(parsed, strict) {
       out.settings.strengthCustomPlan = null;
       out.settings.strengthCustomPlanActive = false;
     }
+    // v018: the user's own routine library. Same cleaning as the
+    // custom plan: bounded name strings, sets, and reps,
+    // days keyed by weekday number. A routine with no usable day
+    // is dropped, and the library holds at most 10 routines.
+    if (Array.isArray(out.settings.strengthRoutines)) {
+      const cleanRoutines = [];
+      out.settings.strengthRoutines.slice(0, 10).forEach((r) => {
+        if (!r || typeof r !== "object" || Array.isArray(r)) return;
+        const id = typeof r.id === "string" ? r.id.replace(/[^a-z0-9]/g, "").slice(0, 40) : "";
+        const name = typeof r.name === "string" ? r.name.trim().slice(0, 60) : "";
+        if (!id || !name || !r.days || typeof r.days !== "object" || Array.isArray(r.days)) return;
+        const cleanDays = {};
+        Object.keys(r.days).forEach((k) => {
+          const wk = Number(k);
+          if (!Number.isInteger(wk) || wk < 0 || wk > 6) return;
+          const day = r.days[k];
+          if (!day || typeof day !== "object") return;
+          const exercises = (Array.isArray(day.exercises) ? day.exercises : []).map((e) => {
+            if (!e || typeof e !== "object" || typeof e.name !== "string") return null;
+            const exName = e.name.trim();
+            if (!exName || exName.length > 200) return null;
+            const sets = Math.max(1, Math.min(6, Math.round(Number(e.sets)) || 2));
+            const reps = Math.max(1, Math.min(30, Math.round(Number(e.reps)) || 10));
+            const entry = { name: exName, sets, reps };
+            const w = (e.weight === "" || e.weight === undefined || e.weight === null) ? undefined : Number(e.weight);
+            if (w !== undefined && Number.isFinite(w) && w > 0) entry.weight = w;
+            return entry;
+          }).filter(Boolean).slice(0, 12);
+          if (!exercises.length) return;
+          cleanDays[String(wk)] = { name: String(day.name || "").trim().slice(0, 20), exercises };
+        });
+        if (Object.keys(cleanDays).length) cleanRoutines.push({ id, name, days: cleanDays });
+      });
+      out.settings.strengthRoutines = cleanRoutines;
+    } else {
+      out.settings.strengthRoutines = [];
+    }
+    if (typeof out.settings.strengthUserRoutineId !== "string") out.settings.strengthUserRoutineId = "";
+    out.settings.strengthUserRoutineId = out.settings.strengthUserRoutineId.replace(/[^a-z0-9]/g, "").slice(0, 40);
+    if (out.settings.strengthUserRoutineId && !out.settings.strengthRoutines.some((r) => r.id === out.settings.strengthUserRoutineId)) out.settings.strengthUserRoutineId = "";
     // v109: the routine picked for one date. { "2026-11-13": "Upper A" }.
     // A bad date or a blank name is dropped; an unknown routine name is
     // kept and ignored when the routine renders.
@@ -417,17 +562,103 @@ function validateStore(parsed, strict) {
       }
     }
     out.settings.customLists = cleanedLists;
+    out.settings.customListRemoved = unionCustomTombstones(out.settings.customListRemoved, null);
+    filterTombstonedLists(out.settings);
 
     // v000: the Companion's chosen name and avatar, the Appearance
     // theme and text size, and the read-aloud setting. All private, all
     // on this device. A bad value falls back to the default.
     const cn = out.settings.companionName;
     out.settings.companionName = typeof cn === "string" ? cn.trim().slice(0, 60) : "";
-    // v141: the My allergens picks; only the known keys survive, deduped.
+    // v141: the My allergens picks; the shipped keys survive, and
+    // v028 finding 8: the person's own allergen entries survive
+    // with them, as long as the entries stand in the person's list.
     const ALLERGEN_KEYS = ["milk", "egg", "peanut", "tree-nuts", "soy", "gluten", "fish", "shellfish", "sesame"];
+    // v028 finding 8: the person's own allergen list. null keeps
+    // the shipped list; an array is the list exactly.
+    const cleanAllergenList = (raw) => {
+      if (!Array.isArray(raw)) return null;
+      const seen = new Set(); const outList = [];
+      for (const e of raw) {
+        if (!e || typeof e !== "object" || Array.isArray(e)) continue;
+        const key = typeof e.key === "string" ? e.key : "";
+        const label = typeof e.label === "string" ? e.label.trim().slice(0, 40) : "";
+        if (!key || !label || seen.has(key)) continue;
+        if (!ALLERGEN_KEYS.includes(key) && !/^custom:[a-z0-9][a-z0-9-]{0,39}$/.test(key)) continue;
+        seen.add(key); outList.push({ key, label });
+        if (outList.length >= 24) break;
+      }
+      return outList;
+    };
+    out.settings.allergenList = cleanAllergenList(out.settings.allergenList);
+    const allergenListKeys = new Set((out.settings.allergenList || []).map((e) => e.key));
     out.settings.myAllergens = Array.isArray(out.settings.myAllergens)
-      ? [...new Set(out.settings.myAllergens.filter((k) => ALLERGEN_KEYS.includes(k)))]
+      ? [...new Set(out.settings.myAllergens.filter((k) => ALLERGEN_KEYS.includes(k) || allergenListKeys.has(k)))]
       : [];
+    // v023: the user's own planner filters, validated block by block.
+    // A filter with no rule does not survive, and at most 12 are kept.
+    const cleanCustomFilters = [];
+    if (Array.isArray(out.settings.customPlannerFilters)) {
+      const seenCf = new Set();
+      for (const raw of out.settings.customPlannerFilters) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+        const id = typeof raw.id === "string" ? raw.id : "";
+        if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id) || seenCf.has(id)) continue;
+        const label = typeof raw.label === "string" ? raw.label.trim().slice(0, 40) : "";
+        if (!label) continue;
+        const words = Array.isArray(raw.excludeWords)
+          ? [...new Set(raw.excludeWords.filter((w) => typeof w === "string").map((w) => w.trim().toLowerCase()).filter(Boolean))].slice(0, 24)
+          : [];
+        const capOrNull = (v, max) => (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= max ? Number(v) : null);
+        const cf = { id, label, excludeWords: words, sodiumMax: capOrNull(raw.sodiumMax, 10000), sugarMax: capOrNull(raw.sugarMax, 500), proteinMin: capOrNull(raw.proteinMin, 200) };
+        if (!words.length && cf.sodiumMax === null && cf.sugarMax === null && cf.proteinMin === null) continue;
+        seenCf.add(id);
+        cleanCustomFilters.push(cf);
+        if (cleanCustomFilters.length >= 12) break;
+      }
+    }
+    out.settings.customPlannerFilters = cleanCustomFilters;
+    const customFilterIds = new Set(cleanCustomFilters.map((f) => f.id));
+    // v021: planner preferences, validated like the allergen picks.
+    const PLANNER_FILTER_KEYS_V = ["glp1-friendly", "low-sodium", "kidney-friendly", "low-oxalate", "no-refined-sugar"];
+    out.settings.plannerFilters = Array.isArray(out.settings.plannerFilters)
+      ? [...new Set(out.settings.plannerFilters.filter((k) => PLANNER_FILTER_KEYS_V.includes(k) || (typeof k === "string" && k.startsWith("custom:") && customFilterIds.has(k.slice(7)))))]
+      : [];
+    // v028 finding 8: the person's own Meal Planner preference
+    // list. null keeps the shipped list; an array is the list
+    // exactly. An entry names a built-in filter or one of the
+    // person's own filters.
+    out.settings.plannerPrefList = (() => {
+      const raw = out.settings.plannerPrefList;
+      if (!Array.isArray(raw)) return null;
+      const seen = new Set(); const outList = [];
+      for (const e of raw) {
+        if (!e || typeof e !== "object" || Array.isArray(e)) continue;
+        const key = typeof e.key === "string" ? e.key : "";
+        const label = typeof e.label === "string" ? e.label.trim().slice(0, 40) : "";
+        if (!key || !label || seen.has(key)) continue;
+        if (!PLANNER_FILTER_KEYS_V.includes(key) && !(key.startsWith("custom:") && customFilterIds.has(key.slice(7)))) continue;
+        seen.add(key); outList.push({ key, label });
+        if (outList.length >= 24) break;
+      }
+      return outList;
+    })();
+    // v028 finding 7: the Companion prompt ideas row stays hidden
+    // only where the person hid the row.
+    out.settings.companionPromptsHidden = out.settings.companionPromptsHidden === true;
+    out.settings.companionIncludeProfile = out.settings.companionIncludeProfile === true;
+    // v034 item 19: the Meal Planner card's remembered open
+    // choice. Only an exact true opens the card; a store
+    // written before this field existed reads closed.
+    out.settings.mealPlannerOpen = out.settings.mealPlannerOpen === true;
+    // v023 item 39: the built-in filters in the user's chip row. A
+    // store written before this field existed keeps all five
+    // built-ins, the set those users already see, so an existing
+    // user's row does not change in the update; only a fresh store
+    // starts from the shipped three in DEFAULTS.
+    const rawFilterSet = parsed.settings && Array.isArray(parsed.settings.plannerFilterSet) ? parsed.settings.plannerFilterSet : null;
+    out.settings.plannerFilterSet = rawFilterSet ? PLANNER_FILTER_KEYS_V.filter((k) => rawFilterSet.includes(k)) : [...PLANNER_FILTER_KEYS_V];
+    out.settings.plannerSnack = out.settings.plannerSnack !== false;
     const yn = out.settings.yourName;
     out.settings.yourName = typeof yn === "string" ? yn.trim().slice(0, 60) : "";
     // v005: the last-backup stamp. A parseable timestamp string, or
@@ -436,6 +667,33 @@ function validateStore(parsed, strict) {
     // reminder, or the snapshot dedup.
     const lb = out.settings.lastBackupAt;
     out.settings.lastBackupAt = (typeof lb === "string" && lb.length <= 40 && !isNaN(new Date(lb).getTime())) ? lb : "";
+    // v006: portion memory. Keys are food names, values the portion
+    // last chosen for the food. A bad shape drops to an empty map,
+    // and the map keeps at most 200 foods, most recent first, so a
+    // crafted restore can never grow the store without bound.
+    const pm = out.settings.portionMemory;
+    if (!pm || typeof pm !== "object" || Array.isArray(pm)) {
+      out.settings.portionMemory = {};
+    } else {
+      const cleanPm = {};
+      const pmEntries = Object.entries(pm)
+        .filter(([k, v]) => typeof k === "string" && k.trim() !== "" && v && typeof v === "object" && !Array.isArray(v))
+        .sort((a, b) => (Number(b[1].at) || 0) - (Number(a[1].at) || 0))
+        .slice(0, 200);
+      for (const [k, v] of pmEntries) {
+        const pmNum = (x) => (Number.isFinite(Number(x)) && Number(x) >= 0 ? Number(x) : 0);
+        const pmG = Number(v.grams);
+        cleanPm[k.trim().toLowerCase().slice(0, 120)] = {
+          serving: typeof v.serving === "string" ? v.serving.slice(0, 80) : "",
+          matchQuery: typeof v.matchQuery === "string" ? v.matchQuery.slice(0, 120) : "",
+          matchName: typeof v.matchName === "string" ? v.matchName.slice(0, 120) : "",
+          grams: Number.isFinite(pmG) && pmG > 0 ? Math.round(pmG) : null,
+          protein: pmNum(v.protein), carbs: pmNum(v.carbs), fat: pmNum(v.fat), calories: pmNum(v.calories),
+          at: Number.isFinite(Number(v.at)) ? Number(v.at) : 0,
+        };
+      }
+      out.settings.portionMemory = cleanPm;
+    }
     const ca = out.settings.companionAvatar;
     out.settings.companionAvatar = ["gold", "sage", "deep-gold", "sage-tile"].includes(ca) ? ca : "gold";
     const th = out.settings.theme;
@@ -462,6 +720,19 @@ function validateStore(parsed, strict) {
     if (out.settings.medication !== undefined) out.settings.medication = String(out.settings.medication);
     if (out.settings.dose !== undefined) {
       out.settings.dose = Number.isFinite(Number(out.settings.dose)) && String(out.settings.dose).trim() !== "" ? String(out.settings.dose) : "";
+    }
+  }
+  // v020: saved meals. Keep well-formed meals and items only.
+  if (parsed.savedMeals !== undefined) {
+    if (!Array.isArray(parsed.savedMeals)) { lastValidateDropped.push("savedMeals"); }
+    else {
+      const smNum = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0);
+      out.savedMeals = parsed.savedMeals.filter((m) => m && typeof m === "object" && typeof m.name === "string" && m.name.trim() !== "" && Array.isArray(m.items)).slice(0, 50).map((m) => ({
+        id: typeof m.id === "string" && m.id ? m.id : uid(),
+        name: m.name.trim().slice(0, 80),
+        meal: typeof m.meal === "string" ? m.meal.slice(0, 40) : "",
+        items: m.items.filter((it) => it && typeof it === "object").slice(0, 30).map((it) => ({ food: String(it.food || "Logged food").slice(0, 120), grams: smNum(it.grams), carbs: smNum(it.carbs), fat: smNum(it.fat), calories: smNum(it.calories), serving: typeof it.serving === "string" ? it.serving.slice(0, 80) : "" })),
+      }));
     }
   }
   if (parsed.moods !== undefined && (typeof parsed.moods !== "object" || Array.isArray(parsed.moods))) {
@@ -530,6 +801,12 @@ function validateStore(parsed, strict) {
         // v141: allergen tags and the NOVA group from the database ride along.
         allergens: Array.isArray(f.allergens) ? f.allergens.filter((t) => typeof t === "string").slice(0, 30) : [],
         nova: [1, 2, 3, 4].includes(f.nova) ? f.nova : null,
+        // v023 (audit C1): the portion basis survives validation, or
+        // every record would lose its basis on load and fall out of
+        // plate matching. A record with no valid basis keeps null.
+        basis: ["per100", "perServing", "portion"].includes(f.basis) ? f.basis : null,
+        servingGrams: Number.isFinite(Number(f.servingGrams)) && Number(f.servingGrams) > 0 ? Math.round(Number(f.servingGrams)) : null,
+        serving: typeof f.serving === "string" ? f.serving.slice(0, 80) : "",
         savedAt: Number.isFinite(Number(f.savedAt)) ? Number(f.savedAt) : 0
       };
     }
@@ -557,6 +834,12 @@ function validateStore(parsed, strict) {
         // v141: allergen tags and the NOVA group from the database ride along.
         allergens: Array.isArray(f.allergens) ? f.allergens.filter((t) => typeof t === "string").slice(0, 30) : [],
         nova: [1, 2, 3, 4].includes(f.nova) ? f.nova : null,
+        // v023 (audit C1): the portion basis survives validation, or
+        // every record would lose its basis on load and fall out of
+        // plate matching. A record with no valid basis keeps null.
+        basis: ["per100", "perServing", "portion"].includes(f.basis) ? f.basis : null,
+        servingGrams: Number.isFinite(Number(f.servingGrams)) && Number(f.servingGrams) > 0 ? Math.round(Number(f.servingGrams)) : null,
+        serving: typeof f.serving === "string" ? f.serving.slice(0, 80) : "",
         savedAt: Number.isFinite(Number(f.savedAt)) ? Number(f.savedAt) : 0
       };
     }
@@ -580,6 +863,16 @@ function validateStore(parsed, strict) {
   } else if (Array.isArray(parsed.favoriteKitchen)) {
     const seen = new Set();
     out.favoriteKitchen = parsed.favoriteKitchen.filter((id) => typeof id === "string" && id.trim() !== "" && !seen.has(id) && seen.add(id)).slice(0, 200);
+  }
+  // Saved online recipes (v008): FatSecret recipe IDs only, the one
+  // value FatSecret's terms allow the app to store. Same ids-only
+  // shape as hiddenKitchen, plus a digits check, because a FatSecret
+  // recipe ID is a number and anything else can never resolve.
+  if (parsed.savedOnlineRecipes !== undefined && !Array.isArray(parsed.savedOnlineRecipes)) {
+    lastValidateDropped.push("savedOnlineRecipes");
+  } else if (Array.isArray(parsed.savedOnlineRecipes)) {
+    const seen = new Set();
+    out.savedOnlineRecipes = parsed.savedOnlineRecipes.filter((id) => typeof id === "string" && /^\d{1,12}$/.test(id) && !seen.has(id) && seen.add(id)).slice(0, 200);
   }
   // Meal Planner (v001): one current plan, or null. Days keep real
   // dates and one entry per meal slot; an entry keeps a recipe id, a
@@ -625,6 +918,9 @@ function validateStore(parsed, strict) {
         startDate: parsed.mealPlan.startDate,
         includeSnack: parsed.mealPlan.includeSnack === true,
         createdAt: Number.isFinite(Number(parsed.mealPlan.createdAt)) ? Number(parsed.mealPlan.createdAt) : 0,
+        filters: Array.isArray(parsed.mealPlan.filters) ? [...new Set(parsed.mealPlan.filters.filter((k) => ["glp1-friendly", "low-sodium", "kidney-friendly", "low-oxalate", "no-refined-sugar"].includes(k) || (typeof k === "string" && /^custom:[a-z0-9][a-z0-9-]{0,39}$/.test(k))))] : [],
+        pinned: (parsed.mealPlan.pinned && typeof parsed.mealPlan.pinned === "object" && !Array.isArray(parsed.mealPlan.pinned)) ? Object.fromEntries(Object.entries(parsed.mealPlan.pinned).filter(([k, v]) => /^\d+:(breakfast|lunch|dinner|snack)$/.test(k) && v === true)) : {},
+        groceryStamp: Number.isFinite(Number(parsed.mealPlan.groceryStamp)) && Number(parsed.mealPlan.groceryStamp) > 0 ? Number(parsed.mealPlan.groceryStamp) : 0,
         days: cleanDays
       };
     }
@@ -640,7 +936,7 @@ function ensureEntryIds() {
   COLLECTION_KEYS.forEach((key) => {
     if (!Array.isArray(store[key])) return;
     store[key].forEach((e) => {
-      if (e && typeof e === "object" && !e.id) { e.id = uid(); changed = true; }
+      if (e && typeof e === "object" && !e.id) { e.id = safeEntryId(e, key, {}); changed = true; }
     });
   });
   return changed;
@@ -662,42 +958,324 @@ let loadFailed = false;
    resurrected by this check. */
 let restoredFromSnapshot = null;
 
+/* Emergency data-safety state (December 10, 2026). The load path tells
+   four cases apart, because each one needs a different answer: a saved
+   copy that read cleanly, no saved copy, a saved copy whose text cannot
+   be parsed, and a saved copy the checker itself failed on. The last
+   case fails closed. A checker failure is a fault in the GLP-1 Tracker, never
+   proof that the person's entries are damaged, so the saved copy stands
+   untouched, saving pauses, and no backup is restored over the copy. */
+let storeLoadBlocked = false;
+/* The exact saved text this copy is based on. A save compares the saved
+   copy against this base, so a saved copy that changed under this copy,
+   or a saved copy this copy never read, is combined instead of replaced,
+   whatever the entry counts and settings say. */
+let storeBaseRaw = null;
+/* Set only by a control the person used to remove entries, or by a
+   restore the person confirmed. Matching settings never prove a
+   deletion was deliberate: a copy restored from an older backup carries
+   the same settings as the fuller copy the backup replaced. One-shot:
+   the next save consumes the flag. */
+let deliberateShrink = false;
+/* The counted entries standing when the flag was first set for the
+   coming save. The save honors the flag only where the count actually
+   fell after the mark, so a control that removed nothing, trimmed an
+   entry without removing the entry, or removed an uncounted record
+   can never authorize a smaller counted copy and can never mask an
+   entry loss that was already standing in memory. */
+let deliberateShrinkCount = 0;
+function markDeliberateShrink() {
+  if (deliberateShrink) return;
+  deliberateShrink = true;
+  deliberateShrinkCount = countStoreEntries(store);
+}
+/* One data-safety notice at a time, named by the event that caused the
+   notice, so Got it can be remembered for that event and a genuinely
+   new event still shows. */
+let dataSafetyNotice = null;
+const NOTICE_DISMISSED_KEY = LS_KEY + ".notice-dismissed";
+
+function noticeWasDismissed(id) {
+  try {
+    const list = JSON.parse(localStorage.getItem(NOTICE_DISMISSED_KEY) || "[]");
+    return Array.isArray(list) && list.indexOf(id) !== -1;
+  } catch { return false; }
+}
+function rememberNoticeDismissal(id) {
+  try {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem(NOTICE_DISMISSED_KEY) || "[]"); } catch {}
+    if (!Array.isArray(list)) list = [];
+    list = list.filter((x) => typeof x === "string" && x !== id);
+    list.push(id);
+    localStorage.setItem(NOTICE_DISMISSED_KEY, JSON.stringify(list.slice(-20)));
+  } catch {}
+}
+/* A short stable name for a saved text, for notice identity only. */
+function savedTextId(raw) {
+  let h = 0;
+  const s = String(raw || "");
+  for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  return s.length + ":" + (h >>> 0).toString(36);
+}
+function showDataSafetyNotice(id, text, details) {
+  if (noticeWasDismissed(id)) return;
+  dataSafetyNotice = { id, text, details: details || "" };
+  renderDataSafetyNotice();
+}
+/* The one calm card. The first line says what happened and what to
+   check; entry counts wait behind a details tap, so the card never
+   covers the screen. Shared card and button classes and spacing tokens
+   only. */
+function renderDataSafetyNotice() {
+  const card = document.getElementById("restore-notice");
+  const line = document.getElementById("restore-notice-text");
+  if (!card || !line) return;
+  if (!dataSafetyNotice) { card.classList.add("hidden"); return; }
+  line.textContent = dataSafetyNotice.text;
+  let fold = document.getElementById("restore-notice-details");
+  if (!fold) {
+    fold = document.createElement("details");
+    fold.id = "restore-notice-details";
+    fold.style.marginTop = "var(--sp-8px)";
+    const summary = document.createElement("summary");
+    summary.textContent = "What the GLP-1 Tracker found";
+    summary.style.minHeight = "var(--sp-44px)";
+    summary.style.padding = "var(--sp-10px) 0";
+    summary.style.boxSizing = "border-box";
+    summary.style.cursor = "pointer";
+    const body = document.createElement("p");
+    body.id = "restore-notice-details-text";
+    body.className = "muted";
+    body.style.margin = "var(--sp-6px) 0 0";
+    fold.appendChild(summary);
+    fold.appendChild(body);
+    line.after(fold);
+  }
+  fold.removeAttribute("open");
+  fold.classList.toggle("hidden", !dataSafetyNotice.details);
+  const body = document.getElementById("restore-notice-details-text");
+  if (body) body.textContent = dataSafetyNotice.details;
+  card.classList.remove("hidden");
+}
+/* Set a copy aside without ever replacing a copy already set aside. A
+   second, different copy takes a time-stamped place of its own, so the
+   first copy, which can be the fuller one, survives. */
+function stashSavedCopy(raw) {
+  if (!raw) return;
+  try {
+    const held = localStorage.getItem(LS_KEY + ".corrupt");
+    if (!held) { localStorage.setItem(LS_KEY + ".corrupt", raw); return; }
+    if (held === raw) return;
+    localStorage.setItem(LS_KEY + ".corrupt." + Date.now(), raw);
+  } catch {}
+}
+/* Read the saved copy as the copy stands now. The result names the case:
+   ok, missing, unreadable (the text cannot be parsed, or the parsed
+   value is not a tracker store), or blocked (the checker failed). */
+function readSavedStore(raw) {
+  if (!raw) return { kind: "missing", store: null, dropped: [] };
+  let parsed = null;
+  try { parsed = JSON.parse(raw); } catch { return { kind: "unreadable", store: null, dropped: [] }; }
+  let valid = null;
+  try { valid = validateStore(parsed); } catch { return { kind: "blocked", store: null, dropped: [] }; }
+  if (!valid) return { kind: "unreadable", store: null, dropped: [] };
+  return { kind: "ok", store: valid, dropped: lastValidateDropped.slice() };
+}
+/* True where one settings field carries anything of the person's. The
+   test is divergence from the shipped default, field by field over
+   every field in DEFAULTS.settings, so the test stays complete when a
+   field is added: a name, a goal, a custom list, a maintenance band
+   or written plan, a custom exercise, a planner filter, portion
+   memory, a movement plan, an allergen choice, a watched symptom, a
+   card layout, and an emptied preset or preference list (an empty
+   array where the shipped value is null, the person's delete-all
+   choice) all count. The one named exception is the planner filter
+   chip set: the checker reads a store written before the field
+   existed as all five built-in filters, so the shipped three and the
+   legacy five are both starting sets and prove nothing on their own,
+   while any other set is the person's own choice and counts. */
+function settingsFieldHasData(key, value) {
+  if (value === undefined) return false;
+  if (key === "plannerFilterSet") {
+    const set = canonicalStringify(Array.isArray(value) ? value : []);
+    return set !== canonicalStringify(DEFAULTS.settings.plannerFilterSet)
+      && set !== canonicalStringify(["glp1-friendly", "low-sodium", "kidney-friendly", "low-oxalate", "no-refined-sugar"]);
+  }
+  return canonicalStringify(value) !== canonicalStringify(DEFAULTS.settings[key]);
+}
+/* True when a readable copy holds anything of the person's, counted or
+   not. Every collection, every per-day record, the meal plan, the food
+   library and archive, saved meals, the Kitchen lists, and every
+   settings field stand in the test, so a copy holding only custom
+   lists, only a maintenance band and a written plan, or only the
+   settings the person set after deleting entries one by one is never
+   replaced by an older backup, and the deleted entries never come
+   back on the next open. */
+function storeHasAnyData(s) {
+  if (!s) return false;
+  if (countStoreEntries(s) > 0) return true;
+  if (COLLECTION_KEYS.some((k) => Array.isArray(s[k]) && s[k].length)) return true;
+  if (s.mealPlan) return true;
+  if (["moods", "movementDone", "steps", "foodLibrary", "foodArchive"].some((k) => s[k] && typeof s[k] === "object" && Object.keys(s[k]).length)) return true;
+  if (["hiddenKitchen", "favoriteKitchen", "savedOnlineRecipes", "savedMeals"].some((k) => Array.isArray(s[k]) && s[k].length)) return true;
+  const st = s.settings || {};
+  return Object.keys(DEFAULTS.settings).some((k) => settingsFieldHasData(k, st[k]));
+}
+/* True where the saved copy holds a counted record the copy on screen
+   is missing, by entry identity and by day. The count alone cannot
+   see a loss an added entry offsets in the same save, a weigh-in gone
+   while a steps day arrives, so the save guard asks the identity
+   question beside the count question. A removal the person made
+   carries the deliberate flag and never reaches the test. */
+function storeMissesCountedRecords(persisted, local) {
+  const counted = ["water", "protein", "exercise", "injections", "weight", "measurements", "photos", "journal", "sideEffects"];
+  for (const k of counted) {
+    const have = new Set((local[k] || []).map((e) => e && e.id).filter(Boolean));
+    if ((persisted[k] || []).some((e) => e && e.id && !have.has(e.id))) return true;
+  }
+  return ["moods", "movementDone", "steps"].some((k) =>
+    Object.keys(persisted[k] || {}).some((d) => !((local[k] || {})[d] !== undefined)));
+}
+/* Union two lists of the person's own records by identity: every
+   record either copy holds is kept, and the first copy wins where
+   both copies hold the same record. */
+function unionRecords(primary, secondary, keyOf) {
+  const out = [];
+  const have = new Set();
+  [...(Array.isArray(primary) ? primary : []), ...(Array.isArray(secondary) ? secondary : [])].forEach((e) => {
+    if (!e || typeof e !== "object") return;
+    const k = keyOf(e);
+    if (!k || have.has(k)) return;
+    have.add(k);
+    out.push(structuredClone(e));
+  });
+  return out;
+}
+/* The settings for a set-aside recovery. The saved copy stands where
+   the saved copy holds a value of the person's, and a field only the
+   set-aside copy holds comes back with the recovery: a strength plan,
+   a routine library, a maintenance band or written plan, custom
+   lists, and every other settings feature the older backup predated.
+   The person's own records inside settings (custom lists, routines,
+   custom exercises, custom planner filters, portion memory, routine
+   swaps, and per-date routine picks) combine by identity, so a record
+   made on either side survives, with the saved copy winning the same
+   record. An emptied list the person emptied on purpose stands as the
+   saved copy holds the list, because an empty array where the shipped
+   value is null is a value of the person's. The strength plan and the
+   plan-in-use mark travel together, so a recovered mark can never
+   switch a different plan on. */
+
+/* v041 deletion tombstones: a removed custom entry leaves its id
+   behind, per kind, so a recovery that unions two copies can never
+   bring the entry back. Re-adding the same name mints a new id and
+   stands. Honest limit: a backup made before the delete holds no
+   tombstone, and a confirmed restore of that backup brings the
+   entry back exactly as confirmed. */
+function unionCustomTombstones(a, b) {
+  const out = {};
+  Object.keys(DEFAULTS.settings.customLists).forEach((k) => {
+    out[k] = [...new Set([...(((a || {})[k]) || []), ...(((b || {})[k]) || [])].filter((x) => typeof x === "string" && x))].slice(-200);
+  });
+  return out;
+}
+function filterTombstonedLists(settings) {
+  if (!settings || !settings.customLists) return settings;
+  const removed = settings.customListRemoved || {};
+  Object.keys(DEFAULTS.settings.customLists).forEach((k) => {
+    const dead = new Set(removed[k] || []);
+    if (Array.isArray(settings.customLists[k])) settings.customLists[k] = settings.customLists[k].filter((e) => !dead.has(e && e.id));
+  });
+  return settings;
+}
+
+function recoverySettings(main, stash) {
+  const out = structuredClone(main || DEFAULTS.settings);
+  const from = stash || {};
+  /* A field comes back only where the saved copy holds the field
+     empty: no plan, no band, no name, no list. A shipped value the
+     saved copy actually holds, a water goal of 92 or the sage theme,
+     is a value and stands, because the person may have chosen the
+     value again after the rollback. */
+  const fieldIsEmpty = (k, v) => v === null || v === undefined || v === ""
+    || (Array.isArray(v) && !v.length)
+    || (!!v && typeof v === "object" && (k === "customLists"
+      ? Object.values(v).every((l) => !Array.isArray(l) || !l.length)
+      : !Object.keys(v).length));
+  Object.keys(DEFAULTS.settings).forEach((k) => {
+    if (k === "strengthCustomPlan" || k === "strengthCustomPlanActive") return;
+    if (!settingsFieldHasData(k, out[k]) && fieldIsEmpty(k, out[k]) && settingsFieldHasData(k, from[k])) out[k] = structuredClone(from[k]);
+  });
+  if (!out.strengthCustomPlan && from.strengthCustomPlan) {
+    out.strengthCustomPlan = structuredClone(from.strengthCustomPlan);
+    out.strengthCustomPlanActive = from.strengthCustomPlanActive === true;
+  }
+  const byId = (e) => (typeof e.id === "string" && e.id) || (typeof e.name === "string" && e.name.trim().toLowerCase()) || "";
+  const lists = out.customLists && typeof out.customLists === "object" ? out.customLists : {};
+  const fromLists = from.customLists && typeof from.customLists === "object" ? from.customLists : {};
+  Object.keys(DEFAULTS.settings.customLists).forEach((k) => { lists[k] = unionRecords(lists[k], fromLists[k], byId); });
+  out.customLists = lists;
+  out.customListRemoved = unionCustomTombstones(out.customListRemoved, from.customListRemoved);
+  filterTombstonedLists(out);
+  out.strengthRoutines = unionRecords(out.strengthRoutines, from.strengthRoutines, byId);
+  out.customExercises = unionRecords(out.customExercises, from.customExercises, (e) => (typeof e.name === "string" && e.name.trim().toLowerCase()) || "");
+  out.customPlannerFilters = unionRecords(out.customPlannerFilters, from.customPlannerFilters, byId);
+  out.portionMemory = Object.assign({}, structuredClone(from.portionMemory || {}), out.portionMemory || {});
+  out.strengthDateRoutine = Object.assign({}, structuredClone(from.strengthDateRoutine || {}), out.strengthDateRoutine || {});
+  const swaps = structuredClone(from.strengthCustom || {});
+  Object.entries(out.strengthCustom || {}).forEach(([day, slots]) => {
+    swaps[day] = Object.assign({}, swaps[day] || {}, slots || {});
+  });
+  out.strengthCustom = swaps;
+  if (out.strengthUserRoutineId && !out.strengthRoutines.some((r) => r.id === out.strengthUserRoutineId)) out.strengthUserRoutineId = "";
+  return out;
+}
+/* Paint the screens again at once after a combine, so the entries the
+   combine kept show now, not at the next save. Each render stands in a
+   guard of its own, so one screen can never stop the rest. */
+function repaintAfterMerge() {
+  [renderToday, renderInjections, renderWeight, renderMeasurements, renderPhotos, renderJournal, renderSideEffects].forEach((fn) => {
+    try { fn(); } catch {}
+  });
+  renderDataSafetyNotice();
+}
+
 let store = loadStore();
 ensureEntryIds();
 syncStartingWeight(); // K3: freeze the starting weight from the first weigh-in on load
 
 function loadStore() {
   try { loadedGen = Number(localStorage.getItem(GEN_KEY)) || 0; } catch { loadedGen = 0; }
-  try {
-    const raw = localStorage.getItem(LS_KEY);
-    if (!raw) return structuredClone(DEFAULTS);
-    const parsed = JSON.parse(raw);
-    const valid = validateStore(parsed);
-    if (!valid) {
-      // Readable JSON, but not a tracker store at all: treat it as corrupt
-      // rather than silently adopting it.
-      loadFailed = true;
-      try { localStorage.setItem(LS_KEY + ".corrupt", raw); } catch {}
-      return structuredClone(DEFAULTS);
-    }
-    // v150: a collection that was present but the wrong shape was dropped
-    // by validateStore. Say so loudly and block saves until the user has
-    // seen the warning, instead of letting the next save make the drop
-    // permanent without a word.
-    if (lastValidateDropped.length) {
-      storeDamaged = true;
-      try { localStorage.setItem(LS_KEY + ".corrupt", raw); } catch {}
-    }
-    return valid;
-  } catch (e) {
-    // Keep the unreadable copy aside instead of silently losing it.
-    loadFailed = true;
-    try {
-      const raw = localStorage.getItem(LS_KEY);
-      if (raw) localStorage.setItem(LS_KEY + ".corrupt", raw);
-    } catch {}
+  let raw = null;
+  try { raw = localStorage.getItem(LS_KEY); } catch {}
+  storeBaseRaw = raw;
+  const read = readSavedStore(raw);
+  if (read.kind === "missing") return structuredClone(DEFAULTS);
+  if (read.kind === "blocked") {
+    /* The checker failed on a saved copy whose text parsed cleanly.
+       The fault stands in the GLP-1 Tracker, not in the entries. Fail
+       closed: the saved copy stands byte for byte, saving pauses, no
+       backup restores over the copy, and the notice says so in plain
+       words. The blank copy on screen is a place to stand, never a
+       copy the GLP-1 Tracker saves. */
+    storeLoadBlocked = true;
     return structuredClone(DEFAULTS);
   }
+  if (read.kind === "unreadable") {
+    loadFailed = true;
+    stashSavedCopy(raw);
+    return structuredClone(DEFAULTS);
+  }
+  /* A collection that was present but the wrong shape was dropped by
+     validateStore. Say so plainly and pause saving until the person has
+     seen the warning, instead of letting the next save make the drop
+     permanent without a word. */
+  if (read.dropped.length) {
+    storeDamaged = true;
+    stashSavedCopy(raw);
+  }
+  return read.store;
 }
 
 /* True when the last save could not be written. Shown as a plain-words
@@ -717,9 +1295,26 @@ function showStorageWarning(text) {
    the generation check in saveStore() merges the two copies on the next
    save. */
 window.addEventListener("storage", (e) => {
-  if (e.key === LS_KEY) {
-    showStorageWarning("This app is open in two places, and the other copy changed your entries. Your entries are safe and will show here the next time you save.");
-  }
+  if (e.key !== LS_KEY || storeLoadBlocked) return;
+  /* A real second copy saved. Combine the saved copy into this copy at
+     once and paint the screens again, so the entries show here now.
+     This copy writes nothing back, so the two copies can never trade
+     saves in a loop; the next change the person makes here saves the
+     combined copy. */
+  let raw = null;
+  try { raw = localStorage.getItem(LS_KEY); } catch {}
+  if (!raw || raw === storeBaseRaw) return;
+  const read = readSavedStore(raw);
+  if (read.kind !== "ok") return;
+  let gen = loadedGen;
+  try { gen = Number(localStorage.getItem(GEN_KEY)) || 0; } catch {}
+  store = mergeStores(read.store, store);
+  storeBaseRaw = raw;
+  loadedGen = gen;
+  showDataSafetyNotice("merge:" + gen + ":" + savedTextId(raw),
+    "This app is open in two places, and the other copy changed your entries. The GLP-1 Tracker combined the two copies and kept every entry. Please check for an entry you deleted that may have come back.",
+    "The combined copy holds " + snapshotSummary(store) + ".");
+  repaintAfterMerge();
 });
 
 /* Combine two copies of the store without losing any entry: the newer
@@ -736,18 +1331,29 @@ function mergeStores(persisted, local) {
   if (!out.settings.startingWeight && local.settings && local.settings.startingWeight) {
     out.settings.startingWeight = local.settings.startingWeight;
   }
+  out.settings.customListRemoved = unionCustomTombstones(out.settings.customListRemoved, local.settings && local.settings.customListRemoved);
+  filterTombstonedLists(out.settings);
   COLLECTION_KEYS.forEach((k) => {
     const have = new Set((persisted[k] || []).map((e) => e && e.id).filter(Boolean));
     (local[k] || []).forEach((e) => {
       if (!e || typeof e !== "object") return;
-      if (!e.id) e.id = uid();
+      if (!e.id) e.id = safeEntryId(e, k, {});
       if (!have.has(e.id)) { out[k].push(e); have.add(e.id); }
     });
   });
   out.moods = Object.assign({}, local.moods || {}, persisted.moods || {});
-  // v168: routine done-state merges the same way: a day done in either
-  // copy stays done.
-  out.movementDone = Object.assign({}, local.movementDone || {}, persisted.movementDone || {});
+  // v168: routine done-state merges by day, and a day held in both
+  // copies keeps every move either copy checked off, with the bonus
+  // standing where either copy earned the bonus.
+  out.movementDone = {};
+  new Set([...Object.keys(local.movementDone || {}), ...Object.keys(persisted.movementDone || {})]).forEach((d) => {
+    const a = (persisted.movementDone || {})[d] || {};
+    const b = (local.movementDone || {})[d] || {};
+    out.movementDone[d] = {
+      done: Array.from(new Set([...(Array.isArray(a.done) ? a.done : []), ...(Array.isArray(b.done) ? b.done : [])].filter((n) => typeof n === "string"))),
+      bonus: a.bonus === true || b.bonus === true
+    };
+  });
   // v096: steps merge the same way: a count in either copy is kept,
   // and the persisted copy wins when both have the same day.
   out.steps = Object.assign({}, local.steps || {}, persisted.steps || {});
@@ -762,6 +1368,22 @@ function mergeStores(persisted, local) {
   // Kitchen favorites merge as a union: a favorite marked in either
   // copy stays a favorite.
   out.favoriteKitchen = Array.from(new Set([...(persisted.favoriteKitchen || []), ...(local.favoriteKitchen || [])].filter((id) => typeof id === "string" && id !== "")));
+  // Saved online recipes merge as a union too: a FatSecret recipe
+  // saved in either copy stays saved (IDs only, as everywhere).
+  out.savedOnlineRecipes = Array.from(new Set([...(persisted.savedOnlineRecipes || []), ...(local.savedOnlineRecipes || [])].filter((id) => typeof id === "string" && /^\d{1,12}$/.test(id))));
+  // Saved meals combine by identity: a meal saved in either copy is
+  // kept, and the persisted copy wins where both copies hold the same
+  // meal. A saved meal made after a rollback survives the recovery.
+  out.savedMeals = unionRecords(persisted.savedMeals, local.savedMeals,
+    (e) => (typeof e.id === "string" && e.id) || (typeof e.name === "string" && e.name.trim().toLowerCase()) || "");
+  // The meal plan is one record, named by the moment the plan was
+  // made. A plan only one copy holds stands, the newer plan wins
+  // where the copies hold different plans, and the persisted copy
+  // wins where both copies hold the same plan, the same conflict rule
+  // every entry follows.
+  const planAt = (p) => (p && Number.isFinite(Number(p.createdAt)) ? Number(p.createdAt) : 0);
+  if (!persisted.mealPlan && local.mealPlan) out.mealPlan = structuredClone(local.mealPlan);
+  else if (persisted.mealPlan && local.mealPlan && planAt(local.mealPlan) > planAt(persisted.mealPlan)) out.mealPlan = structuredClone(local.mealPlan);
   return out;
 }
 
@@ -769,19 +1391,45 @@ function mergeStores(persisted, local) {
    (restore) can adopt it and write as the newest copy. */
 function adoptCurrentGen() {
   try { loadedGen = Number(localStorage.getItem(GEN_KEY)) || 0; } catch { loadedGen = 0; }
+  try { storeBaseRaw = localStorage.getItem(LS_KEY); } catch {}
 }
 
 /* Compare two settings objects for the save guard, ignoring the frozen
    starting weight (K3): it is derived from the weight log, not a user
    preference, so clearing it when the log is emptied must not look like
    a fresh start. */
-function settingsEqualIgnoringFreeze(a, b) {
-  if (!a || !b) return false;
-  const strip = (s) => { const c = Object.assign({}, s); delete c.startingWeight; return c; };
-  return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
+/* v029 (deep scan Defect 1): canonical JSON for the comparison
+   below. Object key order is not a settings difference:
+   validateStore rebuilds parts of settings in its own order (the
+   portion memory map is re-sorted by recency and its entries are
+   rebuilt in validator key order) while the app writes them in its
+   own, so a plain JSON.stringify comparison read a barcode scan's
+   portion memory write as a foreign settings change. The shrink
+   guard then merged the saved copy back in, and a barcode Undo or
+   a food delete in the same session was silently undone behind a
+   false two-places warning. Sorting object keys at every level
+   makes the comparison read the values, not the order they were
+   written in. Arrays keep their order: a list's order is a real
+   difference. */
+function canonicalStringify(v) {
+  if (v === null || typeof v !== "object") {
+    const s = JSON.stringify(v);
+    return s === undefined ? "null" : s;
+  }
+  if (Array.isArray(v)) return "[" + v.map(canonicalStringify).join(",") + "]";
+  const keys = Object.keys(v).filter((k) => v[k] !== undefined).sort();
+  return "{" + keys.map((k) => JSON.stringify(k) + ":" + canonicalStringify(v[k])).join(",") + "}";
 }
 
 function saveStore() {
+  const shrinkWasDeliberate = deliberateShrink && countStoreEntries(store) < deliberateShrinkCount;
+  deliberateShrink = false;
+  deliberateShrinkCount = 0;
+  let mergedThisSave = false;
+  if (storeLoadBlocked) {
+    showStorageWarning("Your saved entries are still on this device, but the GLP-1 Tracker could not check the saved copy safely, so saving is paused and nothing has been changed. Please check Settings, then Backup, restore, and privacy, and contact support before adding new entries.");
+    return false;
+  }
   try {
     // Read the saved copy before writing, so this save never blindly
     // overwrites a newer one.
@@ -792,10 +1440,14 @@ function saveStore() {
     try { persistedRaw = localStorage.getItem(LS_KEY); } catch {}
     try { persistedGen = Number(localStorage.getItem(GEN_KEY)) || 0; } catch {}
     if (persistedRaw) {
-      try {
-        persistedStore = validateStore(JSON.parse(persistedRaw));
-        persistedCount = persistedStore ? countStoreEntries(persistedStore) : -1;
-      } catch { persistedCount = -1; }
+      const read = readSavedStore(persistedRaw);
+      if (read.kind === "blocked") {
+        storeLoadBlocked = true;
+        showStorageWarning("Your saved entries are still on this device, but the GLP-1 Tracker could not check the saved copy safely, so saving is paused and nothing has been changed. Please check Settings, then Backup, restore, and privacy, and contact support before adding new entries.");
+        return false;
+      }
+      persistedStore = read.store;
+      persistedCount = persistedStore ? countStoreEntries(persistedStore) : -1;
     }
     // (0) A delete in another copy wins over this copy's stale entries.
     // The delete leaves a marker stamped with its generation. Any copy
@@ -812,46 +1464,56 @@ function saveStore() {
       storeDamaged = false;
       allowEmptySave = true;
       loadedGen = persistedGen;
-      showStorageWarning("Your data was deleted in another window or tab. This copy was cleared to match. If that was a mistake, a safety copy is in Settings, then Backup & restore.");
+      storeBaseRaw = persistedRaw;
+      showStorageWarning("Your data was deleted in another window or tab. This copy was cleared to match. The delete also removed the backups saved in the app, so the only copy left is a backup file you downloaded.");
       return true; // the delete stands; nothing to write
     }
-    // (1) Another copy saved since this one loaded: merge instead of
-    // overwriting, so no entry from either copy is lost.
-    if (persistedGen !== loadedGen) {
-      if (persistedStore) {
-        store = mergeStores(persistedStore, store);
-        showStorageWarning("This app is open in two places, and the other copy changed your entries. The two copies were combined, so nothing was lost. Your entries will show here the next time you save.");
-      }
+    /* (1) The saved copy is not the copy this copy is based on: another
+       copy saved, or this copy never read the saved copy at all. Combine
+       the two copies instead of replacing the saved copy, whatever the
+       entry counts say and whatever the settings say, so an added entry,
+       an edit, and a deletion made after an older backup can never be
+       rolled back by the older copy. The notice names two places only
+       where a second copy was actually detected, through the generation
+       counter; any other difference is stated as what the GLP-1 Tracker found
+       in the saved copy. A restore the person confirmed sets
+       allowEmptySave and adopts the saved copy as its base first, so a
+       confirmed restore still replaces the store exactly as confirmed. */
+    if (persistedStore && persistedRaw !== storeBaseRaw && !allowEmptySave) {
+      const secondCopy = persistedGen !== loadedGen;
+      store = mergeStores(persistedStore, store);
+      loadedGen = persistedGen;
+      mergedThisSave = true;
+      showDataSafetyNotice("merge:" + persistedGen + ":" + savedTextId(persistedRaw),
+        secondCopy
+          ? "This app is open in two places, and the other copy changed your entries. The GLP-1 Tracker combined the two copies and kept every entry. Please check for an entry you deleted that may have come back."
+          : "The GLP-1 Tracker found entries in the saved copy that the copy on screen was missing. The GLP-1 Tracker combined the two copies and kept every entry. Please check for an entry you deleted that may have come back.",
+        "The combined copy holds " + snapshotSummary(store) + ".");
     }
-    // (2) A smaller in-memory store never replaces a saved store that
-    // has more entries. A deliberate empty restore sets allowEmptySave
-    // first. A user deleting entries keeps her own settings, which is how
-    // a deliberate deletion is told apart from a fresh start: a fresh
-    // start has default settings while the saved copy has hers. When the
-    // settings match, the smaller store is deliberate and the save is
-    // allowed. When they differ, merge the two copies instead of
-    // refusing: the merged copy holds every entry from both, so the
-    // change is kept and nothing is lost. The frozen starting weight
-    // (K3) is left out of the comparison: it is derived from the weight
-    // log, not a user preference, so clearing it when the log is emptied
-    // must not look like a fresh start.
+    /* (2) A smaller copy never replaces a fuller saved copy on a guess.
+       A removal the person made carries the explicit flag the delete
+       controls set, and a confirmed restore carries allowEmptySave.
+       Anything else that arrives smaller is combined with the saved
+       copy and named in a notice, so nothing is lost and the person can
+       check what came back. The test reads entry identity beside the
+       count, so an added entry can never offset a loss in the same
+       save. Matching settings prove nothing here: a
+       copy restored from an older backup carries the same settings as
+       the fuller copy. */
     const myCount = countStoreEntries(store);
-    if (persistedCount > myCount && !allowEmptySave) {
-      let settingsMatch = false;
-      try {
-        settingsMatch = !!persistedStore && settingsEqualIgnoringFreeze(store.settings, persistedStore.settings);
-      } catch {}
-      if (!settingsMatch && persistedStore) {
-        store = mergeStores(persistedStore, store);
-        loadedGen = persistedGen;
-        showStorageWarning("This app is open in two places, and the other copy changed your entries. The two copies were combined, so nothing was lost. Your entries will show here the next time you save.");
-      }
+    if (persistedStore && (persistedCount > myCount || storeMissesCountedRecords(persistedStore, store)) && !allowEmptySave && !shrinkWasDeliberate) {
+      store = mergeStores(persistedStore, store);
+      loadedGen = persistedGen;
+      mergedThisSave = true;
+      showDataSafetyNotice("shrink:" + persistedGen + ":" + savedTextId(persistedRaw),
+        "The GLP-1 Tracker found entries in the saved copy that the copy on screen was missing. The GLP-1 Tracker combined the two copies and kept every entry. Please check for an entry you deleted that may have come back.",
+        "The combined copy holds " + snapshotSummary(store) + ".");
     }
     // (3) A collection was dropped at load because it was damaged: do not
     // let a save make the drop permanent before the user has seen the
     // warning and checked Settings, Backup and restore.
     if (storeDamaged) {
-      showStorageWarning("Some of your saved entries could not be read. Before adding new entries, check Settings, then Backup & restore, for a backup to restore.");
+      showStorageWarning("Some of your saved entries could not be read. Before adding new entries, check Settings, then Backup, restore, and privacy, for a backup to restore.");
       return false;
     }
     // Second layer of the safety net: if this load could not read the saved
@@ -864,7 +1526,9 @@ function saveStore() {
         if (persistedRaw) return true; // nothing to write; saved copy is intact
       }
     }
-    localStorage.setItem(LS_KEY, JSON.stringify(store));
+    const writtenRaw = JSON.stringify(store);
+    localStorage.setItem(LS_KEY, writtenRaw);
+    storeBaseRaw = writtenRaw;
     try {
       const g = (Number(localStorage.getItem(GEN_KEY)) || 0) + 1;
       localStorage.setItem(GEN_KEY, String(g));
@@ -883,6 +1547,7 @@ function saveStore() {
   // load can be told apart from a first day.
   try { if (countStoreEntries(store) > 0) localStorage.setItem("nct-ever-had-entries", "1"); } catch {}
   saveAutoSnapshot();
+  if (mergedThisSave) repaintAfterMerge();
   return true;
 }
 
@@ -955,7 +1620,7 @@ function saveAutoSnapshot() {
     localStorage.setItem(SNAP_KEY, JSON.stringify(snaps));
     localStorage.setItem("nct-last-snapshot-day", todayStr());
   } catch {
-    showStorageWarning("A backup copy could not be saved inside this app. Your entries are still saved. Download a backup from Settings, then Backup & restore, to keep a copy.");
+    showStorageWarning("A backup copy could not be saved inside this app. Your entries are still saved. Download a backup from Settings, then Backup, restore, and privacy, to keep a copy.");
   }
 }
 
@@ -1017,10 +1682,25 @@ function isValidDateStr(s) {
 // must never contain a character that can break out of one (" < > ` = or
 // whitespace). Legitimate ids (uid() output) pass unchanged; a number is
 // stringified; anything dangerous is replaced with a fresh safe id.
-function safeEntryId(e) {
+function safeEntryId(e, collection, seen) {
   if (typeof e.id === "number" && Number.isFinite(e.id)) return String(e.id);
   if (typeof e.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(e.id)) return e.id;
-  return uid();
+  /* v041: a repaired id is deterministic, named by the collection,
+     the entry content, and the occurrence among identical entries.
+     Two reads of one saved copy repair the same entry to the same
+     id, so the first ordinary save can never duplicate the entry,
+     and two truly identical entries keep two ids. */
+  const copy = Object.assign({}, e); delete copy.id;
+  let text = "";
+  try { text = canonicalStringify(copy); } catch { text = JSON.stringify(copy); }
+  let h1 = 5381, h2 = 52711;
+  const s = String(collection || "") + ":" + text;
+  for (let i = 0; i < s.length; i++) { h1 = ((h1 * 33) ^ s.charCodeAt(i)) >>> 0; h2 = ((h2 * 31) + s.charCodeAt(i)) >>> 0; }
+  const base = "r" + h1.toString(36) + h2.toString(36);
+  const map = seen || {};
+  const n = map[base] || 0;
+  map[base] = n + 1;
+  return n ? base + "-" + (n + 1) : base;
 }
 
 // Date comparators that never throw, even if an entry somehow carries a
@@ -1090,6 +1770,18 @@ function formatDateWeekdayShort(iso) {
   return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
 
+
+/* v035: the canvas charts read the brand tokens like every other
+   surface; tokenColor resolves a CSS variable at draw time. */
+function tokenColor(name) {
+  const cache = tokenColor._c || (tokenColor._c = {});
+  if (!(name in cache)) {
+    cache[name] = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+  return cache[name];
+}
+const ICON_MIC = '<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false" style="vertical-align:-0.12em"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 18v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const ICON_STOP = '<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false" style="vertical-align:-0.12em"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>';
 
 function escapeHtml(s) {
   return String(s == null ? "" : s)
@@ -1166,10 +1858,43 @@ const panels = document.querySelectorAll(".tab-panel");
    "recipes" is not here; Journal moved under More (v079). */
 const MORE_TABS = ["side-effects", "settings", "journal", "help"];
 
-function showTab(name) {
-  // v146: Settings edits stage in the form until the section's
-  // own Save button is tapped, so leaving the tab writes nothing.
-  // Staged edits stay in the form, unsaved, until Save is tapped.
+/* ---------- Detail-view return points (v038) ----------
+   A detail panel opened from a section records the place the
+   detail was opened from: the panel, the scroll position, and
+   the opening control. Leaving the detail returns the person
+   to that section at that scroll position, with focus back on
+   the control that opened the detail, instead of landing at
+   the top of the home tab. Ordinary tab travel keeps the
+   scroll to the top; only a recorded return restores a
+   position. Your week stands on this pattern today; any
+   detail opened through openDetail and left through
+   closeDetail inherits the behavior. */
+const detailReturns = {};
+function currentPanelName() {
+  const active = document.querySelector(".tab-panel.active");
+  return active ? active.id.replace(/^tab-/, "") : "today";
+}
+function openDetail(name, opener) {
+  detailReturns[name] = {
+    panel: currentPanelName(),
+    scrollY: window.scrollY,
+    opener: opener || null
+  };
+  showTab(name);
+}
+function closeDetail(name) {
+  const ret = detailReturns[name];
+  delete detailReturns[name];
+  if (!ret || ret.panel === name) { showTab("today"); return; }
+  showTab(ret.panel, { restoreY: ret.scrollY });
+  if (ret.opener && document.contains(ret.opener)) ret.opener.focus({ preventScroll: true });
+}
+
+function showTab(name, opts) {
+  // v034 items 15 and 22: Settings edits save as each field
+  // changes (the autosave handler stands with saveSettingsCard),
+  // so leaving the tab writes nothing more and loses nothing.
+  // Every arrival at Settings finds every section fold closed.
   if (name === "more") { openMoreSheet(); return; }
   closeMoreSheet();
   // v000: navigating away from the Companion stops any reply being
@@ -1198,12 +1923,31 @@ function showTab(name) {
     void newPanel.offsetWidth;
     requestAnimationFrame(() => requestAnimationFrame(() => newPanel.classList.remove("tab-fading")));
   }
-  window.scrollTo(0, 0);
-  if (name === "weight") { drawWeightChart(); }
-  if (name === "shots") { renderInjectionCalendar(); renderRefillCountdown(); }
+  /* v038: a detail return restores the recorded scroll
+     position; ordinary tab travel scrolls to the top, as
+     standing. */
+  if (opts && typeof opts.restoreY === "number") {
+    const restoreY = opts.restoreY;
+    requestAnimationFrame(() => window.scrollTo(0, restoreY));
+  } else {
+    window.scrollTo(0, 0);
+  }
+  if (name === "weight") { renderWeight(); drawWeightChart(); renderMedLevelChart(); renderWeightCalendar(); }
+  if (name === "shots") { renderInjectionCalendar(); renderRefillCountdown(); renderPillNextLine(); renderShotNextLine(); renderLeadForm(); }
   if (name === "journal") renderMood();
   if (name === "chat") { loadCoachMemory(); renderChat(); recheckPlaySession(); refreshSubscriptionStatus(); }
-  if (name === "settings") { renderPlaySubscription(); loadCoachMemory(); }
+  /* v029 (deep scan Defect 2): opening Settings re-renders the
+     backup snapshots first, so the backup list and its status line
+     reflect a backup saved earlier in the same session instead of
+     the page-load text. */
+  /* v034 item 22: every arrival at Settings finds every
+     section fold closed, whatever the last visit left.
+     openSettingsAt calls showTab first and opens its named
+     section after, so the named section lands as the only
+     open one. */
+  if (name === "settings") document.querySelectorAll("#tab-settings details.card").forEach((d) => d.removeAttribute("open"));
+  if (name === "settings") { renderSnapshots(); renderPlaySubscription(); loadCoachMemory(); renderV025Settings(); }
+  if (name === "today") renderTodayPlanStrip();
   if (name === "recipes") renderRecipes();
   try {
     gtag("event", "page_view", {
@@ -1303,7 +2047,7 @@ document.addEventListener("keydown", (e) => {
     const plateModalEsc = document.getElementById("plate-modal");
     if (plateModalEsc && !plateModalEsc.classList.contains("hidden")) { e.preventDefault(); closePlateModal(); return; }
     const progressPanel = document.getElementById("tab-progress");
-    if (progressPanel && progressPanel.classList.contains("active")) { e.preventDefault(); showTab("today"); return; }
+    if (progressPanel && progressPanel.classList.contains("active")) { e.preventDefault(); closeDetail("progress"); return; }
   }
 });
 
@@ -1328,7 +2072,7 @@ function pickCoachInsight() {
     const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     const diff = (days.indexOf(shotDay) - new Date().getDay() + 7) % 7;
     if (diff === 1) return "Shot day tomorrow. Everything is ready.";
-    if (diff === 0 && !store.injections.some((e) => e.date === todayStr() && (e.status || "On time") !== "Missed")) {
+    if (diff === 0 && !store.injections.some((e) => e.date === todayStr() && e.form !== "pill" && (e.status || "On time") !== "Missed")) {
       return null; // the one-tap button covers today
     }
   }
@@ -1364,8 +2108,8 @@ function renderCoachInsight() {
   if (!insight) { card.classList.add("hidden"); return; }
   document.getElementById("coach-insight-text").textContent = insight;
   card.classList.remove("hidden");
-  // v063: an insight opens the card, unless she closed it herself.
-  if (!sectionPersistedClosed("coach-insight-card")) card.open = true;
+  // v019 (real-estate audit T2): the insight card stays closed
+  // by default; its summary row is the resting state.
 }
 
 /* ---------- Monthly review story ---------- */
@@ -1439,8 +2183,8 @@ function renderMonthlyReview() {
       ? "The month isn't over yet. Keep logging."
       : "That's a chapter worth keeping.";
 
-  body.innerHTML = (lines.length ? `<ul style="margin:0 0 4px;padding-left:20px">${lines.map((l) => `<li style="margin:0 0 8px">${l}</li>`).join("")}</ul>` : "") +
-    `<p style="margin:12px 0 0;font-style:italic;color:var(--sage-deep)">${closing}</p>`;
+  body.innerHTML = (lines.length ? `<ul style="margin:0 0 var(--sp-4px);padding-left:var(--sp-20px)">${lines.map((l) => `<li style="margin:0 0 var(--sp-8px)">${l}</li>`).join("")}</ul>` : "") +
+    `<p style="margin:var(--sp-12px) 0 0;font-style:italic;color:var(--sage-deep)">${closing}</p>`;
 
   document.getElementById("review-next").style.visibility = isCurrent ? "hidden" : "";
   // v080: open the story when the month has entries, so it is not
@@ -1466,7 +2210,6 @@ document.getElementById("review-next").addEventListener("click", () => {
    previous and next week navigation. Plain facts only, no failure
    language. */
 let digestWeekStart = null; // Date of the Monday starting the shown week
-let digestAutoOpened = false; // the digest opens itself once, on first render, when there is something to celebrate
 function weekMonday(d) {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const day = x.getDay(); // 0 Sunday, 1 Monday
@@ -1543,14 +2286,19 @@ function renderWeeklyDigest() {
   if (effectLine) lines.push(effectLine);
   if (weightLine) lines.push(weightLine);
 
+  const weeksBefore = shotWeeksThrough(new Date(start.getTime() - 1));
+  const weeksThrough = shotWeeksThrough(end);
+  const hitMilestone = SHOT_WEEK_MILESTONES.find((m) => weeksBefore < m && weeksThrough >= m);
+  if (hitMilestone) lines.push("Milestone reached: " + hitMilestone + " shot weeks logged. That is real staying power.");
+
   const closing = daysLogged.size === 0
     ? "A quiet week. Next week is yours to write."
     : isCurrent
       ? "The week isn't over yet. Keep logging."
       : "That's a week worth keeping.";
 
-  body.innerHTML = (lines.length ? `<ul style="margin:0 0 4px;padding-left:20px">${lines.map((l) => `<li style="margin:0 0 8px">${l}</li>`).join("")}</ul>` : "") +
-    `<p style="margin:12px 0 0;font-style:italic;color:var(--sage-deep)">${closing}</p>`;
+  body.innerHTML = (lines.length ? `<ul style="margin:0 0 var(--sp-4px);padding-left:var(--sp-20px)">${lines.map((l) => `<li style="margin:0 0 var(--sp-8px)">${l}</li>`).join("")}</ul>` : "") +
+    `<p style="margin:var(--sp-12px) 0 0;font-style:italic;color:var(--sage-deep)">${closing}</p>`;
 
   document.getElementById("digest-next").style.visibility = isCurrent ? "hidden" : "";
   // v049, PM-32: when there is something to celebrate (a streak of 3
@@ -1558,11 +2306,8 @@ function renderWeeklyDigest() {
   // first time it renders, so the good week is seen, not missed.
   // v063: the auto-open respects a close she chose herself. If she
   // closed the digest, it stays closed until she reopens it.
-  if (!digestAutoOpened && isCurrent && (currentStreak() >= 3 || daysLogged.size >= 3) && !sectionPersistedClosed("digest-details")) {
-    digestAutoOpened = true;
-    const d = document.getElementById("digest-details");
-    if (d) d.open = true;
-  }
+  // v019 (real-estate audit T1): Your week at a glance stays
+  // closed by default; the summary row is the resting state.
 }
 
 document.getElementById("digest-prev").addEventListener("click", () => {
@@ -1583,12 +2328,12 @@ document.getElementById("digest-next").addEventListener("click", () => {
    keeps the HTML default (the open attribute, or closed). The small
    chat-privacy disclosure is not a section and is left alone; the
    Backup and About cards keep their HTML defaults. Sections that do
-   not exist in a copy are skipped. */
+   not exist in a copy are skipped. v034 item 22: Settings
+   sections are excluded; their open state is never stored,
+   and every arrival at Settings finds them closed. */
 const SECTION_STATE_PREFIX = "nct-section-";
-function sectionPersistedClosed(id) {
-  try { return localStorage.getItem(SECTION_STATE_PREFIX + id) === "closed"; } catch { return false; }
-}
 document.querySelectorAll("details.card[id]").forEach((el) => {
+  if (el.closest("#tab-settings")) return;
   let saved = null;
   try { saved = localStorage.getItem(SECTION_STATE_PREFIX + el.id); } catch {}
   if (saved === "open") el.open = true;
@@ -1647,9 +2392,9 @@ function renderProgress() {
 
   const targets = macroTargets();
   const defs = [
-    { key: "protein", label: "Protein", color: "#E8B54A", goal: targets.protein },
-    { key: "carbs", label: "Carbs", color: "#5A6B52", goal: targets.carbs },
-    { key: "fat", label: "Fat", color: "#DCC9A3", goal: targets.fat }
+    { key: "protein", label: "Protein", color: tokenColor("--gold"), goal: targets.protein },
+    { key: "carbs", label: "Carbs", color: tokenColor("--sage"), goal: targets.carbs },
+    { key: "fat", label: "Fat", color: tokenColor("--tone-dcc9a3"), goal: targets.fat }
   ];
   defs.forEach((def) => {
     const values = dates.map((d) => {
@@ -1709,7 +2454,7 @@ function renderProgress() {
       if (v !== null) {
         pct = max > 0 ? Math.round(8 + 92 * v / max) : 50;
       }
-      return progressBarCol(v, pct, "#44503E", progressDayLetter(dates[i]), v === null ? "" : v.toFixed(1));
+      return progressBarCol(v, pct, tokenColor("--sage-dark"), progressDayLetter(dates[i]), v === null ? "" : v.toFixed(1));
     }).join("");
     boxW.setAttribute("aria-label", "Weight by day: " + wValues.map((v, i) => progressDayLetter(dates[i]) + " " + (v === null ? "no weigh-in" : v.toFixed(1) + " lbs")).join(", "));
   }
@@ -1742,9 +2487,9 @@ function renderMacroStack(dates) {
     const bar = sum <= 0
       ? '<div class="week-bar week-bar-empty" style="height:6px"></div>'
       : '<div class="stack-bar" style="--h:' + Math.max(6, Math.round(100 * sum / maxTotal)) + '%">'
-        + '<i style="height:' + (100 * t.protein / sum).toFixed(1) + '%;background:#E8B54A"></i>'
-        + '<i style="height:' + (100 * t.carbs / sum).toFixed(1) + '%;background:#5A6B52"></i>'
-        + '<i style="height:' + (100 * t.fat / sum).toFixed(1) + '%;background:#7A8B6F"></i></div>';
+        + '<i style="height:' + (100 * t.protein / sum).toFixed(1) + '%;background:var(--gold)"></i>'
+        + '<i style="height:' + (100 * t.carbs / sum).toFixed(1) + '%;background:var(--sage)"></i>'
+        + '<i style="height:' + (100 * t.fat / sum).toFixed(1) + '%;background:var(--tone-7a8b6f)"></i></div>';
     return '<div class="week-bar-col"><span class="week-bar-val">' + val + '</span><div class="week-bar-track">' + bar + '</div><span class="week-bar-day">' + progressDayLetter(dates[i]) + '</span></div>';
   }).join("");
   box.setAttribute("aria-label", "Macros by day, stacked: " + totals.map((t, i) => progressDayLetter(dates[i]) + " " + (sums[i] > 0 ? sums[i] + " grams" : "nothing logged")).join(", "));
@@ -1769,13 +2514,13 @@ function renderMacroStack(dates) {
    opens through showTab like every other tab. v079: it is a Today
    sub-view, so Today stays the active tab while viewing it. */
 function openProgress() {
-  showTab("progress");
+  openDetail("progress", document.getElementById("open-progress"));
   renderProgress();
 }
 const openProgressBtn = document.getElementById("open-progress");
 if (openProgressBtn) openProgressBtn.addEventListener("click", openProgress);
 const progressBackBtn = document.getElementById("progress-back");
-if (progressBackBtn) progressBackBtn.addEventListener("click", () => showTab("today"));
+if (progressBackBtn) progressBackBtn.addEventListener("click", () => closeDetail("progress"));
 
 /* ---------- Today tab ---------- */
 
@@ -1918,19 +2663,23 @@ function renderToday() {
 
   renderGreeting();
   renderStreak();
-  renderBloom();
   renderTodayFocus();
   renderEncouragement();
   renderNextInjection();
+  renderNextShotAddCal();
   renderMood();
   refreshCustomLists();
   renderBackupNudge();
+  renderTrialReminder();
   renderCorruptNotice();
   renderDiscoverCard();
   if (saveFailed) showStorageWarning("Your latest change could not be saved on this device. It may be out of space. Try downloading a backup from Settings, then deleting a few old photos.");
   renderCoachInsight();
   renderMonthlyReview();
   renderWeeklyDigest();
+  renderWaterEntries();
+  renderTodayPlanStrip();
+  applyTodayLayout();
 }
 
 /* Streak count (v166): consecutive days with at least one logged entry
@@ -1946,79 +2695,37 @@ function loggedDates() {
   Object.keys(store.moods || {}).forEach((d) => days.add(d));
   return days;
 }
-function currentStreak() {
-  const days = loggedDates();
-  let off = days.has(todayStr(0)) ? 0 : -1;
-  let n = 0;
-  while (days.has(todayStr(off))) { n++; off--; }
-  return n;
+/* Forgiving streaks (v012): the record never resets to zero.
+   The Today line reports the rolling last 7 days and the shot
+   weeks logged so far, and names a gentle milestone when one is
+   reached. A missed day lowers the 7 day count by one; the
+   record itself never goes backward, and a quiet week is met
+   with an open door, not a lost streak. */
+const SHOT_WEEK_MILESTONES = [2, 4, 8, 12, 26, 52];
+function shotWeeksThrough(date) {
+  const weeks = new Set();
+  (store.injections || []).forEach((e) => {
+    if (!e || !e.date) return;
+    const d = new Date(e.date + "T12:00:00");
+    if (isNaN(d) || d > date) return;
+    weeks.add(dateStrOf(weekMonday(d)));
+  });
+  return weeks.size;
 }
 function renderStreak() {
   const el = document.getElementById("streak-line");
   if (!el) return;
-  const n = currentStreak();
-  el.textContent = n >= 2 ? "Logged " + n + " days in a row." : n === 1 ? "Logged day 1." : "";
-}
-
-/* ---------- v058: the lotus bloom ---------- */
-/* The lotus on the welcome card opens a little more with each logged
-   day and strength session. Quiet and cumulative: it never closes
-   again, and a missed day only pauses it, never sends it backward.
-   Five stages across the first three months of logging, then it starts
-   again as a new bud, and the count of completed blooms is kept.
-   A day with a strength session counts once extra, so strength opens
-   it faster. v062: one image per stage, so the lotus genuinely opens
-   petal by petal like a real lotus. Stage 0 is the closed bud,
-   stages 1-4 are intermediates in the same brushed gold, stage 5 is
-   the brand lotus itself, unchanged. The images carry the opening now,
-   so the scale and opacity progression in the CSS is subtle. Plain and
-   factual, no pressure language. v089: stage 5 now carries a golden
-   halo and glow in the CSS, and the stage line celebrates the full
-   bloom, so the bloom reads as a destination, not just one more step. */
-function bloomProgress() {
-  const days = loggedDates().size;
-  const strengthDays = new Set((store.strength || []).map((e) => e.date)).size;
-  const points = days + strengthDays;
-  const blooms = Math.floor(points / 90);
-  const position = points % 90;
-  let stage;
-  if (points <= 0) stage = 0;
-  else if (position === 0) stage = 5;
-  else if (position <= 7) stage = 1;
-  else if (position <= 21) stage = 2;
-  else if (position <= 45) stage = 3;
-  else stage = 4;
-  return { points: points, blooms: blooms, position: position, stage: stage };
-}
-function bloomStage() {
-  return bloomProgress().stage;
-}
-/* v062: one image per stage. Stage 4 is the brand lotus squeezed to
-   92 percent width, so it is the same flower, just not quite fully
-   spread, and the step to stage 5 does not change flowers. */
-const BLOOM_IMAGES = [
-  "icons/lotus-bud-closed.png",
-  "icons/lotus-open-1.png",
-  "icons/lotus-open-2.png",
-  "icons/lotus-open-3.png",
-  "icons/lotus-open-4.png",
-  "icons/lotus-gold-only-transparent.png"
-];
-function renderBloom() {
-  const card = document.getElementById("welcome-card");
-  if (!card) return;
-  const progress = bloomProgress();
-  const stage = progress.stage;
-  for (let i = 1; i <= 5; i++) card.classList.toggle("bloom-stage-" + i, stage === i);
-  const img = card.querySelector(".bloom-lotus");
-  if (img) img.src = BLOOM_IMAGES[stage];
-  const line = document.getElementById("bloom-stage-line");
-  if (line) {
-    if (stage === 5) line.textContent = "Your lotus is in full bloom. 90 days of logging. A new cycle begins.";
-    else if (stage === 0) line.textContent = "Your lotus starts to open when you log. Fully open at 90 days of logging.";
-    else if (progress.blooms > 0) line.textContent = "Stage " + stage + " of 5. " + progress.blooms + (progress.blooms === 1 ? " bloom" : " blooms") + " completed.";
-    else line.textContent = "Stage " + stage + " of 5. Fully open at 90 days of logging.";
-  }
+  const days = loggedDates();
+  let last7 = 0;
+  for (let off = 0; off > -7; off--) if (days.has(todayStr(off))) last7++;
+  const weeks = shotWeeksThrough(new Date());
+  const milestone = SHOT_WEEK_MILESTONES.filter((m) => weeks >= m).pop() || 0;
+  let line = "";
+  if (last7 > 0) line = "Logged " + last7 + " of the last 7 days.";
+  else if (days.size > 0) line = "Your record is here when you are ready.";
+  if (milestone) line = (line ? line + " " : "") + "Milestone: " + milestone + " shot weeks logged.";
+  else if (weeks > 0 && days.size > 0) line = (line ? line + " " : "") + weeks + (weeks === 1 ? " shot week" : " shot weeks") + " logged so far.";
+  el.textContent = line;
 }
 
 /* v052: today's focus, in one line in the welcome card. One thing,
@@ -2031,7 +2738,13 @@ function renderTodayFocus() {
   if (!el) return;
   if (viewOffset !== 0) { el.textContent = ""; return; }
   const t = viewedDateStr();
-  const due = nextShotDue();
+  /* v032, corrected in v035: after a last dose the focus line
+     never names a shot due, because no next dose is planned.
+     On a continuing maintenance dose the schedule stays alive,
+     like every other shot surface, and the focus line treats
+     the shot normally. */
+  const maintFocus = store.settings.maintenanceMode;
+  const due = maintFocus && maintFocus.trigger === "last" ? null : nextShotDue();
   if (due && (due.daysUntil === 0 || due.overdueDays > 0)) {
     el.textContent = due.overdueDays > 0 ? "Today's focus: your shot is overdue." : "Today's focus: your shot is due today.";
     return;
@@ -2096,7 +2809,7 @@ function trimDayEntries(key, field, date, amount) {
     if (e.date !== date) continue;
     const val = Number(e[field]) || 0;
     if (val <= 0) continue;
-    if (val <= remaining) { remaining -= val; store[key].splice(i, 1); }
+    if (val <= remaining) { markDeliberateShrink(); remaining -= val; store[key].splice(i, 1); }
     else {
       e[field] = val - remaining; remaining = 0;
       if (key === "protein" && Number(e.calories) > 0) e.calories = entryCalories(e);
@@ -2278,8 +2991,6 @@ if (macroCenterBtn) macroCenterBtn.addEventListener("click", () => openInlineAdd
    grams (protein), carbs and fat. The donut uses the preview's SVG
    geometry (r=84, circumference 527.79): protein gold, carbs sage,
    fat soft cream tan. */
-const DONUT_C = 527.79;
-const DONUT_GAP = 4;
 const MACRO_KEYS = ["protein", "carbs", "fat"];
 let selectedMacro = "protein";
 
@@ -2334,30 +3045,25 @@ function renderCalories(totals) {
 
 /* Donut segments, from a totals object. Shared by renderMacros. */
 function paintDonut(totals) {
+  // v019 (real-estate audit T5): the donut is now a stacked share
+  // bar. Same ids, same tap-to-select behavior; the segments size
+  // by their share of today's grams and the legend names them.
   const total = totals.protein + totals.carbs + totals.fat;
-  let offset = 0;
   MACRO_KEYS.forEach((key) => {
     const seg = document.getElementById("seg-" + key);
     if (!seg) return;
-    const frac = total > 0 ? totals[key] / total : 0;
-    const len = Math.max(0, frac * DONUT_C - DONUT_GAP);
-    seg.setAttribute("stroke-dasharray", len.toFixed(1) + " " + DONUT_C.toFixed(1));
-    seg.setAttribute("stroke-dashoffset", (-offset).toFixed(1));
-    seg.setAttribute("transform", "rotate(-90 150 150)");
+    const pct = total > 0 ? Math.round(100 * totals[key] / total) : 0;
+    seg.style.width = total > 0 ? Math.max(8, 100 * totals[key] / total) + "%" : "0%";
     seg.style.opacity = selectedMacro === key ? "1" : "0.45";
-    // v004: the macro's share of today's grams, as a label on its segment.
-    // Hidden for tiny slices, so the text never crowds the ring.
-    const label = document.getElementById("seg-label-" + key);
-    if (label) {
-      const midFrac = total > 0 ? (offset + frac * DONUT_C / 2) / DONUT_C : 0;
-      const angle = midFrac * Math.PI * 2;
-      label.setAttribute("x", (150 + 124 * Math.sin(angle)).toFixed(1));
-      label.setAttribute("y", (150 - 124 * Math.cos(angle)).toFixed(1));
-      const pct = total > 0 ? Math.round(100 * totals[key] / total) : 0;
-      label.textContent = pct >= 8 && totals[key] > 0 ? pct + "%" : "";
-    }
-    offset += frac * DONUT_C;
+    seg.textContent = pct >= 14 && totals[key] > 0 ? pct + "%" : "";
+    seg.setAttribute("aria-label", key.charAt(0).toUpperCase() + key.slice(1) + ", " + pct + "% of today's grams. Tap to see it in the center.");
   });
+  const legend = document.getElementById("macro-share-legend");
+  if (legend) {
+    legend.textContent = total > 0
+      ? MACRO_KEYS.map((key) => key.charAt(0).toUpperCase() + key.slice(1) + " " + Math.round(100 * totals[key] / total) + "%").join(" · ")
+      : "Log food to see today's balance.";
+  }
 }
 
 function selectMacro(key) {
@@ -2369,6 +3075,16 @@ function selectMacro(key) {
 /* Nutrition Balance overage: when today's intake for a macro is above
    its target, say by how much, in plain neutral language. Nothing extra
    when the target is unset, or intake is at or below the target. */
+/* v028 finding 10: with no target set, the bar still needs a
+   scale or the fill sits at zero and the slider looks dead. The
+   display scale is the day's own total against a 100 gram
+   ceiling, so the fill and the thumb travel as grams change;
+   with a target set, the scale is the target, as before. */
+function macroDisplayPct(total, target) {
+  if (target > 0) return Math.round(100 * total / target);
+  const ceiling = Math.max(100, total);
+  return ceiling > 0 ? Math.round(100 * total / ceiling) : 0;
+}
 function macroProgressText(logged, target) {
   if (!(target > 0)) return "";
   const pct = Math.round(100 * logged / target);
@@ -2382,7 +3098,7 @@ function syncMacroAddLabels(totals, targets) {
   MACRO_KEYS.forEach((key) => {
     const btn = document.getElementById("logged-" + key + "-btn");
     if (btn) {
-      const targetPart = totals[key] + " of " + (targets[key] > 0 ? targets[key] : "-") + " grams";
+      const targetPart = targets[key] > 0 ? totals[key] + " of " + targets[key] + " grams" : totals[key] + " grams, no target set";
       btn.setAttribute("aria-label", names[key] + " logged today, " + targetPart + ". Tap to add more.");
     }
   });
@@ -2425,7 +3141,7 @@ function renderMacros() {
     const pctEl = document.getElementById("pct-" + key);
     if (pctEl) pctEl.textContent = macroProgressText(totals[key], targets[key]);
     const barEl = document.getElementById("bar-" + key);
-    if (barEl) barEl.style.width = Math.min(100, pct) + "%";
+    if (barEl) barEl.style.width = Math.min(100, targets[key] > 0 ? pct : macroDisplayPct(totals[key], targets[key])) + "%";
     const barWrap = document.getElementById("macro-bar-" + key);
     if (barWrap) { barWrap.setAttribute("aria-valuenow", String(totals[key])); barWrap.setAttribute("aria-valuetext", totals[key] + " grams"); }
     const row = document.querySelector('.macro-row[data-macro="' + key + '"]');
@@ -2433,8 +3149,8 @@ function renderMacros() {
   });
   syncMacroAddLabels(totals, targets);
   renderCalories(totals);
-  const svg = card.querySelector(".donut-wrap svg");
-  if (svg) svg.setAttribute("aria-label", "Donut chart of today's macros. Protein " + totals.protein + " grams in gold, carbs " + totals.carbs + " grams in sage, fat " + totals.fat + " grams in cream tan.");
+  const bar = card.querySelector(".macro-sharebar");
+  if (bar) bar.setAttribute("aria-label", "Share bar of today's macros. Protein " + totals.protein + " grams in gold, carbs " + totals.carbs + " grams in sage, fat " + totals.fat + " grams in cream tan.");
   renderFoodList();
 }
 
@@ -2454,27 +3170,54 @@ function foodNote(e) {
   if (f >= 20) return "High in fat.";
   return "";
 }
+/* The extended nutrients a logged entry carries (v010): the
+   detail its row folds behind the Details toggle. */
+function entryDetailParts(e) {
+  const parts = [];
+  if (e.fiber !== null && e.fiber !== undefined) parts.push("Fiber " + e.fiber + " g");
+  if (e.calcium !== null && e.calcium !== undefined) parts.push("Calcium " + Math.round(e.calcium) + " mg");
+  if (e.iron !== null && e.iron !== undefined) parts.push("Iron " + e.iron + " mg");
+  if (e.vitaminD !== null && e.vitaminD !== undefined) parts.push("Vitamin D " + e.vitaminD + " µg");
+  return parts;
+}
 function foodItemHtml(e) {
   const p = Number(e.grams) || 0, c = Number(e.carbs) || 0, f = Number(e.fat) || 0;
   const kcal = entryCalories(e);
-  return "<div class=\"food-item\" style=\"display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--border)\">"
-    + "<div style=\"flex:1;min-width:0\"><div style=\"font-weight:600\">" + escapeHtml(e.food || "Logged food") + "</div>"
-    + (e.serving ? "<div class=\"muted\" style=\"font-size:.85em\">" + escapeHtml(String(e.serving).slice(0, 80)) + "</div>" : "")
-    + "<div class=\"muted\" style=\"font-size:.85em\">" + p + "g protein · " + c + "g carbs · " + f + "g fat · " + kcal + " cal</div>" + (foodNote(e) ? "<div class=\"food-note\">" + foodNote(e) + "</div>" : "") + "</div>"
+  // v010: the extended nutrients a database pick saved with the
+  // entry fold behind the row's Details toggle; the row itself
+  // is the one-line shape, with the source tag when the entry
+  // carries one.
+  const detailParts = entryDetailParts(e);
+  return "<div class=\"food-item\" style=\"display:flex;align-items:center;gap:8px;padding:var(--sp-8px) 0;border-top:1px solid var(--border)\">"
+    + "<div class=\"row-label\"><div style=\"font-weight:600\">" + escapeHtml(e.food || "Logged food") + "</div>"
+    + (e.serving ? "<div class=\"muted\" style=\"font-size:var(--fs-0_85em)\">" + escapeHtml(String(e.serving).slice(0, 80)) + "</div>" : "")
+    + "<div class=\"muted\" style=\"font-size:var(--fs-0_85em)\">" + p + "g protein · " + c + "g carbs · " + f + "g fat · " + kcal + " cal</div>" + (foodNote(e) ? "<div class=\"food-note\">" + foodNote(e) + "</div>" : "")
+    + (e.nutrientSource ? "<span class=\"food-source-tag\">" + escapeHtml(e.nutrientSource) + "</span>" : "")
+    + (detailParts.length ? "<button type=\"button\" class=\"food-detail-toggle\" data-food-detail=\"" + e.id + "\" aria-expanded=\"false\">Details</button><div class=\"muted hidden\" data-food-detail-for=\"" + e.id + "\" style=\"font-size:var(--fs-0_85em)\">" + escapeHtml(detailParts.join(" · ")) + "</div>" : "")
+    + "</div>"
     + "<button type=\"button\" class=\"btn btn-small\" data-edit-food=\"" + e.id + "\" aria-label=\"Edit " + escapeHtml(e.food || "food") + "\">Edit</button>"
     + "<button type=\"button\" class=\"btn btn-small btn-danger\" data-del-food=\"" + e.id + "\" aria-label=\"Delete " + escapeHtml(e.food || "food") + "\">Delete</button></div>";
 }
+let mealEditMode = false;
 function mealRowHtml(meal, items) {
   const kcal = items.reduce((s, e) => s + entryCalories(e), 0);
   const total = items.length
     ? items.length + (items.length === 1 ? " food · " : " foods · ") + kcal + " cal"
     : "";
-  return "<div class=\"meal-row\">"
-    + "<div class=\"meal-head\"><span class=\"meal-name\">" + meal + "</span>"
+  return "<div class=\"meal-row" + (items.length ? "" : " meal-row-empty") + "\">"
+    + "<div class=\"meal-head\"><span class=\"meal-name\">" + escapeHtml(meal) + "</span>"
     + "<span class=\"muted meal-total\">" + total + "</span>"
-    + "<button type=\"button\" class=\"btn btn-small\" data-meal-log=\"" + meal + "\" aria-label=\"Log food for " + meal + "\">Log</button></div>"
+    + (mealEditMode ? mealEditControlsHtml(meal) : "<button type=\"button\" class=\"btn btn-small\" data-meal-log=\"" + escapeHtml(meal) + "\" aria-label=\"Log food for " + escapeHtml(meal) + "\">Log</button>"
+    + (items.length ? "<button type=\"button\" class=\"btn btn-small\" data-meal-save=\"" + escapeHtml(meal) + "\">Save meal</button>" : "")) + "</div>"
+    + (saveMealFor === meal ? "<div style=\"display:flex;gap:6px;flex-wrap:wrap;align-items:end;padding:var(--sp-6px) 0\"><label style=\"flex:1;min-width:160px\">Name this meal<input type=\"text\" id=\"save-meal-name\" maxlength=\"80\" value=\"" + escapeHtml(meal + " · " + (items[0] ? (items[0].food || "meal") : "meal")) + "\"></label><button type=\"button\" class=\"btn btn-small btn-primary\" data-meal-save-confirm=\"" + escapeHtml(meal) + "\">Save</button><button type=\"button\" class=\"btn btn-small\" data-meal-save-cancel>Cancel</button></div>" : "")
     + items.map(foodItemHtml).join("")
     + "</div>";
+}
+function mealEditControlsHtml(meal) {
+  const entry = customLists().meals.find((e) => e.name === meal);
+  if (!entry) return "";
+  return "<button type=\"button\" class=\"btn btn-small\" data-meal-rename=\"" + escapeHtml(entry.id) + "\">Rename</button>"
+    + "<button type=\"button\" class=\"btn btn-small btn-danger\" data-meal-remove=\"" + escapeHtml(entry.id) + "\">Remove</button>";
 }
 function renderFoodList() {
   const listEl = document.getElementById("food-list");
@@ -2490,10 +3233,60 @@ function renderFoodList() {
       + untagged.map(foodItemHtml).join("")
       + "</div>";
   }
+  if (mealEditMode) {
+    html = "<p class=\"muted\" id=\"meal-edit-note\" style=\"font-size:var(--fs-0_9rem);margin:0 0 var(--sp-8px)\">Edit meals: rename or remove a meal you added, or add a meal like Brunch. Foods you logged stay logged.</p>" + html;
+    html += "<div class=\"meal-row\" id=\"meal-edit-add\"><label>Add a meal<input type=\"text\" id=\"meal-edit-name\" maxlength=\"60\" placeholder=\"A meal name, like Brunch\"></label>"
+      + "<div style=\"display:flex;gap:var(--sp-8px);flex-wrap:wrap;margin-top:var(--sp-8px)\"><button type=\"button\" class=\"btn btn-small btn-primary\" data-meal-add>Add a meal</button>"
+      + "<button type=\"button\" class=\"btn btn-small\" data-meal-edit-done>Done</button></div>"
+      + "<p class=\"muted\" style=\"font-size:var(--fs-0_9rem)\">A meal name, like Brunch. Foods go in the Food field when you log.</p></div>";
+  }
   listEl.innerHTML = html;
+  renderSavedMeals();
 }
 
 document.getElementById("food-list").addEventListener("click", (e) => {
+  if (e.target.closest("[data-meal-edit-done]")) { mealEditMode = false; renderFoodList(); return; }
+  if (e.target.closest("[data-meal-add]")) {
+    const input = document.getElementById("meal-edit-name");
+    const res = addCustomEntry("meals", input ? input.value : "");
+    if (!res.ok) { alert(res.msg); return; }
+    afterCustomListChange("meals"); return;
+  }
+  const mealRename = e.target.closest("[data-meal-rename]");
+  if (mealRename) {
+    const entry = customLists().meals.find((x) => x.id === mealRename.dataset.mealRename);
+    if (!entry) return;
+    const name = prompt("Meal name", entry.name);
+    if (name === null) return;
+    const res = renameCustomEntry("meals", entry.id, name);
+    if (!res.ok) { alert(res.msg); return; }
+    afterCustomListChange("meals"); return;
+  }
+  const mealRemove = e.target.closest("[data-meal-remove]");
+  if (mealRemove) {
+    const entry = customLists().meals.find((x) => x.id === mealRemove.dataset.mealRemove);
+    if (!entry) return;
+    if (!confirm("Remove " + entry.name + "? Foods logged under " + entry.name + " stay logged and move to Other foods.")) return;
+    removeCustomEntry("meals", entry.id);
+    afterCustomListChange("meals"); return;
+  }
+  const detailBtn = e.target.closest("[data-food-detail]");
+  if (detailBtn) {
+    const panel = document.querySelector("[data-food-detail-for=\"" + detailBtn.dataset.foodDetail + "\"]");
+    if (panel) {
+      const open = panel.classList.contains("hidden");
+      panel.classList.toggle("hidden", !open);
+      detailBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      detailBtn.textContent = open ? "Hide details" : "Details";
+    }
+    return;
+  }
+  const saveMealBtn = e.target.closest("[data-meal-save]");
+  if (saveMealBtn) { saveMealFor = saveMealBtn.dataset.mealSave; renderFoodList(); const inp = document.getElementById("save-meal-name"); if (inp) { inp.focus(); inp.select(); } return; }
+  const saveMealConfirm = e.target.closest("[data-meal-save-confirm]");
+  if (saveMealConfirm) { saveMealGroup(saveMealConfirm.dataset.mealSaveConfirm); return; }
+  const saveMealCancel = e.target.closest("[data-meal-save-cancel]");
+  if (saveMealCancel) { saveMealFor = null; renderFoodList(); return; }
   const mealBtn = e.target.closest("[data-meal-log]");
   if (mealBtn) {
     openFoodFormForMeal(mealBtn.dataset.mealLog);
@@ -2522,6 +3315,7 @@ document.getElementById("food-list").addEventListener("click", (e) => {
   if (delBtn) {
     const idx = (store.protein || []).findIndex((x) => x.id === delBtn.dataset.delFood);
     if (idx === -1) return;
+    markDeliberateShrink();
     store.protein.splice(idx, 1);
     saveStore();
     renderToday();
@@ -2595,7 +3389,7 @@ function bindMacroSlide(key) {
     const targets = macroTargets();
     const loggedEl = document.getElementById("logged-" + key);
     if (loggedEl) loggedEl.textContent = liveTotal;
-    const pct = targets[key] > 0 ? Math.round(100 * liveTotal / targets[key]) : 0;
+    const pct = macroDisplayPct(liveTotal, targets[key]);
     const pctEl = document.getElementById("pct-" + key);
     if (pctEl) pctEl.textContent = macroProgressText(liveTotal, targets[key]);
     const barEl = document.getElementById("bar-" + key);
@@ -2626,13 +3420,30 @@ function bindMacroSlide(key) {
     liveTotal = next;
     paintLive();
   });
-  function endSlide() {
+  function endSlide(e) {
     if (!sliding) return;
     sliding = false;
     const delta = liveTotal - startTotal;
+    /* The start moves to the live total before the write, so a
+       second end event for the same gesture (a touch end after a
+       pointer end) computes a zero delta and cannot apply the
+       change twice. */
+    startTotal = liveTotal;
     if (delta !== 0) {
       if (moved) suppressMacroRowClick = true;
       adjustMacroBy(key, delta);
+    } else if (!moved && e && typeof e.clientX === "number") {
+      /* v028 finding 10: a plain tap on the bar, with a target
+         set, moves the value to the tapped share of the target. */
+      const target = macroTargets()[key] || 0;
+      const rect = bar.getBoundingClientRect();
+      if (target > 0 && rect.width > 0) {
+        const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+        const tapTotal = Math.round(frac * target);
+        const cur = macroTotals(viewedDateStr())[key];
+        if (tapTotal !== cur) { suppressMacroRowClick = true; adjustMacroBy(key, tapTotal - cur); return; }
+      }
+      renderToday();
     } else {
       renderToday();
     }
@@ -2640,6 +3451,64 @@ function bindMacroSlide(key) {
   bar.addEventListener("pointerup", endSlide);
   bar.addEventListener("pointercancel", () => {
     sliding = false;
+    renderToday();
+  });
+  /* v028 finding 10: WebKit on the owner's phone takes the drag
+     gesture for scrolling and cancels the pointer slide, so the
+     bar also listens for touch events directly, with the gesture
+     claimed (preventDefault on a non-passive listener) so the
+     page does not scroll mid-slide. The same state machine
+     serves both input families: a touch drag changes grams
+     exactly as a pointer drag does, and a plain tap with a
+     target set moves the value to the tapped share. */
+  let touchSliding = false;
+  bar.addEventListener("touchstart", (e) => {
+    if (!e.touches.length) return;
+    touchSliding = true;
+    moved = false;
+    startX = e.touches[0].clientX;
+    startTotal = macroTotals(viewedDateStr())[key];
+    liveTotal = startTotal;
+    e.preventDefault();
+  }, { passive: false });
+  bar.addEventListener("touchmove", (e) => {
+    if (!touchSliding || !e.touches.length) return;
+    e.preventDefault();
+    const next = Math.max(0, startTotal + Math.round((e.touches[0].clientX - startX) / 8));
+    if (next !== liveTotal) moved = true;
+    liveTotal = next;
+    paintLive();
+  }, { passive: false });
+  bar.addEventListener("touchend", (e) => {
+    if (!touchSliding) return;
+    touchSliding = false;
+    if (!moved && e.changedTouches && e.changedTouches.length) {
+      const target = macroTargets()[key] || 0;
+      const rect = bar.getBoundingClientRect();
+      if (target > 0 && rect.width > 0) {
+        const frac = Math.min(1, Math.max(0, (e.changedTouches[0].clientX - rect.left) / rect.width));
+        const tapTotal = Math.round(frac * target);
+        if (tapTotal !== startTotal) {
+          suppressMacroRowClick = true;
+          const d = tapTotal - startTotal;
+          startTotal = liveTotal = tapTotal;
+          adjustMacroBy(key, d);
+          return;
+        }
+      }
+    }
+    const delta = liveTotal - startTotal;
+    startTotal = liveTotal;
+    if (delta !== 0) {
+      if (moved) suppressMacroRowClick = true;
+      adjustMacroBy(key, delta);
+    } else {
+      renderToday();
+    }
+  });
+  bar.addEventListener("touchcancel", () => {
+    if (!touchSliding) return;
+    touchSliding = false;
     renderToday();
   });
   bar.addEventListener("keydown", (e) => {
@@ -2673,8 +3542,8 @@ function bindStepper(btnId, fn) {
   const b = document.getElementById(btnId);
   if (b) b.addEventListener("click", fn);
 }
-bindStepper("water-minus-btn", () => nudgeGoal("water", "oz", {}, -1));
-bindStepper("water-plus-btn", () => nudgeGoal("water", "oz", {}, 1));
+bindStepper("water-minus-btn", () => nudgeGoal("water", "oz", {}, -4));
+bindStepper("water-plus-btn", () => nudgeGoal("water", "oz", {}, 4));
 bindStepper("exercise-minus-btn", () => nudgeGoal("exercise", "minutes", { label: "Movement" }, -1));
 bindStepper("exercise-plus-btn", () => nudgeGoal("exercise", "minutes", { label: "Movement" }, 1));
 MACRO_KEYS.forEach((key) => {
@@ -2759,7 +3628,10 @@ document.getElementById("macro-food-form").addEventListener("submit", (e) => {
   }
   // Auto-save to Your foods so this food can be picked again and the
   // macros fill in. No barcode here, so it saves by name. No extra tap.
-  saveFoodToLibrary("", { name: food, brand: "", protein: grams, carbs, fat, calories: Math.round(grams * 4 + carbs * 4 + fat * 9) });
+  saveFoodToLibrary("", { name: food, brand: "", protein: grams, carbs, fat, calories: Math.round(grams * 4 + carbs * 4 + fat * 9) }, { basis: "portion", servingGrams: portionGramsFromServing(serving), serving: serving || "" });
+  // v006: remember the portion chosen for this food, so the portion
+  // is offered first the next time the food is picked.
+  rememberPortion(food, serving, { protein: grams, carbs, fat, calories: calories || Math.round(grams * 4 + carbs * 4 + fat * 9) });
   saveStore();
   renderToday();
   document.getElementById("macro-food-form").classList.add("hidden");
@@ -2906,7 +3778,7 @@ function archiveOldFoods() {
   if (moved) saveStore();
   return moved;
 }
-function saveFoodToLibrary(barcode, food) {
+function saveFoodToLibrary(barcode, food, meta) {
   const lib = foodLibrary();
   if (!food || typeof food.name !== "string" || food.name.trim() === "") return;
   // Key: barcode digits when present, otherwise a name key so a food
@@ -2933,6 +3805,17 @@ function saveFoodToLibrary(barcode, food) {
     // v141: allergen tags and the NOVA group ride along when the food
     // came from the database; a later save by hand, which knows
     // neither, keeps the values already stored.
+    // v023 (audit C1): the basis the stored values stand on. A
+    // record saved from a database fill stands on the record's own
+    // basis (per100 or perServing); a record saved at log time
+    // stands on the portion the user logged (portion), with the
+    // portion's gram weight when the weight is known. The plate
+    // matcher rebases portion records through the gram weight and
+    // refuses records whose basis cannot be rebased, so a logged
+    // portion is never read back as per-100 g values.
+    basis: meta && ["per100", "perServing", "portion"].includes(meta.basis) ? meta.basis : "portion",
+    servingGrams: meta && Number.isFinite(Number(meta.servingGrams)) && Number(meta.servingGrams) > 0 ? Math.round(Number(meta.servingGrams)) : null,
+    serving: meta && typeof meta.serving === "string" ? meta.serving.slice(0, 80) : "",
     allergens: Array.isArray(food.allergens) && food.allergens.length ? food.allergens.filter((t) => typeof t === "string").slice(0, 30)
       : (existingEntry && Array.isArray(existingEntry.allergens) ? existingEntry.allergens : []),
     nova: [1, 2, 3, 4].includes(food.nova) ? food.nova
@@ -2958,17 +3841,95 @@ function getFoodFromLibrary(barcode) {
   const f = foodLibrary()[code];
   return f && typeof f === "object" ? f : null;
 }
+/* Owner display rule (December 6, 2026, walkthrough item 33):
+   the user's own food lists sort A to Z by the name as displayed,
+   case-insensitive, and the order holds as entries are added,
+   edited, or restored from the archive. Database search results
+   keep their match order; the rule governs her own foods only.
+   The savedAt tiebreak keeps the order stable for equal names. */
+function byFoodName(a, b) {
+  const an = String((a && a.name) || "").toLowerCase();
+  const bn = String((b && b.name) || "").toLowerCase();
+  const c = an.localeCompare(bn);
+  if (c) return c;
+  return (b.savedAt || 0) - (a.savedAt || 0);
+}
 function libraryFoodsMatching(query) {
   const q = String(query || "").trim().toLowerCase();
   if (q.length < 2) return [];
   return Object.values(foodLibrary())
     .filter((f) => f && typeof f.name === "string" && (f.name.toLowerCase().includes(q) || (f.brand || "").toLowerCase().includes(q)))
-    .sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0))
+    .sort(byFoodName)
     .slice(0, 5);
 }
 function libraryFoodLabel(f) {
-  const cals = Math.round((f.protein || 0) * 4 + (f.carbs || 0) * 4 + (f.fat || 0) * 9);
+  // v023: the label shows the record's stored calories when the
+  // record states them; the 4/4/9 estimate stands only when the
+  // record carries no calorie value of its own.
+  const cals = Number(f.calories) > 0 ? Math.round(Number(f.calories)) : Math.round((f.protein || 0) * 4 + (f.carbs || 0) * 4 + (f.fat || 0) * 9);
   return f.name + (cals > 0 ? "  ·  " + cals + " cal" : "") + "  ·  P " + (f.protein || 0) + "g  C " + (f.carbs || 0) + "g  F " + (f.fat || 0) + "g";
+}
+/* Portion memory (v006): the portion last chosen for a food is
+   remembered on this device, keyed by the food's name, and offered
+   first the next time the food is picked, in the Log food form and
+   in the plate draft. The remembered portion is the one the user
+   actually logged: the serving words and the macros of that log. */
+function portionMemoryKey(name) {
+  return String(name || "").trim().toLowerCase().slice(0, 120);
+}
+function portionMemoryFor(name) {
+  const map = (store.settings && store.settings.portionMemory) || {};
+  const rec = map[portionMemoryKey(name)];
+  return rec && typeof rec === "object" ? rec : null;
+}
+function portionGramsFromServing(serving) {
+  const m = String(serving || "").match(/(\d+(?:\.\d+)?)\s*(?:g|grams?)\b/i);
+  if (!m) return null;
+  const g = Math.round(Number(m[1]));
+  return Number.isFinite(g) && g > 0 ? g : null;
+}
+function rememberPortion(name, serving, macros, match) {
+  const key = portionMemoryKey(name);
+  if (!key || !macros) return;
+  if (!store.settings.portionMemory || typeof store.settings.portionMemory !== "object") store.settings.portionMemory = {};
+  const map = store.settings.portionMemory;
+  const fromText = portionGramsFromServing(serving);
+  map[key] = {
+    serving: String(serving || "").slice(0, 80),
+    grams: fromText || (Number(macros.grams) > 0 ? Math.round(Number(macros.grams)) : null),
+    protein: Math.max(0, Math.round(Number(macros.protein) || 0)),
+    carbs: Math.max(0, Math.round(Number(macros.carbs) || 0)),
+    fat: Math.max(0, Math.round(Number(macros.fat) || 0)),
+    calories: Math.max(0, Math.round(Number(macros.calories) || 0)),
+    // v023 (item 27g): the chosen match rides with the portion, so
+    // the next scan of this food offers the match the user settled
+    // on, as "your usual". The memory lives in user data, exports
+    // with the backup, and deletes with the user's data.
+    matchQuery: match && typeof match.query === "string" ? match.query.slice(0, 120) : "",
+    matchName: match && typeof match.foodName === "string" ? match.foodName.slice(0, 120) : "",
+    at: Date.now(),
+  };
+  const keys = Object.keys(map);
+  if (keys.length > 200) {
+    keys.sort((a, b) => (map[a].at || 0) - (map[b].at || 0));
+    keys.slice(0, keys.length - 200).forEach((k) => delete map[k]);
+  }
+}
+/* After a fill, offer the remembered portion first: the form takes
+   the macros and serving of the last log of this food, and the note
+   says so. The user still checks and edits before saving. */
+function applyPortionMemory(name) {
+  const rec = portionMemoryFor(name);
+  if (!rec) return;
+  if (!rec.protein && !rec.carbs && !rec.fat && !rec.calories) return;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ""; };
+  set("macro-food-protein", rec.protein);
+  set("macro-food-carbs", rec.carbs);
+  set("macro-food-fat", rec.fat);
+  set("macro-food-calories", rec.calories);
+  if (rec.serving) set("macro-food-serving", rec.serving);
+  const status = document.getElementById("macro-food-search-status");
+  if (status) status.textContent = "Filled with your last portion" + (rec.serving ? " (" + rec.serving + ")" : "") + ". Check and edit before saving.";
 }
 function fillFoodForm(name, protein, carbs, fat, note, calories, serving) {
   pendingFoodNutrients = null;
@@ -2986,20 +3947,21 @@ function fillFoodForm(name, protein, carbs, fat, note, calories, serving) {
   if (servingEl) servingEl.value = String(serving || "").slice(0, 80);
   const status = document.getElementById("macro-food-search-status");
   if (status && note) status.textContent = note;
+  applyPortionMemory(name);
 }
-/* The "Your foods" list: every food already logged, newest first.
+/* The "Your foods" list: every food already logged, A to Z by name.
    Tap a row to fill the form and log it again. Archive moves a food
    to the archive (never deleted). The
    only permanent delete is the x in the Archived foods view. */
 function renderFoodLibrary() {
   const list = document.getElementById("macro-food-library");
   if (!list) return;
-  const foods = Object.values(foodLibrary()).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+  const foods = Object.values(foodLibrary()).sort(byFoodName);
   list.innerHTML = "";
   if (libraryNote) {
     const note = document.createElement("p");
     note.className = "muted";
-    note.style.cssText = "font-size:.9em;margin:0 0 8px";
+    note.style.cssText = "font-size:var(--fs-0_9em);margin:0 0 var(--sp-8px)";
     note.textContent = libraryNote;
     list.appendChild(note);
     libraryNote = "";
@@ -3007,13 +3969,13 @@ function renderFoodLibrary() {
   if (foods.length >= 150) {
     const sug = document.createElement("p");
     sug.className = "muted";
-    sug.style.cssText = "font-size:.9em;margin:0 0 6px";
+    sug.style.cssText = "font-size:var(--fs-0_9em);margin:0 0 var(--sp-6px)";
     sug.textContent = "Your foods are getting long. Archive the ones you no longer use to keep it quick.";
     list.appendChild(sug);
     const ab = document.createElement("button");
     ab.type = "button";
     ab.className = "btn btn-small";
-    ab.style.cssText = "margin-bottom:10px";
+    ab.style.cssText = "margin-bottom:var(--sp-10px)";
     ab.textContent = "Archive old foods";
     ab.addEventListener("click", () => {
       const moved = archiveOldFoods();
@@ -3026,14 +3988,14 @@ function renderFoodLibrary() {
   }
   if (!foods.length) {
     const empty = document.createElement("p");
-    empty.className = "muted empty-state";
-    empty.style.cssText = "font-size:.9em;margin:0";
+    empty.className = "muted empty-state empty-state-slim";
+    empty.style.cssText = "font-size:var(--fs-0_9em);margin:0";
     empty.textContent = "No foods saved yet.";
     list.appendChild(empty);
   } else {
     foods.forEach((f) => {
       const row = document.createElement("div");
-      row.style.cssText = "display:flex;gap:8px;align-items:center;margin-bottom:6px";
+      row.style.cssText = "display:flex;gap:var(--sp-8px);align-items:center;margin-bottom:var(--sp-6px)";
       const b = document.createElement("button");
       b.type = "button";
       b.className = "btn btn-small";
@@ -3061,7 +4023,7 @@ function renderFoodLibrary() {
   const av = document.createElement("button");
   av.type = "button";
   av.className = "btn btn-small";
-  av.style.cssText = "margin-top:6px";
+  av.style.cssText = "margin-top:var(--sp-6px)";
   av.textContent = "Archived foods" + (archivedCount ? " (" + archivedCount + ")" : "");
   av.addEventListener("click", () => renderFoodArchive());
   list.appendChild(av);
@@ -3072,14 +4034,14 @@ function renderFoodLibrary() {
   if (customFoods.length) {
     const head = document.createElement("p");
     head.className = "muted";
-    head.style.cssText = "font-size:.9em;margin:10px 0 6px";
+    head.style.cssText = "font-size:var(--fs-0_9em);margin:var(--sp-10px) 0 var(--sp-6px)";
     head.textContent = "Your own foods";
     list.appendChild(head);
     customFoods.forEach((f) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "btn btn-small";
-      b.style.cssText = "display:block;width:100%;text-align:left;white-space:normal;margin-bottom:6px";
+      b.style.cssText = "display:block;width:100%;text-align:left;white-space:normal;margin-bottom:var(--sp-6px)";
       b.textContent = libraryFoodLabel(f);
       b.addEventListener("click", () => {
         fillFoodForm(f.name, f.protein, f.carbs, f.fat, "From your foods. Check and edit before saving.", f.calories);
@@ -3095,37 +4057,37 @@ function renderFoodLibrary() {
   renderCustomListManager("foods");
 }
 
-/* The archived foods view: foods moved out of Your foods, newest first.
+/* The archived foods view: foods moved out of Your foods, A to Z by name.
    Restore brings one back to Your foods. The small x removes it from
    the archive for good. Shown inside the same Your foods area. */
 function renderFoodArchive() {
   const list = document.getElementById("macro-food-library");
   if (!list) return;
-  const foods = Object.values(foodArchive()).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+  const foods = Object.values(foodArchive()).sort(byFoodName);
   list.innerHTML = "";
   const back = document.createElement("button");
   back.type = "button";
   back.className = "btn btn-small";
-  back.style.cssText = "margin-bottom:10px";
+  back.style.cssText = "margin-bottom:var(--sp-10px)";
   back.textContent = "Back to Your foods";
   back.addEventListener("click", () => renderFoodLibrary());
   list.appendChild(back);
   const head = document.createElement("p");
   head.className = "muted";
-  head.style.cssText = "font-size:.9em;margin:0 0 8px";
+  head.style.cssText = "font-size:var(--fs-0_9em);margin:0 0 var(--sp-8px)";
   head.textContent = "Archived foods. Archiving never deletes a food. The x deletes one for good. Restore brings one back to Your foods.";
   list.appendChild(head);
   if (!foods.length) {
     const empty = document.createElement("p");
-    empty.className = "muted empty-state";
-    empty.style.cssText = "font-size:.9em;margin:0";
+    empty.className = "muted empty-state empty-state-slim";
+    empty.style.cssText = "font-size:var(--fs-0_9em);margin:0";
     empty.textContent = "Nothing archived yet.";
     list.appendChild(empty);
     return;
   }
   foods.forEach((f) => {
     const row = document.createElement("div");
-    row.style.cssText = "display:flex;gap:8px;align-items:center;margin-bottom:6px";
+    row.style.cssText = "display:flex;gap:var(--sp-8px);align-items:center;margin-bottom:var(--sp-6px)";
     const b = document.createElement("button");
     b.type = "button";
     b.className = "btn btn-small";
@@ -3366,6 +4328,53 @@ function allergenWarningText(food) {
 /* A one-line detail for a food result: energy, fiber, sugars, and
    sodium from the record, protein density, the NOVA group when the
    record carries one, and the source name. */
+/* The short source name a food row carries as its tag (v010):
+   one row shape for a food everywhere (name, portion, calories,
+   protein, carbs, fat, and this tag), with the dense detail line
+   folded behind the row's Details toggle. */
+function foodSourceTagName(food) {
+  const s = (food && food.source) || "";
+  if (s === "USDA FoodData Central") return "USDA";
+  if (s === "FatSecret") return "FatSecret";
+  if (s === "Your foods") return "Your foods";
+  return "Open Food Facts";
+}
+function makeFoodSourceTag(food) {
+  const tag = document.createElement("span");
+  tag.className = "food-source-tag";
+  tag.textContent = foodSourceTagName(food);
+  return tag;
+}
+/* Fold a food row's detail line behind a Details toggle (v010):
+   the detail stays in the row, one tap away, and the toggle
+   stops its tap from also triggering the row's own action. */
+function addFoodDetailToggle(rowEl, detailEl) {
+  detailEl.classList.add("hidden");
+  // The search builders give the detail line an inline
+  // display:block, and an inline display beats the hidden class,
+  // so the line stayed on the card face (found in the December 4
+  // UX walkthrough). The toggle drives the inline display in step
+  // with the class, so the detail truly starts folded.
+  detailEl.style.display = "none";
+  const t = document.createElement("span");
+  t.className = "food-detail-toggle";
+  t.textContent = "Details";
+  t.setAttribute("role", "button");
+  t.setAttribute("tabindex", "0");
+  t.setAttribute("aria-expanded", "false");
+  const flip = (e) => {
+    if (e) { e.stopPropagation(); if (e.preventDefault) e.preventDefault(); }
+    const open = detailEl.classList.contains("hidden");
+    detailEl.classList.toggle("hidden", !open);
+    detailEl.style.display = open ? "block" : "none";
+    t.setAttribute("aria-expanded", open ? "true" : "false");
+    t.textContent = open ? "Hide details" : "Details";
+  };
+  t.addEventListener("click", flip);
+  t.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") flip(e); });
+  rowEl.appendChild(t);
+}
+
 function foodDetailLine(food) {
   const v = foodDisplayValues(food);
   const b = v.perServing ? food.perServing : food.per100;
@@ -3378,8 +4387,29 @@ function foodDetailLine(food) {
   if (density !== null) parts.push("Protein density " + (Math.round(density * 10) / 10) + " g per 100 kcal");
   const nova = novaLabel(food);
   if (nova) parts.push(nova);
+  if (food.servingSize) parts.push("Serving " + food.servingSize);
   parts.push(food.source || "Open Food Facts");
   return parts.join(" · ") + (v.perServing ? "" : " · per 100 g");
+}
+
+/* Verified sources (v006): USDA FoodData Central and FatSecret
+   entries carry a verified marker naming the source, and the
+   search list ranks the verified sections above the unverified
+   Open Food Facts list. Open Food Facts and Your foods carry no
+   marker. */
+function verifiedSourceLabel(food) {
+  if (!food) return "";
+  if (food.source === "USDA FoodData Central") return "Verified · USDA FoodData Central";
+  if (food.source === "FatSecret") return "Verified · FatSecret";
+  return "";
+}
+function appendVerifiedBadge(b, food) {
+  const label = verifiedSourceLabel(food);
+  if (!label) return;
+  const s = document.createElement("span");
+  s.style.cssText = "display:block;font-weight:700;color:var(--sage);margin-top:var(--sp-2px)";
+  s.textContent = "✓ " + label;
+  b.appendChild(s);
 }
 
 /* Scan result meta (v141): the allergen warning and the detail line
@@ -3395,9 +4425,10 @@ function showScanFoodMeta(food) {
 }
 
 /* Extended nutrients from the last database fill (fiber, and the
-   USDA calcium, iron, and vitamin D). The food form has no fields
-   for them, so the nutrients ride along here and land on the saved
-   entry, scaled by how much the user scaled the filled protein. */
+   calcium, iron, and vitamin D from a USDA or FatSecret record).
+   The food form has no fields for them, so the nutrients ride
+   along here and land on the saved entry, scaled by how much the
+   user scaled the filled protein. */
 let pendingFoodNutrients = null;
 function setPendingFoodNutrients(food) {
   const v = foodDisplayValues(food);
@@ -3408,7 +4439,7 @@ function setPendingFoodNutrients(food) {
     calcium: b.calcium !== undefined ? b.calcium : null,
     iron: b.iron !== undefined ? b.iron : null,
     vitaminD: b.vitaminD !== undefined ? b.vitaminD : null,
-    nutrientSource: food.source === "USDA FoodData Central" ? "USDA" : null,
+    nutrientSource: food.source === "USDA FoodData Central" ? "USDA" : (food.source === "FatSecret" ? "FatSecret" : null),
     baseProtein: v.protein,
     baseKcal: v.kcal,
   };
@@ -3477,14 +4508,17 @@ function appendUsdaSearchResult(food) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "btn btn-small";
-  b.style.cssText = "display:block;width:100%;text-align:left;margin-bottom:6px;white-space:normal";
+  b.style.cssText = "display:block;width:100%;text-align:left;margin-bottom:var(--sp-6px);white-space:normal";
   const main = document.createElement("span");
   main.textContent = name + (v.kcal > 0 ? "  ·  " + v.kcal + " cal" : "") + "  ·  P " + v.protein + "g  C " + v.carbs + "g  F " + v.fat + "g (per 100 g)";
   b.appendChild(main);
   const detail = document.createElement("span");
-  detail.style.cssText = "display:block;font-size:.85em;opacity:.8;margin-top:2px";
+  detail.style.cssText = "display:block;font-size:var(--fs-0_85em);opacity:.8;margin-top:var(--sp-2px)";
   detail.textContent = foodDetailLine(food);
   b.appendChild(detail);
+  b.insertBefore(makeFoodSourceTag(food), detail);
+  appendVerifiedBadge(b, food);
+  addFoodDetailToggle(b, detail);
   b.addEventListener("click", () => {
     fillFoodForm(name, v.protein, v.carbs, v.fat, "Filled per 100 g from USDA FoodData Central. Scale to your portion before saving.", v.kcal > 0 ? v.kcal : "", "");
     setPendingFoodNutrients(food);
@@ -3507,21 +4541,24 @@ function appendFatSecretSearchResult(food) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "btn btn-small";
-  b.style.cssText = "display:block;width:100%;text-align:left;margin-bottom:6px;white-space:normal";
+  b.style.cssText = "display:block;width:100%;text-align:left;margin-bottom:var(--sp-6px);white-space:normal";
   const main = document.createElement("span");
   main.textContent = name + (v.kcal > 0 ? "  ·  " + v.kcal + " cal" : "") + "  ·  P " + v.protein + "g  C " + v.carbs + "g  F " + v.fat + "g" + (v.perServing ? "" : " (per 100 g)");
   b.appendChild(main);
   const detail = document.createElement("span");
-  detail.style.cssText = "display:block;font-size:.85em;opacity:.8;margin-top:2px";
+  detail.style.cssText = "display:block;font-size:var(--fs-0_85em);opacity:.8;margin-top:var(--sp-2px)";
   detail.textContent = foodDetailLine(food);
   b.appendChild(detail);
+  b.insertBefore(makeFoodSourceTag(food), detail);
+  appendVerifiedBadge(b, food);
   const warn = allergenWarningText(food);
   if (warn) {
     const w = document.createElement("span");
-    w.style.cssText = "display:block;font-weight:700;color:#87692B;margin-top:2px";
+    w.style.cssText = "display:block;font-weight:700;color:var(--gold-deep);margin-top:var(--sp-2px)";
     w.textContent = "⚠ " + warn;
     b.appendChild(w);
   }
+  addFoodDetailToggle(b, detail);
   b.addEventListener("click", () => {
     fillFoodForm(name, v.protein, v.carbs, v.fat, v.perServing ? "Filled from FatSecret. Check and edit before saving." : "Filled per 100 g from FatSecret. Scale to your portion before saving.", v.kcal > 0 ? v.kcal : "", food.servingSize);
     setPendingFoodNutrients(food);
@@ -3531,33 +4568,222 @@ function appendFatSecretSearchResult(food) {
   results.appendChild(b);
 }
 
-/* Settings: the My allergens checkboxes. The picks stage in the
-   form with the rest of the Your goals card; that card's Save button
-   writes them (collectSettingsFromForm reads the ticked boxes). */
+/* Settings: the My allergens list (v028 finding 8). The list is
+   the person's own: the shipped entries are a starting point,
+   and the person can add an entry in their own words, delete an
+   entry, or clear the list down to nothing. List changes write
+   at once; the picks save as each box changes, through the
+   targets card autosave (collectSettingsFromForm reads the
+   ticked boxes). Reset to defaults is the only path that
+   restores the shipped list. */
+function effectiveAllergenList() {
+  const mine = store.settings && store.settings.allergenList;
+  if (Array.isArray(mine)) return mine;
+  return ALLERGEN_OPTIONS.map((o) => ({ key: o.key, label: o.label }));
+}
+function materializeAllergenList() {
+  if (!Array.isArray(store.settings.allergenList)) store.settings.allergenList = effectiveAllergenList();
+  return store.settings.allergenList;
+}
+function prefEntryRow(wrap, entry, picked, delAttr) {
+  const row = document.createElement("div");
+  row.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-8px);margin:0 0 var(--sp-8px)";
+  const label = document.createElement("label");
+  label.style.cssText = "display:inline-flex;align-items:center;gap:var(--sp-6px);flex:1;min-width:0;margin:0";
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.value = entry.key;
+  box.checked = picked.includes(entry.key);
+  box.style.cssText = "width:20px;height:20px;flex:0 0 auto";
+  label.appendChild(box);
+  label.appendChild(document.createTextNode(entry.label));
+  row.appendChild(label);
+  const del = document.createElement("button");
+  del.type = "button";
+  del.className = "btn btn-small";
+  del.textContent = "Delete";
+  del.setAttribute(delAttr, entry.key);
+  del.setAttribute("aria-label", "Delete " + entry.label);
+  row.appendChild(del);
+  wrap.appendChild(row);
+}
+function prefListAddRow(wrap, inputId, btnId, placeholder) {
+  const row = document.createElement("div");
+  row.style.cssText = "display:flex;gap:var(--sp-8px);flex-wrap:wrap;align-items:center;margin-top:var(--sp-4px)";
+  const input = document.createElement("input");
+  input.type = "text";
+  input.id = inputId;
+  input.maxLength = 40;
+  input.placeholder = placeholder;
+  input.setAttribute("aria-label", placeholder);
+  input.style.cssText = "flex:1 1 100%;min-width:0";
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "btn btn-small";
+  add.id = btnId;
+  add.textContent = "Add";
+  row.appendChild(input);
+  row.appendChild(add);
+  wrap.appendChild(row);
+}
+function prefListClearBtn(wrap, id) {
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.className = "btn btn-small";
+  clear.id = id;
+  clear.textContent = "Clear the list";
+  clear.style.cssText = "margin-top:var(--sp-8px)";
+  wrap.appendChild(clear);
+}
 function renderAllergenSettings() {
   const wrap = document.getElementById("set-allergens");
   if (!wrap) return;
   const mine = (store.settings && store.settings.myAllergens) || [];
   wrap.innerHTML = "";
-  ALLERGEN_OPTIONS.forEach((opt) => {
-    const label = document.createElement("label");
-    label.style.cssText = "display:inline-flex;align-items:center;gap:6px;margin:0 12px 8px 0";
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.value = opt.key;
-    box.checked = mine.includes(opt.key);
-    box.style.cssText = "width:20px;height:20px";
-    label.appendChild(box);
-    label.appendChild(document.createTextNode(opt.label));
-    wrap.appendChild(label);
-  });
+  const list = effectiveAllergenList();
+  if (!list.length) {
+    const p = document.createElement("p");
+    p.className = "muted";
+    p.style.cssText = "margin:0 0 var(--sp-8px)";
+    p.textContent = "Your allergen list is empty. Add your own below.";
+    wrap.appendChild(p);
+  }
+  list.forEach((entry) => prefEntryRow(wrap, entry, mine, "data-del-allergen"));
+  prefListAddRow(wrap, "set-allergen-add-input", "set-allergen-add-btn", "Add an allergen in your own words");
+  if (list.length) prefListClearBtn(wrap, "set-allergen-clear-btn");
 }
+/* Settings: the Meal Planner preferences (v021), on the same
+   staging pattern as the allergens: the goals Save writes them
+   through collectSettingsFromForm. v028 finding 8: the list is
+   the person's own, on the same terms as the allergen list. An
+   entry added in the person's own words becomes one of their
+   own filters, excluding ingredient lines that carry the words. */
+function effectivePlannerPrefList() {
+  const mine = store.settings && store.settings.plannerPrefList;
+  if (Array.isArray(mine)) return mine;
+  const out = plannerVisibleFilters().map((f) => ({ key: f.key, label: f.label }));
+  (store.settings.customPlannerFilters || []).forEach((cf) => out.push({ key: "custom:" + cf.id, label: cf.label + " (yours)" }));
+  return out;
+}
+function materializePlannerPrefList() {
+  if (!Array.isArray(store.settings.plannerPrefList)) store.settings.plannerPrefList = effectivePlannerPrefList();
+  return store.settings.plannerPrefList;
+}
+function renderPlannerPrefSettings() {
+  const wrap = document.getElementById("set-planner-prefs");
+  if (!wrap) return;
+  const mine = (store.settings && store.settings.plannerFilters) || [];
+  wrap.innerHTML = "";
+  const list = effectivePlannerPrefList();
+  if (!list.length) {
+    const p = document.createElement("p");
+    p.className = "muted";
+    p.style.cssText = "margin:0 0 var(--sp-8px)";
+    p.textContent = "Your preference list is empty. Add your own below.";
+    wrap.appendChild(p);
+  }
+  list.forEach((entry) => prefEntryRow(wrap, entry, mine, "data-del-planner-pref"));
+  prefListAddRow(wrap, "set-planner-pref-add-input", "set-planner-pref-add-btn", "Add a preference in your own words");
+  if (list.length) prefListClearBtn(wrap, "set-planner-pref-clear-btn");
+  const snack = document.getElementById("set-planner-snack");
+  if (snack) snack.checked = !store.settings || store.settings.plannerSnack !== false;
+}
+/* v028 finding 8: the list controls write at once. Adding,
+   deleting, and clearing change the person's own list and the
+   standing picks together, so a deleted entry can never stay
+   picked and an added entry starts picked. */
+function prefSlug(text) {
+  const base = String(text || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "mine";
+  const taken = new Set(effectiveAllergenList().map((e) => e.key).concat(effectivePlannerPrefList().map((e) => e.key)));
+  let key = "custom:" + base;
+  let n = 2;
+  while (taken.has(key)) { key = "custom:" + base + "-" + n; n++; }
+  return key;
+}
+(function bindPrefListControls() {
+  const aWrap = document.getElementById("set-allergens");
+  if (aWrap) aWrap.addEventListener("click", (e) => {
+    const del = e.target.closest("[data-del-allergen]");
+    if (del) {
+      const key = del.getAttribute("data-del-allergen");
+      materializeAllergenList();
+      store.settings.allergenList = store.settings.allergenList.filter((x) => x.key !== key);
+      store.settings.myAllergens = (store.settings.myAllergens || []).filter((k) => k !== key);
+      saveStore();
+      renderAllergenSettings();
+      return;
+    }
+    if (e.target.id === "set-allergen-add-btn") {
+      const input = document.getElementById("set-allergen-add-input");
+      const label = input ? input.value.trim().slice(0, 40) : "";
+      if (!label) return;
+      materializeAllergenList();
+      const key = prefSlug(label);
+      store.settings.allergenList = store.settings.allergenList.concat({ key, label });
+      store.settings.myAllergens = (store.settings.myAllergens || []).concat(key);
+      saveStore();
+      renderAllergenSettings();
+      return;
+    }
+    if (e.target.id === "set-allergen-clear-btn") {
+      store.settings.allergenList = [];
+      store.settings.myAllergens = [];
+      saveStore();
+      renderAllergenSettings();
+    }
+  });
+  const pWrap = document.getElementById("set-planner-prefs");
+  if (pWrap) pWrap.addEventListener("click", (e) => {
+    const del = e.target.closest("[data-del-planner-pref]");
+    if (del) {
+      const key = del.getAttribute("data-del-planner-pref");
+      materializePlannerPrefList();
+      store.settings.plannerPrefList = store.settings.plannerPrefList.filter((x) => x.key !== key);
+      store.settings.plannerFilters = (store.settings.plannerFilters || []).filter((k) => k !== key);
+      plannerUiFilters = plannerUiFilters.filter((k) => k !== key);
+      if (key.startsWith("custom:")) {
+        const id = key.slice(7);
+        store.settings.customPlannerFilters = (store.settings.customPlannerFilters || []).filter((f) => f.id !== id);
+        if (store.mealPlan && Array.isArray(store.mealPlan.filters)) store.mealPlan.filters = store.mealPlan.filters.filter((k) => k !== key);
+      }
+      saveStore();
+      renderPlannerPrefSettings();
+      return;
+    }
+    if (e.target.id === "set-planner-pref-add-btn") {
+      const input = document.getElementById("set-planner-pref-add-input");
+      const label = input ? input.value.trim().slice(0, 40) : "";
+      if (!label) return;
+      const stop = new Set(["no", "not", "free", "avoid", "without", "my", "the", "a", "an", "of", "or", "and"]);
+      const words = [...new Set(label.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 2 && !stop.has(w)))].slice(0, 24);
+      if (!words.length) return;
+      materializePlannerPrefList();
+      const key = prefSlug(label);
+      const id = key.slice(7);
+      store.settings.customPlannerFilters = (store.settings.customPlannerFilters || []).concat({ id, label, excludeWords: words, sodiumMax: null, sugarMax: null, proteinMin: null });
+      store.settings.plannerPrefList = store.settings.plannerPrefList.concat({ key, label: label + " (yours)" });
+      store.settings.plannerFilters = (store.settings.plannerFilters || []).concat(key);
+      plannerUiFilters = [...store.settings.plannerFilters];
+      saveStore();
+      renderPlannerPrefSettings();
+      return;
+    }
+    if (e.target.id === "set-planner-pref-clear-btn") {
+      store.settings.plannerPrefList = [];
+      store.settings.plannerFilters = [];
+      plannerUiFilters = [];
+      saveStore();
+      renderPlannerPrefSettings();
+    }
+  });
+})();
 
 /* ---------- Nutrition this week (v141) ---------- */
 /* Totals from the foods logged this week with USDA FoodData
-   Central nutrient data, against general reference intakes for a
-   week. Foods logged any other way carry no full nutrient record,
-   so the totals leave the foods out and the card says so. */
+   Central or FatSecret nutrient data, against general reference
+   intakes for a week. Foods logged any other way carry no full
+   nutrient record, so the totals leave the foods out and the card
+   says so. */
 const NUTRIENT_WEEK_REFS = [
   { key: "protein", label: "Protein", unit: "g", ref: 350 },
   { key: "fiber", label: "Fiber", unit: "g", ref: 196 },
@@ -3575,14 +4801,14 @@ function renderNutrientWeek() {
     dates.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"));
   }
   const inWeek = (store.protein || []).filter((e) => dates.includes(e.date));
-  const counted = inWeek.filter((e) => e.nutrientSource === "USDA");
+  const counted = inWeek.filter((e) => e.nutrientSource === "USDA" || e.nutrientSource === "FatSecret");
   const skipped = inWeek.length - counted.length;
   body.innerHTML = "";
   if (!counted.length) {
     const p = document.createElement("p");
     p.className = "muted";
     p.style.cssText = "margin:0";
-    p.textContent = "No USDA foods logged this week yet. When a USDA FoodData Central search result is logged, the weekly totals build here.";
+    p.textContent = "No USDA or FatSecret foods logged this week yet. When a USDA FoodData Central or FatSecret search result is logged, the weekly totals build here.";
     body.appendChild(p);
     return;
   }
@@ -3599,7 +4825,7 @@ function renderNutrientWeek() {
     const ref = r.key === "protein" && proteinGoal > 0 ? proteinGoal * 7 : r.ref;
     const val = totals[r.key];
     const row = document.createElement("div");
-    row.style.cssText = "margin-bottom:10px";
+    row.style.cssText = "margin-bottom:var(--sp-10px)";
     const line = document.createElement("p");
     line.style.cssText = "margin:0";
     const strong = document.createElement("strong");
@@ -3610,10 +4836,10 @@ function renderNutrientWeek() {
     line.appendChild(span);
     row.appendChild(line);
     const barOuter = document.createElement("div");
-    barOuter.style.cssText = "height:10px;border-radius:99px;background:#EDEBE3;overflow:hidden;margin-top:6px";
+    barOuter.style.cssText = "height:10px;border-radius:99px;background:var(--tone-edebe3);overflow:hidden;margin-top:var(--sp-6px)";
     const bar = document.createElement("i");
     const pct = Math.max(0, Math.min(100, ref > 0 ? (val / ref) * 100 : 0));
-    bar.style.cssText = "display:block;height:100%;width:" + pct + "%;background:#5A6B52;border-radius:99px";
+    bar.style.cssText = "display:block;height:100%;width:" + pct + "%;background:var(--sage);border-radius:99px";
     barOuter.appendChild(bar);
     row.appendChild(barOuter);
     body.appendChild(row);
@@ -3621,7 +4847,7 @@ function renderNutrientWeek() {
   if (skipped > 0) {
     const p = document.createElement("p");
     p.className = "muted";
-    p.style.cssText = "margin:8px 0 0;font-size:.9rem";
+    p.style.cssText = "margin:var(--sp-8px) 0 0;font-size:var(--fs-0_9rem)";
     p.textContent = skipped + (skipped === 1 ? " food" : " foods") + " logged this week without full nutrient data " + (skipped === 1 ? "is" : "are") + " not counted in these totals.";
     body.appendChild(p);
   }
@@ -3697,21 +4923,23 @@ function appendFoodSearchResult(p) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "btn btn-small";
-  b.style.cssText = "display:block;width:100%;text-align:left;margin-bottom:6px;white-space:normal";
+  b.style.cssText = "display:block;width:100%;text-align:left;margin-bottom:var(--sp-6px);white-space:normal";
   const main = document.createElement("span");
   main.textContent = name + (v.kcal > 0 ? "  ·  " + v.kcal + " cal" : "") + "  ·  P " + v.protein + "g  C " + v.carbs + "g  F " + v.fat + "g" + (v.perServing ? "" : " (per 100 g)");
   b.appendChild(main);
   const detail = document.createElement("span");
-  detail.style.cssText = "display:block;font-size:.85em;opacity:.8;margin-top:2px";
+  detail.style.cssText = "display:block;font-size:var(--fs-0_85em);opacity:.8;margin-top:var(--sp-2px)";
   detail.textContent = foodDetailLine(food);
   b.appendChild(detail);
+  b.insertBefore(makeFoodSourceTag(food), detail);
   const warn = allergenWarningText(food);
   if (warn) {
     const w = document.createElement("span");
-    w.style.cssText = "display:block;font-weight:700;color:#87692B;margin-top:2px";
+    w.style.cssText = "display:block;font-weight:700;color:var(--gold-deep);margin-top:var(--sp-2px)";
     w.textContent = "⚠ " + warn;
     b.appendChild(w);
   }
+  addFoodDetailToggle(b, detail);
   b.addEventListener("click", () => {
     fillFoodForm(name, v.protein, v.carbs, v.fat, v.perServing ? "Filled from the label. Check and edit before saving." : "Filled per 100 g. Scale to your portion before saving.", v.kcal > 0 ? v.kcal : "", food.servingSize);
     setPendingFoodNutrients(food);
@@ -3740,21 +4968,21 @@ function renderFoodSearchAll() {
   if (lastFoodSearchMine.length) {
     const head = document.createElement("p");
     head.className = "muted";
-    head.style.cssText = "margin:0 0 6px;font-size:.85em;font-weight:700";
+    head.style.cssText = "margin:0 0 var(--sp-6px);font-size:var(--fs-0_85em);font-weight:700";
     head.textContent = "Your foods";
     results.appendChild(head);
     lastFoodSearchMine.forEach((f) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "btn btn-small";
-      b.style.cssText = "display:block;width:100%;text-align:left;margin-bottom:6px;white-space:normal";
+      b.style.cssText = "display:block;width:100%;text-align:left;margin-bottom:var(--sp-6px);white-space:normal";
       const main = document.createElement("span");
       main.textContent = libraryFoodLabel(f);
       b.appendChild(main);
       const warn = allergenWarningText(f);
       if (warn) {
         const w = document.createElement("span");
-        w.style.cssText = "display:block;font-weight:700;color:#87692B;margin-top:2px";
+        w.style.cssText = "display:block;font-weight:700;color:var(--gold-deep);margin-top:var(--sp-2px)";
         w.textContent = "⚠ " + warn;
         b.appendChild(w);
       }
@@ -3767,16 +4995,45 @@ function renderFoodSearchAll() {
     });
     shown = true;
   }
+  // v006: verified sources rank first. The USDA and FatSecret
+  // sections render above the Open Food Facts list, so a verified
+  // entry is always seen before an unverified one. Your foods
+  // still lead the list, as before.
+  if (lastUsdaResults.length) {
+    const head = document.createElement("p");
+    head.className = "muted";
+    head.style.cssText = "margin:var(--sp-6px) 0 var(--sp-6px);font-size:var(--fs-0_85em);font-weight:700";
+    head.textContent = "USDA FoodData Central";
+    results.appendChild(head);
+    lastUsdaResults.forEach((f) => appendUsdaSearchResult(f));
+    shown = true;
+  }
+  if (lastFatSecretResults.length) {
+    const head = document.createElement("p");
+    head.className = "muted";
+    head.style.cssText = "margin:var(--sp-6px) 0 var(--sp-6px);font-size:var(--fs-0_85em);font-weight:700";
+    head.textContent = "FatSecret";
+    results.appendChild(head);
+    lastFatSecretResults.forEach((f) => appendFatSecretSearchResult(f));
+    shown = true;
+  }
   let products = lastFoodSearchResults.slice();
   if (foodSearchSortByDensity) {
     products.sort((a, b2) => (proteinDensity(offFoodFromProduct(b2)) || 0) - (proteinDensity(offFoodFromProduct(a)) || 0));
+  }
+  if (products.length && (lastUsdaResults.length || lastFatSecretResults.length)) {
+    const head = document.createElement("p");
+    head.className = "muted";
+    head.style.cssText = "margin:var(--sp-6px) 0 var(--sp-6px);font-size:var(--fs-0_85em);font-weight:700";
+    head.textContent = "Open Food Facts";
+    results.appendChild(head);
   }
   products.slice(0, FOOD_SEARCH_FIRST_SHOWN).forEach((p) => appendFoodSearchResult(p));
   if (products.length > FOOD_SEARCH_FIRST_SHOWN) {
     const more = document.createElement("button");
     more.type = "button";
     more.className = "btn btn-small";
-    more.style.cssText = "display:block;width:100%;text-align:center;margin-bottom:6px";
+    more.style.cssText = "display:block;width:100%;text-align:center;margin-bottom:var(--sp-6px)";
     more.textContent = "Show more (" + (products.length - FOOD_SEARCH_FIRST_SHOWN) + " more)";
     more.addEventListener("click", () => {
       products.slice(FOOD_SEARCH_FIRST_SHOWN).forEach((p) => appendFoodSearchResult(p));
@@ -3785,24 +5042,6 @@ function renderFoodSearchAll() {
     results.appendChild(more);
   }
   if (products.length) shown = true;
-  if (lastFatSecretResults.length) {
-    const head = document.createElement("p");
-    head.className = "muted";
-    head.style.cssText = "margin:6px 0 6px;font-size:.85em;font-weight:700";
-    head.textContent = "FatSecret";
-    results.appendChild(head);
-    lastFatSecretResults.forEach((f) => appendFatSecretSearchResult(f));
-    shown = true;
-  }
-  if (lastUsdaResults.length) {
-    const head = document.createElement("p");
-    head.className = "muted";
-    head.style.cssText = "margin:6px 0 6px;font-size:.85em;font-weight:700";
-    head.textContent = "USDA FoodData Central";
-    results.appendChild(head);
-    lastUsdaResults.forEach((f) => appendUsdaSearchResult(f));
-    shown = true;
-  }
   results.classList.toggle("hidden", !shown);
   const sortBtn = document.getElementById("macro-food-sort-density");
   if (sortBtn) {
@@ -3883,26 +5122,215 @@ document.getElementById("macro-food-library-btn").addEventListener("click", () =
 });
 
 /* ---------- Barcode scanning ---------- */
-/* Camera scanning uses the native BarcodeDetector when available, then
-   html5-qrcode for iPhone, then ZXing as a backup. Typing the barcode
-   number works when the camera is unavailable. Lookup is free from
-   Open Food Facts. Values are per serving when available, otherwise
-   per 100 g, and the user edits them before logging. */
+/* Camera scanning (rebuilt v010): one decoding method on every
+   platform. The app opens the camera itself and plays the stream
+   in #scan-video; a loop draws the current frame to a canvas
+   every 250 ms and hands the canvas to the ZXing reader, the
+   same decode call the manual Capture button has always used.
+   The earlier builds chained three different readers: the native
+   BarcodeDetector, which iOS Safari does not have; html5-qrcode,
+   which took the camera over with a second stream of its own and
+   on iPhone showed the camera while its decoder never read a
+   code; and ZXing reading a library-managed stream. On the
+   iPhone the scanner never produced a decode at all. The
+   rebuilt path has no tiers and no library-managed camera: the
+   app owns the stream, and every frame decode is the canvas
+   decode below, which runs in iOS Safari because it is plain
+   JavaScript over the app's own video element. A code is
+   accepted only when two consecutive loop decodes agree, so a
+   single misread frame never reaches the lookup. Accepting a
+   code stops the camera, beeps and vibrates where the platform
+   allows, and runs the food lookup; no shutter tap is needed.
+   Typing the barcode number works when the camera is
+   unavailable. Lookup is free from Open Food Facts. Values are
+   per serving when available, otherwise per 100 g, and the user
+   edits them before logging. */
 let scanStream = null;
 let scanZxingReader = null;
-let scanHtml5 = null;
+let scanSession = 0;
+let scanLoopTimer = null;
 /* Serving size from the last barcode lookup (v071): filled into the
    logged entry when the scan is saved. Blank when the label has none. */
 let scanServing = "";
 async function stopScanCamera() {
-  try { if (scanHtml5) { await scanHtml5.stop(); scanHtml5.clear(); scanHtml5 = null; } } catch {}
+  scanSession++;
+  if (scanLoopTimer) { clearTimeout(scanLoopTimer); scanLoopTimer = null; }
   try { if (scanZxingReader) scanZxingReader.reset(); } catch {}
+  scanZxingReader = null;
   if (scanStream) { scanStream.getTracks().forEach((tr) => tr.stop()); scanStream = null; }
 }
-/* One camera view only: the native and ZXing readers use #scan-video,
-   html5-qrcode renders its own view inside #scan-reader. Only one is
-   ever visible, so there is never a black empty box on top of the live
-   camera. The gold frame guide sits over whichever view is showing. */
+/* The ZXing reader, loaded from the app's own files first (the
+   service worker caches the library, so the reader works
+   offline). A fresh reader per scan session and per Capture tap,
+   so no reader state carries between scans. Throws when the
+   library cannot load, which callers report as the reader not
+   loading, never as a camera failure. */
+let sharedBarcodeReader = null;
+let sharedBarcodeReaderCtor = null;
+async function makeBarcodeReader() {
+  if (!window.ZXingBrowser) {
+    await loadScriptLocalFirst("assets/js/zxing-browser.min.js", "https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js");
+  }
+  // v023 (audit L5): one reader is built and reused; a fresh
+  // reader per tap leaked decoders and state. The cache is keyed
+  // to the library constructor, so a reloaded library rebuilds it.
+  const ctor = window.ZXingBrowser.BrowserMultiFormatReader;
+  if (!sharedBarcodeReader || sharedBarcodeReaderCtor !== ctor) {
+    sharedBarcodeReader = new ctor();
+    sharedBarcodeReaderCtor = ctor;
+    /* v034 item 10: aim the shared reader at the 1D retail formats
+       and merge TRY_HARDER, here at construction and nowhere else.
+       The shipped bundle exports BarcodeFormat but not
+       DecodeHintType; the possibleFormats setter writes hint key 2
+       (POSSIBLE_FORMATS), and key 3 is DecodeHintType.TRY_HARDER
+       in @zxing/library, so the merge works by key on a copy of
+       the reader's hints map. A missing export or setter leaves
+       the reader at its defaults. The strengthening is aimed at
+       the diagnosed failure (default hints, full frame, no decode
+       ever landing on iOS); no line here claims the capture is
+       fixed, and the owner's phone is the deciding gate. */
+    try {
+      const BF = window.ZXingBrowser ? window.ZXingBrowser.BarcodeFormat : null;
+      if (BF) {
+        sharedBarcodeReader.possibleFormats = [BF.EAN_13, BF.EAN_8, BF.UPC_A, BF.UPC_E, BF.CODE_128, BF.CODE_39, BF.ITF];
+      }
+      if (typeof sharedBarcodeReader.setHints === "function") {
+        const mergedHints = new Map(sharedBarcodeReader.hints || []);
+        mergedHints.set(3, true);
+        sharedBarcodeReader.setHints(mergedHints);
+      }
+    } catch {}
+  }
+  return sharedBarcodeReader;
+}
+/* Decode one canvas snapshot with the reader. decodeFromCanvas
+   is the call the shipped library supports everywhere; the
+   image-url form is the fallback for a build without it. */
+async function decodeBarcodeCanvas(reader, canvas) {
+  const read = (c) => typeof reader.decodeFromCanvas === "function"
+    ? reader.decodeFromCanvas(c)
+    : reader.decodeFromImageUrl(c.toDataURL("image/png"));
+  try {
+    const first = await read(canvas);
+    if (first) return first;
+  } catch (e) {
+    if (!isBarcodeNotFoundError(e)) throw e;
+  }
+  /* v042 scanner proof (December 10, 2026): the shipped reader read
+     every test format clean, rotated, dark, blurred, and small, and
+     read nothing from a code standing sideways, the way barcodes
+     stand on many bottles and boxes. A frame with no upright code is
+     read once more turned a quarter turn, so a sideways barcode
+     decodes without the person turning the package or the phone. A
+     frame that decodes upright never pays for the second read. */
+  const turned = document.createElement("canvas");
+  turned.width = canvas.height;
+  turned.height = canvas.width;
+  const g = turned.getContext("2d");
+  g.translate(turned.width, 0);
+  g.rotate(Math.PI / 2);
+  g.drawImage(canvas, 0, 0);
+  return read(turned);
+}
+/* v034 item 10: the canvas the reader decodes holds only the gold
+   frame region of the current video frame, not the full frame.
+   The frame rect comes from #scan-frame relative to #scan-video,
+   CSS pixels map to video pixels by videoWidth/clientWidth and
+   videoHeight/clientHeight, the region is clamped to the video
+   bounds, and the region is drawn at its native pixel size,
+   scaled up to 640 px wide when its native width is under 640 px,
+   so the reader gets more pixels per bar. The crop is aimed at
+   the diagnosed failure (the loop handed the reader the
+   full-resolution frame, and on iOS no decode ever landed); the
+   owner's phone is the deciding gate. When the geometry is
+   unavailable (no frame element, zero sizes, a degenerate
+   region), the full frame stands, exactly as before this wave. */
+function scanFrameCanvas(video) {
+  const full = document.createElement("canvas");
+  full.width = video.videoWidth;
+  full.height = video.videoHeight;
+  full.getContext("2d").drawImage(video, 0, 0);
+  try {
+    const frame = document.getElementById("scan-frame");
+    if (!frame || !video.videoWidth || !video.videoHeight) return full;
+    const fr = frame.getBoundingClientRect();
+    const vr = video.getBoundingClientRect();
+    if (!fr.width || !fr.height || !vr.width || !vr.height) return full;
+    /* v042 scanner proof: the video covers its bounded view, so part
+       of the stream is cropped away on screen. The frame maps through
+       the cover transform (one scale, centered offsets), never by
+       stretching each axis, so the decoded crop is the region inside
+       the gold frame the person sees. */
+    const scale = Math.max(vr.width / video.videoWidth, vr.height / video.videoHeight);
+    const offsetX = (vr.width - video.videoWidth * scale) / 2;
+    const offsetY = (vr.height - video.videoHeight * scale) / 2;
+    let sx = ((fr.left - vr.left) - offsetX) / scale;
+    let sy = ((fr.top - vr.top) - offsetY) / scale;
+    let sw = fr.width / scale;
+    let sh = fr.height / scale;
+    sx = Math.max(0, Math.min(sx, video.videoWidth));
+    sy = Math.max(0, Math.min(sy, video.videoHeight));
+    sw = Math.max(0, Math.min(sw, video.videoWidth - sx));
+    sh = Math.max(0, Math.min(sh, video.videoHeight - sy));
+    if (sw < 8 || sh < 8) return full;
+    let outW = Math.round(sw);
+    let outH = Math.round(sh);
+    if (outW < 640) {
+      const k = 640 / outW;
+      outW = 640;
+      outH = Math.round(outH * k);
+    }
+    const crop = document.createElement("canvas");
+    crop.width = outW;
+    crop.height = outH;
+    crop.getContext("2d").drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
+    return crop;
+  } catch { return full; }
+}
+/* The accept feedback: a vibration where the platform offers one
+   (Android; iOS Safari has no vibration API) and a short beep
+   where audio is allowed. Both are best effort by design. */
+function scanAcceptFeedback() {
+  try { if (navigator.vibrate) navigator.vibrate(200); } catch {}
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    if (ctx.resume) ctx.resume();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.2);
+    osc.onended = () => { try { ctx.close(); } catch {} };
+  } catch {}
+}
+/* One accepted code, from the loop or from Capture: fill the
+   number field, give the feedback, stop the camera, and run the
+   lookup. */
+function acceptBarcode(code) {
+  // v023 (audit L3): accepted text must be a barcode number, 8 to
+  // 14 digits, before any lookup runs. A packaging QR code strips
+  // to a long digit string or fails the length test, so the code
+  // is refused here instead of being looked up as a barcode.
+  const digits = String(code || "").replace(/[^0-9]/g, "");
+  if (digits.length < 8 || digits.length > 14) {
+    const st = document.getElementById("scan-status");
+    if (st) st.textContent = "That code is not a barcode number. Hold a barcode in the frame, or type the barcode digits below.";
+    return;
+  }
+  document.getElementById("scan-barcode-input").value = code;
+  scanAcceptFeedback();
+  stopScanCamera();
+  lookupBarcode(code);
+}
+/* One camera view only: the app's own #scan-video. The gold frame
+   guide sits over the live camera. */
 function setScanView(which) {
   const video = document.getElementById("scan-video");
   const reader = document.getElementById("scan-reader");
@@ -3939,10 +5367,13 @@ function fillScanFromFood(code, food, status) {
     const fat = v.fat;
     const name = [food.name, food.brand].filter(Boolean).join(" - ") || "Scanned food";
     const scanCals = v.kcal;
+    scanStatedKcal = scanCals;
+    scanMacrosEdited = false;
     scanServing = food.servingSize;
-    // Saved to your foods on its own, so the next scan is instant.
-    // The allergen tags and the NOVA group ride along (v141).
-    saveFoodToLibrary(code, { name: food.name || "Scanned food", brand: food.brand || "", protein, carbs, fat, calories: scanCals, allergens: food.allergens, nova: food.nova });
+    // v023 (audit H3): the lookup no longer saves to Your foods
+    // before review. The save happens at log time in logScanForm,
+    // with the values the user actually logged, so an unreviewed
+    // lookup can never enter the library the plate matcher reads.
     document.getElementById("scan-product-name").textContent = name;
     const hasServing = v.perServing;
     document.getElementById("scan-product-serving").textContent = hasServing
@@ -3973,6 +5404,12 @@ function fillScanFromFood(code, food, status) {
    second database look. Returns the normalized food, or null on any
    failure, miss, or unconfigured Worker, so the caller keeps the
    not-found behavior it has today. */
+/* The FatSecret barcode look (v023, audit M8): three outcomes,
+   kept apart. A food object is a hit. Null is a genuine miss (the
+   Worker answered 404: the database was consulted and holds no
+   such barcode). The string "unavailable" is a failure (the route
+   answered 429, 502, or 503, or the request never arrived), and
+   the caller must not report a failure as a miss. */
 async function lookupFatSecretBarcode(code) {
   try {
     const res = await fetchWithTimeout(WORKER_URL + "/api/fatsecret/barcode", {
@@ -3980,10 +5417,11 @@ async function lookupFatSecretBarcode(code) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ barcode: code }),
     }, 15000);
-    if (!res.ok) return null;
+    if (res.status === 404) return null;
+    if (!res.ok) return "unavailable";
     const data = await res.json();
     return data && data.food ? data.food : null;
-  } catch { return null; }
+  } catch { return "unavailable"; }
 }
 
 async function lookupBarcode(code) {
@@ -3998,6 +5436,8 @@ async function lookupBarcode(code) {
     document.getElementById("scan-product-name").textContent = name;
     document.getElementById("scan-product-serving").textContent = "From your foods. Check the label and edit the grams before logging.";
     scanServing = typeof saved.serving === "string" ? saved.serving : "";
+    scanStatedKcal = saved.calories > 0 ? saved.calories : null;
+    scanMacrosEdited = false;
     document.getElementById("scan-product-calories").textContent = saved.calories > 0 ? "This adds about " + saved.calories + " calories to your day." : "";
     document.getElementById("scan-food").value = name;
     document.getElementById("scan-protein").value = saved.protein || "";
@@ -4032,6 +5472,7 @@ async function lookupBarcode(code) {
       // failure or miss keeps the current behavior exactly.
       status.textContent = "Not in Open Food Facts. Checking one more database...";
       const fsFood = await lookupFatSecretBarcode(code);
+      if (fsFood === "unavailable") { status.textContent = "The food database is temporarily unavailable. Try again, or enter the grams by hand."; return; }
       if (fsFood) { fillScanFromFood(code, fsFood, status); return; }
       status.textContent = "Barcode not found. Check the number, or enter the grams by hand.";
       return;
@@ -4071,98 +5512,86 @@ function loadScriptLocalFirst(localSrc, cdnSrc) {
 async function startScanCamera() {
   const status = document.getElementById("scan-status");
   const video = document.getElementById("scan-video");
+  const session = ++scanSession;
+  let stream = null;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-    scanStream = stream; video.srcObject = stream; await video.play();
-    setScanView("video");
-    status.textContent = "Camera on. Hold the barcode inside the frame.";
-    if ("BarcodeDetector" in window) {
-      try {
-        const detector = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"] });
-        const loop = async () => {
-          if (!scanStream) return;
-          try {
-            const codes = await detector.detect(video);
-            if (codes && codes.length) {
-              document.getElementById("scan-barcode-input").value = codes[0].rawValue;
-              stopScanCamera(); lookupBarcode(codes[0].rawValue); return;
-            }
-          } catch {}
-          setTimeout(loop, 500);
-        };
-        loop(); return;
-      } catch {}
-    }
-    try {
-      if (!window.Html5Qrcode) {
-        status.textContent = "Loading the camera reader...";
-        await loadScriptLocalFirst("assets/js/html5-qrcode.min.js", "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js");
-      }
-      if (scanStream) { scanStream.getTracks().forEach((tr) => tr.stop()); scanStream = null; }
-      video.srcObject = null;
-      setScanView("reader");
-      scanHtml5 = new Html5Qrcode("scan-reader");
-      status.textContent = "Hold the barcode inside the frame. Tap Capture or type the number.";
-      // The scan area matches the gold frame on screen: most of the
-      // camera width, 180 px tall, so a barcode inside the frame reads.
-      const viewEl = document.getElementById("scan-view");
-      const viewW = viewEl ? viewEl.clientWidth : 320;
-      const boxW = Math.max(200, Math.min(300, Math.floor(viewW * 0.86)));
-      await scanHtml5.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: boxW, height: 180 } },
-        (decodedText) => {
-          document.getElementById("scan-barcode-input").value = decodedText;
-          stopScanCamera(); lookupBarcode(decodedText);
-        },
-        () => {}
-      );
-      return;
-    } catch (e) {
-      status.textContent = "Camera reader did not load. Trying the backup reader, or type the number below.";
-      try { if (scanHtml5) { await scanHtml5.stop(); scanHtml5.clear(); scanHtml5 = null; } } catch {}
-    }
-    if (!scanStream) {
-      try {
-        scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-        video.srcObject = scanStream; await video.play();
-      } catch {}
-    }
-    setScanView("video");
-    // v002: the backup reader loads and starts inside its own try,
-    // so a reader that fails to load says the reader did not load.
-    // The outer catch below is only for the camera itself (the
-    // getUserMedia call at the top) and must not blame the camera
-    // for a reader failure.
-    try {
-      if (!window.ZXingBrowser) {
-        await loadScriptLocalFirst("assets/js/zxing-browser.min.js", "https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js");
-      }
-      const ZX = window.ZXingBrowser;
-      scanZxingReader = new ZX.BrowserMultiFormatReader();
-      status.textContent = "Backup camera reader loaded. Hold the barcode inside the frame. If nothing happens, tap Capture below or type the number.";
-      const onResult = (result) => {
-        if (result) {
-          const code = result.getText();
-          document.getElementById("scan-barcode-input").value = code;
-          stopScanCamera(); lookupBarcode(code);
-        }
-      };
-      if (scanStream && typeof scanZxingReader.decodeFromStream === "function") {
-        scanZxingReader.decodeFromStream(scanStream, video, onResult);
-      } else {
-        scanZxingReader.decodeFromVideoDevice(null, video, onResult);
-      }
-    } catch (e) {
-      status.textContent = "Camera reader did not load. Type the number below, or try again.";
-    }
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } });
   } catch (e) {
-    status.textContent = "Camera is not available here. Type the barcode number below instead.";
+    // v023 (audit M7): a refused permission names the fix; a
+    // missing or busy camera keeps the plain line.
+    status.textContent = e && e.name === "NotAllowedError"
+      ? "Camera permission is off. Allow the camera in your browser settings, or type the barcode number below."
+      : "Camera is not available here. Type the barcode number below instead.";
+    return;
   }
+  // The modal may have closed while the camera was starting; a
+  // late stream is stopped at once and nothing starts.
+  if (session !== scanSession) { stream.getTracks().forEach((tr) => tr.stop()); return; }
+  scanStream = stream;
+  video.srcObject = stream;
+  try { await video.play(); } catch {}
+  setScanView("video");
+  // The reader loads after the camera is already showing, so a
+  // reader failure never masquerades as a camera failure (v002).
+  let reader = null;
+  try {
+    status.textContent = "Loading the camera reader...";
+    reader = await makeBarcodeReader();
+  } catch (e) {
+    status.textContent = "Camera reader did not load. Type the number below, or try again.";
+    return;
+  }
+  if (session !== scanSession) return;
+  scanZxingReader = reader;
+  status.textContent = "Hold the barcode inside the frame, or tap Capture barcode.";
+  // The continuous detection loop: draw the live frame to the
+  // canvas, decode the canvas, repeat every 250 ms. A frame with
+  // no readable code is normal and simply moves to the next
+  // frame. A code is accepted only when two consecutive decodes
+  // agree on the same value; a different value restarts the
+  // count, so one misread frame can never reach the lookup.
+  let lastText = "";
+  let streak = 0;
+  /* v034 item 10: the no-read line's clock. lastDecodeAt starts at
+     the loop start and moves to each decode; noReadShown keeps
+     the line to once per scan session. */
+  let lastDecodeAt = Date.now();
+  let noReadShown = false;
+  const tick = async () => {
+    if (session !== scanSession || !scanStream) return;
+    try {
+      if (video.videoWidth && video.videoHeight) {
+        let text = "";
+        try {
+          const result = await decodeBarcodeCanvas(reader, scanFrameCanvas(video));
+          if (result) text = result.getText();
+        } catch (e) { text = ""; }
+        if (session !== scanSession || !scanStream) return;
+        if (text) {
+          if (text === lastText) streak++;
+          else { lastText = text; streak = 1; }
+          if (streak >= 2) { acceptBarcode(text); return; }
+        }
+        if (text) {
+          lastDecodeAt = Date.now();
+        } else if (!noReadShown && Date.now() - lastDecodeAt >= 12000) {
+          /* v034 item 10: one no-read line after 12 seconds with
+             no decode at all. The line shows once per scan session
+             and stays until the session ends or a code is
+             accepted; the line never flaps on later ticks. */
+          noReadShown = true;
+          status.textContent = "Still looking. Hold the barcode steady inside the frame, or tap Capture barcode, or type the barcode digits below.";
+        }
+      }
+    } catch {}
+    if (session === scanSession && scanStream) {
+      scanLoopTimer = setTimeout(tick, 250);
+    }
+  };
+  scanLoopTimer = setTimeout(tick, 250);
 }
 /* v002: the reader's not-found error. ZXing throws the error when a
-   photo simply contains no readable barcode, and html5-qrcode
-   rejects with the same error from its bundled ZXing. The shipped
+   photo simply contains no readable barcode. The shipped
    zxing-browser.min.js is minified and does not export the
    NotFoundException class, and the class name itself is minified,
    so a not-found is recognized by the error name where that
@@ -4182,32 +5611,16 @@ function isBarcodeNotFoundError(e) {
     || /no barcode or qr code detected/i.test(msg)
     || /notfoundexception/i.test(msg);
 }
-/* Manual capture: when automatic detection does not fire, the user
-   taps Capture barcode to take a still photo of the current camera
-   frame and read the barcode from it. Finds whichever video element
-   is actually showing the camera (the html5-qrcode view inside
-   #scan-reader, or the #scan-video element). */
+/* Manual capture: the user taps Capture barcode to read the
+   current camera frame at once, through the same canvas decode
+   the loop runs. The two-decode agreement rule does not apply to
+   a deliberate tap; one clean decode is accepted. */
 async function captureBarcodeFrame() {
   const status = document.getElementById("scan-status");
-  const readerVideo = document.querySelector("#scan-reader video");
-  const mainVideo = document.getElementById("scan-video");
-  const video = (readerVideo && readerVideo.videoWidth) ? readerVideo : mainVideo;
+  const video = document.getElementById("scan-video");
   if (!video || !video.videoWidth) { status.textContent = "Camera is not ready yet. Wait a moment, then try again."; return; }
-  const canvas = document.createElement("canvas");
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  canvas.getContext("2d").drawImage(video, 0, 0);
+  const canvas = scanFrameCanvas(video);
   status.textContent = "Reading the barcode from this photo...";
-  if ("BarcodeDetector" in window) {
-    try {
-      const detector = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"] });
-      const codes = await detector.detect(canvas);
-      if (codes && codes.length) {
-        document.getElementById("scan-barcode-input").value = codes[0].rawValue;
-        stopScanCamera(); lookupBarcode(codes[0].rawValue); return;
-      }
-    } catch {}
-  }
   // v002: loading the reader and reading the photo are separate
   // steps with separate messages. A failure to load or build the
   // reader is the only "did not load". A decode that finds nothing
@@ -4215,33 +5628,22 @@ async function captureBarcodeFrame() {
   // lands on the not-found message below, never on "did not load".
   let reader = null;
   try {
-    if (!window.ZXingBrowser) {
-      await loadScriptLocalFirst("assets/js/zxing-browser.min.js", "https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js");
-    }
-    reader = new window.ZXingBrowser.BrowserMultiFormatReader();
+    reader = await makeBarcodeReader();
   } catch (e) {
     status.textContent = "Camera reader did not load. Type the number below, or try again.";
     return;
   }
   try {
-    let result = null;
-    if (typeof reader.decodeFromCanvas === "function") {
-      result = await reader.decodeFromCanvas(canvas);
-    } else {
-      const url = canvas.toDataURL("image/png");
-      result = await reader.decodeFromImageUrl(url);
-    }
-    if (result) {
-      const code = result.getText();
-      document.getElementById("scan-barcode-input").value = code;
-      stopScanCamera(); lookupBarcode(code); return;
-    }
+    const result = await decodeBarcodeCanvas(reader, canvas);
+    if (result) { acceptBarcode(result.getText()); return; }
   } catch (e) {
+    // falls through to the not-found handling below
     if (!isBarcodeNotFoundError(e)) {
       status.textContent = "Camera reader did not load. Type the number below, or try again.";
       return;
     }
   }
+  try { if (reader && typeof reader.reset === "function") reader.reset(); } catch {}
   status.textContent = "No barcode found in this photo. Hold it steady and try again, or type the number below.";
 }
 document.getElementById("macro-scan-food").addEventListener("click", openScanModal);
@@ -4273,6 +5675,7 @@ function renderScanUndo() {
 }
 document.getElementById("scan-undo-btn").addEventListener("click", () => {
   if (!lastScanLog) return;
+  markDeliberateShrink();
   store.protein = store.protein.filter((e) => e.id !== lastScanLog.id);
   lastScanLog = null;
   saveStore();
@@ -4282,6 +5685,23 @@ document.getElementById("scan-undo-dismiss-btn").addEventListener("click", () =>
   lastScanLog = null;
   renderScanUndo();
 });
+/* One shared logging rule for calories (v023, audit H2): when the
+   record states calories, the stated calories are logged, scaled by
+   the same factor as the macros; the 4/4/9 estimate stands only
+   when the record states no calories. The estimate line under the
+   scan form and the logged value come from this one computation,
+   and the plate draft log follows the same rule in
+   plateDraftMacros. scanStatedKcal holds the filled record's
+   stated calories until the user edits a macro, when the edited
+   values take over and the estimate returns to the 4/4/9 figure. */
+let scanStatedKcal = null;
+let scanMacrosEdited = false;
+function statedOrComputedKcal(stated, protein, carbs, fat) {
+  return stated !== null && stated !== undefined && Number.isFinite(Number(stated))
+    ? Math.round(Number(stated))
+    : Math.round((Number(protein) || 0) * 4 + (Number(carbs) || 0) * 4 + (Number(fat) || 0) * 9);
+}
+
 /* Log the food in the scan form, exactly as the Log button did. Returns
    the new entry id, or null when there is nothing to log. When autoFood
    is given, the log came from a barcode lookup (v095) and the Undo
@@ -4289,20 +5709,27 @@ document.getElementById("scan-undo-dismiss-btn").addEventListener("click", () =>
 function logScanForm(autoFood) {
   if (guardLocked()) return;
   const food = document.getElementById("scan-food").value.trim() || "Scanned food";
-  const grams = Math.max(0, Math.round(Number(document.getElementById("scan-protein").value) || 0));
+  // Naming (audit L6): the log entry's "grams" field is protein
+  // grams; the portion's weight in grams lives on plate drafts as
+  // item.grams and on library records as servingGrams.
+  const proteinG = Math.max(0, Math.round(Number(document.getElementById("scan-protein").value) || 0));
   const carbs = Math.max(0, Math.round(Number(document.getElementById("scan-carbs").value) || 0));
   const fat = Math.max(0, Math.round(Number(document.getElementById("scan-fat").value) || 0));
-  if (!grams && !carbs && !fat) {
+  if (!proteinG && !carbs && !fat) {
     document.getElementById("scan-status").textContent = "Add at least one macro above zero first.";
     return null;
   }
+  const loggedKcal = scanMacrosEdited ? Math.round(proteinG * 4 + carbs * 4 + fat * 9) : statedOrComputedKcal(scanStatedKcal, proteinG, carbs, fat);
   const id = uid();
-  store.protein.push({ id, date: viewedDateStr(), grams, carbs, fat, food, calories: Math.round(grams * 4 + carbs * 4 + fat * 9), ...(scanServing ? { serving: scanServing } : {}) });
+  store.protein.push({ id, date: viewedDateStr(), grams: proteinG, carbs, fat, food, calories: loggedKcal, ...(scanServing ? { serving: scanServing } : {}) });
   if (autoFood) lastScanLog = { id, food: autoFood };
   // Save the logged values to Your foods, so an edit made here wins
   // over the lookup values saved earlier. Uses the barcode when there
   // is one, otherwise saves by name.
-  saveFoodToLibrary(document.getElementById("scan-barcode-input").value, { name: food, brand: "", protein: grams, carbs, fat, calories: Math.round(grams * 4 + carbs * 4 + fat * 9) });
+  saveFoodToLibrary(document.getElementById("scan-barcode-input").value, { name: food, brand: "", protein: proteinG, carbs, fat, calories: loggedKcal }, { basis: "portion", servingGrams: portionGramsFromServing(scanServing), serving: scanServing || "" });
+  // v006: remember the portion chosen for this food, so the portion
+  // is offered first the next time the food is picked.
+  rememberPortion(food, scanServing, { protein: proteinG, carbs, fat, calories: loggedKcal });
   saveStore();
   renderToday();
   closeScanModal();
@@ -4320,12 +5747,12 @@ function syncScanCalories() {
   const p = Math.max(0, Math.round(Number(document.getElementById("scan-protein").value) || 0));
   const c = Math.max(0, Math.round(Number(document.getElementById("scan-carbs").value) || 0));
   const f = Math.max(0, Math.round(Number(document.getElementById("scan-fat").value) || 0));
-  const cals = Math.round(p * 4 + c * 4 + f * 9);
+  const cals = scanMacrosEdited ? Math.round(p * 4 + c * 4 + f * 9) : statedOrComputedKcal(scanStatedKcal, p, c, f);
   el.textContent = cals > 0 ? "This adds about " + cals + " calories to your day." : "";
 }
 ["scan-protein", "scan-carbs", "scan-fat"].forEach((id) => {
   const input = document.getElementById(id);
-  if (input) input.addEventListener("input", syncScanCalories);
+  if (input) input.addEventListener("input", () => { scanMacrosEdited = true; syncScanCalories(); });
 });
 /* ---------- Plate recognition ---------- */
 /* Take a photo of your plate and the app drafts the foods on the
@@ -4370,7 +5797,14 @@ function closePlateModal() {
    well. Falls back to the original bytes when the shrink fails. */
 function downscalePlatePhoto(dataUrl) {
   return new Promise((resolve) => {
-    const fallback = () => resolve((String(dataUrl).split(",")[1] || ""));
+    // v023 (audit M6): when the shrink fails, the original goes
+    // only when the original fits the Worker's size limit; an
+    // over-limit original resolves empty, and the caller names
+    // the size as the problem instead of sending the photo.
+    const fallback = () => {
+      const orig = String(dataUrl).split(",")[1] || "";
+      resolve(orig.length <= PLATE_PHOTO_MAX_B64 ? orig : "");
+    };
     const img = new Image();
     img.onload = () => {
       try {
@@ -4395,39 +5829,514 @@ function downscalePlatePhoto(dataUrl) {
 function plateFoodUsable(food) {
   const b = food && food.per100;
   if (!b) return false;
-  return (b.protein !== null && b.protein !== undefined)
-    || (b.carbs !== null && b.carbs !== undefined)
-    || (b.fat !== null && b.fat !== undefined)
-    || (b.kcal !== null && b.kcal !== undefined);
+  // v023 (audit M2): a usable record carries calories plus at
+  // least two of protein, carbs, and fat. A record with a single
+  // nutrient drafts the rest as zeros the user cannot see, so the
+  // record is not a match. A single missing macro stays blank in
+  // the draft math, never zero-filled.
+  if (b.kcal === null || b.kcal === undefined) return false;
+  const macros = [b.protein, b.carbs, b.fat].filter((v) => v !== null && v !== undefined).length;
+  return macros >= 2;
 }
 
-/* A saved food in the standard food shape. The library stores the
-   values the user logged for the food, and the main search fills
-   those same values from Your foods, so the values stand as the
-   per-100 g basis for the draft estimate, which the user checks
-   and edits like every plate estimate. A saved food whose values
-   are all zero carries nothing to estimate with, so the food is
-   not a match and the databases still get their look. */
+/* The household measure a matched food carries, when the record
+   states one (v006): the serving words ("1 cup (240 g)") and the
+   gram weight of one serving, parsed from the words or derived
+   from the per-serving and per-100 g values. Null when the record
+   carries no serving data, so grams stand alone. */
+function foodServingInfo(food) {
+  if (!food) return null;
+  const label = String(food.servingSize || "").trim();
+  let grams = portionGramsFromServing(label);
+  if (!grams) {
+    const s = food.perServing || {}, h = food.per100 || {};
+    const ratio = (a, b) => (Number(a) > 0 && Number(b) > 0 ? Number(a) / Number(b) : null);
+    const r = ratio(s.protein, h.protein) || ratio(s.kcal, h.kcal) || ratio(s.carbs, h.carbs) || ratio(s.fat, h.fat);
+    if (r) grams = Math.round(r * 100);
+  }
+  if (!label && !grams) return null;
+  return { label, grams: grams || null };
+}
+/* The household measure a portion control leads with (v010):
+   the record's serving words when they name a real household
+   measure ("1 cup (240 g)", "2 slices"). A label that is only a
+   gram weight ("150 g") is not a household measure; the gram
+   field already says it, so the control keeps its gram lead and
+   the count still shows as the equivalent. */
+function householdLeadLabel(food) {
+  const info = foodServingInfo(food);
+  if (!info || !info.label) return "";
+  if (/^\s*\d+(?:\.\d+)?\s*(g|grams?|ml)\s*$/i.test(info.label)) return "";
+  if (/\b(bag|package|box|packet|pouch|carton)\b/i.test(info.label)) return ""; // v042: a package is not a household measure
+  return info.label;
+}
+function householdCountText(grams, info) {
+  if (!info || !info.grams || !(grams > 0)) return "";
+  /* v042, December 10, 2026: the quantity inside the serving label
+     is part of the math, never dropped. A serving of "1/2 avocado
+     (68 g)" at 100 g is about three quarters of an avocado, never
+     1.5 avocados, which is what the owner's wrap draft said. A
+     package word (bag, box, package) is not a household measure:
+     20 g of microgreens read as half a bag helps nobody check a
+     plate, so grams stand alone there. */
+  const m = info.label.match(/^\s*(\d+(?:\.\d+)?(?:\s*\/\s*\d+)?)?\s*([a-zA-Z]+)/);
+  let unit = m ? m[2].toLowerCase() : "";
+  if (["bag", "package", "box", "packet", "pouch", "carton"].includes(unit)) return "";
+  let qty = 1;
+  if (m && m[1]) {
+    const parts = m[1].split("/").map((x) => Number(x.trim()));
+    qty = parts.length === 2 && parts[1] ? parts[0] / parts[1] : parts[0];
+    if (!(qty > 0)) qty = 1;
+  }
+  if (!unit || unit === "g" || unit === "gram" || unit === "grams" || unit === "ml") { unit = "serving"; qty = 1; }
+  const count = Math.round((grams / info.grams) * qty * 4) / 4;
+  if (!count) return "";
+  if (count === 1 && unit.endsWith("s") && unit.length > 3) unit = unit.slice(0, -1);
+  const plural = count === 1 || unit.endsWith("s") || ["oz", "tbsp", "tsp", "lb"].includes(unit) ? "" : "s";
+  return "≈ " + String(count) + " " + unit + plural;
+}
+
+/* Low-confidence flag for a plate draft item (v006): an item the
+   matcher could not match confidently is flagged in the draft for
+   the user to review, never silently accepted. The signals are
+   the ones the scan itself carries: no database match at all, a
+   low reading from the vision model, or a match whose name shares
+   nothing with the food the model named. */
+function plateItemFlag(item) {
+  if (item.needsAmount && !(Number(item.grams) > 0)) return "The scan was unsure of the amount. Add the amount from your plate before logging.";
+  if (!item.food) return "No database match. Check the name before logging.";
+  if (item.food.sanityFlag) return "The matched calories look off for this food. Check the values before logging.";
+  if (plateImplausible(item)) return "The matched values do not fit this kind of food. Check the match and the amount before logging.";
+  if (plateIsGarnish(item)) return "This looks like a garnish or seasoning, where a photo estimate is least reliable. Check the amount, or remove the line if the food was only styling on the plate.";
+  if (item.confidence === "low") return "The scan was unsure about this food. Check the name and portion before logging.";
+  /* v042, December 10, 2026: a single draft food carrying 400
+     calories or more is named for a check before logging, whatever
+     the food. The flag corrects nothing and hides nothing: the
+     estimate stands, the grams and the household measure stand
+     beside the flag, and the person settles the amount. The flag
+     exists because a 506 calorie half cup of pineapple reached the
+     log with no word of doubt on the draft. */
+  const itemKcal = plateDraftMacros(item).kcal;
+  if (itemKcal >= 400) return "This one food adds " + itemKcal + " calories, more than most single servings. Check the amount against your plate before logging.";
+  const want = String(item.name || "").toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2);
+  const got = ((item.food.name || "") + " " + (item.food.brand || "")).toLowerCase();
+  if (want.length && !want.some((t) => got.indexOf(t) !== -1)) {
+    return "Matched to " + (item.food.name || "a different food") + ", which may not be this food. Check before logging.";
+  }
+  return "";
+}
+
+/* A saved food in the standard food shape (v023, audit C1). The
+   library record states the basis its values stand on, and the
+   values are rebased to per-100 g through that basis: a per-100 g
+   record stands as stored; a per-serving or logged-portion record
+   converts through the portion's gram weight. A record with no
+   basis (saved before the basis existed) or a portion record with
+   no gram weight cannot be rebased, so the record is not a plate
+   match; the databases still get their look, and the record joins
+   plate matching again the next time the food is logged. */
 function plateFoodFromLibrary(f) {
   if (!f || typeof f.name !== "string") return null;
   const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
-  const per100 = {
+  let per100 = {
     kcal: num(f.calories), protein: num(f.protein), carbs: num(f.carbs), fat: num(f.fat),
     fiber: null, sugars: null, sodium: null,
   };
+  const basis = ["per100", "perServing", "portion"].includes(f.basis) ? f.basis : null;
+  if (basis === null) return null;
+  if (basis !== "per100") {
+    const g = Number(f.servingGrams);
+    if (!(g > 0)) return null;
+    const k = 100 / g;
+    const scale = (v) => (v !== null ? Math.round(v * k * 10) / 10 : null);
+    per100 = { kcal: scale(per100.kcal), protein: scale(per100.protein), carbs: scale(per100.carbs), fat: scale(per100.fat), fiber: null, sugars: null, sodium: null };
+  }
   if (!plateFoodUsable({ per100 })) return null;
   const nulls = { kcal: null, protein: null, carbs: null, fat: null, fiber: null, sugars: null, sodium: null };
   return {
     name: f.name,
     brand: typeof f.brand === "string" ? f.brand : "",
     barcode: "",
-    servingSize: "",
+    servingSize: typeof f.serving === "string" ? f.serving : "",
     per100,
     perServing: nulls,
     allergens: Array.isArray(f.allergens) ? f.allergens : [],
     nova: [1, 2, 3, 4].includes(f.nova) ? f.nova : null,
     source: "Your foods",
   };
+}
+
+/* Form words (v010): the words that turn a plain food into a
+   different food (avocado into avocado oil, egg into egg white).
+   A candidate whose name carries a form word the scan never said
+   is a different food from the one on the plate, so the word
+   counts against the candidate when a plain entry is present. */
+/* v042, December 10, 2026: topping, candied, jam, jelly, preserve,
+   filling, candy, glazed, peel, and rind join the list. Half a cup
+   of pineapple on the owner's plate matched to "Toppings, pineapple"
+   at 253 calories per 100 g against the fresh fruit at 50, because
+   topping was not a form word and pineapple stood in no table. */
+const PLATE_FORM_WORDS = ["oil", "white", "whites", "yolk", "yolks", "dried", "juice", "powder", "powdered", "canned", "syrup", "condensed", "sweetened", "dehydrated", "concentrate", "paste", "sauce", "topping", "candied", "jam", "jelly", "preserve", "filling", "candy", "glazed", "peel", "rind", "nectar", "puree", "chip", "snack"];
+
+/* Plausible per-100 g calorie ranges for common plate foods
+   (v010), deliberately wide: the range exists to catch a wrong
+   form (avocado oil at 884 against the fruit at 160), never to
+   second-guess a plausible entry. A food with no range on file is
+   judged only against its sibling candidates. */
+/* Food categories with hard edges (v042, December 10, 2026), from
+   the owner's Turkey and Avocado Wrap scan that night. The head
+   noun governs: a flaxseed wrap, a spinach wrap, and a tomato wrap
+   are wraps, never the seed or the vegetable alone, and the scan
+   that matched a wrap to flaxseed itself at 534 calories per 100 g
+   is the reason the rule exists. Salt carries no calories, ever.
+   Seeds and nuts are dense, so 5 g of pumpkin seeds can never read
+   4 calories. Turkey on a plate is lean meat, never a fatty
+   prepared record at 209 calories with 11 g of protein. Garnish
+   (scattered seeds, salt flakes, microgreens) is flagged at low
+   confidence with small bounds, because styling on a plate is
+   where a photo estimate is least reliable. Values for the
+   guarded records below were read live from USDA FoodData Central
+   through the app's own route on December 10, 2026. */
+const PLATE_BREAD_WORDS = ["wrap", "tortilla", "pita", "flatbread", "naan", "bagel", "bun", "roll", "bread", "baguette", "ciabatta"];
+function plateCategoryFor(words) {
+  const has = (w) => words.includes(w);
+  if (has("salt")) return "salt";
+  const bread = PLATE_BREAD_WORDS.find((w) => has(w));
+  if (bread && !(bread === "wrap" && (has("lettuce") || has("cabbage")))
+      && !(bread === "roll" && (has("spring") || has("egg") || has("sushi") || has("cinnamon")))) return "bread:" + bread;
+  if (has("microgreen") || has("sprout")) return "microgreens";
+  if (has("seed") || has("flaxseed") || has("chia") || has("nut") || has("almond") || has("walnut")
+      || has("pecan") || has("cashew") || has("pistachio") || has("hazelnut") || has("peanut")) return "seednut";
+  if (has("turkey")) return "turkey";
+  if (has("lettuce")) return "lettuce";
+  return null;
+}
+function plateCategoryRanges(words) {
+  const c = plateCategoryFor(words);
+  if (!c) return null;
+  if (c === "salt") return { kcal: [0, 5], portion: [1, 3] };
+  if (c === "bread:tortilla" && words.includes("corn")) return { kcal: [170, 290], portion: [10, 90] };
+  if (c === "bread:wrap" || c === "bread:tortilla") return { kcal: [180, 360], portion: [15, 75] };
+  if (c === "bread:pita" || c === "bread:flatbread" || c === "bread:naan") return { kcal: [190, 340], portion: [20, 130] };
+  if (c.indexOf("bread:") === 0) return { kcal: [180, 390], portion: [15, 200] };
+  if (c === "microgreens") return { kcal: [8, 70], portion: [2, 15] };
+  if (c === "seednut") return { kcal: [420, 730], portion: [3, 80] };
+  if (c === "turkey") return { kcal: [85, 195], portion: [30, 350] };
+  if (c === "lettuce") return { kcal: [5, 35], portion: [5, 250] };
+  return null;
+}
+function plateIsGarnish(item) {
+  const words = plateNameWords(item.name);
+  const c = plateCategoryFor(words);
+  const g = Number(item.grams) || 0;
+  if (c === "salt" || c === "microgreens") return true;
+  if (c === "seednut" && g > 0 && g <= 12) return true;
+  if (g > 0 && g <= 10 && words.some((w) => ["basil", "parsley", "cilantro", "chive", "dill", "mint", "pepper", "paprika"].includes(w))) return true;
+  return false;
+}
+/* Density and protein plausibility for the matched record itself,
+   whatever source the record came from, a saved food included. */
+function plateImplausible(item) {
+  if (!item.food || !item.food.per100) return false;
+  const words = plateNameWords(item.name);
+  const range = plateKcalRangeFor(words);
+  const kcal = item.food.per100.kcal;
+  if (range && kcal !== null && kcal !== undefined && (kcal < range[0] || kcal > range[1])) return true;
+  if (plateCategoryFor(words) === "turkey" && Number(item.food.per100.protein) > 0 && Number(item.food.per100.protein) < 14) return true;
+  return false;
+}
+/* Confidence the draft shows is derived, never the model's word
+   alone (v042): the wrap scan arrived at high confidence on every
+   line, salt calories and flaxseed wrap included. No match, a
+   sanity flag, an implausible record, or a garnish reads low. A
+   held portion, a 400 calorie line, a name the match does not
+   carry whole, or a database record in place of a guarded plain
+   food caps the line at medium. High needs the model, a clean
+   match, and no flag standing. */
+function plateDerivedConfidence(item) {
+  if (!item.food || item.food.sanityFlag || plateImplausible(item) || plateIsGarnish(item)) return "low";
+  if (item.confidence === "low") return "low";
+  const want = plateNameWords(item.name).filter((t) => t.length > 2);
+  const got = plateNameWords((item.food.name || "") + " " + (item.food.brand || ""));
+  const whole = want.length && want.every((t) => got.includes(t));
+  if (item.boundFlag || plateItemFlag(item) || item.confidence === "medium") return "medium";
+  if (!item.food.guarded && !whole) return "medium";
+  return item.confidence === "high" ? "high" : "medium";
+}
+
+const PLATE_KCAL_RANGES = {
+  avocado: [100, 230], egg: [110, 180], tomato: [8, 45], bread: [180, 350],
+  lemon: [10, 65], chicken: [90, 250], rice: [90, 210], pasta: [110, 230],
+  potato: [50, 130], salmon: [140, 270], cheese: [240, 460], yogurt: [35, 120],
+  shrimp: [60, 130], tofu: [45, 120], banana: [65, 115], apple: [35, 75],
+  carrot: [20, 60], broccoli: [18, 55], spinach: [10, 45], cucumber: [6, 30],
+  onion: [20, 60], mushroom: [10, 45], beef: [130, 320], pork: [130, 330],
+  milk: [30, 80], hummus: [120, 230], butter: [580, 800],
+  "olive oil": [800, 910], "pea shoots": [12, 65],
+  pineapple: [30, 75], strawberry: [18, 50], strawberries: [18, 50],
+  blueberry: [35, 80], blueberries: [35, 80], orange: [30, 70],
+  watermelon: [15, 45], mango: [40, 85], pear: [30, 80], grape: [40, 90],
+  grapes: [40, 90], peach: [25, 65], melon: [15, 55],
+};
+
+function plateNameWords(name) {
+  return String(name || "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+    .map((w) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w));
+}
+function plateFormPenalty(foodName, queryWords) {
+  let n = 0;
+  for (const w of plateNameWords(foodName)) {
+    if (PLATE_FORM_WORDS.includes(w) && !queryWords.includes(w)) n++;
+  }
+  return n;
+}
+function plateKcalRangeFor(queryWords) {
+  const cat = plateCategoryRanges(queryWords);
+  if (cat) return cat.kcal;
+  let best = null;
+  for (const key of Object.keys(PLATE_KCAL_RANGES)) {
+    const kw = plateNameWords(key);
+    if (kw.every((w) => queryWords.includes(w)) && (!best || kw.length > best.kw.length)) {
+      best = { kw, range: PLATE_KCAL_RANGES[key] };
+    }
+  }
+  return best ? best.range : null;
+}
+/* ---------- v023 scanner tables: bounds, guarded values, choices ----------
+   PLATE_MAX_GRAMS is the one portion ceiling, shared in name and
+   value with the Worker's model clamp (5 to 1500 g): no draft
+   portion, remembered portion, or hand-added portion passes it. */
+const PLATE_MAX_GRAMS = 1500;
+const PLATE_PHOTO_MAX_B64 = 9000000; // the Worker's photo size limit, in base64 characters
+
+/* Plausible portion ranges in grams (item 27c), from USDA
+   FoodData Central reference amounts for one portion of each food.
+   A model estimate outside the range is held to the range edge
+   and flagged in plain words in the draft. The ranges are wide on
+   purpose: the bound catches the impossible portion (a 1500 g
+   tomato), never second-guesses a plausible one. */
+const PLATE_PORTION_RANGES = {
+  avocado: [30, 300], egg: [25, 150], tomato: [20, 400], bread: [10, 150],
+  lemon: [5, 60], mozzarella: [15, 300], cheese: [10, 300], beans: [30, 400],
+  "white beans": [30, 400], basil: [1, 30], chicken: [40, 450],
+  "chicken breast": [40, 450], rice: [30, 450], potato: [40, 450],
+  salmon: [50, 350], yogurt: [50, 400], "greek yogurt": [50, 400],
+  banana: [50, 250], apple: [50, 300], broccoli: [20, 300], spinach: [5, 200],
+  tofu: [30, 350], shrimp: [30, 300], hummus: [15, 200], beef: [40, 450],
+  "ground beef": [40, 450], pork: [40, 450], pasta: [30, 450],
+  mushroom: [10, 250], onion: [10, 250], carrot: [10, 250], cucumber: [20, 300],
+  milk: [100, 500], butter: [5, 60], "olive oil": [5, 60], oatmeal: [20, 150],
+  "pea shoots": [5, 60],
+  pineapple: [30, 350], strawberry: [20, 300], strawberries: [20, 300],
+  blueberry: [20, 250], blueberries: [20, 250], orange: [40, 300],
+  watermelon: [40, 500], mango: [30, 350], pear: [40, 300],
+  grape: [20, 300], grapes: [20, 300], peach: [40, 300], melon: [40, 500],
+};
+function plateRangeFor(table, queryWords) {
+  let best = null;
+  for (const key of Object.keys(table)) {
+    const kw = plateNameWords(key);
+    if (kw.every((w) => queryWords.includes(w)) && (!best || kw.length > best.kw.length)) {
+      best = { kw, range: table[key] };
+    }
+  }
+  return best ? best.range : null;
+}
+function platePortionRangeFor(queryWords) {
+  const cat = plateCategoryRanges(queryWords);
+  if (cat) return cat.portion;
+  return plateRangeFor(PLATE_PORTION_RANGES, queryWords);
+}
+/* Hold a draft portion inside the plausible range (item 27c). The
+   ceiling applies to every portion; the per-food range applies to
+   model estimates, never to the user's own remembered portion. */
+function applyPortionBounds(name, grams, applyRange) {
+  let g = Math.max(0, Math.round(Number(grams) || 0));
+  let flag = null;
+  if (g > PLATE_MAX_GRAMS) g = PLATE_MAX_GRAMS;
+  if (applyRange) {
+    const range = platePortionRangeFor(plateNameWords(name));
+    if (range) {
+      if (g > range[1]) { g = range[1]; flag = "high"; }
+      else if (g > 0 && g < range[0]) { g = range[0]; flag = "low"; }
+    }
+  }
+  return { grams: g, flag };
+}
+
+/* The guarded table (item 27h): per-100 g values for common plate
+   foods, each verified against USDA FoodData Central before entry
+   (December 5, 2026). The guarded value ranks first in matching,
+   ahead of the databases, because the value is the verified plain
+   food: fresh mozzarella, never mozzarella sticks. The source on
+   every entry names USDA FoodData Central, where the value came
+   from. Household measures ride in servingSize, so the draft can
+   show portions beside grams (item 27e). */
+const PLATE_GUARDED_FOODS = {
+  "avocado": { name: "Avocados, raw", servingSize: "1/2 avocado (68 g)", per100: { kcal: 160, protein: 2, carbs: 8.5, fat: 14.7, fiber: 6.7 } },
+  "egg": { name: "Egg, whole, cooked", servingSize: "1 large (50 g)", per100: { kcal: 143, protein: 12.6, carbs: 0.7, fat: 9.5, fiber: 0 } },
+  "tomato": { name: "Tomatoes, red, ripe, raw", servingSize: "1 medium (123 g)", per100: { kcal: 18, protein: 0.9, carbs: 3.9, fat: 0.2, fiber: 1.2 } },
+  "bread": { name: "Bread, white", servingSize: "1 slice (25 g)", per100: { kcal: 265, protein: 9.4, carbs: 49, fat: 3.2, fiber: 2.7 } },
+  "mozzarella": { name: "Cheese, mozzarella", servingSize: "1 oz (28 g)", per100: { kcal: 300, protein: 22.2, carbs: 2.2, fat: 22.2, fiber: 0 } },
+  "cheese": { name: "Cheese, cheddar", servingSize: "1 oz (28 g)", per100: { kcal: 403, protein: 24.9, carbs: 1.3, fat: 33.1, fiber: 0 } },
+  "white beans": { name: "Beans, white, cooked", servingSize: "1 cup (179 g)", per100: { kcal: 139, protein: 9.7, carbs: 25.1, fat: 0.4, fiber: 10.6 } },
+  "beans": { name: "Beans, kidney, cooked", servingSize: "1 cup (177 g)", per100: { kcal: 127, protein: 8.7, carbs: 22.8, fat: 0.5, fiber: 8.7 } },
+  "lemon": { name: "Lemons, raw, without peel", servingSize: "1 fruit (58 g)", per100: { kcal: 29, protein: 1.1, carbs: 9.3, fat: 0.3, fiber: 2.8 } },
+  "basil": { name: "Basil, fresh", servingSize: "2 tbsp (5 g)", per100: { kcal: 23, protein: 3.2, carbs: 2.7, fat: 0.6, fiber: 1.6 } },
+  "chicken breast": { name: "Chicken breast, cooked", servingSize: "1/2 breast (86 g)", per100: { kcal: 165, protein: 31, carbs: 0, fat: 3.6, fiber: 0 } },
+  "rice": { name: "Rice, white, cooked", servingSize: "1 cup (158 g)", per100: { kcal: 130, protein: 2.7, carbs: 28, fat: 0.3, fiber: 0.4 } },
+  "potato": { name: "Potatoes, baked", servingSize: "1 medium (173 g)", per100: { kcal: 93, protein: 2.5, carbs: 21.2, fat: 0.1, fiber: 2.2 } },
+  "salmon": { name: "Salmon, Atlantic, cooked", servingSize: "3 oz (85 g)", per100: { kcal: 206, protein: 22.1, carbs: 0, fat: 12.4, fiber: 0 } },
+  "greek yogurt": { name: "Yogurt, Greek, plain, nonfat", servingSize: "1 container (170 g)", per100: { kcal: 59, protein: 10.2, carbs: 3.6, fat: 0.4, fiber: 0 } },
+  "yogurt": { name: "Yogurt, Greek, plain, nonfat", servingSize: "1 container (170 g)", per100: { kcal: 59, protein: 10.2, carbs: 3.6, fat: 0.4, fiber: 0 } },
+  "banana": { name: "Bananas, raw", servingSize: "1 medium (118 g)", per100: { kcal: 89, protein: 1.1, carbs: 22.8, fat: 0.3, fiber: 2.6 } },
+  "apple": { name: "Apples, raw, with skin", servingSize: "1 medium (182 g)", per100: { kcal: 52, protein: 0.3, carbs: 13.8, fat: 0.2, fiber: 2.4 } },
+  "broccoli": { name: "Broccoli, cooked", servingSize: "1 cup (156 g)", per100: { kcal: 35, protein: 2.4, carbs: 7.2, fat: 0.4, fiber: 3.3 } },
+  "spinach": { name: "Spinach, raw", servingSize: "1 cup (30 g)", per100: { kcal: 23, protein: 2.9, carbs: 3.6, fat: 0.4, fiber: 2.2 } },
+  "tofu": { name: "Tofu, regular", servingSize: "1/2 cup (124 g)", per100: { kcal: 76, protein: 8.1, carbs: 1.9, fat: 4.8, fiber: 0.3 } },
+  "shrimp": { name: "Shrimp, raw", servingSize: "3 oz (85 g)", per100: { kcal: 85, protein: 20.1, carbs: 0.2, fat: 0.5, fiber: 0 } },
+  "hummus": { name: "Hummus", servingSize: "1/4 cup (60 g)", per100: { kcal: 166, protein: 7.9, carbs: 14.3, fat: 9.6, fiber: 6 } },
+  "ground beef": { name: "Beef, ground, 90% lean, cooked", servingSize: "3 oz (85 g)", per100: { kcal: 217, protein: 26.1, carbs: 0, fat: 11.8, fiber: 0 } },
+  "oatmeal": { name: "Oats, dry", servingSize: "1/2 cup (40 g)", per100: { kcal: 389, protein: 16.9, carbs: 66.3, fat: 6.9, fiber: 10.6 } },
+  /* v042, December 10, 2026: the plain fruits, each read live from
+     USDA FoodData Central through the app's own route the night half
+     a cup of pineapple matched to sweetened topping. A plain fruit
+     name now lands on the fresh fruit, with the cup or piece measure
+     on the draft so the amount can be checked in household words. */
+  "pineapple": { name: "Pineapple, raw", servingSize: "1 cup chunks (165 g)", per100: { kcal: 50, protein: 0.5, carbs: 13.1, fat: 0.1, fiber: 1.4 } },
+  "strawberry": { name: "Strawberries, raw", servingSize: "1 cup (152 g)", per100: { kcal: 32, protein: 0.7, carbs: 7.7, fat: 0.3, fiber: 2 } },
+  "strawberries": { name: "Strawberries, raw", servingSize: "1 cup (152 g)", per100: { kcal: 32, protein: 0.7, carbs: 7.7, fat: 0.3, fiber: 2 } },
+  "blueberry": { name: "Blueberries, raw", servingSize: "1 cup (148 g)", per100: { kcal: 57, protein: 0.7, carbs: 14.5, fat: 0.3, fiber: 2.4 } },
+  "blueberries": { name: "Blueberries, raw", servingSize: "1 cup (148 g)", per100: { kcal: 57, protein: 0.7, carbs: 14.5, fat: 0.3, fiber: 2.4 } },
+  "orange": { name: "Oranges, raw", servingSize: "1 medium (131 g)", per100: { kcal: 47, protein: 0.9, carbs: 11.8, fat: 0.1, fiber: 2.4 } },
+  "watermelon": { name: "Watermelon, raw", servingSize: "1 cup (152 g)", per100: { kcal: 30, protein: 0.6, carbs: 7.6, fat: 0.2, fiber: 0.4 } },
+  "mango": { name: "Mangos, raw", servingSize: "1 cup (165 g)", per100: { kcal: 60, protein: 0.8, carbs: 15, fat: 0.4, fiber: 1.6 } },
+  "pear": { name: "Pears, raw", servingSize: "1 medium (178 g)", per100: { kcal: 57, protein: 0.4, carbs: 15.2, fat: 0.1, fiber: 3.1 } },
+  /* v042 wrap case records, USDA FoodData Central, read live
+     December 10, 2026: salt at zero, the flour tortilla a wrap is
+     made of, pita, corn tortilla, sliced deli turkey breast,
+     lettuce, and the plain seeds and nuts at their true density. */
+  "salt": { name: "Salt, table", servingSize: "1 tsp (6 g)", per100: { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 } },
+  "wrap": { name: "Tortillas, flour (wrap)", servingSize: "1 large wrap (70 g)", per100: { kcal: 306, protein: 8.2, carbs: 49.4, fat: 8, fiber: 3.5 } },
+  "tortilla": { name: "Tortillas, flour (wrap)", servingSize: "1 large wrap (70 g)", per100: { kcal: 306, protein: 8.2, carbs: 49.4, fat: 8, fiber: 3.5 } },
+  "corn tortilla": { name: "Tortillas, corn", servingSize: "1 tortilla (26 g)", per100: { kcal: 218, protein: 5.7, carbs: 44.6, fat: 2.9, fiber: 6.3 } },
+  "pita": { name: "Bread, pita, white", servingSize: "1 pita (60 g)", per100: { kcal: 275, protein: 9.1, carbs: 55.7, fat: 1.2, fiber: 2.2 } },
+  "deli turkey": { name: "Turkey breast, sliced, deli", servingSize: "2 oz (56 g)", per100: { kcal: 106, protein: 14.8, carbs: 2.2, fat: 3.8, fiber: 0 } },
+  "lettuce": { name: "Lettuce, green leaf, raw", servingSize: "1 cup (36 g)", per100: { kcal: 15, protein: 1.4, carbs: 2.9, fat: 0.2, fiber: 1.3 } },
+  "pumpkin seed": { name: "Seeds, pumpkin seed kernels, dried", servingSize: "1 oz (28 g)", per100: { kcal: 559, protein: 30.2, carbs: 10.7, fat: 49, fiber: 6 } },
+  "sesame seed": { name: "Seeds, sesame seeds, whole, dried", servingSize: "1 tbsp (9 g)", per100: { kcal: 573, protein: 17.7, carbs: 23.4, fat: 49.7, fiber: 11.8 } },
+  "sunflower seed": { name: "Seeds, sunflower seed kernels, dried", servingSize: "1 oz (28 g)", per100: { kcal: 584, protein: 20.8, carbs: 20, fat: 51.5, fiber: 8.6 } },
+  "chia seed": { name: "Seeds, chia seeds, dried", servingSize: "1 oz (28 g)", per100: { kcal: 486, protein: 16.5, carbs: 42.1, fat: 30.7, fiber: 34.4 } },
+  "flaxseed": { name: "Seeds, flaxseed", servingSize: "1 tbsp (10 g)", per100: { kcal: 534, protein: 18.3, carbs: 28.9, fat: 42.2, fiber: 27.3 } },
+  "almond": { name: "Nuts, almonds", servingSize: "1 oz (28 g)", per100: { kcal: 579, protein: 21.2, carbs: 21.6, fat: 49.9, fiber: 12.5 } },
+  "walnut": { name: "Nuts, walnuts, english", servingSize: "1 oz (28 g)", per100: { kcal: 654, protein: 15.2, carbs: 13.7, fat: 65.2, fiber: 6.7 } },
+};
+function plateGuardedRecord(key) {
+  const rec = PLATE_GUARDED_FOODS[key];
+  if (!rec) return null;
+  const nulls = { kcal: null, protein: null, carbs: null, fat: null, fiber: null, sugars: null, sodium: null };
+  return { name: rec.name, brand: "", barcode: "", servingSize: rec.servingSize,
+    per100: { ...nulls, ...rec.per100 }, perServing: nulls,
+    allergens: [], nova: 1, source: "USDA FoodData Central", guarded: true };
+}
+function plateGuardedFood(queryWords) {
+  const cat = plateCategoryFor(queryWords);
+  if (cat === "salt") return plateGuardedRecord("salt");
+  if (cat && cat.indexOf("bread:") === 0) {
+    const head = cat.slice(6);
+    if (head === "tortilla" && queryWords.includes("corn")) return plateGuardedRecord("corn tortilla");
+    if (PLATE_GUARDED_FOODS[head]) return plateGuardedRecord(head);
+    return null; // a bagel or a bun matches a bagel or a bun record, checked by density
+  }
+  if (cat === "seednut" && queryWords.some((w) => ["oil", "milk", "butter", "flour", "paste"].includes(w))) return null;
+  const keys = Object.keys(PLATE_GUARDED_FOODS).sort((a, b) => plateNameWords(b).length - plateNameWords(a).length);
+  for (const key of keys) {
+    const kw = plateNameWords(key);
+    for (let i = 0; i + kw.length <= queryWords.length; i++) {
+      if (kw.every((w, j) => queryWords[i + j] === w)) {
+        const rec = PLATE_GUARDED_FOODS[key];
+        const nulls = { kcal: null, protein: null, carbs: null, fat: null, fiber: null, sugars: null, sodium: null };
+        return {
+          name: rec.name, brand: "", barcode: "", servingSize: rec.servingSize,
+          per100: { ...nulls, ...rec.per100 }, perServing: nulls,
+          allergens: [], nova: 1, source: "USDA FoodData Central", guarded: true,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+/* One-tap alternatives for ambiguous items (item 27f): when the
+   match for a name could be the wrong form of the food, the draft
+   offers the likely forms as buttons, and the entry waits for the
+   tap before the entry can log. */
+const PLATE_ALTERNATIVES = {
+  tomato: ["tomato", "tomato sauce", "tomatoes, canned"],
+  avocado: ["avocado", "guacamole"],
+  egg: ["egg", "egg white"],
+  beans: ["beans", "white beans", "kidney beans", "black beans"],
+  mozzarella: ["mozzarella", "mozzarella, fresh"],
+  bread: ["bread", "bread, white", "bread, whole wheat"],
+  chicken: ["chicken breast", "chicken, roasted"],
+  potato: ["potato, baked", "mashed potatoes"],
+  rice: ["rice, white, cooked", "rice, brown, cooked"],
+  cheese: ["cheese, cheddar", "cheese, mozzarella"],
+};
+function plateAlternativesFor(name) {
+  const words = plateNameWords(name);
+  for (const key of Object.keys(PLATE_ALTERNATIVES)) {
+    const kw = plateNameWords(key);
+    if (kw.every((w) => words.includes(w))) return PLATE_ALTERNATIVES[key];
+  }
+  return null;
+}
+function plateItemAmbiguous(item) {
+  if (!item.food) return false;
+  if (!plateAlternativesFor(item.name)) return false;
+  if (item.food.sanityFlag) return true;
+  return plateFormPenalty(item.food.name, plateNameWords(item.matchedName || item.name)) > 0;
+}
+
+/* The calorie sanity check (v010): a candidate passes when its
+   per-100 g calories sit inside the food's plausible range, or,
+   with no range on file, within two and a half times the best
+   plain candidate from the same list in either direction. A
+   candidate with no calorie value cannot be judged and passes,
+   the pre-v010 behavior. */
+function plateKcalSane(food, range, refKcal) {
+  let kcal = food && food.per100 ? food.per100.kcal : null;
+  // v023 (audit M3): a record with no calorie value is judged on
+  // the 4/4/9 estimate of its own macros, against the same band.
+  // A record with neither calories nor macros cannot be judged
+  // and does not pass.
+  if (range && kcal !== null && kcal !== undefined && Number.isFinite(Number(kcal))) return kcal >= range[0] && kcal <= range[1];
+  if (kcal === null || kcal === undefined || !(kcal > 0)) {
+    const b = (food && food.per100) || {};
+    const est = (Number(b.protein) || 0) * 4 + (Number(b.carbs) || 0) * 4 + (Number(b.fat) || 0) * 9;
+    if (!(est > 0)) return false;
+    kcal = est;
+  }
+  if (range) return kcal >= range[0] && kcal <= range[1];
+  if (refKcal) return kcal <= refKcal * 2.5 && kcal >= refKcal / 2.5;
+  return true;
+}
+/* Rank one source's candidate list for a plain plate name (v010):
+   entries carrying a form word the scan never said go behind the
+   plain entries, stable order otherwise, and the first entry
+   that passes the calorie check wins. Null when every usable
+   entry fails, so the match falls through to the next source. */
+function platePickFromList(foods, queryWords, range) {
+  let usable = (foods || []).filter(plateFoodUsable);
+  const cat = plateCategoryFor(queryWords);
+  if (cat && cat.indexOf("bread:") === 0) usable = usable.filter((f) => plateNameWords(f.name).some((w) => PLATE_BREAD_WORDS.includes(w)));
+  if (cat === "turkey") usable = usable.filter((f) => !(Number(f.per100.protein) > 0) || Number(f.per100.protein) >= 14);
+  if (!usable.length) return null;
+  const ranked = usable.slice().sort((a, b) => plateFormPenalty(a.name, queryWords) - plateFormPenalty(b.name, queryWords));
+  const plain = ranked.find((f) => plateFormPenalty(f.name, queryWords) === 0 && f.per100 && f.per100.kcal > 0);
+  const refKcal = !range && plain ? plain.per100.kcal : null;
+  for (const food of ranked) if (plateKcalSane(food, range, refKcal)) return food;
+  return null;
 }
 
 /* Match one food name to real nutrition, through the same sources
@@ -4437,10 +6346,21 @@ function plateFoodFromLibrary(f) {
    USDA entry, or an entry with no brand) beats a branded packaged
    product: an unbranded Open Food Facts match returns at once,
    while a branded one is held until the generic sources have had
-   their look. Null only when no source has anything usable. */
-async function plateMatchFood(name) {
+   their look. Null only when no source has anything usable.
+   The v010 plain-match rules run inside that order: a candidate
+   whose name adds a form word the scan never said is
+   deprioritized, and a candidate whose per-100 g calories fail
+   the sanity check falls through to the next candidate, in every
+   source including Your foods (whose saved values are never
+   edited). When every candidate fails, the first usable one is
+   kept and flagged, so the draft shows the doubt. */
+async function plateMatchFood(name, contextNames) {
   const query = String(name || "").trim();
   if (!query) return null;
+  const queryWords = plateNameWords(query);
+  const range = plateKcalRangeFor(queryWords);
+  let bestEffort = null;
+  const note = (food) => { if (food && !bestEffort) bestEffort = food; };
   // Your foods first, as in the main search: a food already saved
   // wins over every database, with no network wait. An exact name
   // match leads, then the rest in the library's own order.
@@ -4450,9 +6370,28 @@ async function plateMatchFood(name) {
     const ordered = exact ? [exact].concat(mine.filter((f) => f !== exact)) : mine;
     for (const f of ordered) {
       const food = plateFoodFromLibrary(f);
-      if (food) return food;
+      if (!food) continue;
+      note(food);
+      if (plateKcalSane(food, range, null)) return food;
     }
   } catch {}
+  // v023 (item 27h): the guarded table ranks first among the
+  // databases. The value is the verified plain food from USDA
+  // FoodData Central, so a plain name lands on the plain food.
+  // The user's own saved foods keep their standing place ahead of
+  // every database, the guarded table included.
+  /* v042: turkey beside a wrap, a sandwich, or bread, and sliced
+     or deli turkey by name, is the lean sliced breast record. A
+     plain turkey line keeps the databases, inside the lean density
+     and protein edges, so a roast turkey dinner stays roast. */
+  if (plateCategoryFor(queryWords) === "turkey") {
+    const around = plateNameWords((contextNames || []).join(" "));
+    const sandwich = queryWords.some((w) => ["deli", "sliced", "slice", "luncheon"].includes(w))
+      || around.some((w) => PLATE_BREAD_WORDS.includes(w) || w === "sandwich");
+    if (sandwich) return plateGuardedRecord("deli turkey");
+  }
+  const guarded = plateGuardedFood(queryWords);
+  if (guarded) return guarded;
   // Open Food Facts, exactly as the match has always run: the
   // ranked list, a page of five, the first products with usable
   // per-100 g values.
@@ -4460,25 +6399,35 @@ async function plateMatchFood(name) {
   try {
     const data = await fetchFoodJson("https://world.openfoodfacts.org/cgi/search.pl?search_terms=" + encodeURIComponent(query) + "&search_simple=1&action=process&json=1&page_size=5&countries_tags_en=united-states&fields=" + OFF_FIELDS);
     const products = rankFoodSearchResults((data && data.products) || [], query);
+    const offFoods = [];
     for (const p of products) {
       const food = offFoodFromProduct(p);
-      if (!plateFoodUsable(food)) continue;
-      if (!food.brand) return food;
-      if (!offBranded) offBranded = food;
+      if (plateFoodUsable(food)) offFoods.push(food);
     }
+    for (const food of offFoods) note(food);
+    const offPick = platePickFromList(offFoods.filter((f) => !f.brand), queryWords, range);
+    if (offPick) return offPick;
+    offBranded = offFoods.find((f) => f.brand) || null;
   } catch {}
   // FatSecret and USDA run together. Their search helpers return
   // an empty list on any failure or timeout, so a source going
   // wrong only falls through to the next one, never breaks the
-  // match. USDA entries are generic by construction, and a
-  // FatSecret entry with no brand is generic too; either beats
-  // the branded Open Food Facts product held above.
+  // match. USDA entries are generic by construction (the Worker
+  // already restricts USDA answers to Foundation and SR Legacy),
+  // and a FatSecret entry with no brand is generic too; either
+  // beats the branded Open Food Facts product held above.
   const pair = await Promise.all([fatSecretSearchFoods(query), usdaSearchFoods(query)]);
   const fsFoods = pair[0], usdaFoods = pair[1];
-  for (const food of usdaFoods) if (plateFoodUsable(food)) return food;
-  for (const food of fsFoods) if (plateFoodUsable(food) && !food.brand) return food;
-  if (offBranded) return offBranded;
-  for (const food of fsFoods) if (plateFoodUsable(food)) return food;
+  for (const food of usdaFoods) if (plateFoodUsable(food)) note(food);
+  for (const food of fsFoods) if (plateFoodUsable(food)) note(food);
+  const usdaPick = platePickFromList(usdaFoods, queryWords, range);
+  if (usdaPick) return usdaPick;
+  const fsPick = platePickFromList(fsFoods.filter((f) => !f.brand), queryWords, range);
+  if (fsPick) return fsPick;
+  if (offBranded && plateKcalSane(offBranded, range, null)) return offBranded;
+  const fsAny = platePickFromList(fsFoods, queryWords, range);
+  if (fsAny) return fsAny;
+  if (bestEffort) { bestEffort.sanityFlag = true; return bestEffort; }
   return null;
 }
 
@@ -4488,7 +6437,7 @@ function plateDraftMacros(item) {
   if (!b) return { protein: 0, carbs: 0, fat: 0, kcal: 0, fiber: null };
   const f = g / 100;
   const protein = (b.protein || 0) * f, carbs = (b.carbs || 0) * f, fat = (b.fat || 0) * f;
-  const kcal = b.kcal !== null && b.kcal !== undefined ? Math.round(b.kcal * f) : Math.round(protein * 4 + carbs * 4 + fat * 9);
+  const kcal = statedOrComputedKcal(b.kcal !== null && b.kcal !== undefined ? b.kcal * f : null, protein, carbs, fat);
   return { protein, carbs, fat, kcal, fiber: b.fiber !== null && b.fiber !== undefined ? b.fiber * f : null };
 }
 
@@ -4498,30 +6447,59 @@ function renderPlateDraft() {
   if (!wrap || !list) return;
   list.innerHTML = "";
   plateDraft.forEach((item, idx) => {
+    // v023 (audit L7): the draft rows carry stylesheet classes, at
+    // the 48px control height of the filter standard.
     const row = document.createElement("div");
-    row.style.cssText = "border:1px solid #ddd;border-radius:10px;padding:10px;margin-bottom:8px";
+    row.className = "plate-draft-row";
     const nameInput = document.createElement("input");
     nameInput.type = "text";
     nameInput.value = item.name;
     nameInput.maxLength = 120;
-    nameInput.style.cssText = "width:100%;padding:8px;border:1px solid #ddd;border-radius:8px";
+    nameInput.className = "plate-draft-name";
     nameInput.setAttribute("aria-label", "Food name");
     nameInput.addEventListener("input", () => { item.name = nameInput.value; });
+    // v023 (audit M4): a renamed item re-runs the match on change,
+    // so the record under the row is the food now named. A name
+    // edited away from the matched food clears the record until
+    // the new match lands.
+    nameInput.addEventListener("change", async () => {
+      const newName = nameInput.value.trim();
+      if (!newName || newName === (item.matchedName || "")) return;
+      item.name = newName;
+      item.food = null;
+      item.sanityConfirmed = false;
+      item.altResolved = false;
+      item.altChoice = "";
+      renderPlateDraft();
+      const food = await plateMatchFood(newName);
+      if (item.name !== newName) return;
+      item.food = food;
+      item.matchedName = newName;
+      renderPlateDraft();
+    });
     row.appendChild(nameInput);
     const line2 = document.createElement("div");
-    line2.style.cssText = "display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap";
+    line2.className = "plate-draft-line2";
     const gramsLabel = document.createElement("label");
-    gramsLabel.textContent = "Portion (g) ";
+    // v010: the portion leads with the household measure when the
+    // record carries serving words; the grams stay beside it as
+    // the editable equivalent. No serving words, the gram lead
+    // stays as it was.
+    const leadLabel = item.food ? householdLeadLabel(item.food) : "";
+    gramsLabel.textContent = leadLabel ? leadLabel + " · grams " : "Portion (g) ";
     const gramsInput = document.createElement("input");
     gramsInput.type = "number";
     gramsInput.min = "0";
     gramsInput.step = "5";
     gramsInput.value = item.grams;
-    gramsInput.style.cssText = "width:90px;padding:8px;border:1px solid #ddd;border-radius:8px";
+    if (item.needsAmount) gramsInput.placeholder = "How much?";
+    gramsInput.className = "plate-draft-grams";
     gramsInput.setAttribute("aria-label", "Portion in grams");
     const est = document.createElement("span");
     est.className = "muted";
     est.textContent = "Estimate";
+    const equiv = document.createElement("span");
+    equiv.className = "muted";
     const removeBtn = document.createElement("button");
     removeBtn.type = "button";
     removeBtn.className = "btn btn-small";
@@ -4529,34 +6507,163 @@ function renderPlateDraft() {
     removeBtn.addEventListener("click", () => { plateDraft.splice(idx, 1); renderPlateDraft(); });
     gramsLabel.appendChild(gramsInput);
     line2.appendChild(gramsLabel);
+    // v023 (item 27e): the household count stands beside the grams
+    // when the record carries a serving weight, and editing either
+    // form updates the other.
+    const info = item.food ? foodServingInfo(item.food) : null;
+    let countInput = null;
+    if (info && info.grams) {
+      const countLabel = document.createElement("label");
+      countLabel.textContent = "Count ";
+      countInput = document.createElement("input");
+      countInput.type = "number";
+      countInput.min = "0";
+      countInput.step = "0.25";
+      countInput.className = "plate-draft-count";
+      countInput.setAttribute("aria-label", "Portion in household measures");
+      countLabel.appendChild(countInput);
+      line2.appendChild(countLabel);
+    }
     line2.appendChild(est);
+    line2.appendChild(equiv);
     line2.appendChild(removeBtn);
     row.appendChild(line2);
     const macro = document.createElement("p");
-    macro.className = "muted";
-    macro.style.cssText = "margin:8px 0 0";
+    macro.className = "muted plate-draft-macro";
+    const syncCount = () => {
+      if (countInput && info && info.grams) {
+        const c = Math.round(((Number(item.grams) || 0) / info.grams) * 100) / 100;
+        countInput.value = c || "";
+      }
+    };
     const updateMacro = () => {
       const m = plateDraftMacros(item);
-      macro.textContent = item.food
-        ? m.kcal + " cal · P " + Math.round(m.protein) + "g · C " + Math.round(m.carbs) + "g · F " + Math.round(m.fat) + "g · " + (item.food.source || "Open Food Facts")
-        : "No database match. Edit the name, or remove this food and add the food by search instead.";
+      if (item.needsAmount && !(Number(item.grams) > 0)) {
+        macro.textContent = "Add the amount from your plate, in grams or in household measures.";
+      } else {
+        macro.textContent = item.food
+          ? m.kcal + " cal · P " + Math.round(m.protein) + "g · C " + Math.round(m.carbs) + "g · F " + Math.round(m.fat) + "g · " + (item.food.source || "Open Food Facts")
+          : "No database match. Edit the name, or remove this food and add the food by search instead.";
+      }
+      equiv.textContent = item.food ? householdCountText(Number(item.grams) || 0, foodServingInfo(item.food)) : "";
+      syncCount();
     };
-    gramsInput.addEventListener("input", () => { item.grams = Number(gramsInput.value) || 0; updateMacro(); });
+    gramsInput.addEventListener("input", () => {
+      // v023 (audit M1): the shared ceiling clamps the draft grams.
+      let g = Number(gramsInput.value) || 0;
+      if (g > PLATE_MAX_GRAMS) { g = PLATE_MAX_GRAMS; gramsInput.value = g; }
+      item.grams = g;
+      updateMacro();
+    });
+    if (countInput) {
+      countInput.addEventListener("input", () => {
+        let g = Math.round((Number(countInput.value) || 0) * info.grams);
+        if (g > PLATE_MAX_GRAMS) g = PLATE_MAX_GRAMS;
+        item.grams = g;
+        gramsInput.value = g || "";
+        updateMacro();
+      });
+    }
     updateMacro();
     row.appendChild(macro);
+    if (item.confidence) {
+      // v023 (item 27d): the model's confidence shows on the item.
+      const conf = document.createElement("p");
+      conf.className = "muted plate-draft-meta";
+      conf.textContent = "Scan confidence: " + plateDerivedConfidence(item) + ".";
+      row.appendChild(conf);
+    }
+    if (item.usual) {
+      const usual = document.createElement("p");
+      usual.className = "muted plate-draft-usual";
+      usual.textContent = "Your usual: " + (item.usual.grams ? item.usual.grams + " g" : "the match you picked last time") + (item.usual.matchName ? " · " + item.usual.matchName : "") + ".";
+      row.appendChild(usual);
+    }
+    if (item.boundFlag) {
+      // The approved flag lines (owner, December 5, 2026).
+      const bound = document.createElement("p");
+      bound.className = "plate-draft-bound";
+      bound.textContent = item.boundFlag === "high"
+        ? "This portion came back larger than a usual serving, so the amount was held to the usual range. Check the amount against your plate."
+        : "This portion came back smaller than a usual serving, so the amount was held to the usual range. Check the amount against your plate.";
+      row.appendChild(bound);
+    }
     if (item.food) {
+      // v010: the dense per-100 g detail folds behind the row's
+      // Details toggle; the row itself carries the one-line shape
+      // (name, portion, portion macros, source) only.
       const meta = document.createElement("p");
-      meta.className = "muted";
-      meta.style.cssText = "margin:4px 0 0;font-size:.85em";
+      meta.className = "muted hidden plate-draft-meta";
       meta.textContent = foodDetailLine(item.food);
       row.appendChild(meta);
+      const detailBtn = document.createElement("button");
+      detailBtn.type = "button";
+      detailBtn.className = "food-detail-toggle";
+      detailBtn.textContent = "Details";
+      detailBtn.setAttribute("aria-expanded", "false");
+      detailBtn.addEventListener("click", () => {
+        const open = meta.classList.contains("hidden");
+        meta.classList.toggle("hidden", !open);
+        detailBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        detailBtn.textContent = open ? "Hide details" : "Details";
+      });
+      row.appendChild(detailBtn);
       const warn = allergenWarningText(item.food);
       if (warn) {
         const w = document.createElement("p");
-        w.style.cssText = "margin:4px 0 0;font-weight:700;color:#87692B";
+        w.className = "plate-draft-warn";
         w.textContent = "⚠ " + warn;
         row.appendChild(w);
       }
+    }
+    const flagText = plateItemFlag(item);
+    if (flagText) {
+      const flag = document.createElement("p");
+      flag.className = "plate-draft-flag";
+      flag.textContent = "⚠ Needs a check: " + flagText;
+      row.appendChild(flag);
+    }
+    // v023 (audit H1): a sanity-flagged match logs only after the
+    // user confirms the match on this item, or picks an alternative.
+    if (item.food && item.food.sanityFlag && !item.sanityConfirmed && !item.altResolved) {
+      const confirmBtn = document.createElement("button");
+      confirmBtn.type = "button";
+      confirmBtn.className = "btn btn-small";
+      confirmBtn.textContent = "Use this match anyway";
+      confirmBtn.addEventListener("click", () => { item.sanityConfirmed = true; renderPlateDraft(); });
+      row.appendChild(confirmBtn);
+    }
+    // v023 (item 27f): the alternatives wait for the user's tap.
+    if (plateItemAmbiguous(item) && !item.altResolved) {
+      const alts = plateAlternativesFor(item.name) || [];
+      const altRow = document.createElement("div");
+      altRow.className = "plate-draft-alts";
+      const altLead = document.createElement("span");
+      altLead.className = "muted";
+      altLead.textContent = "Did you mean:";
+      altRow.appendChild(altLead);
+      for (const q of alts) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn btn-small";
+        b.textContent = q;
+        b.addEventListener("click", async () => {
+          const food = await plateMatchFood(q);
+          item.food = food;
+          item.matchedName = q;
+          item.altChoice = q;
+          item.altResolved = true;
+          renderPlateDraft();
+        });
+        altRow.appendChild(b);
+      }
+      const keepBtn = document.createElement("button");
+      keepBtn.type = "button";
+      keepBtn.className = "btn btn-small";
+      keepBtn.textContent = "Keep this match";
+      keepBtn.addEventListener("click", () => { item.altResolved = true; renderPlateDraft(); });
+      altRow.appendChild(keepBtn);
+      row.appendChild(altRow);
     }
     list.appendChild(row);
   });
@@ -4567,22 +6674,29 @@ async function recognizePlate(dataUrl) {
   const status = document.getElementById("plate-status");
   const token = getAuthToken();
   if (!token) {
-    status.textContent = "Plate scan needs your Companion connection. Enter your code in Settings, or name the food and enter the macros below.";
+    status.textContent = "Plate scan needs your Companion connection. Connect your Companion in Settings, or name the food and enter the macros below.";
     document.getElementById("plate-result").classList.remove("hidden");
     return;
   }
   status.textContent = "Reading your plate...";
+  let data;
   try {
     const b64 = await downscalePlatePhoto(dataUrl);
-    if (!b64) throw new Error("photo");
+    if (!b64) {
+      // v023 (audit M6): a photo the shrink could not bring under
+      // the size limit is never sent at full size.
+      status.textContent = "That photo is too large. Try a smaller one.";
+      document.getElementById("plate-result").classList.remove("hidden");
+      return;
+    }
     const res = await fetchWithTimeout(WORKER_URL + "/api/plate-scan", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Auth-Token": token },
       body: JSON.stringify({ image: b64 }),
     }, 60000);
-    const data = await res.json().catch(() => ({}));
+    data = await res.json().catch(() => ({}));
     if (res.status === 401) {
-      status.textContent = "Your Companion connection did not go through. Check your code in Settings, or enter the food by hand below.";
+      status.textContent = "Your Companion connection did not go through. Check the connection in Settings, or enter the food by hand below.";
       document.getElementById("plate-result").classList.remove("hidden");
       return;
     }
@@ -4592,22 +6706,51 @@ async function recognizePlate(dataUrl) {
       return;
     }
     if (!res.ok || !Array.isArray(data.foods) || !data.foods.length) {
-      status.textContent = "The scan could not read this plate. Try another photo, or enter the food by hand below.";
+      // v023 (audit M8): a server failure is named as unavailable,
+      // never blamed on the photo.
+      status.textContent = res.status >= 500
+        ? "The plate scan is temporarily unavailable. Try again in a moment, or enter the food by hand below."
+        : "The scan could not read this plate. Try another photo, or enter the food by hand below.";
       document.getElementById("plate-result").classList.remove("hidden");
       return;
     }
-    status.textContent = "Matching the foods to the database...";
-    plateDraft = [];
-    for (const f of data.foods) {
-      const food = await plateMatchFood(f.name);
-      plateDraft.push({ name: f.name, grams: f.grams, confidence: f.confidence || "", food });
-    }
-    renderPlateDraft();
-    status.textContent = "Check each food and portion, then tap Log these foods. Portions are estimates.";
   } catch (e) {
-    status.textContent = "The scan could not read this plate. Try another photo, or enter the food by hand below.";
+    status.textContent = "The plate scan is temporarily unavailable. Try again in a moment, or enter the food by hand below.";
     document.getElementById("plate-result").classList.remove("hidden");
+    return;
   }
+  status.textContent = "Matching the foods to the database...";
+  // v023 (audit M9): the matches run in parallel, so a full plate
+  // drafts in the time of one match, not the sum of them.
+  const items = await Promise.all(data.foods.map(async (f) => {
+    // v023 (item 27g): correction memory offers the match and the
+    // portion the user settled on last time, as "your usual".
+    const mem = portionMemoryFor(f.name);
+    const query = mem && mem.matchQuery ? mem.matchQuery : f.name;
+    const food = await plateMatchFood(query, data.foods.map((x) => x.name));
+    const item = { name: f.name, matchedName: query, confidence: f.confidence || "", food, sanityConfirmed: false, altResolved: false, altChoice: "" };
+    if (mem && (mem.grams || mem.matchName)) item.usual = { grams: mem.grams || null, matchName: mem.matchName || "" };
+    if (f.confidence === "low") {
+      // v023 (item 27d): an item under the confidence floor arrives
+      // name-only, with a request for the amount.
+      item.needsAmount = true;
+      item.grams = "";
+    } else {
+      const fromMemory = !!(mem && mem.grams);
+      const bounded = applyPortionBounds(f.name, fromMemory ? mem.grams : f.grams, !fromMemory);
+      item.grams = bounded.grams;
+      item.boundFlag = bounded.flag;
+    }
+    return item;
+  }));
+  // v023 (item 27d): the lowest-confidence items come first.
+  const rank = (it) => (it.needsAmount || it.confidence === "low" ? 0 : it.confidence === "medium" ? 1 : 2);
+  plateDraft = items.slice().sort((a, b) => rank(a) - rank(b));
+  renderPlateDraft();
+  const flaggedCount = plateDraft.filter((it) => plateItemFlag(it)).length;
+  status.textContent = flaggedCount
+    ? "Check each food and portion, then tap Log these foods. " + flaggedCount + (flaggedCount === 1 ? " food needs" : " foods need") + " a check. Portions are estimates."
+    : "Check each food and portion, then tap Log these foods. Portions are estimates.";
 }
 document.getElementById("plate-close-btn").addEventListener("click", closePlateModal);
 document.getElementById("plate-take-btn").addEventListener("click", () => document.getElementById("plate-photo-input").click());
@@ -4639,35 +6782,54 @@ document.getElementById("plate-add-btn").addEventListener("click", async () => {
   if (!name) return;
   input.value = "";
   status.textContent = "Looking up " + name + "...";
-  const food = await plateMatchFood(name);
-  plateDraft.push({ name, grams: 100, confidence: "", food });
+  const mem = portionMemoryFor(name);
+  const food = await plateMatchFood(mem && mem.matchQuery ? mem.matchQuery : name);
+  const bounded = applyPortionBounds(name, mem && mem.grams ? mem.grams : 100, !(mem && mem.grams));
+  plateDraft.push({ name, matchedName: mem && mem.matchQuery ? mem.matchQuery : name, grams: bounded.grams, boundFlag: bounded.flag, confidence: "", food, sanityConfirmed: false, altResolved: false, altChoice: "", usual: mem && (mem.grams || mem.matchName) ? { grams: mem.grams || null, matchName: mem.matchName || "" } : null });
   renderPlateDraft();
   status.textContent = "Check each food and portion, then tap Log these foods. Portions are estimates.";
 });
 document.getElementById("plate-log-all-btn").addEventListener("click", () => {
   const status = document.getElementById("plate-status");
   let logged = 0;
+  const remaining = [];
   for (const item of plateDraft) {
     const name = (item.name || "").trim().slice(0, 120);
     if (!name) continue;
+    // v023 (audit H1, item 27f): a sanity-flagged match and an
+    // ambiguous match wait for the user's tap on the item; an item
+    // still asking for its amount waits too. The rest log.
+    const waiting = (item.food && item.food.sanityFlag && !item.sanityConfirmed && !item.altResolved)
+      || (plateItemAmbiguous(item) && !item.altResolved && !item.sanityConfirmed)
+      || (item.needsAmount && !(Number(item.grams) > 0));
+    if (waiting) { remaining.push(item); continue; }
     const m = plateDraftMacros(item);
     const protein = Math.round(m.protein), carbs = Math.round(m.carbs), fat = Math.round(m.fat);
-    if (!protein && !carbs && !fat && !m.kcal) continue;
+    if (!protein && !carbs && !fat && !m.kcal) { remaining.push(item); continue; }
+    // Naming (audit L6): the entry's grams field is protein grams;
+    // the portion weight is item.grams.
     const entry = { id: uid(), date: viewedDateStr(), grams: protein, carbs, fat, food: name, calories: m.kcal };
     if (m.fiber !== null && m.fiber !== undefined) entry.fiber = Math.round(m.fiber * 10) / 10;
     store.protein.push(entry);
     // Auto-save to Your foods by name, so this food can be picked again.
-    saveFoodToLibrary("", { name, brand: "", protein, carbs, fat, calories: m.kcal, allergens: item.food ? item.food.allergens : [], nova: item.food ? item.food.nova : null });
+    saveFoodToLibrary("", { name, brand: "", protein, carbs, fat, calories: m.kcal, allergens: item.food ? item.food.allergens : [], nova: item.food ? item.food.nova : null }, { basis: "portion", servingGrams: Math.round(Number(item.grams) || 0) || null });
+    // v006 + v023 (item 27g): remember the portion and the match
+    // chosen, so both are offered as "your usual" next time.
+    rememberPortion(name, "", { grams: Math.max(0, Number(item.grams) || 0), protein, carbs, fat, calories: m.kcal },
+      item.food ? { query: item.altChoice || item.matchedName || name, foodName: item.food.name } : null);
     logged++;
   }
-  if (!logged) {
+  if (!logged && !remaining.length) {
     status.textContent = "Add at least one food with a portion above zero first.";
     return;
   }
-  plateDraft = [];
-  saveStore();
-  renderToday();
-  closePlateModal();
+  plateDraft = remaining;
+  if (logged) { saveStore(); renderToday(); }
+  renderPlateDraft();
+  if (!remaining.length) { closePlateModal(); return; }
+  status.textContent = logged
+    ? "Logged " + logged + (logged === 1 ? " food" : " foods") + ". " + remaining.length + (remaining.length === 1 ? " food still needs" : " foods still need") + " a check above before the food can log."
+    : "These foods need a check above before they can log.";
 });
 document.getElementById("plate-log-btn").addEventListener("click", () => {
   const food = document.getElementById("plate-food").value.trim() || "Food from plate";
@@ -4680,7 +6842,7 @@ document.getElementById("plate-log-btn").addEventListener("click", () => {
   }
   store.protein.push({ id: uid(), date: viewedDateStr(), grams, carbs, fat, food, calories: Math.round(grams * 4 + carbs * 4 + fat * 9) });
   // Auto-save to Your foods by name, so this plate can be picked again.
-  saveFoodToLibrary("", { name: food, brand: "", protein: grams, carbs, fat, calories: Math.round(grams * 4 + carbs * 4 + fat * 9) });
+  saveFoodToLibrary("", { name: food, brand: "", protein: grams, carbs, fat, calories: Math.round(grams * 4 + carbs * 4 + fat * 9) }, { basis: "portion" });
   saveStore();
   renderToday();
   closePlateModal();
@@ -4710,7 +6872,7 @@ document.getElementById("plate-log-btn").addEventListener("click", () => {
   let finalText = "";
   function setListening(on) {
     listening = on;
-    btn.textContent = on ? "⏹ Stop" : "🎤 Speak";
+    btn.innerHTML = on ? ICON_STOP + " Stop" : ICON_MIC + " Speak";
     btn.setAttribute("aria-label", on ? "Stop listening" : "Speak the food name");
     if (status) status.textContent = on ? "Listening... Tap Stop when you are done." : "";
   }
@@ -4796,6 +6958,420 @@ const EXERCISE_LIBRARY = [
 ];
 const MOVEMENT_BONUS_LABEL = "Daily movement routine";
 const MOVEMENT_BONUS_MINUTES = 5;
+/* Movement quick-log presets (v010): one tap logs a complete
+   movement entry through the same save path every movement entry
+   takes (an exercise entry with minutes and a label, saved and
+   re-rendered). The fixed row is walks at 10, 20, and 30
+   minutes; the user's recent activities follow as one-tap chips
+   when recents exist, carrying the label they were logged with,
+   so an intensity the app distinguishes (Gentle walk, Brisk
+   walk) rides inside the preset name. The manual paths (slider,
+   steppers, typed minutes, the routine) stay as they were. */
+const MOVEMENT_PRESETS = [
+  { label: "Walk", minutes: 10 },
+  { label: "Walk", minutes: 20 },
+  { label: "Walk", minutes: 30 },
+];
+/* v023 item 45: recents are the four most recent distinct moves
+   from the log. Each recent stands for the latest logged entry of
+   its name and minutes; removing the chip dismisses that entry
+   id, so the chip stays away until the same move is logged again,
+   and the logged entry itself is never deleted. */
+function movementRecentPresets() {
+  const dismissed = new Set(Array.isArray(store.settings.movementRecentsDismissed) ? store.settings.movementRecentsDismissed : []);
+  const latest = new Map();
+  const entries = store.exercise || [];
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i];
+    const label = String(e.label || "").trim();
+    const mins = Number(e.minutes) || 0;
+    if (!label || !mins) continue;
+    const key = label.toLowerCase() + "|" + mins;
+    if (!latest.has(key)) latest.set(key, { label, minutes: mins, entryId: e.id || "", idx: i });
+  }
+  return [...latest.values()]
+    .filter((r) => !dismissed.has(r.entryId))
+    .filter((r) => !movementPresets().some((p) => presetName(p).toLowerCase() === r.label.toLowerCase() && p.minutes === r.minutes))
+    .sort((a, b) => b.idx - a.idx)
+    .slice(0, 4)
+    .map((r) => ({ label: r.label, minutes: r.minutes, entryId: r.entryId }));
+}
+function dismissMovementRecent(entryId) {
+  if (!entryId) return;
+  const cur = Array.isArray(store.settings.movementRecentsDismissed) ? store.settings.movementRecentsDismissed : [];
+  if (!cur.includes(entryId)) store.settings.movementRecentsDismissed = cur.concat(entryId).slice(-100);
+}
+function logMovementPreset(label, minutes) {
+  if (guardLocked()) return;
+  store.exercise.push({ id: uid(), date: viewedDateStr(), minutes, label });
+  saveStore();
+  renderToday();
+}
+/* v016: the Quick add presets are the user's own. The shipped
+   set (Walk 10, 20, 30) is the starting point; the strip's Edit
+   mode renames a preset, changes its minutes or intensity,
+   adds one, or deletes one. The intensity rides at the front of
+   the logged label, the way recents have always carried it
+   (Brisk walk). One tap in the normal strip still logs. */
+function movementPresets() {
+  const p = store.settings.movementPresets;
+  /* v028 finding 4: any saved array is the person's own list,
+     exactly, including an empty array. Only null (never saved, or
+     Reset to defaults) means the shipped set. */
+  return Array.isArray(p) ? p : MOVEMENT_PRESETS;
+}
+function presetName(p) {
+  return (p.intensity ? p.intensity + " " : "") + p.label;
+}
+let presetEditMode = false;
+function renderMovementPresets() {
+  const row = document.getElementById("movement-preset-row");
+  if (!row) return;
+  row.innerHTML = "";
+  movementPresets().concat(movementRecentPresets()).forEach((p) => {
+    const name = presetName(p);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn btn-small preset-chip";
+    b.textContent = name + " " + p.minutes + " min";
+    b.setAttribute("aria-label", "Log " + name + ", " + p.minutes + " minutes");
+    b.addEventListener("click", () => logMovementPreset(name, p.minutes));
+    row.appendChild(b);
+  });
+  renderMovementPresetEditor();
+}
+function harvestPresetEditor(box) {
+  const out = [];
+  box.querySelectorAll("[data-preset-row]").forEach((rowEl) => {
+    const label = rowEl.querySelector('[data-preset-field="label"]').value.trim();
+    const minutes = Math.round(Number(rowEl.querySelector('[data-preset-field="minutes"]').value));
+    const intensity = rowEl.querySelector('[data-preset-field="intensity"]').value;
+    if (label && isFinite(minutes) && minutes > 0) out.push({ label: label.slice(0, 40), minutes: Math.min(600, minutes), intensity });
+  });
+  return out;
+}
+function renderMovementPresetEditor() {
+  const box = document.getElementById("movement-preset-editor");
+  const strip = document.getElementById("movement-presets");
+  if (!box) return;
+  box.classList.toggle("hidden", !presetEditMode);
+  if (strip) strip.classList.toggle("hidden", presetEditMode);
+  if (!presetEditMode) { box.innerHTML = ""; return; }
+  box.innerHTML = "";
+  const title = document.createElement("p");
+  title.className = "movement-sub";
+  title.style.cssText = "margin:0 0 var(--sp-6px)";
+  title.textContent = "Your Quick add presets";
+  box.appendChild(title);
+  movementPresets().forEach((p, idx) => {
+    const rowEl = document.createElement("div");
+    rowEl.style.cssText = "display:flex;gap:var(--sp-6px);align-items:center;flex-wrap:wrap;margin-bottom:var(--sp-6px)";
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.value = p.label;
+    nameInput.maxLength = 40;
+    nameInput.setAttribute("aria-label", "Preset name");
+    nameInput.style.cssText = "flex:1;min-width:110px";
+    nameInput.dataset.presetField = "label";
+    const minsInput = document.createElement("input");
+    minsInput.type = "number";
+    minsInput.min = "1";
+    minsInput.max = "600";
+    minsInput.value = p.minutes;
+    minsInput.setAttribute("aria-label", "Preset minutes");
+    minsInput.style.cssText = "width:76px;flex:none";
+    minsInput.dataset.presetField = "minutes";
+    const intSel = document.createElement("select");
+    intSel.setAttribute("aria-label", "Preset intensity");
+    intSel.style.cssText = "flex:none;color:var(--ink)";
+    ["", "Gentle", "Moderate", "Brisk"].forEach((v) => {
+      const o = document.createElement("option");
+      o.value = v;
+      o.textContent = v || "No intensity";
+      if ((p.intensity || "") === v) o.selected = true;
+      intSel.appendChild(o);
+    });
+    intSel.dataset.presetField = "intensity";
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn btn-small btn-danger";
+    delBtn.textContent = "Delete";
+    delBtn.setAttribute("aria-label", "Delete preset " + presetName(p));
+    delBtn.addEventListener("click", () => {
+      const list = harvestPresetEditor(box);
+      list.splice(idx, 1);
+      store.settings.movementPresets = list;
+      saveStore();
+      renderMovementPresets();
+    });
+    rowEl.append(nameInput, minsInput, intSel, delBtn);
+    rowEl.dataset.presetRow = String(idx);
+    box.appendChild(rowEl);
+  });
+  const recents = movementRecentPresets();
+  if (recents.length) {
+    const rTitle = document.createElement("p");
+    rTitle.className = "movement-sub";
+    rTitle.style.cssText = "margin:var(--sp-10px) 0 var(--sp-6px)";
+    rTitle.textContent = "Recent moves, from your log";
+    box.appendChild(rTitle);
+    recents.forEach((r) => {
+      const rowEl = document.createElement("div");
+      rowEl.style.cssText = "display:flex;gap:var(--sp-6px);align-items:center;flex-wrap:wrap;margin-bottom:var(--sp-6px)";
+      const nameInput = document.createElement("input");
+      nameInput.type = "text";
+      nameInput.value = r.label;
+      nameInput.maxLength = 40;
+      nameInput.setAttribute("aria-label", "Recent move name");
+      nameInput.style.cssText = "flex:1;min-width:110px";
+      const minsInput = document.createElement("input");
+      minsInput.type = "number";
+      minsInput.min = "1";
+      minsInput.max = "600";
+      minsInput.value = r.minutes;
+      minsInput.setAttribute("aria-label", "Recent move minutes");
+      minsInput.style.cssText = "width:76px;flex:none";
+      const keepBtn = document.createElement("button");
+      keepBtn.type = "button";
+      keepBtn.className = "btn btn-small";
+      keepBtn.textContent = "Keep as preset";
+      keepBtn.setAttribute("aria-label", "Save recent move " + r.label + " as a preset");
+      keepBtn.addEventListener("click", () => {
+        const label = nameInput.value.trim().slice(0, 40);
+        const minutes = Math.round(Number(minsInput.value));
+        if (!label || !isFinite(minutes) || minutes <= 0) return;
+        const list = movementPresets().slice(0, 11);
+        list.push({ label, minutes: Math.min(600, minutes), intensity: "" });
+        store.settings.movementPresets = list;
+        dismissMovementRecent(r.entryId);
+        saveStore();
+        renderMovementPresets();
+      });
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn btn-small btn-danger";
+      delBtn.textContent = "Delete";
+      delBtn.setAttribute("aria-label", "Remove recent move " + r.label + " from Quick add");
+      delBtn.addEventListener("click", () => {
+        dismissMovementRecent(r.entryId);
+        saveStore();
+        renderMovementPresets();
+      });
+      rowEl.append(nameInput, minsInput, keepBtn, delBtn);
+      box.appendChild(rowEl);
+    });
+    const clearWrap = document.createElement("div");
+    clearWrap.style.cssText = "margin:var(--sp-2px) 0 var(--sp-4px)";
+    const clearBtn = document.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.className = "btn btn-small";
+    clearBtn.textContent = "Clear all recents";
+    clearBtn.addEventListener("click", () => {
+      movementRecentPresets().forEach((r) => dismissMovementRecent(r.entryId));
+      saveStore();
+      renderMovementPresets();
+    });
+    clearWrap.appendChild(clearBtn);
+    box.appendChild(clearWrap);
+    const rNote = document.createElement("p");
+    rNote.className = "muted";
+    rNote.style.cssText = "font-size:var(--fs-0_85rem);margin:0 0 var(--sp-4px)";
+    rNote.textContent = "Removing a recent removes the chip only. The logged movement stays in your history.";
+    box.appendChild(rNote);
+  }
+  const actions = document.createElement("div");
+  actions.style.cssText = "display:flex;gap:var(--sp-8px);flex-wrap:wrap;margin-top:var(--sp-8px)";
+  const addBtn = document.createElement("button");
+  addBtn.type = "button";
+  addBtn.className = "btn btn-small";
+  addBtn.textContent = "Add preset";
+  addBtn.addEventListener("click", () => {
+    const list = harvestPresetEditor(box);
+    list.push({ label: "Walk", minutes: 15, intensity: "" });
+    store.settings.movementPresets = list;
+    saveStore();
+    renderMovementPresets();
+  });
+  const saveBtn = document.createElement("button");
+  saveBtn.type = "button";
+  saveBtn.className = "btn btn-small btn-primary";
+  saveBtn.textContent = "Save presets";
+  saveBtn.addEventListener("click", () => {
+    const out = harvestPresetEditor(box);
+    /* v028 finding 4: the harvested list is written as-is; an
+       emptied editor saves an empty list, never the defaults
+       marker. Reset to defaults is the only restore path. */
+    store.settings.movementPresets = out;
+    presetEditMode = false;
+    saveStore();
+    renderMovementPresets();
+  });
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.className = "btn btn-small";
+  cancelBtn.textContent = "Cancel";
+  cancelBtn.addEventListener("click", () => { presetEditMode = false; renderMovementPresets(); });
+  actions.append(addBtn, saveBtn, cancelBtn);
+  box.appendChild(actions);
+}
+/* v015: every movement entry for the viewed day, however it was
+   logged (a Quick add preset, a recent, the slider, a routine
+   move), opens the same editor from the entry itself: change
+   the label (an intensity rides inside the label, as the
+   presets have always carried it) or the minutes, or delete
+   the entry. Before v015 a preset entry could not be edited at
+   all: the entries were never listed. */
+let editingMovementId = null;
+function renderMovementEntries() {
+  const box = document.getElementById("movement-entries");
+  if (!box) return;
+  const date = viewedDateStr();
+  const entries = (store.exercise || []).filter((e) => e.date === date);
+  if (!entries.length) {
+    box.innerHTML = '<p class="muted" style="font-size:var(--fs-0_9rem);margin:0">Nothing logged yet for this day.</p>';
+    return;
+  }
+  box.innerHTML = "";
+  entries.forEach((e) => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-8px);padding:var(--sp-6px) 0;border-top:1px solid var(--border)";
+    if (editingMovementId === e.id) {
+      const labelInput = document.createElement("input");
+      labelInput.type = "text";
+      labelInput.value = e.label || "";
+      labelInput.maxLength = 60;
+      labelInput.setAttribute("aria-label", "Movement name");
+      labelInput.style.cssText = "flex:1;min-width:0";
+      const minsInput = document.createElement("input");
+      minsInput.type = "number";
+      minsInput.min = "0";
+      minsInput.value = e.minutes;
+      minsInput.setAttribute("aria-label", "Minutes");
+      minsInput.style.cssText = "width:76px;flex:none";
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "btn btn-small btn-primary";
+      saveBtn.textContent = "Save";
+      saveBtn.addEventListener("click", () => {
+        if (typeof guardLocked === "function" && guardLocked()) return;
+        const mins = Math.round(Number(minsInput.value));
+        if (!isFinite(mins) || mins < 0) return;
+        e.minutes = mins;
+        e.label = labelInput.value.trim() || e.label || "Movement";
+        editingMovementId = null;
+        saveStore();
+        renderToday();
+      });
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn btn-small btn-danger";
+      delBtn.textContent = "Delete";
+      delBtn.addEventListener("click", () => {
+        if (typeof guardLocked === "function" && guardLocked()) return;
+        if (!confirm("Delete this movement entry?")) return;
+        markDeliberateShrink();
+        store.exercise = store.exercise.filter((x) => x.id !== e.id);
+        editingMovementId = null;
+        saveStore();
+        renderToday();
+      });
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "btn btn-small";
+      cancelBtn.textContent = "Cancel";
+      cancelBtn.addEventListener("click", () => { editingMovementId = null; renderMovementEntries(); });
+      row.append(labelInput, minsInput, saveBtn, delBtn, cancelBtn);
+    } else {
+      const text = document.createElement("span");
+      text.className = "row-label";
+      text.textContent = (e.label || "Movement") + " · " + e.minutes + " min";
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "btn btn-small";
+      editBtn.textContent = "Edit";
+      editBtn.setAttribute("aria-label", "Edit movement: " + (e.label || "Movement") + ", " + e.minutes + " minutes");
+      editBtn.addEventListener("click", () => { editingMovementId = e.id; renderMovementEntries(); });
+      row.append(text, editBtn);
+    }
+    box.appendChild(row);
+  });
+}
+
+/* v016: water entries get the same per-entry editor as
+   movement (the last entry type that could only be adjusted as
+   a day total). */
+let editingWaterId = null;
+function renderWaterEntries() {
+  const box = document.getElementById("water-entries");
+  if (!box) return;
+  const date = viewedDateStr();
+  const entries = (store.water || []).filter((e) => e.date === date);
+  if (!entries.length) {
+    box.innerHTML = '<p class="muted" style="font-size:var(--fs-0_9rem);margin:0">Nothing logged yet for this day.</p>';
+    return;
+  }
+  box.innerHTML = "";
+  entries.forEach((e) => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-8px);padding:var(--sp-6px) 0;border-top:1px solid var(--border)";
+    if (editingWaterId === e.id) {
+      const ozInput = document.createElement("input");
+      ozInput.type = "number";
+      ozInput.min = "0";
+      ozInput.value = e.oz;
+      ozInput.setAttribute("aria-label", "Ounces of water");
+      ozInput.style.cssText = "width:90px;flex:none";
+      const unit = document.createElement("span");
+      unit.className = "muted";
+      unit.textContent = "oz";
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "btn btn-small btn-primary";
+      saveBtn.textContent = "Save";
+      saveBtn.addEventListener("click", () => {
+        if (typeof guardLocked === "function" && guardLocked()) return;
+        const oz = Math.round(Number(ozInput.value));
+        if (!isFinite(oz) || oz < 0) return;
+        e.oz = oz;
+        editingWaterId = null;
+        saveStore();
+        renderToday();
+      });
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn btn-small btn-danger";
+      delBtn.textContent = "Delete";
+      delBtn.addEventListener("click", () => {
+        if (typeof guardLocked === "function" && guardLocked()) return;
+        if (!confirm("Delete this water entry?")) return;
+        markDeliberateShrink();
+        store.water = store.water.filter((x) => x.id !== e.id);
+        editingWaterId = null;
+        saveStore();
+        renderToday();
+      });
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "btn btn-small";
+      cancelBtn.textContent = "Cancel";
+      cancelBtn.addEventListener("click", () => { editingWaterId = null; renderWaterEntries(); });
+      row.append(ozInput, unit, saveBtn, delBtn, cancelBtn);
+    } else {
+      const text = document.createElement("span");
+      text.className = "row-label";
+      text.textContent = "Water · " + e.oz + " oz";
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "btn btn-small";
+      editBtn.textContent = "Edit";
+      editBtn.setAttribute("aria-label", "Edit water entry: " + e.oz + " ounces");
+      editBtn.addEventListener("click", () => { editingWaterId = e.id; renderWaterEntries(); });
+      row.append(text, editBtn);
+    }
+    box.appendChild(row);
+  });
+}
+
 /* Minutes a single routine move is worth, read from its detail text.
    Only an explicit minute value counts ("15 min", "1 minute"); reps
    ("10 reps") and bare numbers ("2") add no minutes, so we never
@@ -4817,6 +7393,7 @@ function removeRoutineMoveMinutes(date, name) {
   for (let i = store.exercise.length - 1; i >= 0; i--) {
     const e = store.exercise[i];
     if (e.date === date && e.label === label) {
+      markDeliberateShrink();
       store.exercise.splice(i, 1);
       return true;
     }
@@ -4850,6 +7427,7 @@ function removeMovementBonus(date) {
     // Match by label and date only: the routine minutes can change,
     // so an old bonus entry may carry a different number.
     if (e.date === date && e.label === MOVEMENT_BONUS_LABEL) {
+      markDeliberateShrink();
       store.exercise.splice(i, 1);
       return true;
     }
@@ -4888,7 +7466,7 @@ function renderMovement() {
   list.innerHTML = plan.map((m) => {
     const isDone = done.includes(m.name);
     return `<li class="${isDone ? "done-move" : ""}">
-      <button type="button" class="move-check${isDone ? " done" : ""}" data-move="${escapeHtml(m.name)}" aria-pressed="${isDone ? "true" : "false"}" aria-label="Mark ${escapeHtml(m.name)} done"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></button>
+      <button type="button" class="move-check${isDone ? " done" : ""}" data-move="${escapeHtml(m.name)}" aria-pressed="${isDone ? "true" : "false"}" aria-label="Mark ${escapeHtml(m.name)} done"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="stroke:var(--tone-ffffff)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></button>
       <span class="move-name">${escapeHtml(m.name)}</span>
       <span class="move-reps">${escapeHtml(m.detail || "")}</span>
     </li>`;
@@ -4906,8 +7484,10 @@ function renderMovement() {
   if (totalEl) {
     const mins = sumForDate(store.exercise, date, "minutes");
     const goal = Number(store.settings.movementGoal) || 30;
-    totalEl.textContent = mins + " of " + goal + " min today · " + exerciseMinutesForWeek(date) + " of 150 min this week.";
+    totalEl.textContent = exerciseMinutesForWeek(date) + " of 150 min this week.";
   }
+  renderMovementPresets();
+  renderMovementEntries();
   renderMovementSummary();
 }
 
@@ -4925,7 +7505,14 @@ function renderMovementSummary() {
   const mins = sumForDate(store.exercise, date, "minutes");
   const goal = Number(store.settings.movementGoal) || 30;
   const eff = effectiveStrengthRoutine();
-  el.textContent = "Movement " + mins + " of " + goal + " min · " + (eff ? eff.name + " today" : "Rest day");
+  /* v026: the day segment appears only for a planned routine or a
+     designated rest day; an unplanned day shows the movement
+     progress alone. The stat is built from whole segments (each in
+     a .sum-seg span) so the line wraps only between segments,
+     never inside one: at phone widths "Rest day" used to split and
+     leave "day" alone on the second line. */
+  const daySeg = planDesignatesRestDay(date) ? "Rest day" : (eff ? eff.name + " today" : "");
+  el.innerHTML = '<span class="sum-seg">Movement ' + mins + " of " + goal + " min</span>" + (daySeg ? ' &middot; <span class="sum-seg">' + escapeHtml(daySeg) + "</span>" : "");
   renderFitnessRows();
 }
 function setMovementSectionOpen(open) {
@@ -4996,23 +7583,32 @@ function updateFitnessRowStatus() {
     const state = movementDayState(date);
     const done = state.done.filter((n) => plan.some((m) => m.name === n));
     mEl.textContent = plan.length
-      ? mins + " of " + goal + " min · " + done.length + " of " + plan.length + " moves"
-      : mins + " of " + goal + " min";
+      ? done.length + " of " + plan.length + " moves done"
+      : "No moves planned";
   }
   const sEl = document.getElementById("strength-row-status");
   if (sEl) {
     const eff = effectiveStrengthRoutine();
-    if (!eff) sEl.textContent = "Rest day";
+    if (planDesignatesRestDay(date)) sEl.textContent = "Rest day";
+    else if (!eff) sEl.textContent = "No workout planned";
     else {
       const logged = (store.strength || []).filter((e) => e.date === date).length;
-      sEl.textContent = eff.name + " · " + eff.exercises.length + " exercises" + (logged > 0 ? " · " + logged + " logged" : "");
+      /* v028 finding 9: the status rides as unbreakable segments,
+         so the line wraps only between segments. */
+      const statusSegs = [eff.name, eff.exercises.length + " exercises"];
+      if (logged > 0) statusSegs.push(logged + " logged");
+      sEl.innerHTML = statusSegs.map((x) => '<span class="sum-seg">' + escapeHtml(x) + "</span>").join(" &middot; ");
     }
   }
   const wEl = document.getElementById("strength-week-row-status");
   if (wEl) {
-    wEl.textContent = getStrengthPlan() === "4day"
-      ? "4 workouts · Mon, Tue, Thu, Fri"
-      : "3 workouts · Mon, Wed, Fri";
+    /* v028 finding 9: the summary rides as unbreakable segments,
+       so the line wraps only between segments and no single day
+       strands at the edge (the owner's "Fri" screenshot). */
+    const wkSegs = getStrengthPlan() === "4day"
+      ? ["4 workouts", "Mon, Tue, Thu, Fri"]
+      : ["3 workouts", "Mon, Wed, Fri"];
+    wEl.innerHTML = '<span class="sum-seg">' + wkSegs[0] + '</span> &middot; <span class="sum-seg">' + wkSegs[1] + "</span>";
   }
   renderStepsRow();
 }
@@ -5027,8 +7623,9 @@ function stepsForDate(date) {
 }
 function saveStepsForDate(date, count) {
   if (!store.steps || typeof store.steps !== "object" || Array.isArray(store.steps)) store.steps = {};
-  if (!count || count <= 0) delete store.steps[date];
-  else store.steps[date] = Math.floor(count);
+  if (!count || count <= 0) {
+    if (date in store.steps) { markDeliberateShrink(); delete store.steps[date]; }
+  } else store.steps[date] = Math.floor(count);
   saveStore();
 }
 function renderStepsRow() {
@@ -5149,6 +7746,36 @@ const STRENGTH_ROUTINES = {
       { name: "One-Arm Dumbbell Row", muscle: "Lats, upper back", sets: 3, reps: 10, detail: "3 x 10 each side", cue: "Pull to your hip, keep your back flat." },
       { name: "Romanian Deadlift", muscle: "Hamstrings, glutes", sets: 3, reps: 10, detail: "3 x 10", cue: "Hinge at the hips, keep your back flat." },
       { name: "Dumbbell Shoulder Press", muscle: "Shoulders", sets: 2, reps: 10, detail: "2 x 10", cue: "Press overhead, ribs down, do not arch your back." },
+      { name: "Plank", muscle: "Core", sets: 2, reps: 30, detail: "2 x 30 seconds", cue: "Body in a straight line, breathe, do not let hips sag." }
+    ] }
+  },
+  /* v025: the Strength preservation program's home routine. Bands and
+     bodyweight only, no gym: Mon Upper, Wed Lower, Fri Full-body.
+     Every name resolves in the exercise index, so swaps and the
+     custom-plan picker treat the routine like any built-in. */
+  "home": {
+    1: { name: "Upper", exercises: [
+      { name: "Band Chest Press", muscle: "Chest", sets: 3, reps: 10, detail: "3 x 10", cue: "Anchor the band behind you, press forward, control the return." },
+      { name: "Band Row", muscle: "Upper back, biceps", sets: 2, reps: 12, detail: "2 x 12", cue: "Squeeze your shoulder blades, pull to your ribs." },
+      { name: "Band Shoulder Press", muscle: "Shoulders", sets: 2, reps: 10, detail: "2 x 10", cue: "Press overhead, ribs down, do not arch your back." },
+      { name: "Push-up, or knee push-up", muscle: "Chest, triceps", sets: 3, reps: 10, detail: "3 x 10", cue: "Body in a straight line, chest to the floor." },
+      { name: "Band Biceps Curl", muscle: "Biceps", sets: 2, reps: 12, detail: "2 x 12", cue: "Elbows still, curl slowly, lower slowly." },
+      { name: "Band Triceps Extension", muscle: "Triceps", sets: 2, reps: 12, detail: "2 x 12", cue: "Elbows close to your head, extend fully, control the return." }
+    ] },
+    3: { name: "Lower", exercises: [
+      { name: "Bodyweight Squat", muscle: "Quads, glutes", sets: 3, reps: 12, detail: "3 x 12", cue: "Chest up, knees track over toes, sit back." },
+      { name: "Glute Bridge", muscle: "Glutes, hamstrings", sets: 3, reps: 12, detail: "3 x 12", cue: "Squeeze glutes at the top, do not arch your back." },
+      { name: "Step-ups", muscle: "Quads, glutes", sets: 2, reps: 10, detail: "2 x 10 each leg", cue: "Use a sturdy step or stair, drive through your heel." },
+      { name: "Single-Leg Glute Bridge", muscle: "Glutes, hamstrings", sets: 2, reps: 10, detail: "2 x 10 each side", cue: "One foot down, hips level, squeeze at the top." },
+      { name: "Standing Calf Raise", muscle: "Calves", sets: 3, reps: 12, detail: "3 x 12", cue: "Rise onto your toes, lower slowly." },
+      { name: "Side Plank", muscle: "Core", sets: 2, reps: 20, detail: "2 x 20 seconds each side", cue: "Body in a straight line, hips lifted, breathe." }
+    ] },
+    5: { name: "Full-body", exercises: [
+      { name: "Goblet Squat", muscle: "Quads, glutes", sets: 3, reps: 10, detail: "3 x 10", cue: "Chest up, knees track over toes, sit back." },
+      { name: "Floor Press", muscle: "Chest, triceps", sets: 3, reps: 10, detail: "3 x 10", cue: "Upper arms touch the floor, press up without bouncing." },
+      { name: "One-Arm Dumbbell Row", muscle: "Lats, upper back", sets: 3, reps: 10, detail: "3 x 10 each side", cue: "Pull to your hip, keep your back flat." },
+      { name: "Romanian Deadlift", muscle: "Hamstrings, glutes", sets: 3, reps: 10, detail: "3 x 10", cue: "Hinge at the hips, keep your back flat." },
+      { name: "Bird Dog", muscle: "Core, back", sets: 2, reps: 10, detail: "2 x 10 each side", cue: "Reach long, keep your hips level, move slowly." },
       { name: "Plank", muscle: "Core", sets: 2, reps: 30, detail: "2 x 30 seconds", cue: "Body in a straight line, breathe, do not let hips sag." }
     ] }
   },
@@ -5399,7 +8026,7 @@ function strengthMuscleGroup(muscle) {
    so every exercise gets a consistent visual without a photo per
    exercise. Decorative; the muscle group is also named in text. */
 function strengthMuscleIcon(group) {
-  const common = 'width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="#F0DFAE" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+  const common = 'width="56" height="56" viewBox="0 0 48 48" fill="none" style="stroke:var(--gold-light)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
   const icons = {
     Chest: `<svg ${common}><path d="M8 14h32"/><path d="M12 10v8M36 10v8"/><path d="M14 28h20"/><path d="M18 28v8M30 28v8"/></svg>`,
     Back: `<svg ${common}><path d="M24 6v10"/><path d="M12 16h24"/><path d="M15 16v5M33 16v5"/><path d="M18 36h12"/></svg>`,
@@ -5523,49 +8150,76 @@ function customPlanActive() {
   const p = store.settings && store.settings.strengthCustomPlan;
   return !!(p && p.days && Object.keys(p.days).length && store.settings.strengthCustomPlanActive === true);
 }
+/* v018: the user's own routine library. A saved routine in use
+   outranks My plan and the built-ins; the built-in presets
+   themselves are never edited, so a copy is always a user
+   routine and the shipped three stay as shipped. */
+function userStrengthRoutine() {
+  const id = store.settings && store.settings.strengthUserRoutineId;
+  if (!id) return null;
+  return (store.settings.strengthRoutines || []).find((r) => r.id === id) || null;
+}
 function getStrengthPlan() {
+  const ur = userStrengthRoutine();
+  if (ur) return "user:" + ur.id;
   if (customPlanActive()) return "custom";
   const p = store.settings && store.settings.strengthPlan;
-  return (p === "3day" || p === "ymca") ? p : "4day";
+  return (p === "3day" || p === "ymca" || p === "home") ? p : "4day";
 }
 /* The plan's days: the built-in table, or the custom plan's days
    resolved to full exercise entries. The shape matches
    STRENGTH_ROUTINES, so the routine, picker, and week view read it
    the same way. */
+function resolveStrengthDays(rawDays) {
+  const days = {};
+  Object.keys(rawDays || {}).sort((a, b) => Number(a) - Number(b)).forEach((k) => {
+    const day = rawDays[k];
+    days[k] = {
+      name: day.name || defaultCustomDayName(day.exercises || []),
+      rest: day.rest === true || day.type === "rest",
+      exercises: (day.exercises || []).map((e) => {
+        const resolved = strengthExercise(e.name);
+        return {
+          name: e.name,
+          muscle: resolved ? (resolved.muscle || "") : "",
+          sets: e.sets,
+          reps: e.reps,
+          detail: e.sets + " x " + e.reps,
+          cue: resolved ? (resolved.cue || "") : "",
+          weight: (e.weight !== undefined && e.weight !== "") ? e.weight : (resolved && resolved.weight !== undefined ? resolved.weight : undefined),
+        };
+      }),
+    };
+  });
+  return days;
+}
 function strengthPlanDays() {
-  if (getStrengthPlan() === "custom") {
-    const plan = store.settings.strengthCustomPlan;
-    const days = {};
-    Object.keys(plan.days).sort((a, b) => Number(a) - Number(b)).forEach((k) => {
-      const day = plan.days[k];
-      days[k] = {
-        name: day.name,
-        exercises: (day.exercises || []).map((e) => {
-          const resolved = strengthExercise(e.name);
-          return {
-            name: e.name,
-            muscle: resolved ? (resolved.muscle || "") : "",
-            sets: e.sets,
-            reps: e.reps,
-            detail: e.sets + " x " + e.reps,
-            cue: resolved ? (resolved.cue || "") : "",
-            weight: (e.weight !== undefined && e.weight !== "") ? e.weight : (resolved && resolved.weight !== undefined ? resolved.weight : undefined),
-          };
-        }),
-      };
-    });
-    return days;
+  const planKey = getStrengthPlan();
+  if (planKey === "custom") return resolveStrengthDays(store.settings.strengthCustomPlan.days);
+  if (planKey.indexOf("user:") === 0) {
+    const ur = userStrengthRoutine();
+    if (ur) return resolveStrengthDays(ur.days);
   }
   return STRENGTH_ROUTINES[getStrengthPlan()];
 }
 /* One tap on a plan select: "My plan" activates the saved custom
    plan, any built-in plan deactivates it and becomes the plan. */
 function setActiveStrengthPlan(value) {
+  if (typeof value === "string" && value.indexOf("user:") === 0) {
+    const id = value.slice(5);
+    if ((store.settings.strengthRoutines || []).some((r) => r.id === id)) {
+      store.settings.strengthUserRoutineId = id;
+      store.settings.strengthCustomPlanActive = false;
+      saveStore();
+      return;
+    }
+  }
+  store.settings.strengthUserRoutineId = "";
   if (value === "custom" && store.settings.strengthCustomPlan) {
     store.settings.strengthCustomPlanActive = true;
   } else {
     store.settings.strengthCustomPlanActive = false;
-    store.settings.strengthPlan = (value === "3day" || value === "ymca") ? value : "4day";
+    store.settings.strengthPlan = (value === "3day" || value === "ymca" || value === "home") ? value : "4day";
   }
   saveStore();
 }
@@ -5582,6 +8236,18 @@ function syncStrengthPlanOptions(sel) {
   } else if (!store.settings.strengthCustomPlan && customOpt) {
     customOpt.remove();
   }
+  // v018: one option per routine in the user's own library.
+  const wanted = new Map((store.settings.strengthRoutines || []).map((r) => ["user:" + r.id, r.name]));
+  sel.querySelectorAll('option[value^="user:"]').forEach((opt) => {
+    if (!wanted.has(opt.value)) opt.remove();
+    else { opt.textContent = wanted.get(opt.value); wanted.delete(opt.value); }
+  });
+  wanted.forEach((name, value) => {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = name;
+    sel.appendChild(opt);
+  });
 }
 /* The routine for any ISO date under the current plan, or null on a
    rest day. Today is the day being viewed; the week view uses the
@@ -5592,22 +8258,24 @@ function strengthRoutineForDate(iso) {
   const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
   return plan[d.getDay()] || null;
 }
-function todaysStrengthRoutine() {
-  return strengthRoutineForDate(viewedDateStr());
+/* v026: a rest day is a plan designation, never the mere absence of
+   a routine. The Fitness header and the Strength row used to call
+   every day with no routine a rest day, so an unplanned day read as
+   a planned rest. The designation lives on the plan day itself
+   (rest: true, carried through resolveStrengthDays); no shipped
+   plan designates a day, so an unplanned day is simply unplanned. */
+function planDesignatesRestDay(iso) {
+  const planDays = strengthPlanDays();
+  const parts = String(iso).split("-");
+  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  const day = planDays[d.getDay()];
+  return !!(day && (day.rest === true || day.type === "rest"));
 }
 /* ---------- Strength routine customization (v088) ---------- */
 /* Swaps and removals persist in settings.strengthCustom, keyed by
    routine day ("4day:1" is Monday Upper A) and by the built-in
    exercise name in that slot. The built-in routine stays the
    default; customizations only change what shows. */
-function strengthDayKeyForDate(iso) {
-  const parts = String(iso).split("-");
-  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-  return getStrengthPlan() + ":" + d.getDay();
-}
-function strengthDayKey() {
-  return strengthDayKeyForDate(viewedDateStr());
-}
 function getStrengthCustom(dayKey) {
   const all = (store.settings && store.settings.strengthCustom) || {};
   const day = all[dayKey];
@@ -5814,11 +8482,6 @@ function resetRoutineDay(dayKey, label, rerender) {
   saveStore();
   rerender();
 }
-function resetStrengthDay() {
-  const eff = effectiveStrengthRoutine();
-  if (!eff) return;
-  resetRoutineDay(eff.dayKey, "today's", renderStrength);
-}
 /* v109: reset the day being viewed. The weekday routine, any
    one-date changes, and a picked routine for this date all go, so
    the day returns to the plan. */
@@ -5865,7 +8528,7 @@ function isRoutineExerciseLogged(name, sets, reps, dateStr) {
 function routineDayComplete(eff, dateStr) {
   return !!eff && eff.exercises.length > 0 && eff.exercises.every((item) => isRoutineExerciseLogged(item.ex.name, item.ex.sets, item.ex.reps, dateStr));
 }
-const ROUTINE_COMPLETE_LINE = '<p class="routine-complete" style="margin:8px 0 0;font-weight:600">✓ Workout complete.</p>';
+const ROUTINE_COMPLETE_LINE = '<p class="routine-complete" style="margin:var(--sp-8px) 0 0;font-weight:600">✓ Workout complete.</p>';
 function logRoutineExercise(name, weightOverride) {
   if (guardLocked()) return;
   const eff = effectiveStrengthRoutine();
@@ -5896,6 +8559,7 @@ function unlogRoutineExercise(name) {
   for (let i = (store.strength || []).length - 1; i >= 0; i--) {
     const e = store.strength[i];
     if (e.date === date && e.name === name && Number(e.sets) === ex.sets && Number(e.reps) === ex.reps) {
+      markDeliberateShrink();
       store.strength.splice(i, 1);
       break;
     }
@@ -5990,7 +8654,7 @@ function routineRowHtml(item, eff, opts) {
      tapping Undo removes today's entry for the exercise. The weight
      input stays visible but disabled, showing the logged weight. */
   const logPart = opts.showLog
-    ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:.9rem">Wt. <input type="number" class="routine-weight-input" style="width:64px" data-weight-for="${escapeHtml(ex.name)}" value="${escapeHtml(String(prefillW))}" min="0" step="0.5" aria-label="Weight in pounds for ${escapeHtml(ex.name)}"${opts.alreadyLogged ? " disabled" : ""}></label>${opts.alreadyLogged ? `<button type="button" class="btn btn-small" data-unlog-routine="${escapeHtml(ex.name)}" aria-label="Undo log for ${escapeHtml(ex.name)}">Undo</button>` : `<button type="button" class="btn btn-small" data-log-routine="${escapeHtml(ex.name)}" aria-label="Log ${escapeHtml(ex.name)}">Log</button>`}`
+    ? `<label style="display:inline-flex;align-items:center;gap:var(--sp-4px);font-size:var(--fs-0_9rem)">Wt. <input type="number" class="routine-weight-input" style="width:64px" data-weight-for="${escapeHtml(ex.name)}" value="${escapeHtml(String(prefillW))}" min="0" step="0.5" aria-label="Weight in pounds for ${escapeHtml(ex.name)}"${opts.alreadyLogged ? " disabled" : ""}></label>${opts.alreadyLogged ? `<button type="button" class="btn btn-small" data-unlog-routine="${escapeHtml(ex.name)}" aria-label="Undo log for ${escapeHtml(ex.name)}">Undo</button>` : `<button type="button" class="btn btn-small" data-log-routine="${escapeHtml(ex.name)}" aria-label="Log ${escapeHtml(ex.name)}">Log</button>`}`
     : "";
   const expanded = !!opts.expanded;
   const detail = expanded
@@ -6006,7 +8670,7 @@ function routineRowHtml(item, eff, opts) {
     </div>`
     : "";
   const progHint = progressionHintFor(ex);
-  const progHintHtml = progHint ? '<p class="muted" style="margin:4px 0 0;font-size:.9rem">' + progHint + "</p>" : "";
+  const progHintHtml = progHint ? '<p class="muted" style="margin:var(--sp-4px) 0 0;font-size:var(--fs-0_9rem)">' + progHint + "</p>" : "";
   const picker = opts.pickerOpen ? swapPickerHtml(item, eff, opts.dateStr) : "";
   return `<div class="entry routine-row">
     <div class="routine-row-head">
@@ -6375,10 +9039,10 @@ function customAddListHtml() {
 }
 function customAddPickerHtml() {
   const chips = ["All", "Chest", "Back", "Shoulders", "Arms", "Legs", "Glutes", "Core", "Other"];
-  return `<div class="custom-add-picker" style="margin-top:8px">
-    <input type="search" placeholder="Search exercises" value="${escapeHtml(strengthCustomAddSearch)}" data-custom-add-search aria-label="Search exercises to add" style="width:100%;margin-bottom:6px">
-    <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px">${chips.map((c) => `<button type="button" class="btn btn-small lib-chip${strengthCustomAddChip === c ? " lib-chip-active" : ""}" data-custom-add-chip="${c}" aria-pressed="${strengthCustomAddChip === c}">${c}</button>`).join("")}</div>
-    <div class="custom-add-list" style="display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto">${customAddListHtml()}</div>
+  return `<div class="custom-add-picker" style="margin-top:var(--sp-8px)">
+    <input type="search" placeholder="Search exercises" value="${escapeHtml(strengthCustomAddSearch)}" data-custom-add-search aria-label="Search exercises to add" style="width:100%;margin-bottom:var(--sp-6px)">
+    <div style="display:flex;gap:var(--sp-4px);flex-wrap:wrap;margin-bottom:var(--sp-6px)">${chips.map((c) => `<button type="button" class="btn btn-small lib-chip${strengthCustomAddChip === c ? " lib-chip-active" : ""}" data-custom-add-chip="${c}" aria-pressed="${strengthCustomAddChip === c}">${c}</button>`).join("")}</div>
+    <div class="custom-add-list" style="display:flex;flex-direction:column;gap:var(--sp-4px);max-height:220px;overflow:auto">${customAddListHtml()}</div>
   </div>`;
 }
 function renderStrengthCustomEditor() {
@@ -6391,7 +9055,7 @@ function renderStrengthCustomEditor() {
   const checked = customDraftDays();
   daysEl.innerHTML = [1, 2, 3, 4, 5, 6, 0].map((d) => {
     const short = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d];
-    return `<label style="display:inline-block;margin:0 10px 6px 0"><input type="checkbox" data-custom-day="${d}"${checked.indexOf(d) !== -1 ? " checked" : ""}> ${short}</label>`;
+    return `<label style="display:inline-block;margin:0 var(--sp-10px) var(--sp-6px) 0"><input type="checkbox" data-custom-day="${d}"${checked.indexOf(d) !== -1 ? " checked" : ""}> ${short}</label>`;
   }).join("");
   if (warnEl) warnEl.hidden = !customHasAdjacentDays();
   const lighterEl = document.getElementById("strength-custom-lighter");
@@ -6400,20 +9064,20 @@ function renderStrengthCustomEditor() {
     const day = strengthCustomDraft.days[String(d)];
     const rows = (day.exercises || []).map((e, i) => {
       const tags = strengthTags(e.name);
-      return `<li class="entry" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      return `<li class="entry" style="display:flex;gap:var(--sp-6px);align-items:center;flex-wrap:wrap">
         <span class="entry-title" style="flex:1;min-width:120px">${escapeHtml(e.name)}${tags.advanced ? ' <span class="ex-tag">Advanced</span>' : ""}</span>
-        <label style="font-size:.9rem">Sets <input type="number" min="1" max="6" value="${e.sets}" data-custom-sets="${d}:${i}" style="width:44px" aria-label="Sets for ${escapeHtml(e.name)}"></label>
-        <label style="font-size:.9rem">Reps <input type="number" min="1" max="30" value="${e.reps}" data-custom-reps="${d}:${i}" style="width:44px" aria-label="Reps for ${escapeHtml(e.name)}"></label>
+        <label style="font-size:var(--fs-0_9rem)">Sets <input type="number" min="1" max="6" value="${e.sets}" data-custom-sets="${d}:${i}" style="width:44px" aria-label="Sets for ${escapeHtml(e.name)}"></label>
+        <label style="font-size:var(--fs-0_9rem)">Reps <input type="number" min="1" max="30" value="${e.reps}" data-custom-reps="${d}:${i}" style="width:44px" aria-label="Reps for ${escapeHtml(e.name)}"></label>
         <button type="button" class="btn btn-small" data-custom-up="${d}:${i}" aria-label="Move ${escapeHtml(e.name)} up"${i === 0 ? " disabled" : ""}>↑</button>
         <button type="button" class="btn btn-small" data-custom-down="${d}:${i}" aria-label="Move ${escapeHtml(e.name)} down"${i === day.exercises.length - 1 ? " disabled" : ""}>↓</button>
         <button type="button" class="btn btn-small" data-custom-remove="${d}:${i}">Remove</button>
       </li>`;
     }).join("");
     const addOpen = strengthCustomEditorDay === d;
-    return `<div class="custom-day" data-custom-day-section="${d}" style="margin-top:12px">
-      <label style="display:block;margin-bottom:6px">Day name <input type="text" value="${escapeHtml(day.name || "")}" maxlength="20" data-custom-day-name="${d}" style="width:140px" aria-label="Name for ${CUSTOM_DAY_NAMES[d]}"></label>
+    return `<div class="custom-day" data-custom-day-section="${d}" style="margin-top:var(--sp-12px)">
+      <label style="display:block;margin-bottom:var(--sp-6px)">Day name <input type="text" value="${escapeHtml(day.name || "")}" maxlength="20" data-custom-day-name="${d}" style="width:140px" aria-label="Name for ${CUSTOM_DAY_NAMES[d]}"></label>
       <ul style="list-style:none;margin:0;padding:0">${rows || '<li class="muted">No exercises yet. Add one below.</li>'}</ul>
-      <button type="button" class="btn btn-small" data-custom-add-open="${d}" style="margin-top:6px">${addOpen ? "Close" : "Add exercise"}</button>
+      <button type="button" class="btn btn-small" data-custom-add-open="${d}" style="margin-top:var(--sp-6px)">${addOpen ? "Close" : "Add exercise"}</button>
       ${addOpen ? customAddPickerHtml() : ""}
     </div>`;
   }).join("");
@@ -6537,7 +9201,7 @@ if (customSaveBtn) customSaveBtn.addEventListener("click", () => {
     const day = strengthCustomDraft.days[k];
     const exercises = (day.exercises || []).filter((e) => strengthExercise(e.name)).map((e) => ({ name: e.name, sets: Math.max(1, Math.min(6, Math.round(Number(e.sets)) || 2)), reps: Math.max(1, Math.min(30, Math.round(Number(e.reps)) || 10)) }));
     if (!exercises.length) return;
-    days[k] = { name: String(day.name || "").slice(0, 20) || defaultCustomDayName(exercises), exercises };
+    days[k] = { name: String(day.name || "").trim().slice(0, 20), exercises };
     total += exercises.length;
   });
   if (!Object.keys(days).length || !total) {
@@ -6807,7 +9471,7 @@ function renderWeekViewDay() {
       .filter((ex) => !eff.exercises.some((e) => e.ex.name === ex.name))
       .sort((a, b) => a.name.localeCompare(b.name));
     if (weekAddPickerOpen) {
-      addWrap.innerHTML = '<label style="display:block">Add an exercise to this routine <select id="strength-week-add-select" style="margin-top:4px">' + addOptions.map((o) => `<option value="${escapeHtml(o.name)}">${escapeHtml(o.name)}, ${escapeHtml(o.detail)}</option>`).join("") + '</select></label><div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn btn-small btn-primary" id="strength-week-add-btn">Add</button><button type="button" class="btn btn-small" id="strength-week-add-cancel">Cancel</button></div>';
+      addWrap.innerHTML = '<label style="display:block">Add an exercise to this routine <select id="strength-week-add-select" style="margin-top:var(--sp-4px)">' + addOptions.map((o) => `<option value="${escapeHtml(o.name)}">${escapeHtml(o.name)}, ${escapeHtml(o.detail)}</option>`).join("") + '</select></label><div style="display:flex;gap:var(--sp-8px);margin-top:var(--sp-8px)"><button type="button" class="btn btn-small btn-primary" id="strength-week-add-btn">Add</button><button type="button" class="btn btn-small" id="strength-week-add-cancel">Cancel</button></div>';
       const addBtn = document.getElementById("strength-week-add-btn");
       if (addBtn) addBtn.addEventListener("click", () => {
         const sel = document.getElementById("strength-week-add-select");
@@ -6892,7 +9556,560 @@ function updateCopyYesterdayButton() {
 /* One form: exercise name, sets, reps, weight in pounds (optional).
    Entries save to the day being viewed and show in today's list, with
    a remove button each. No chart, no planner. */
+/* ---------- v025: Strength preservation program + Maintenance mode ----------
+   Both features ride the existing store and surfaces. The program is
+   a Today card beside Fitness; maintenance is a state set only by a
+   dose mark on a logged shot or pill. Neither feature sends data
+   anywhere new: every value stays in the on-device store. */
+function latestWeighIn() {
+  const w = [...(store.weight || [])].sort(byDate);
+  return w.length ? w[w.length - 1] : null;
+}
+/* The program's protein range, from the latest weigh-in: 1.2 to 1.6
+   grams per kilogram of body weight a day (Morton et al., British
+   Journal of Sports Medicine, 2018). Null until a weigh-in exists. */
+function strengthProteinRange() {
+  const last = latestWeighIn();
+  if (!last || !(Number(last.value) > 0)) return null;
+  const lbs = Number(last.value);
+  const kg = lbs / 2.20462;
+  const low = Math.round(kg * 1.2);
+  const high = Math.round(kg * 1.6);
+  return { lbs, low, high, mid: Math.round((low + high) / 2) };
+}
+function renderStrengthProgram() {
+  const box = document.getElementById("strength-program");
+  if (!box) return;
+  const joined = !!store.settings.strengthProgram;
+  const r = strengthProteinRange();
+  let html = "";
+  if (joined) {
+    html += '<p style="margin:0 0 var(--sp-8px)">In the program since ' + escapeHtml(formatDate(store.settings.strengthProgram)) + '. Your home routine is in Fitness, under Plan the week.</p>';
+  } else {
+    html += '<p style="margin:0 0 var(--sp-8px)">Protect your muscle while the medicine works: a protein target from your weight, and a home resistance routine.</p>';
+  }
+  if (r) {
+    html += '<p style="margin:0 0 var(--sp-8px)">At ' + Math.round(r.lbs) + ' lbs, your strength protein range is ' + r.low + ' to ' + r.high + ' g a day (1.2 to 1.6 g per kg of body weight).</p>';
+    if (Number(store.settings.proteinGoal) === r.mid) {
+      html += '<p class="muted" style="margin:0 0 var(--sp-8px);font-size:var(--fs-0_9rem)">Your protein goal is set to ' + r.mid + ' g, the middle of your range.</p>';
+    } else {
+      html += '<p style="margin:0 0 var(--sp-8px)"><button type="button" class="btn btn-small" id="program-set-protein">Set my protein goal to ' + r.mid + ' g</button></p>';
+    }
+  } else {
+    html += '<p class="muted" style="margin:0 0 var(--sp-8px)">Log a weigh-in and the program sets your protein range from your weight.</p>';
+  }
+  html += joined
+    ? '<button type="button" class="btn btn-small" id="program-leave">Leave the program</button>'
+    : '<button type="button" class="btn btn-primary" id="program-join">Start the program</button>';
+  html += '<p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--sp-8px) 0 0">The full explanation is in Help, under The Strength preservation program.</p>';
+  box.innerHTML = html;
+  const joinBtn = document.getElementById("program-join");
+  if (joinBtn) joinBtn.addEventListener("click", () => setStrengthProgramJoined(true));
+  const leaveBtn = document.getElementById("program-leave");
+  if (leaveBtn) leaveBtn.addEventListener("click", () => setStrengthProgramJoined(false));
+  const setBtn = document.getElementById("program-set-protein");
+  if (setBtn) setBtn.addEventListener("click", () => {
+    const rr = strengthProteinRange();
+    if (!rr) return;
+    store.settings.proteinGoal = rr.mid;
+    saveStore();
+    renderStrengthProgram();
+    renderToday();
+  });
+}
+/* Joining makes the Home resistance routine the active plan, the
+   same write the plan selects make. Leaving clears the enrollment
+   only; the plan in use stays as the plan in use. */
+function setStrengthProgramJoined(join) {
+  if (join) {
+    store.settings.strengthProgram = todayStr();
+    setActiveStrengthPlan("home");
+    const sp = document.getElementById("set-strength-plan");
+    if (sp) { syncStrengthPlanOptions(sp); sp.value = getStrengthPlan(); }
+    const wp = document.getElementById("strength-week-plan-select");
+    if (wp) { syncStrengthPlanOptions(wp); wp.value = getStrengthPlan(); }
+  } else {
+    store.settings.strengthProgram = "";
+    saveStore();
+  }
+  renderStrengthProgram();
+  renderStrength();
+  renderV025Settings();
+}
+/* Maintenance starts only from a dose mark on a logged entry:
+   "reduced" or "last". The mode records what the user and the
+   prescriber already decided; the GLP-1 Tracker never advises a dose
+   change, a taper, or stopping. Returns true only when the mode
+   newly turns on, so the save message can say so. A later "last"
+   mark upgrades a "reduced" mode; editing a mark away never exits
+   the mode. The exit is the deliberate button. */
+/* v034: the maintenance explainer. The explainer card stands
+   immediately before the maintenance card and lists every
+   maintenance feature and what changes, in short plain lines. The
+   explainer shows when the mode switches on, and the maintenance
+   card's "What changes in maintenance mode" button reopens the
+   explainer at any time. Dismissal is visual only within the
+   session's render; no stored state changes, and a re-render may
+   hide the card again. Exiting the mode never shows the explainer. */
+function showMaintenanceExplainer() {
+  const el = document.getElementById("maintenance-explainer");
+  if (el) el.classList.remove("hidden");
+}
+function maybeStartMaintenance(entry) {
+  const mark = entry && entry.doseMark;
+  if (mark !== "reduced" && mark !== "last") return false;
+  const cur = store.settings.maintenanceMode;
+  if (!cur) {
+    store.settings.maintenanceMode = { since: entry.date, trigger: mark, entryId: entry.id, lastDate: mark === "last" ? entry.date : "" };
+    showMaintenanceExplainer();
+    return true;
+  }
+  if (cur.trigger === "reduced" && mark === "last") {
+    cur.trigger = "last";
+    cur.entryId = entry.id;
+    cur.lastDate = entry.date;
+  }
+  return false;
+}
+function renderMaintenanceCard() {
+  const card = document.getElementById("maintenance-card");
+  if (!card) return;
+  renderMaintenanceTodayLine();
+  const mm = store.settings.maintenanceMode;
+  card.classList.toggle("hidden", !mm);
+  if (!mm) return;
+  const line = document.getElementById("maintenance-line");
+  if (line) line.textContent = mm.trigger === "last"
+    ? "On since " + formatDate(mm.since) + ". You marked your last dose on " + formatDate(mm.lastDate || mm.since) + ". Your weight, protein, and movement tracking carries on, with holding steady as the goal."
+    : mm.trigger === "manual"
+    ? "On since " + formatDate(mm.since) + ", turned on in Settings. Your weight, protein, and movement tracking carries on, with holding steady as the goal."
+    : "On since " + formatDate(mm.since) + ", from the dose reduction you marked. Your weight, protein, and movement tracking carries on, with holding steady as the goal.";
+  renderMaintenanceFloor();
+  renderMaintenanceCheckin();
+  renderMaintenancePlan();
+}
+function exitMaintenanceMode() {
+  if (!store.settings.maintenanceMode) return;
+  store.settings.maintenanceMode = null;
+  saveStore();
+  renderMaintenanceCard();
+  renderInjections();
+  renderWeightVisuals();
+  renderWeightMilestone();
+  renderToday();
+  renderV025Settings();
+}
+/* The Settings switch enters the mode directly, for a user whose
+   prescriber conversation happened away from the log. A manual entry
+   records no dose event, so the Shots countdowns keep their normal
+   behavior; the maintenance goals and wording apply, as with any
+   entry. Switching either way touches no record and no goal: the
+   stored goals are never rewritten by the mode, so switching back
+   restores the pre-maintenance goals exactly as they were. */
+function enterMaintenanceManually() {
+  if (store.settings.maintenanceMode) return;
+  store.settings.maintenanceMode = { since: todayStr(), trigger: "manual", entryId: "", lastDate: "" };
+  saveStore();
+  renderMaintenanceCard();
+  renderInjections();
+  renderWeightVisuals();
+  renderWeightMilestone();
+  renderToday();
+  renderV025Settings();
+  showMaintenanceExplainer();
+}
+function toggleMaintenanceMode() {
+  if (store.settings.maintenanceMode) exitMaintenanceMode();
+  else enterMaintenanceManually();
+}
+/* The mode shows at a glance on Today: one quiet pill under the
+   date line while the mode is on, nothing while the mode is off. */
+function renderMaintenanceTodayLine() {
+  const el = document.getElementById("maintenance-today-line");
+  if (el) el.classList.toggle("hidden", !store.settings.maintenanceMode);
+}
+
+/* ---------- v031: Maintenance best features ----------
+   The weight band, the thirty second check-in, the protein floor,
+   the written regain plan, and the prescriber maintenance summary:
+   the features the December 2026 maintenance research found the
+   standalone apps converging on, every one built from data the app
+   already holds. The guardrail stands unchanged: maintenance mode
+   follows what the person and their prescriber decided, and the
+   GLP-1 Tracker never advises changing or stopping a dose. The mode
+   and these features never rewrite a stored goal or a logged
+   record; the band, the plan, and the check-ins are the person's
+   own entries, editable and deletable like everything else. */
+function fmtBandLbs(n) { return String(Math.round(Number(n) * 10) / 10); }
+/* The seven day average: weigh-ins dated in the seven days ending
+   today, averaged. Null when the week holds no weigh-in. */
+function sevenDayAverageWeight() {
+  const start = todayStr(-6);
+  const inWin = (store.weight || []).filter((w) => w.date >= start && w.date <= todayStr() && Number(w.value) > 0);
+  if (!inWin.length) return null;
+  const sum = inWin.reduce((t, w) => t + Number(w.value), 0);
+  return { avg: sum / inWin.length, count: inWin.length };
+}
+function maintenanceBandState() {
+  const band = store.settings.maintenanceBand;
+  if (!band) return null;
+  const avg = sevenDayAverageWeight();
+  const last = latestWeighIn();
+  const value = avg ? avg.avg : (last ? Number(last.value) : null);
+  if (value === null || !(value > 0)) return null;
+  return { band: band, value: value, fromAverage: !!avg, state: value > band.high ? "above" : value < band.low ? "below" : "inside" };
+}
+function renderMaintenanceBand() {
+  const block = document.getElementById("weight-band-block");
+  if (!block) return;
+  const mm = store.settings.maintenanceMode;
+  block.classList.toggle("hidden", !mm);
+  if (!mm) return;
+  const band = store.settings.maintenanceBand;
+  const line = document.getElementById("weight-band-line");
+  const editBtn = document.getElementById("weight-band-edit");
+  const clearBtn = document.getElementById("weight-band-clear");
+  const form = document.getElementById("weight-band-form");
+  if (editBtn) editBtn.textContent = band ? "Edit band" : "Set my band";
+  if (clearBtn) clearBtn.classList.toggle("hidden", !band);
+  if (form && !form.dataset.open) form.classList.add("hidden");
+  if (!line) return;
+  if (!band) {
+    line.textContent = "You can set a weight band: a range around the weight you are holding. This view then reads your seven day average against the band.";
+    return;
+  }
+  const st = maintenanceBandState();
+  if (!st) {
+    line.textContent = "Your band is " + fmtBandLbs(band.low) + " to " + fmtBandLbs(band.high) + " lbs. Log a weigh-in to see your average against the band.";
+    return;
+  }
+  const avgTxt = st.fromAverage ? "Your seven day average is " + st.value.toFixed(1) + " lbs." : "Your latest weigh-in is " + st.value.toFixed(1) + " lbs.";
+  line.textContent = avgTxt + " " + st.state + " your band of " + fmtBandLbs(band.low) + " to " + fmtBandLbs(band.high) + " lbs.";
+}
+/* The protein floor: the low end of the strength program range
+   (1.2 g per kg, Morton et al. 2018) figured from the goal weight,
+   the Ellie Muscle Floor and OffRamp pattern. Null until a goal
+   weight exists. */
+function maintenanceProteinFloor() {
+  const goal = Number(store.settings.goalWeight) || 0;
+  if (!(goal > 0)) return null;
+  return { goal: goal, floor: Math.round(goal / 2.20462 * 1.2) };
+}
+function renderMaintenanceFloor() {
+  const line = document.getElementById("maintenance-floor-line");
+  const action = document.getElementById("maintenance-floor-action");
+  if (!line) return;
+  const f = maintenanceProteinFloor();
+  if (!f) {
+    line.textContent = "Protein floor: set a goal weight in Settings, and the floor is figured from the goal weight.";
+    if (action) action.innerHTML = "";
+    return;
+  }
+  line.textContent = "Protein floor: about " + f.floor + " g a day, figured from your goal weight of " + fmtBandLbs(f.goal) + " lbs at 1.2 g per kg, the low end of your strength program range.";
+  if (!action) return;
+  if (Number(store.settings.proteinGoal) === f.floor) {
+    action.innerHTML = '<span class="muted" style="font-size:var(--fs-0_9rem)">Your protein goal is set to the floor.</span>';
+  } else {
+    action.innerHTML = '<button type="button" class="btn btn-small" id="maintenance-floor-set">Set my protein goal to ' + f.floor + ' g</button>';
+    const b = document.getElementById("maintenance-floor-set");
+    if (b) b.addEventListener("click", () => {
+      const ff = maintenanceProteinFloor();
+      if (!ff) return;
+      store.settings.proteinGoal = ff.floor;
+      saveStore();
+      renderMaintenanceFloor();
+      renderToday();
+    });
+  }
+}
+/* The thirty second check-in: hunger, food noise, and energy, one
+   entry per day. Re-saving a day edits that day; the remove button
+   deletes today's entry. The fourteen day trend rides under the
+   form in short segments. */
+const MAINT_CHECKIN_ROWS = [
+  { key: "hunger", label: "Hunger", low: "quiet", high: "loud" },
+  { key: "foodNoise", label: "Food noise", low: "quiet", high: "loud" },
+  { key: "energy", label: "Energy", low: "low", high: "high" }
+];
+let maintCheckinDraft = null;
+let maintCheckinDraftDay = "";
+function todaysMaintCheckin() {
+  const t = todayStr();
+  return (store.maintCheckins || []).find((e) => e.date === t) || null;
+}
+function renderMaintenanceCheckin() {
+  const box = document.getElementById("maintenance-checkin");
+  if (!box) return;
+  const existing = todaysMaintCheckin();
+  // v033: the draft belongs to one local day. When the day has
+  // moved on, the draft is dropped and re-derived from the new
+  // day's entry (or the neutral defaults), so yesterday's
+  // answers never show as today's check-in state.
+  if (maintCheckinDraftDay !== todayStr()) { maintCheckinDraft = null; maintCheckinDraftDay = todayStr(); }
+  if (!maintCheckinDraft) maintCheckinDraft = existing ? { hunger: existing.hunger, foodNoise: existing.foodNoise, energy: existing.energy } : { hunger: 3, foodNoise: 3, energy: 3 };
+  let html = '<h4 style="margin:0 0 var(--sp-6px)">Daily check-in</h4>';
+  html += '<p class="muted" style="font-size:var(--fs-0_9rem);margin:0 0 var(--sp-8px)">' + (existing ? "Checked in today. New answers and Save change today's check-in." : "Thirty seconds: three quick answers about today.") + "</p>";
+  MAINT_CHECKIN_ROWS.forEach((row) => {
+    html += '<div style="display:flex;align-items:center;gap:var(--sp-6px);flex-wrap:wrap;margin:0 0 var(--sp-8px)"><span style="min-width:96px;font-weight:600">' + row.label + "</span>";
+    for (let v = 1; v <= 5; v++) {
+      html += '<button type="button" class="btn btn-small maint-chip" data-maint-chip="' + row.key + '" data-maint-val="' + v + '" aria-pressed="' + (maintCheckinDraft[row.key] === v ? "true" : "false") + '" aria-label="' + row.label + ", " + v + ' of 5">' + v + "</button>";
+    }
+    html += '<span class="muted" style="font-size:var(--fs-0_85rem)">1 ' + row.low + " to 5 " + row.high + "</span></div>";
+  });
+  html += '<p style="margin:0 0 var(--sp-8px)"><button type="button" class="btn btn-primary btn-small" id="maint-checkin-save">Save check-in</button>' + (existing ? ' <button type="button" class="btn btn-small" id="maint-checkin-remove">Remove today\'s check-in</button>' : "") + "</p>";
+  html += '<p class="muted hidden" id="maint-checkin-msg" role="status" style="font-size:var(--fs-0_9rem);margin:0 0 var(--sp-8px)"></p>';
+  const recent = [...(store.maintCheckins || [])].sort(byDate).slice(-14);
+  if (recent.length) {
+    html += '<p style="margin:0 0 var(--sp-4px);font-weight:600">The last ' + recent.length + (recent.length === 1 ? " day" : " days") + "</p>";
+    html += recent.map((e) => '<p class="muted" style="font-size:var(--fs-0_9rem);margin:0 0 var(--sp-2px)"><span class="sum-seg">' + escapeHtml(formatDate(e.date)) + '</span> &middot; <span class="sum-seg">Hunger ' + e.hunger + '</span> &middot; <span class="sum-seg">Food noise ' + e.foodNoise + '</span> &middot; <span class="sum-seg">Energy ' + e.energy + "</span></p>").join("");
+  }
+  box.innerHTML = html;
+  box.querySelectorAll("[data-maint-chip]").forEach((b) => b.addEventListener("click", () => {
+    maintCheckinDraft[b.dataset.maintChip] = Number(b.dataset.maintVal);
+    renderMaintenanceCheckin();
+  }));
+  const saveBtn = document.getElementById("maint-checkin-save");
+  if (saveBtn) saveBtn.addEventListener("click", saveMaintCheckin);
+  const rmBtn = document.getElementById("maint-checkin-remove");
+  if (rmBtn) rmBtn.addEventListener("click", removeTodaysMaintCheckin);
+}
+function saveMaintCheckin() {
+  const t = todayStr();
+  const list = store.maintCheckins || (store.maintCheckins = []);
+  const existing = list.find((e) => e.date === t);
+  if (existing) {
+    existing.hunger = maintCheckinDraft.hunger;
+    existing.foodNoise = maintCheckinDraft.foodNoise;
+    existing.energy = maintCheckinDraft.energy;
+  } else {
+    list.push({ id: uid(), date: t, hunger: maintCheckinDraft.hunger, foodNoise: maintCheckinDraft.foodNoise, energy: maintCheckinDraft.energy });
+  }
+  saveStore();
+  renderMaintenanceCheckin();
+  const msg = document.getElementById("maint-checkin-msg");
+  if (msg) { msg.textContent = "Check-in saved."; msg.classList.remove("hidden"); }
+}
+function removeTodaysMaintCheckin() {
+  markDeliberateShrink();
+  store.maintCheckins = (store.maintCheckins || []).filter((e) => e.date !== todayStr());
+  maintCheckinDraft = null;
+  saveStore();
+  renderMaintenanceCheckin();
+}
+/* The written regain plan: the person's own words for the day the
+   average moves outside the band, written ahead. Stored on the
+   device; the app keeps the words and offers no plan of its own. */
+function renderMaintenancePlan() {
+  const ta = document.getElementById("maintenance-plan-text");
+  if (!ta) return;
+  if (document.activeElement !== ta) ta.value = store.settings.maintenancePlan || "";
+  const line = document.getElementById("maintenance-plan-line");
+  if (line && line.dataset.fresh !== "1") line.textContent = store.settings.maintenancePlan ? "Saved on this device. The words can be edited any time." : "Nothing written yet.";
+}
+/* The prescriber maintenance summary: weight trend, protein,
+   movement, and check-ins since the last dose (or since the mode
+   began), built in the doctor summary's plain text shape and
+   carried by the same modal, copy, and download controls. */
+function buildMaintenanceSummary() {
+  const mm = store.settings.maintenanceMode;
+  if (!mm) return "";
+  const from = (mm.trigger === "last" && mm.lastDate) ? mm.lastDate : mm.since;
+  const to = todayStr();
+  const inRange = (d) => d >= from && d <= to;
+  const dayWord = (n) => (n === 1 ? " day" : " days");
+  const lines = ["New Chapter GLP-1 Tracker - Maintenance summary", "Prepared " + formatDate(to), (mm.trigger === "last" ? "Since your last dose on " : "Since maintenance mode began on ") + formatDate(from) + ".", ""];
+  const ws = [...(store.weight || [])].filter((w) => inRange(w.date)).sort(byDate);
+  lines.push("Weight");
+  if (ws.length) {
+    const first = ws[0];
+    const last = ws[ws.length - 1];
+    lines.push("First in this period: " + Number(first.value).toFixed(1) + " lbs on " + formatDate(first.date) + ".");
+    lines.push("Latest: " + Number(last.value).toFixed(1) + " lbs on " + formatDate(last.date) + ".");
+    const ch = Number(first.value) - Number(last.value);
+    lines.push("Change in this period: " + (ch >= 0 ? "-" : "+") + Math.abs(ch).toFixed(1) + " lbs.");
+  } else {
+    lines.push("No weigh-ins logged in this period.");
+  }
+  const bst = maintenanceBandState();
+  if (bst) lines.push("Seven day average: " + bst.value.toFixed(1) + " lbs, " + bst.state + " the band of " + fmtBandLbs(bst.band.low) + " to " + fmtBandLbs(bst.band.high) + " lbs.");
+  lines.push("");
+  const ps = (store.protein || []).filter((e) => inRange(e.date));
+  lines.push("Protein");
+  if (ps.length) {
+    const days = new Set(ps.map((e) => e.date)).size;
+    const total = ps.reduce((t, e) => t + (Number(e.grams) || 0), 0);
+    lines.push("Logged on " + days + dayWord(days) + ", averaging " + Math.round(total / days) + " g a day.");
+  } else {
+    lines.push("No protein logged in this period.");
+  }
+  const fl = maintenanceProteinFloor();
+  if (fl) lines.push("Protein floor from the goal weight: about " + fl.floor + " g a day.");
+  lines.push("");
+  const ex = (store.exercise || []).filter((e) => inRange(e.date));
+  const stg = (store.strength || []).filter((e) => inRange(e.date));
+  lines.push("Movement");
+  if (ex.length) {
+    const mins = ex.reduce((t, e) => t + (Number(e.minutes) || 0), 0);
+    const days = new Set(ex.map((e) => e.date)).size;
+    lines.push("Movement: " + mins + " minutes across " + days + dayWord(days) + ".");
+  } else {
+    lines.push("No movement logged in this period.");
+  }
+  if (stg.length) {
+    const days = new Set(stg.map((e) => e.date)).size;
+    lines.push("Strength: " + stg.length + (stg.length === 1 ? " exercise" : " exercises") + " across " + days + dayWord(days) + ".");
+  }
+  lines.push("");
+  const cs = (store.maintCheckins || []).filter((e) => inRange(e.date)).sort(byDate);
+  lines.push("Check-ins");
+  if (cs.length) {
+    const avg = (k) => (cs.reduce((t, e) => t + (Number(e[k]) || 0), 0) / cs.length).toFixed(1);
+    lines.push(cs.length + (cs.length === 1 ? " check-in" : " check-ins") + " in this period. Averages out of 5: hunger " + avg("hunger") + ", food noise " + avg("foodNoise") + ", energy " + avg("energy") + ".");
+    const lastC = cs[cs.length - 1];
+    lines.push("Latest, " + formatDate(lastC.date) + ": hunger " + lastC.hunger + ", food noise " + lastC.foodNoise + ", energy " + lastC.energy + ".");
+  } else {
+    lines.push("No check-ins logged in this period.");
+  }
+  lines.push("");
+  lines.push("Maintenance mode follows what you and your prescriber decided. The GLP-1 Tracker never advises changing or stopping a dose.");
+  return lines.join("\n");
+}
+function openMaintenanceSummary() {
+  const mm = store.settings.maintenanceMode;
+  if (!mm) return;
+  const fromEl = document.getElementById("doctor-from");
+  const toEl = document.getElementById("doctor-to");
+  if (fromEl) fromEl.value = (mm.trigger === "last" && mm.lastDate) ? mm.lastDate : mm.since;
+  if (toEl) toEl.value = todayStr();
+  openDoctorModal();
+  const dTitle = document.getElementById("doctor-title");
+  if (dTitle) dTitle.textContent = "Maintenance summary";
+  const dIntro = document.getElementById("doctor-intro");
+  if (dIntro) dIntro.textContent = "A simple summary of your weight trend, protein, movement, and check-ins since your last dose, to show your clinician. The summary is not medical advice.";
+  const text = document.getElementById("doctor-text");
+  if (text) { text.value = buildMaintenanceSummary(); text.scrollTop = 0; }
+}
+(function () {
+  const editBtn = document.getElementById("weight-band-edit");
+  if (editBtn) editBtn.addEventListener("click", () => {
+    const form = document.getElementById("weight-band-form");
+    if (!form) return;
+    const band = store.settings.maintenanceBand;
+    const last = latestWeighIn();
+    const base = band ? null : (last ? Number(last.value) : 0);
+    const lowEl = document.getElementById("weight-band-low");
+    const highEl = document.getElementById("weight-band-high");
+    if (lowEl) lowEl.value = band ? band.low : (base ? Math.max(1, Math.round(base - 5)) : "");
+    if (highEl) highEl.value = band ? band.high : (base ? Math.round(base + 5) : "");
+    const msg = document.getElementById("weight-band-msg");
+    if (msg) { msg.textContent = ""; msg.classList.add("hidden"); }
+    form.dataset.open = "1";
+    form.classList.remove("hidden");
+  });
+  const cancelBtn = document.getElementById("weight-band-cancel");
+  if (cancelBtn) cancelBtn.addEventListener("click", () => {
+    const form = document.getElementById("weight-band-form");
+    if (form) { form.dataset.open = ""; form.classList.add("hidden"); }
+  });
+  const saveBandBtn = document.getElementById("weight-band-save");
+  if (saveBandBtn) saveBandBtn.addEventListener("click", () => {
+    const low = Number(document.getElementById("weight-band-low").value);
+    const high = Number(document.getElementById("weight-band-high").value);
+    const msg = document.getElementById("weight-band-msg");
+    if (!(low > 0) || !(high > low)) {
+      if (msg) { msg.textContent = "Enter a low number above zero and a high number above the low number."; msg.classList.remove("hidden"); }
+      return;
+    }
+    store.settings.maintenanceBand = { low: low, high: high };
+    saveStore();
+    const form = document.getElementById("weight-band-form");
+    if (form) { form.dataset.open = ""; form.classList.add("hidden"); }
+    renderMaintenanceBand();
+  });
+  const clearBtn = document.getElementById("weight-band-clear");
+  if (clearBtn) clearBtn.addEventListener("click", () => {
+    if (!store.settings.maintenanceBand) return;
+    if (!confirm("Clear your weight band? The band can be set again at any time.")) return;
+    store.settings.maintenanceBand = null;
+    saveStore();
+    renderMaintenanceBand();
+  });
+  const planSave = document.getElementById("maintenance-plan-save");
+  if (planSave) planSave.addEventListener("click", () => {
+    const ta = document.getElementById("maintenance-plan-text");
+    if (!ta) return;
+    store.settings.maintenancePlan = ta.value.trim().slice(0, 1200);
+    saveStore();
+    const line = document.getElementById("maintenance-plan-line");
+    if (line) { line.dataset.fresh = "1"; line.textContent = "Plan saved."; }
+    renderMaintenancePlan();
+    if (line) line.dataset.fresh = "";
+  });
+  const planClear = document.getElementById("maintenance-plan-clear");
+  if (planClear) planClear.addEventListener("click", () => {
+    if (!store.settings.maintenancePlan) return;
+    if (!confirm("Clear your written plan? The plan can be written again at any time.")) return;
+    store.settings.maintenancePlan = "";
+    saveStore();
+    renderMaintenancePlan();
+  });
+  const sumBtn = document.getElementById("maintenance-summary-btn");
+  if (sumBtn) sumBtn.addEventListener("click", openMaintenanceSummary);
+})();
+
+/* The v025 Settings surfaces: the protein basis beside the protein
+   goal, the program enrollment control, and the maintenance exit.
+   renderSettings calls this on every Settings render. */
+function renderV025Settings() {
+  const basis = document.getElementById("set-protein-basis");
+  if (basis) {
+    const r = strengthProteinRange();
+    basis.textContent = r ? "From your latest weigh-in, " + Math.round(r.lbs) + " lbs: the Strength preservation program range is " + r.low + " to " + r.high + " g a day (1.2 to 1.6 g per kg of body weight)." : "";
+  }
+  const line = document.getElementById("set-program-line");
+  const toggle = document.getElementById("set-program-toggle");
+  if (line && toggle) {
+    if (store.settings.strengthProgram) {
+      line.textContent = "You joined on " + formatDate(store.settings.strengthProgram) + ".";
+      toggle.textContent = "Leave the program";
+    } else {
+      line.textContent = "Not joined. Joining sets the Home resistance routine as your strength plan.";
+      toggle.textContent = "Start the program";
+    }
+  }
+  const mBlock = document.getElementById("set-maintenance-block");
+  if (mBlock) {
+    const mm = store.settings.maintenanceMode;
+    mBlock.classList.remove("hidden");
+    const mLine = document.getElementById("set-maintenance-line");
+    const mToggle = document.getElementById("set-maintenance-toggle");
+    if (mm) {
+      if (mLine) mLine.textContent = "On since " + formatDate(mm.since) + (mm.trigger === "last" ? ", from your last dose mark." : mm.trigger === "manual" ? ", turned on here in Settings." : ", from your dose reduction mark.") + " Switching back restores the goals and targets you had before, exactly as they were.";
+      if (mToggle) mToggle.textContent = "Return to regular tracking";
+    } else {
+      if (mLine) mLine.textContent = "Off. The mode usually starts from a dose mark on a logged shot or pill. Nothing is lost either way. The full explanation is in Help, under Maintenance mode.";
+      if (mToggle) mToggle.textContent = "Turn on maintenance mode";
+    }
+  }
+}
+(function () {
+  const t = document.getElementById("set-program-toggle");
+  if (t) t.addEventListener("click", () => { setStrengthProgramJoined(!store.settings.strengthProgram); renderV025Settings(); });
+  const x = document.getElementById("set-maintenance-toggle");
+  if (x) x.addEventListener("click", () => { toggleMaintenanceMode(); });
+  const mx = document.getElementById("maintenance-exit");
+  if (mx) mx.addEventListener("click", () => { exitMaintenanceMode(); });
+  const exo = document.getElementById("maintenance-explainer-open");
+  if (exo) exo.addEventListener("click", () => { showMaintenanceExplainer(); });
+  const exc = document.getElementById("maintenance-explainer-close");
+  if (exc) exc.addEventListener("click", () => {
+    const card = document.getElementById("maintenance-explainer");
+    if (card) card.classList.add("hidden");
+  });
+})();
+
 function renderStrength() {
+  renderStrengthProgram();
   const list = document.getElementById("strength-list");
   if (!list) return;
   const t = todayStr(viewOffset);
@@ -6907,9 +10124,11 @@ function renderStrength() {
           <button class="btn btn-small btn-danger" data-del-strength="${e.id}" aria-label="Remove strength entry: ${escapeHtml(e.name)}">Remove</button>
         </div>
       </div>`).join("")
-    : '<p class="empty-state">No strength logged yet.</p>';
+    : '<p class="empty-state empty-state-slim">No strength logged yet.</p>';
   list.querySelectorAll("[data-del-strength]").forEach((b) => b.addEventListener("click", () => {
     if (!window.confirm("Remove this exercise?")) return;
+    if (!(store.strength || []).some((x) => x.id === b.dataset.delStrength)) return;
+    markDeliberateShrink();
     clearStrengthStatus();
     store.strength = (store.strength || []).filter((x) => x.id !== b.dataset.delStrength);
     saveStore();
@@ -7208,6 +10427,7 @@ function missedThisWeekShotDateStr() {
 }
 
 function renderNextInjection() {
+  renderMaintenanceTodayLine();
   const el = document.getElementById("next-injection-line");
   const shotDay = store.settings.shotDay;
   const gotoBtn = document.getElementById("goto-shots-btn");
@@ -7216,7 +10436,9 @@ function renderNextInjection() {
   // buyer who logged a shot never sees "Log shot" again today
   // and cannot double-log. (The old code returned early above when no
   // shot day was set, so the button stayed visible with no done state.)
-  const alreadyLogged = store.injections.some((e) => e.date === todayStr() && (e.status || "On time") !== "Missed");
+  /* v032: the done state reads shots only; a pill logged today
+     is not today's shot. */
+  const alreadyLogged = store.injections.some((e) => e.date === todayStr() && e.form !== "pill" && (e.status || "On time") !== "Missed");
   gotoBtn.style.display = alreadyLogged ? "none" : "";
   const shotDayBtn = document.getElementById("goto-shot-day-btn");
   // v098: the "Set shot day" button is superseded by the inline picker
@@ -7226,6 +10448,13 @@ function renderNextInjection() {
   if (shotDayPicker) shotDayPicker.classList.toggle("hidden", alreadyLogged || !!shotDay);
   if (alreadyLogged) {
     el.textContent = "\u2713 Today's shot logged.";
+    return;
+  }
+  const mmNext = store.settings.maintenanceMode;
+  if (mmNext && mmNext.trigger === "last") {
+    el.textContent = "Maintenance mode is on. You marked your last dose on " + formatDate(mmNext.lastDate || mmNext.since) + ".";
+    if (shotDayPicker) shotDayPicker.classList.add("hidden");
+    gotoBtn.style.display = "none";
     return;
   }
   if (!shotDay) {
@@ -7249,7 +10478,8 @@ function renderNextInjection() {
   const med = store.settings.medication || "your medication";
   const dose = store.settings.dose ? store.settings.dose + " mg" : "";
   const last = lastInjection();
-  const lastSite = last ? " Site: " + last.site + "." : "";
+  const nextSite = last ? nextInjectionSite() : null;
+  const lastSite = nextSite ? " Next site: " + nextSite + "." : "";
   const due = nextShotDue();
   let when;
   if (due && due.overdueDays > 0) {
@@ -7328,7 +10558,7 @@ const moodSelectEl = document.getElementById("mood-select");
 if (moodSelectEl) {
   moodSelectEl.addEventListener("change", () => {
     if (moodSelectEl.value) store.moods[viewedDateStr()] = moodSelectEl.value;
-    else delete store.moods[viewedDateStr()];
+    else { markDeliberateShrink(); delete store.moods[viewedDateStr()]; }
     saveStore();
     renderMood();
   });
@@ -7408,11 +10638,42 @@ function renderInjectionCalendar() {
     new Date(injCalYear, injCalMonth, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
   const loggedByDate = {};
-  store.injections.forEach((inj) => {
+  store.injections.filter((inj) => inj.form !== "pill").forEach((inj) => {
     (loggedByDate[inj.date] = loggedByDate[inj.date] || []).push(inj);
   });
-  const nextShot = nextShotDateStr();
+  const nextShot = (store.settings.maintenanceMode && store.settings.maintenanceMode.trigger === "last") ? "" : nextShotDateStr();
   const todayS = todayStr();
+  /* v034 item 4: the forward projection. Every future date on the
+     person's weekly dose pattern stands as a scheduled day through
+     the paged years. The pattern is the Settings shot day when one
+     is set, else the steady weekly cadence from the last logged
+     shots: a 5-to-10 day gap between the last two logged shots
+     reads as weekly, on the last shot's weekday (the reasoning
+     medLevelModel uses for its next shot: the Settings shot day
+     first, then the gap). In maintenance mode with trigger "last"
+     no projection and no next shot stand. */
+  const maintLastCal = !!(store.settings.maintenanceMode && store.settings.maintenanceMode.trigger === "last");
+  const calDayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  let projWeekday = -1;
+  if (!maintLastCal) {
+    if (store.settings.shotDay && calDayNames.indexOf(store.settings.shotDay) >= 0) {
+      projWeekday = calDayNames.indexOf(store.settings.shotDay);
+    } else {
+      const shotDates = [...new Set(store.injections.filter((inj) => inj.form !== "pill").map((inj) => inj.date))].sort();
+      if (shotDates.length >= 2) {
+        const gapCal = Math.round((new Date(shotDates[shotDates.length - 1] + "T12:00:00") - new Date(shotDates[shotDates.length - 2] + "T12:00:00")) / 86400000);
+        if (gapCal >= 5 && gapCal <= 10) projWeekday = new Date(shotDates[shotDates.length - 1] + "T12:00:00").getDay();
+      }
+    }
+  }
+  let nextShotDay = maintLastCal ? "" : (nextShot || "");
+  if (!nextShotDay && projWeekday >= 0) {
+    for (let k = 1; k <= 7; k++) {
+      const cand = new Date(); cand.setDate(cand.getDate() + k);
+      if (cand.getDay() === projWeekday) { nextShotDay = dateStrOf(cand); break; }
+    }
+  }
+  const isProjectedDay = (ds) => projWeekday >= 0 && ds > todayS && new Date(ds + "T12:00:00").getDay() === projWeekday;
 
   const startDow = new Date(injCalYear, injCalMonth, 1).getDay();
   const daysInMonth = new Date(injCalYear, injCalMonth + 1, 0).getDate();
@@ -7430,13 +10691,16 @@ function renderInjectionCalendar() {
     const cls = ["day"];
     if (ds === todayS) cls.push("today");
     if (taken) cls.push("logged");
-    else if (ds === nextShot) cls.push("scheduled");
+    if (ds === injJumpDate) cls.push("selected");
+    else if (ds === nextShotDay) { cls.push("scheduled"); cls.push("next-shot"); }
+    else if (isProjectedDay(ds)) cls.push("scheduled");
     const states = [];
     if (ds === todayS) states.push("today");
     if (taken) states.push("shot logged");
     if (dayEntries.some((j) => (j.status || "On time") === "Missed")) states.push("dose missed");
     if (dayEntries.some((j) => (j.status || "On time") === "Delayed")) states.push("shot delayed");
-    if (ds === nextShot) states.push("next scheduled shot");
+    if (ds === nextShotDay) states.push("next scheduled shot");
+    else if (!taken && isProjectedDay(ds)) states.push("scheduled shot day");
     const label = formatDate(ds) + (states.length ? ", " + states.join(", ") : "");
     cells.push( `<div class="${cls.join(" ")}" role="gridcell" data-cal-date="${ds}" tabindex="0" aria-label="${label}">${d}</div>`);
   }
@@ -7449,11 +10713,23 @@ function renderInjectionCalendar() {
   cal.querySelectorAll("[data-cal-date]").forEach((el) => {
     const show = () => {
       const list = loggedByDate[el.dataset.calDate] || [];
-      document.getElementById("inj-cal-detail").textContent =
-        list.length
-          ? formatDate(el.dataset.calDate) + ": " +
-            list.map((j) => j.medication + (j.dose ? " " + j.dose + " mg" : "") + " (" + j.site + ", " + (j.status || "On time") + ")").join("; ")
-          : "No shot logged on " + formatDate(el.dataset.calDate) + ".";
+      const detailEl = document.getElementById("inj-cal-detail");
+      if (list.length) {
+        detailEl.textContent =
+          formatDate(el.dataset.calDate) + ": " +
+          list.map((j) => j.medication + (j.dose ? " " + j.dose + " mg" : "") + " (" + j.site + ", " + (j.status || "On time") + ")").join("; ");
+      } else if (el.dataset.calDate === nextShotDay || isProjectedDay(el.dataset.calDate)) {
+        detailEl.textContent = formatDate(el.dataset.calDate) + ": shot day on your weekly pattern.";
+      } else {
+        detailEl.textContent = "No shot logged on " + formatDate(el.dataset.calDate) + ".";
+      }
+      /* v035: the same merge as the Weight tab: the calendar is
+         the history's go-to; tapping a day shows that date's
+         shots alone, and Show all dates brings the full log
+         back. The separate native jump field is gone. */
+      injJumpDate = el.dataset.calDate;
+      cal.querySelectorAll("[data-cal-date]").forEach((c) => c.classList.toggle("selected", c === el));
+      renderInjections();
     };
     el.addEventListener("click", show);
     el.addEventListener("keydown", (e) => {
@@ -7473,6 +10749,104 @@ document.getElementById("inj-cal-next").addEventListener("click", () => {
   injCalMonth++;
   if (injCalMonth > 11) { injCalMonth = 0; injCalYear++; }
   renderInjectionCalendar();
+});
+
+/* ---------- Weight calendar (v034 item 4) ---------- */
+/* The Weight tab's own calendar view of the on-device weigh-in
+   records, mirroring the injection calendar's structure: brand
+   colors only, month paging across years in both directions with
+   no cutoff. The Weight calendar holds no projections: the app
+   holds no scheduled weight entries, so future days stand
+   unmarked. The calendar is a view, not an input control. */
+let weightCalYear, weightCalMonth;
+
+function renderWeightCalendar() {
+  const cal = document.getElementById("weight-calendar");
+  if (!cal) return;
+  const title = document.getElementById("weight-cal-title");
+  const detail = document.getElementById("weight-cal-detail");
+  if (!title || !detail) return;
+  const now = new Date();
+  if (weightCalYear === undefined) { weightCalYear = now.getFullYear(); weightCalMonth = now.getMonth(); }
+  title.textContent =
+    new Date(weightCalYear, weightCalMonth, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+  const loggedByDate = {};
+  (store.weight || []).forEach((w) => {
+    if (w && w.date) (loggedByDate[w.date] = loggedByDate[w.date] || []).push(w);
+  });
+  const todayS = todayStr();
+
+  const startDow = new Date(weightCalYear, weightCalMonth, 1).getDay();
+  const daysInMonth = new Date(weightCalYear, weightCalMonth + 1, 0).getDate();
+  let html = `<div class="cal-row" role="row">` + ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    .map((d) => `<div class="dow" role="columnheader">${d}</div>`).join("") + `</div>`;
+  const cells = [];
+  for (let i = 0; i < startDow; i++) cells.push(`<div class="day other-month" role="gridcell" aria-hidden="true"></div>`);
+  for (let d = 1; d <= daysInMonth; d++) {
+    const ds = weightCalYear + "-" + String(weightCalMonth + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+    const dayEntries = loggedByDate[ds] || [];
+    const cls = ["day"];
+    if (ds === todayS) cls.push("today");
+    if (dayEntries.length) cls.push("logged");
+    if (ds === weightJumpDate) cls.push("selected");
+    const states = [];
+    if (ds === todayS) states.push("today");
+    if (dayEntries.length) states.push("weigh-in logged");
+    const label = formatDate(ds) + (states.length ? ", " + states.join(", ") : "");
+    cells.push(`<div class="${cls.join(" ")}" role="gridcell" data-weight-date="${ds}" tabindex="0" aria-label="${label}">${d}</div>`);
+  }
+  while (cells.length % 7 !== 0) cells.push(`<div class="day other-month" role="gridcell" aria-hidden="true"></div>`);
+  for (let i = 0; i < cells.length; i += 7) {
+    html += `<div class="cal-row" role="row">` + cells.slice(i, i + 7).join("") + `</div>`;
+  }
+  cal.innerHTML = html;
+
+  cal.querySelectorAll("[data-weight-date]").forEach((el) => {
+    const show = () => {
+      const list = loggedByDate[el.dataset.weightDate] || [];
+      const hadFocus = document.activeElement === el;
+      /* v035: the calendar is the history's go-to now: tapping a
+         day shows that date's weigh-ins alone in the history
+         below, and Show all dates above the history brings the
+         full log back. One calendar surface serves the tab; the
+         separate native jump field is gone. The detail line is
+         written after renderWeight(): the render rebuilds the
+         calendar through renderWeightVisuals and clears the
+         detail, so writing the detail first would erase it.
+         The rebuild paints the selected day from the jump date,
+         and focus returns to the rebuilt cell after a keyboard
+         tap. */
+      weightJumpDate = el.dataset.weightDate;
+      renderWeight();
+      detail.textContent =
+        list.length
+          ? formatDate(el.dataset.weightDate) + ": " +
+            list.map((w) => w.value + " lbs").join("; ")
+          : "No weigh-in logged on " + formatDate(el.dataset.weightDate) + ".";
+      if (hadFocus) {
+        const cell = cal.querySelector('[data-weight-date="' + el.dataset.weightDate + '"]');
+        if (cell) cell.focus();
+      }
+    };
+    el.addEventListener("click", show);
+    el.addEventListener("keydown", (e) => {
+      if (calendarArrowNav(e, el.dataset.weightDate, "data-weight-date")) return;
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(); }
+    });
+  });
+  detail.textContent = "";
+}
+
+document.getElementById("weight-cal-prev").addEventListener("click", () => {
+  weightCalMonth--;
+  if (weightCalMonth < 0) { weightCalMonth = 11; weightCalYear--; }
+  renderWeightCalendar();
+});
+document.getElementById("weight-cal-next").addEventListener("click", () => {
+  weightCalMonth++;
+  if (weightCalMonth > 11) { weightCalMonth = 0; weightCalYear++; }
+  renderWeightCalendar();
 });
 
 /* ---------- Injections ---------- */
@@ -7547,6 +10921,86 @@ function downloadShotReminder() {
 }
 document.getElementById("add-shot-reminder").addEventListener("click", downloadShotReminder);
 document.getElementById("shot-reminder-redownload-btn").addEventListener("click", downloadShotReminder);
+
+/* ---------- Add to calendar (v034 item 5) ---------- */
+/* A one-way, person-initiated export: tapping Add to calendar
+   hands the phone a calendar file for that one event, for the
+   person to place in their own phone calendar. Nothing flows
+   back; the app holds no standing calendar connection. The
+   download mirrors downloadShotReminder's Blob pattern through
+   the small helper below, used only by the two new downloads;
+   downloadShotReminder itself is unchanged. */
+function downloadIcsFile(filename, lines) {
+  const blob = new Blob([lines.join("\r\n")], { type: "text/calendar" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function icsEscapeText(v) {
+  return String(v == null ? "" : v).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+}
+function icsFmtLocal(d) {
+  const p = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "T" + p(d.getHours()) + p(d.getMinutes()) + "00";
+}
+/* The Next shot card's Add to calendar button stands only when a
+   next shot date stands: the same condition the card's next shot
+   line and the injection calendar's next shot mark read, and never
+   in maintenance mode with trigger "last", where no next shot
+   stands. renderToday calls this beside renderNextInjection. */
+function renderNextShotAddCal() {
+  const btn = document.getElementById("next-shot-add-cal");
+  if (!btn) return;
+  const maintLast = !!(store.settings.maintenanceMode && store.settings.maintenanceMode.trigger === "last");
+  const ds = maintLast ? "" : nextShotDateStr();
+  btn.classList.toggle("hidden", !ds);
+}
+function downloadNextShotCalendar() {
+  const maintLast = !!(store.settings.maintenanceMode && store.settings.maintenanceMode.trigger === "last");
+  if (maintLast) return;
+  const ds = nextShotDateStr();
+  if (!ds) return;
+  const med = store.settings.medication || "GLP-1";
+  const dose = store.settings.dose ? " " + store.settings.dose + " mg" : "";
+  const start = new Date(ds + "T12:00:00");
+  const end = new Date(start); end.setDate(end.getDate() + 1);
+  const ymd = (d) => d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+  downloadIcsFile("next-shot.ics", [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//New Chapter GLP-1 Tracker\u2122//EN",
+    "BEGIN:VEVENT",
+    "UID:next-shot-" + Date.now() + "@newchapter",
+    "DTSTAMP:" + icsFmtLocal(new Date()),
+    "DTSTART;VALUE=DATE:" + ymd(start),
+    "DTEND;VALUE=DATE:" + ymd(end),
+    "SUMMARY:" + icsEscapeText(med + dose + " shot day"),
+    "DESCRIPTION:" + icsEscapeText("Time for your injection. Log it in New Chapter GLP-1 Tracker\u2122."),
+    "END:VEVENT", "END:VCALENDAR"
+  ]);
+}
+function downloadMaintenanceCheckinCalendar() {
+  const start = new Date(); start.setHours(9, 0, 0, 0);
+  downloadIcsFile("maintenance-check-in.ics", [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//New Chapter GLP-1 Tracker\u2122//EN",
+    "BEGIN:VEVENT",
+    "UID:maintenance-check-in-" + Date.now() + "@newchapter",
+    "DTSTAMP:" + icsFmtLocal(new Date()),
+    "DTSTART:" + icsFmtLocal(start),
+    "RRULE:FREQ=DAILY",
+    "SUMMARY:" + icsEscapeText("Maintenance check-in"),
+    "DESCRIPTION:" + icsEscapeText("Your daily maintenance check-in: hunger, food noise, and energy. Log the check-in in New Chapter GLP-1 Tracker\u2122."),
+    "BEGIN:VALARM", "TRIGGER:-PT1H", "ACTION:DISPLAY", "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR"
+  ]);
+}
+const nextShotAddCalBtn = document.getElementById("next-shot-add-cal");
+if (nextShotAddCalBtn) nextShotAddCalBtn.addEventListener("click", downloadNextShotCalendar);
+const maintenanceAddCalBtn = document.getElementById("maintenance-add-cal");
+if (maintenanceAddCalBtn) maintenanceAddCalBtn.addEventListener("click", downloadMaintenanceCheckinCalendar);
+renderNextShotAddCal();
 /* Settings mismatch line (v049, R-05): when the shot day changed
    after the reminder was downloaded, say so and offer a new file. */
 function renderShotReminderMismatch() {
@@ -7568,7 +11022,7 @@ document.getElementById("show-injection-form").addEventListener("click", () => {
   injForm.querySelector("h3").textContent = "Log injection";
   injForm.reset();
   document.getElementById("inj-date").value = todayStr();
-  document.getElementById("inj-med").value = store.settings.medication || "";
+  document.getElementById("inj-med").value = medFormOf(store.settings.medication) === "pill" ? "" : (store.settings.medication || "");
   document.getElementById("inj-dose").value = store.settings.dose || "";
   const shotDayName = store.settings.shotDay;
   let defaultStatus = "On time";
@@ -7594,8 +11048,20 @@ document.getElementById("inj-status").addEventListener("change", (e) => {
 const siteMapZones = () => [...document.querySelectorAll("#site-map .site-zone")];
 
 function lastInjection() {
-  /* A missed dose was not taken, so it is not a "last shot". */
-  const taken = store.injections.filter((e) => (e.status || "On time") !== "Missed");
+  /* A missed dose was not taken, so it is not a "last shot". A pill
+     is not a shot either (v032): the Next shot card, the due date,
+     and the missed-shot flag all read this helper, and a pill entry
+     carries no site and runs on a daily schedule, so a pill never
+     stands in as the last injection. */
+  const taken = store.injections.filter((e) => e.form !== "pill" && (e.status || "On time") !== "Missed");
+  if (!taken.length) return null;
+  return [...taken].sort(byDateDesc)[0];
+}
+
+function lastShotEntry() {
+  /* v023: site rotation reads shots only. A pill entry carries no
+     site, so a pill is never the last shot for rotation. */
+  const taken = store.injections.filter((e) => e.form !== "pill" && (e.status || "On time") !== "Missed");
   if (!taken.length) return null;
   return [...taken].sort(byDateDesc)[0];
 }
@@ -7621,7 +11087,7 @@ function renderSiteMap() {
   const chosen = select.value;
   if (chosen === "Left Upper Arm" || chosen === "Right Upper Arm") showSiteMapView("back");
   else if (chosen) showSiteMapView("front");
-  const last = lastInjection();
+  const last = lastShotEntry();
   const caption = document.getElementById("site-map-caption");
   siteMapZones().forEach((z) => {
     const isLast = !!last && !!last.site && z.dataset.site === last.site;
@@ -7674,15 +11140,21 @@ injForm.addEventListener("submit", (e) => {
     status: document.getElementById("inj-status").value || "On time",
     notes: document.getElementById("inj-notes").value.trim().slice(0, 2000)
   };
+  const shotMark = document.getElementById("inj-dose-mark");
+  if (shotMark && shotMark.value) entry.doseMark = shotMark.value;
   const injMsg = document.getElementById("inj-saved-msg");
   if (!entry.date) { setFormStatus(injMsg, "Add a date first.", true); document.getElementById("inj-date").focus(); return; }
   if (!entry.medication) { setFormStatus(injMsg, "Add the medication name first.", true); document.getElementById("inj-med").focus(); return; }
+  const injPrevMed = editingInjectionId ? (store.injections.find((x) => x.id === editingInjectionId) || {}).medication : null;
+  const injFormMsg = medFormMessage(entry.medication, "shot", injPrevMed);
+  if (injFormMsg) { setFormStatus(injMsg, injFormMsg, true); document.getElementById("inj-med").focus(); return; }
   if (!entry.dose || entry.dose <= 0) {
     setFormStatus(injMsg, "Add a dose above zero first.", true);
     document.getElementById("inj-dose").focus();
     return;
   }
   if (!entry.site) { setFormStatus(injMsg, "Choose an injection site first.", true); document.getElementById("inj-site").focus(); return; }
+  let reviewTrigger = null;
   if (editingInjectionId) {
     const i = store.injections.findIndex((x) => x.id === editingInjectionId);
     if (i === -1) {
@@ -7692,7 +11164,9 @@ injForm.addEventListener("submit", (e) => {
     store.injections[i] = entry;
   } else {
     store.injections.push(entry);
+    reviewTrigger = "shot";
   }
+  const maintStarted = maybeStartMaintenance(entry);
   editingInjectionId = null;
   saveStore();
   injectionLimit = 10;
@@ -7704,17 +11178,223 @@ injForm.addEventListener("submit", (e) => {
   // v066: after logging a shot, take the user to the Shots section so
   // they see the logged shot.
   showTab("shots");
-  setFormStatus(document.getElementById("inj-saved-msg"), "Injection saved.", false);
+  setFormStatus(document.getElementById("inj-saved-msg"), maintStarted ? "Injection saved. Maintenance mode is on." : "Injection saved.", false);
+  if (reviewTrigger) maybePromptReview(reviewTrigger);
 });
 
+/* ---------- Daily pill form (v023) ----------
+   A pill is a first class log form beside the injection. Pill entries
+   live in store.injections with form: "pill" and no site, so the level
+   model, the history, and the doctor summary read one list. A pill
+   has no injection site and no rotation. */
+const pillForm = document.getElementById("pill-form");
+
+function lastTakenPill() {
+  const taken = store.injections.filter((e) => e.form === "pill" && (e.status || "On time") !== "Missed");
+  if (!taken.length) return null;
+  return [...taken].sort(byDateDesc)[0];
+}
+
+function nextPillDueStr() {
+  const last = lastTakenPill();
+  if (!last) return "";
+  const d = new Date(last.date + "T12:00:00");
+  d.setDate(d.getDate() + 1);
+  return dateStrOf(d);
+}
+
+/* ---------- Lead form (v038) ----------
+   The Settings lead-form choice names the person's lead form.
+   With no choice set, the logged doses decide: a person with
+   entries in only one form sees that form lead; with both or
+   neither, the shot leads, the standing presentation. The lead
+   form takes the front of the Shots surface (its log action
+   first with the primary treatment, its reminder next, its
+   next-dose line first) and the level card presents the lead
+   form's curve first. The other form steps back one tap,
+   reachable and fully usable, never hidden: both next-dose
+   lines render whenever each form has a next dose, and every
+   entry stays in the history. Switching the choice rearranges
+   emphasis only; the choice hides, moves, and deletes no
+   data. */
+function leadMedForm() {
+  const choice = store.settings.leadForm;
+  if (choice === "shot" || choice === "pill") return choice;
+  const entries = store.injections || [];
+  const hasPill = entries.some((e) => e && e.form === "pill");
+  const hasShot = entries.some((e) => e && e.form !== "pill");
+  if (hasPill && !hasShot) return "pill";
+  return "shot";
+}
+function renderLeadForm() {
+  const lead = leadMedForm();
+  const actions = document.querySelector(".shots-actions");
+  const shotBtn = document.getElementById("show-injection-form");
+  const pillBtn = document.getElementById("show-pill-form");
+  const shotRem = document.getElementById("add-shot-reminder");
+  const pillRem = document.getElementById("add-pill-reminder");
+  if (actions && shotBtn && pillBtn && shotRem && pillRem) {
+    const order = lead === "pill" ? [pillBtn, pillRem, shotBtn, shotRem] : [shotBtn, shotRem, pillBtn, pillRem];
+    order.forEach((el) => actions.appendChild(el));
+    shotBtn.classList.toggle("btn-primary", lead === "shot");
+    pillBtn.classList.toggle("btn-primary", lead === "pill");
+  }
+  const shotLine = document.getElementById("shot-next-line");
+  const pillLine = document.getElementById("pill-next-line");
+  if (shotLine && pillLine && shotLine.parentElement && shotLine.parentElement === pillLine.parentElement) {
+    if (lead === "pill") shotLine.parentElement.insertBefore(pillLine, shotLine);
+    else shotLine.parentElement.insertBefore(shotLine, pillLine);
+  }
+}
+/* The shot's next-dose line, the pill line's counterpart,
+   standing on the Shots surface from the same due-date working
+   the Today card uses. The line pauses after a last dose, as
+   the pill line does: no next dose is planned. */
+function renderShotNextLine() {
+  const el = document.getElementById("shot-next-line");
+  if (!el) return;
+  if (store.settings.maintenanceMode && store.settings.maintenanceMode.trigger === "last") { el.classList.add("hidden"); el.textContent = ""; return; }
+  const last = lastInjection();
+  if (!last) { el.classList.add("hidden"); el.textContent = ""; return; }
+  const due = nextShotDue();
+  if (!due) { el.classList.add("hidden"); el.textContent = ""; return; }
+  const med = last.medication || "your shot";
+  let text;
+  if (due.overdueDays > 0) text = "Next shot: " + med + " was due " + formatDate(due.dateStr) + ".";
+  else if (due.daysUntil === 0) text = "Next shot: " + med + ", due today, " + formatDate(due.dateStr) + ".";
+  else text = "Next shot: " + med + ", due " + formatDate(due.dateStr) + ".";
+  el.textContent = text;
+  el.classList.remove("hidden");
+}
+
+function renderPillNextLine() {
+  const el = document.getElementById("pill-next-line");
+  if (!el) return;
+  if (store.settings.maintenanceMode && store.settings.maintenanceMode.trigger === "last") { el.classList.add("hidden"); el.textContent = ""; return; }
+  const last = lastTakenPill();
+  if (!last) { el.classList.add("hidden"); el.textContent = ""; return; }
+  const due = nextPillDueStr();
+  const today = todayStr();
+  const med = last.medication || "your pill";
+  let text;
+  if (due === today) text = "Next pill: " + med + ", due today, " + formatDate(due) + ".";
+  else if (due < today) text = "Next pill: " + med + " was due " + formatDate(due) + ". Log the pill when you take the pill.";
+  else text = "Next pill: " + med + ", due " + formatDate(due) + ".";
+  el.textContent = text;
+  el.classList.remove("hidden");
+}
+
+document.getElementById("show-pill-form").addEventListener("click", () => {
+  editingInjectionId = null;
+  pillForm.querySelector("h3").textContent = "Log pill";
+  pillForm.reset();
+  const last = lastTakenPill();
+  document.getElementById("pill-date").value = todayStr();
+  document.getElementById("pill-med").value = (last && last.medication) || (medFormOf(store.settings.medication) === "shot" ? "" : (store.settings.medication || ""));
+  document.getElementById("pill-dose").value = last && last.dose ? last.dose : (store.settings.dose || "");
+  document.getElementById("pill-status").value = "On time";
+  document.getElementById("pill-status-note").classList.add("hidden");
+  toggleForm(pillForm, document.getElementById("show-pill-form"), true);
+});
+
+document.getElementById("pill-status").addEventListener("change", (e) => {
+  const missedOrDelayed = e.target.value === "Missed" || e.target.value === "Delayed";
+  document.getElementById("pill-status-note").classList.toggle("hidden", !missedOrDelayed);
+});
+
+document.getElementById("cancel-pill").addEventListener("click", () => {
+  toggleForm(pillForm, document.getElementById("show-pill-form"), false);
+});
+
+pillForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (guardLocked()) return;
+  const entry = {
+    id: editingInjectionId || uid(),
+    date: document.getElementById("pill-date").value,
+    time: document.getElementById("pill-time").value || "",
+    medication: document.getElementById("pill-med").value.trim(),
+    dose: Number(document.getElementById("pill-dose").value),
+    site: "",
+    form: "pill",
+    status: document.getElementById("pill-status").value || "On time",
+    notes: document.getElementById("pill-notes").value.trim().slice(0, 2000)
+  };
+  const pillMark = document.getElementById("pill-dose-mark");
+  if (pillMark && pillMark.value) entry.doseMark = pillMark.value;
+  const pillMsg = document.getElementById("pill-saved-msg");
+  if (!entry.date) { setFormStatus(pillMsg, "Add a date first.", true); document.getElementById("pill-date").focus(); return; }
+  if (!entry.medication) { setFormStatus(pillMsg, "Add the medication name first.", true); document.getElementById("pill-med").focus(); return; }
+  const pillPrevMed = editingInjectionId ? (store.injections.find((x) => x.id === editingInjectionId) || {}).medication : null;
+  const pillFormMsg = medFormMessage(entry.medication, "pill", pillPrevMed);
+  if (pillFormMsg) { setFormStatus(pillMsg, pillFormMsg, true); document.getElementById("pill-med").focus(); return; }
+  if (!entry.dose || entry.dose <= 0) { setFormStatus(pillMsg, "Add a dose above zero first.", true); document.getElementById("pill-dose").focus(); return; }
+  if (editingInjectionId) {
+    const i = store.injections.findIndex((x) => x.id === editingInjectionId);
+    if (i === -1) { setFormStatus(pillMsg, "That entry could not be found. It may already have been removed.", true); return; }
+    store.injections[i] = entry;
+  } else {
+    store.injections.push(entry);
+  }
+  const maintStarted = maybeStartMaintenance(entry);
+  saveStore();
+  editingInjectionId = null;
+  toggleForm(pillForm, document.getElementById("show-pill-form"), false);
+  setFormStatus(pillMsg, maintStarted ? "Pill saved. Maintenance mode is on." : "Pill saved.");
+  renderInjections();
+  renderInjectionCalendar();
+  renderMedLevelChart();
+  showTab("shots");
+});
+
+/* The daily pill reminder: a calendar file with a daily rule, the
+   pill counterpart of the weekly shot reminder. */
+function downloadPillReminder() {
+  const last = lastTakenPill();
+  const med = (last && last.medication) || (medFormOf(store.settings.medication) === "shot" ? "" : (store.settings.medication || "")) || "GLP-1";
+  const dose = last && last.dose ? " " + last.dose + " mg" : (store.settings.dose ? " " + store.settings.dose + " mg" : "");
+  const now = new Date();
+  const next = new Date(now);
+  next.setHours(9, 0, 0, 0);
+  if (next <= now) next.setDate(next.getDate() + 1);
+  const fmt = (d) => {
+    const p = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "T" + p(d.getHours()) + p(d.getMinutes()) + "00";
+  };
+  const icsEscape = (v) => String(v == null ? "" : v).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  const ics = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//New Chapter GLP-1 Tracker\u2122//EN",
+    "BEGIN:VEVENT",
+    "UID:pill-reminder-" + Date.now() + "@newchapter",
+    "DTSTAMP:" + fmt(new Date()),
+    "DTSTART:" + fmt(next),
+    "RRULE:FREQ=DAILY",
+    "SUMMARY:" + icsEscape(med + dose + " daily pill"),
+    "DESCRIPTION:" + icsEscape("Time for your daily pill. Log the pill in New Chapter GLP-1 Tracker\u2122."),
+    "BEGIN:VALARM", "TRIGGER:-PT1H", "ACTION:DISPLAY", "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR"
+  ].join("\r\n");
+  const blob = new Blob([ics], { type: "text/calendar" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "pill-reminder.ics";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+document.getElementById("add-pill-reminder").addEventListener("click", downloadPillReminder);
+
+
 let injectionLimit = 10; // entries shown; "show more" loads older ones in batches
+let injJumpDate = ""; // v023: the Shots history date jump; "" shows every date
 
 /* Site rotation guide (v166): the next site in the rotation order after
    the last shot taken, so the same spot is never used twice in a row.
    Order follows the site map: abdomen, thighs, then upper arms. */
 const INJECTION_SITES = ["Left Abdomen", "Right Abdomen", "Left Thigh", "Right Thigh", "Left Upper Arm", "Right Upper Arm"];
 function nextInjectionSite() {
-  const last = lastInjection();
+  const last = lastShotEntry();
   if (!last || !last.site) return null;
   const i = INJECTION_SITES.indexOf(last.site);
   if (i === -1) return INJECTION_SITES[0];
@@ -7724,7 +11404,17 @@ function renderRotationGuide() {
   const el = document.getElementById("rotation-guide");
   const btn = document.getElementById("rotation-use-site");
   if (!el) return;
-  const last = lastInjection();
+  const mmRot = store.settings.maintenanceMode;
+  if (mmRot && mmRot.trigger === "last") {
+    el.textContent = "Maintenance mode is on. Site rotation pauses while no next dose is planned.";
+    if (btn) btn.classList.add("hidden");
+    const detailEl0 = document.getElementById("rotation-detail");
+    if (detailEl0) detailEl0.textContent = "";
+    const moreEl0 = document.getElementById("rotation-more");
+    if (moreEl0) moreEl0.classList.add("hidden");
+    return;
+  }
+  const last = lastShotEntry();
   const next = nextInjectionSite();
   if (!last || !next) {
     el.textContent = "Log your first shot to get a suggestion for the next site to rotate to.";
@@ -7732,18 +11422,23 @@ function renderRotationGuide() {
     return;
   }
   el.innerHTML = "Next site: <strong>" + escapeHtml(next) + "</strong>. Last shot was " + escapeHtml(last.site) + " on " + escapeHtml(formatDate(last.date)) + ".";
+  const detailEl = document.getElementById("rotation-detail");
+  const moreEl = document.getElementById("rotation-more");
+  let detailText = "";
   const due = nextShotDue();
   if (due) {
     if (due.overdueDays > 0) {
-      el.innerHTML += " Shot was due " + escapeHtml(formatDate(due.dateStr)) + ". " + due.overdueDays + (due.overdueDays === 1 ? " day overdue." : " days overdue.");
+      detailText = "Shot was due " + formatDate(due.dateStr) + ". " + due.overdueDays + (due.overdueDays === 1 ? " day overdue." : " days overdue.");
     } else if (due.daysUntil === 0) {
-      el.innerHTML += " Next shot is due today.";
+      detailText = "Next shot is due today.";
     } else if (due.daysUntil === 1) {
-      el.innerHTML += " Next shot is due tomorrow (" + escapeHtml(formatDate(due.dateStr)) + ").";
+      detailText = "Next shot is due tomorrow (" + formatDate(due.dateStr) + ").";
     } else {
-      el.innerHTML += " Next shot is due in " + due.daysUntil + " days (" + escapeHtml(formatDate(due.dateStr)) + ").";
+      detailText = "Next shot is due in " + due.daysUntil + " days (" + formatDate(due.dateStr) + ").";
     }
   }
+  if (detailEl) detailEl.textContent = detailText;
+  if (moreEl) moreEl.classList.toggle("hidden", !detailText);
   if (btn) {
     btn.classList.remove("hidden");
     btn.onclick = () => {
@@ -7756,32 +11451,48 @@ function renderRotationGuide() {
 }
 
 function renderInjections() {
+  renderMaintenanceCard();
   renderRotationGuide();
+  renderPillNextLine();
+  renderShotNextLine();
+  renderLeadForm();
   const list = document.getElementById("injection-list");
   const sorted = [...store.injections].sort(byDateDesc);
   if (!sorted.length) {
-    list.innerHTML = '<p class="empty-state">No injections logged yet. Tap "Log shot" to add your first.</p>';
+    list.innerHTML = '<p class="empty-state empty-state-slim">No injections logged yet. Tap "Log shot" to add your first.</p>';
     return;
   }
-  const visible = sorted.slice(0, injectionLimit);
-  const remaining = sorted.length - visible.length;
+  const jumpFiltered = injJumpDate ? sorted.filter((inj) => inj.date === injJumpDate) : sorted;
+  const visible = injJumpDate ? jumpFiltered : jumpFiltered.slice(0, injectionLimit);
+  const remaining = injJumpDate ? 0 : jumpFiltered.length - visible.length;
+  const jumpClear = document.getElementById("inj-jump-clear");
+  if (jumpClear) jumpClear.classList.toggle("hidden", !injJumpDate);
+  if (injJumpDate && !jumpFiltered.length) {
+    list.innerHTML = '<p class="empty-state">No doses logged on ' + escapeHtml(formatDate(injJumpDate)) + '. Tap "Show all dates" to see the full history.</p>';
+    return;
+  }
   list.innerHTML = visible.map((inj) => {
     const status = inj.status || "On time";
     const missedOrDelayed = status === "Missed" || status === "Delayed";
     return `
-    <div class="entry">
-      <p class="entry-title">${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " mg" : ""}</p>
-      <p class="entry-sub">${escapeHtml(formatDate(inj.date))} &middot; ${escapeHtml(inj.site)} &middot; ${escapeHtml(status)}</p>
+    <div class="entry entry-row">
+      <button type="button" class="entry-row-head" data-expand-row aria-expanded="false" aria-label="${inj.form === "pill" ? "Pill" : "Injection"}: ${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " mg" : ""} on ${escapeHtml(formatDate(inj.date))}. Tap to show actions.">
+        <span class="entry-row-main">${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " mg" : ""}</span>
+        <span class="entry-row-sub">${escapeHtml(formatDate(inj.date))}&nbsp;&middot;&nbsp;${inj.form === "pill" ? "Daily pill" + (inj.time ? "&nbsp;&middot;&nbsp;" + escapeHtml(inj.time) : "") : escapeHtml(inj.site)}&nbsp;&middot;&nbsp;${escapeHtml(status)}</span>
+        <span class="entry-row-chev" aria-hidden="true">▸</span>
+      </button>
+      <div class="entry-expand hidden">
       ${inj.notes && inj.notes.trim().toLowerCase() !== status.toLowerCase() ? `<p class="entry-notes">${escapeHtml(inj.notes)}</p>` : ""}
       ${missedOrDelayed ? `<p class="entry-notes">Always consult your healthcare provider about your medication, dosing, and health decisions. Never change your dose based on this app.</p>` : ""}
       <div class="entry-actions">
-        <button class="btn btn-small" data-edit-inj="${inj.id}" aria-label="Edit injection: ${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " mg" : ""} on ${escapeHtml(formatDate(inj.date))}">Edit</button>
-        <button class="btn btn-small btn-danger" data-del-inj="${inj.id}" aria-label="Delete injection: ${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " mg" : ""} on ${escapeHtml(formatDate(inj.date))}">Delete</button>
+        <button class="btn btn-small" data-edit-inj="${inj.id}" aria-label="Edit ${inj.form === "pill" ? "pill" : "injection"}: ${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " mg" : ""} on ${escapeHtml(formatDate(inj.date))}">Edit</button>
+        <button class="btn btn-small btn-danger" data-del-inj="${inj.id}" aria-label="Delete ${inj.form === "pill" ? "pill" : "injection"}: ${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " mg" : ""} on ${escapeHtml(formatDate(inj.date))}">Delete</button>
+      </div>
       </div>
     </div>`;
   }).join("")
     + (remaining > 0
-      ? `<button class="btn" id="more-injections" style="width:100%;margin-top:8px">Show older (${remaining} more)</button>`
+      ? `<button class="btn" id="more-injections" style="width:100%;margin-top:var(--sp-8px)">Show older (${remaining} more)</button>`
       : "");
 
   list.querySelectorAll("[data-edit-inj]").forEach((b) => b.addEventListener("click", () => {
@@ -7791,6 +11502,20 @@ function renderInjections() {
       return;
     }
     editingInjectionId = inj.id;
+    if (inj.form === "pill") {
+      pillForm.querySelector("h3").textContent = "Edit pill";
+      document.getElementById("pill-date").value = inj.date;
+      document.getElementById("pill-time").value = inj.time || "";
+      document.getElementById("pill-med").value = inj.medication || "";
+      document.getElementById("pill-dose").value = inj.dose || "";
+      document.getElementById("pill-status").value = inj.status || "On time";
+      document.getElementById("pill-notes").value = inj.notes || "";
+      document.getElementById("pill-status-note").classList.toggle("hidden", inj.status !== "Missed" && inj.status !== "Delayed");
+      document.getElementById("pill-dose-mark").value = inj.doseMark || "";
+      toggleForm(pillForm, document.getElementById("show-pill-form"), true);
+      window.scrollTo(0, 0);
+      return;
+    }
     injForm.querySelector("h3").textContent = "Edit Injection";
     document.getElementById("inj-date").value = inj.date;
     document.getElementById("inj-med").value = inj.medication;
@@ -7799,6 +11524,7 @@ function renderInjections() {
     document.getElementById("inj-status").value = inj.status || "On time";
     const missedOrDelayed = (inj.status || "On time") === "Missed" || (inj.status || "On time") === "Delayed";
     document.getElementById("inj-status-note").classList.toggle("hidden", !missedOrDelayed);
+    document.getElementById("inj-dose-mark").value = inj.doseMark || "";
     document.getElementById("inj-notes").value = inj.notes || "";
     toggleForm(injForm, document.getElementById("show-injection-form"), true);
     renderSiteMap();
@@ -7807,6 +11533,7 @@ function renderInjections() {
 
   list.querySelectorAll("[data-del-inj]").forEach((b) => b.addEventListener("click", () => {
     if (!confirm("Delete this injection entry?")) return;
+    markDeliberateShrink();
     store.injections = store.injections.filter((x) => x.id !== b.dataset.delInj);
     saveStore();
     injectionLimit = 10;
@@ -7815,12 +11542,29 @@ function renderInjections() {
     renderToday();
   }));
 
+  list.querySelectorAll("[data-expand-row]").forEach((head) => head.addEventListener("click", () => {
+    const expand = head.parentElement.querySelector(".entry-expand");
+    if (!expand) return;
+    const open = expand.classList.toggle("hidden") === false;
+    head.setAttribute("aria-expanded", open ? "true" : "false");
+  }));
+
   const moreBtn = document.getElementById("more-injections");
   if (moreBtn) moreBtn.addEventListener("click", () => {
     injectionLimit += 10;
     renderInjections();
   });
 }
+
+/* v035: the Shots history date jump lives on the tab's own
+   calendar: tapping a day there shows that date alone (see the
+   calendar's day tap), and this button brings the full log back.
+   The separate native date field is gone; the tab carries one
+   calendar. */
+(function () {
+  const clear = document.getElementById("inj-jump-clear");
+  if (clear) clear.addEventListener("click", () => { injJumpDate = ""; renderInjections(); renderInjectionCalendar(); });
+})();
 
 /* ---------- Weight ---------- */
 
@@ -7858,6 +11602,7 @@ weightForm.addEventListener("submit", (e) => {
     document.getElementById("weight-value").focus();
     return;
   }
+  let reviewTriggerW = null;
   if (editingWeightId) {
     const i = store.weight.findIndex((x) => x.id === editingWeightId);
     if (i === -1) {
@@ -7867,6 +11612,7 @@ weightForm.addEventListener("submit", (e) => {
     store.weight[i] = entry;
   } else {
     store.weight.push(entry);
+    reviewTriggerW = "weight";
   }
   editingWeightId = null;
   syncStartingWeight(); // K3: freeze from the first weigh-in if not yet frozen
@@ -7874,9 +11620,11 @@ weightForm.addEventListener("submit", (e) => {
   renderWeight();
   toggleForm(weightForm, document.getElementById("show-weight-form"), false);
   setFormStatus(document.getElementById("weight-saved-msg"), "Weigh-in saved.", false);
+  if (reviewTriggerW) maybePromptReview(reviewTriggerW);
 });
 
 let weightLimit = 10; // entries shown; "show more" loads older ones in batches
+let weightJumpDate = ""; // v015: the history date jump; "" shows every date
 
 /* K3 freeze: the starting weight is frozen from the first weigh-in and
    never moves when an earlier weigh-in is added or the first one is
@@ -7919,7 +11667,7 @@ function renderWeight() {
        the earliest weigh-in, so deleting or backdating entries never
        moves it. */
     document.getElementById("starting-weight").textContent = start ? Number(start.value).toFixed(1) : "-";
-    document.getElementById("starting-weight-date").textContent = start ? formatDate(start.date) : "";
+    document.getElementById("starting-weight-date").textContent = start ? "Starting date: " + formatDate(start.date) : "";
   } else {
     const curWEl2 = document.getElementById("current-weight");
     if (curWEl2) curWEl2.textContent = "-";
@@ -7957,22 +11705,31 @@ function renderWeight() {
 
   const list = document.getElementById("weight-list");
   const desc = [...sorted].reverse();
-  const visibleWeight = desc.slice(0, weightLimit);
-  const remainingWeight = desc.length - visibleWeight.length;
+  // v015: with a jump date set, the list shows that date only and
+  // paging does not apply; without one, the 10-at-a-time paging
+  // stands as before.
+  const jumpFiltered = weightJumpDate ? desc.filter((w) => w.date === weightJumpDate) : desc;
+  const visibleWeight = weightJumpDate ? jumpFiltered : jumpFiltered.slice(0, weightLimit);
+  const remainingWeight = weightJumpDate ? 0 : jumpFiltered.length - visibleWeight.length;
+  const jumpClear = document.getElementById("weight-jump-clear");
+  if (jumpClear) jumpClear.classList.toggle("hidden", !weightJumpDate);
   list.innerHTML = desc.length
-    ? visibleWeight.map((w) => `
-      <div class="entry">
-        <p class="entry-title">${escapeHtml(Number(w.value).toFixed(1))} lbs</p>
-        <p class="entry-sub">${escapeHtml(formatDate(w.date))}</p>
-        <div class="entry-actions">
+    ? (visibleWeight.length ? visibleWeight.map((w) => `
+      <div class="entry entry-row">
+        <button type="button" class="entry-row-head" data-expand-row aria-expanded="false" aria-label="Weigh-in: ${escapeHtml(Number(w.value).toFixed(1))} lbs on ${escapeHtml(formatDate(w.date))}. Tap to show actions.">
+          <span class="entry-row-main">${escapeHtml(Number(w.value).toFixed(1))} lbs</span>
+          <span class="entry-row-sub">${escapeHtml(formatDate(w.date))}</span>
+          <span class="entry-row-chev" aria-hidden="true">▸</span>
+        </button>
+        <div class="entry-actions hidden">
           <button class="btn btn-small" data-edit-w="${w.id}" aria-label="Edit weigh-in: ${escapeHtml(Number(w.value).toFixed(1))} lbs on ${escapeHtml(formatDate(w.date))}">Edit</button>
           <button class="btn btn-small btn-danger" data-del-w="${w.id}" aria-label="Delete weigh-in: ${escapeHtml(Number(w.value).toFixed(1))} lbs on ${escapeHtml(formatDate(w.date))}">Delete</button>
         </div>
-      </div>`).join("")
+      </div>`).join("") : `<p class="empty-state">No weigh-ins on ${escapeHtml(formatDate(weightJumpDate))}.</p>`)
       + (remainingWeight > 0
-        ? `<button class="btn" id="more-weight" style="width:100%;margin-top:8px">Show older (${remainingWeight} more)</button>`
+        ? `<button class="btn" id="more-weight" style="width:100%;margin-top:var(--sp-8px)">Show older (${remainingWeight} more)</button>`
         : "")
-    : '<p class="empty-state">No weigh-ins yet.</p>';
+    : '<p class="empty-state empty-state-slim">No weigh-ins yet.</p>';
 
   list.querySelectorAll("[data-edit-w]").forEach((b) => b.addEventListener("click", () => {
     const w = store.weight.find((x) => x.id === b.dataset.editW);
@@ -7990,6 +11747,7 @@ function renderWeight() {
 
   list.querySelectorAll("[data-del-w]").forEach((b) => b.addEventListener("click", () => {
     if (!confirm("Delete this weigh-in?")) return;
+    markDeliberateShrink();
     store.weight = store.weight.filter((x) => x.id !== b.dataset.delW);
     syncStartingWeight(); // K3: clears the freeze only if the weight log is now empty
     saveStore();
@@ -8003,10 +11761,46 @@ function renderWeight() {
     renderWeight();
   });
 
+  // v015: a compact row expands to its Edit and Delete.
+  list.querySelectorAll("[data-expand-row]").forEach((head) => head.addEventListener("click", () => {
+    const actions = head.parentElement.querySelector(".entry-actions");
+    if (!actions) return;
+    const open = actions.classList.toggle("hidden") === false;
+    head.setAttribute("aria-expanded", open ? "true" : "false");
+  }));
+
   renderWeightMilestone();
   renderWeightVisuals();
   drawWeightChart();
 }
+
+/* v035: the weigh-in history date jump lives on the tab's own
+   calendar: tapping a day there shows that date alone (see the
+   calendar's day tap), and this button brings the full log back.
+   The separate native date field is gone; the tab carries one
+   calendar. */
+(function () {
+  const clear = document.getElementById("weight-jump-clear");
+  if (clear) clear.addEventListener("click", () => { weightJumpDate = ""; renderWeight(); renderWeightCalendar(); });
+})();
+
+/* v018: the medication level chart range tabs (Week, Month,
+   90 days, All time). All time is the default. */
+(function () {
+  const btns = document.querySelectorAll(".med-range-btn");
+  btns.forEach((b) => b.addEventListener("click", () => {
+    medLevelRangeDays = Number(b.getAttribute("data-med-range")) || 0;
+    btns.forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+    renderMedLevelChart();
+  }));
+})();
+
+/* v038: the level card's form toggle. One tap brings the other
+   form's curve forward; the lead form's curve stands first. */
+document.querySelectorAll(".med-form-btn").forEach((b) => b.addEventListener("click", () => {
+  medLevelFormShown = b.getAttribute("data-med-form") === "pill" ? "pill" : "shot";
+  renderMedLevelChart();
+}));
 
 /* ---------- BMI (v168) ---------- */
 /* BMI from the latest weight and the height in Settings (feet and
@@ -8064,19 +11858,18 @@ function renderBMI() {
   const h2 = bmi.heightIn * bmi.heightIn;
   const lowLbs = 18.5 * h2 / 703;
   const highLbs = 24.9 * h2 / 703;
-  if (overLine) {
-    if (bmi.value >= 25) {
-      overLine.textContent = (bmi.weight - highLbs).toFixed(1) + " lbs above the healthy range";
-    } else if (bmi.value < 18.5) {
-      overLine.textContent = (lowLbs - bmi.weight).toFixed(1) + " lbs below the healthy range";
-    } else {
-      overLine.textContent = "In the healthy range";
-    }
-  }
+  // v019 (real-estate audit W5): the range status rides on the
+  // healthy-range line itself; the separate above-range line is
+  // retired (the element stays, emptied, for older markup).
+  let rangeStatus = "";
+  if (bmi.value >= 25) rangeStatus = (bmi.weight - highLbs).toFixed(1) + " lbs above the healthy range.";
+  else if (bmi.value < 18.5) rangeStatus = (lowLbs - bmi.weight).toFixed(1) + " lbs below the healthy range.";
+  else rangeStatus = "In the healthy range.";
+  if (overLine) overLine.textContent = "";
   if (healthyBlock) {
     healthyBlock.hidden = false;
     if (healthyRange) {
-      healthyRange.textContent = "Healthy weight for " + Math.floor(bmi.heightIn / 12) + " ft " + (bmi.heightIn % 12) + " in: " + Math.round(lowLbs) + " to " + Math.round(highLbs) + " lbs (BMI 18.5 to 24.9).";
+      healthyRange.textContent = "Healthy weight for " + Math.floor(bmi.heightIn / 12) + " ft " + (bmi.heightIn % 12) + " in: " + Math.round(lowLbs) + " to " + Math.round(highLbs) + " lbs (BMI 18.5 to 24.9). " + rangeStatus;
     }
   }
 }
@@ -8218,6 +12011,10 @@ function openDoctorModal() {
   // previous choice) stays as it is.
   if (fromEl && !fromEl.value) fromEl.value = todayStr(-30);
   if (toEl && !toEl.value) toEl.value = todayStr();
+  const dTitle = document.getElementById("doctor-title");
+  if (dTitle) dTitle.textContent = "Doctor visit summary";
+  const dIntro = document.getElementById("doctor-intro");
+  if (dIntro) dIntro.textContent = "A simple summary of your weight, shots, and side effects to show your clinician. The summary is not medical advice.";
   rebuildDoctorText();
   // The summary is long; start the box at the top so the first line
   // (the product name and heading) is fully visible, never clipped.
@@ -8358,7 +12155,7 @@ function downloadDoctorPdf() {
     }
     line("", { size: 11 });
     line("This summary is from your own log. The summary is not medical advice.", { size: 10 });
-    line("Your tracked data stays on this device. When you message the Companion, your message and a short summary of today go to Cloudflare for a reply. Chat messages are not stored on our servers.", { size: 10 });
+    line("Your tracked data stays on this device. When you message the Companion, your message goes to Cloudflare for a reply. A summary goes along only where you turned that choice on in Settings, under Companion memory, and the summary holds your medication, dose, and shot day; today's protein logged against your target, movement minutes, and water; your latest weight and change since starting; and recent side effects from the last 30 days, up to five, each symptom and severity, the choice starts off, and your name and allergens never go. Chat messages are not stored on our servers.", { size: 10 });
     doc.save("doctor-visit-summary-" + todayStr() + ".pdf");
     setFormStatus(msg, "Downloaded as a PDF.", false);
   } catch (e) {
@@ -8406,8 +12203,8 @@ function renderDoctorReminder() {
   try { shown = localStorage.getItem(DOCTOR_REMINDER_KEY) || ""; } catch {}
   if (shown === trig.sig) { box.innerHTML = ""; return; }
   box.innerHTML = '<div class="card" style="border:1px solid var(--sage-border);background:var(--sage-tint)">'
-    + '<p style="margin:0 0 8px"><strong>Share with your doctor?</strong></p>'
-    + '<p class="muted" style="margin:0 0 10px">You have logged ' + escapeHtml(trig.label) + '. Consider sharing your notes with your prescribing doctor.</p>'
+    + '<p style="margin:0 0 var(--sp-8px)"><strong>Share with your doctor?</strong></p>'
+    + '<p class="muted" style="margin:0 0 var(--sp-10px)">You have logged ' + escapeHtml(trig.label) + '. Consider sharing your notes with your prescribing doctor.</p>'
     + '<div class="form-actions" style="flex-wrap:wrap">'
     + '<button type="button" class="btn btn-primary" id="doctor-reminder-go">Prepare a summary for my doctor</button>'
     + '<button type="button" class="btn" id="doctor-reminder-later">Not now</button>'
@@ -8431,6 +12228,7 @@ function renderDoctorReminder() {
 
 function renderWeightMilestone() {
   const card = document.getElementById("milestone-card");
+  if (store.settings.maintenanceMode) { if (card) card.classList.add("hidden"); return; }
   const goalW = Number(store.settings.goalWeight) || 0;
   const sorted = [...store.weight].sort(byDate);
   if (!(goalW > 0) || !sorted.length) { card.classList.add("hidden"); return; }
@@ -8479,6 +12277,8 @@ function renderWeightMilestone() {
    Needs at least two weigh-ins a week apart; the goal date shows only
    when the pace is a loss and the current weight is above the goal. */
 function renderWeightVisuals() {
+  renderMaintenanceBand();
+  renderWeightCalendar();
   const perWeekEl = document.getElementById("weight-per-week");
   const goalDateEl = document.getElementById("weight-goal-date");
   if (!perWeekEl || !goalDateEl) return;
@@ -8499,11 +12299,23 @@ function renderWeightVisuals() {
   const change = Number(first.value) - Number(last.value); // positive means lost
   const perWeek = change / days * 7;
   const absWeek = Math.abs(perWeek).toFixed(1);
+  /* v023 item 44: the pace method text lives in Help, under How
+     the pace and goal date are figured. The card carries the pace
+     line and the pointer line only. */
   perWeekEl.textContent = perWeek > 0.05
     ? "Losing about " + absWeek + " lbs per week."
     : perWeek < -0.05
     ? "Gaining about " + absWeek + " lbs per week."
     : "Holding steady, 0 lbs per week.";
+  if (store.settings.maintenanceMode) {
+    /* v042: the lifetime loss pace steps aside in maintenance, with
+       the goal date. The band and the seven day average carry the
+       reading; a Losing about line beside the band reads against
+       holding steady. */
+    perWeekEl.textContent = "";
+    goalDateEl.textContent = "Maintenance mode: the goal is to hold near your current weight.";
+    return;
+  }
   const goalW = Number(store.settings.goalWeight) || 0;
   const current = Number(last.value);
   if (perWeek > 0.05 && goalW > 0 && current > goalW) {
@@ -8545,12 +12357,26 @@ function drawWeightChart() {
     lo = Math.min(lo, goalW - span * 0.1);
     hi = Math.max(hi, goalW + span * 0.1);
   }
+  /* v034 item 7: the maintenance weight band. The band stands only
+     in maintenance mode with a band set ({ low, high } in lbs,
+     validated on restore); the axis range extends to include the
+     band with the goal extension's padding, so both edges stand
+     inside the plot even where the band reaches below the lowest
+     weigh-in. */
+  const band = store.settings.maintenanceMode ? store.settings.maintenanceBand : null;
+  const bandLow = band ? Number(band.low) : NaN;
+  const bandHigh = band ? Number(band.high) : NaN;
+  const hasBand = Number.isFinite(bandLow) && Number.isFinite(bandHigh) && bandHigh > bandLow;
+  if (hasBand) {
+    lo = Math.min(lo, bandLow - span * 0.1);
+    hi = Math.max(hi, bandHigh + span * 0.1);
+  }
 
   const x = (i) => padL + (i / (sorted.length - 1)) * (W - padL - padR);
   const y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
 
-  ctx.strokeStyle = "#E5E0D5";
-  ctx.fillStyle = "#6E6A5E";
+  ctx.strokeStyle = tokenColor("--tone-e5e0d5");
+  ctx.fillStyle = tokenColor("--tone-6e6a5e");
   ctx.font = "20px sans-serif";
   ctx.textAlign = "right";
   for (let g = 0; g <= 4; g++) {
@@ -8595,18 +12421,38 @@ function drawWeightChart() {
   });
   ctx.textAlign = "center";
 
+  /* v034 item 7: shade the maintenance band behind the weight
+     line. The fill is the exact brand sage #5A6B52 at low alpha, a
+     soft tint in the spirit of the gold fill below; the edges are
+     solid sage lines, so inside the band reads at a glance. */
+  if (hasBand) {
+    const bandTop = y(bandHigh), bandBottom = y(bandLow);
+    ctx.save();
+    ctx.fillStyle = tokenColor("--alpha-sage-15");
+    ctx.fillRect(padL, bandTop, W - padL - padR, bandBottom - bandTop);
+    ctx.strokeStyle = tokenColor("--sage");
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(padL, bandTop);
+    ctx.lineTo(W - padR, bandTop);
+    ctx.moveTo(padL, bandBottom);
+    ctx.lineTo(W - padR, bandBottom);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   ctx.beginPath();
   sorted.forEach((w, i) => (i === 0 ? ctx.moveTo(x(i), y(w.value)) : ctx.lineTo(x(i), y(w.value))));
-  ctx.strokeStyle = "#E8B54A";
+  ctx.strokeStyle = tokenColor("--gold");
   ctx.lineWidth = 4;
   ctx.stroke();
   ctx.lineTo(x(sorted.length - 1), H - padB);
   ctx.lineTo(x(0), H - padB);
   ctx.closePath();
-  ctx.fillStyle = "rgba(232, 181, 74, 0.16)"; // v052: flat soft gold fill, no gradient and no retired gold.
+  ctx.fillStyle = tokenColor("--alpha-gold-16"); // v052: flat soft gold fill, no gradient and no retired gold.
   ctx.fill();
 
-  ctx.fillStyle = "#E8B54A";
+  ctx.fillStyle = tokenColor("--gold");
   sorted.forEach((w, i) => {
     ctx.beginPath();
     ctx.arc(x(i), y(w.value), 7, 0, Math.PI * 2);
@@ -8633,7 +12479,7 @@ function drawWeightChart() {
   milestones.forEach((ms) => {
     const dx = x(ms.idx), dy = y(Number(sorted[ms.idx].value));
     ctx.save();
-    ctx.fillStyle = "#E8B54A";
+    ctx.fillStyle = tokenColor("--gold");
     ctx.strokeStyle = "#fff";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -8647,17 +12493,17 @@ function drawWeightChart() {
     ctx.restore();
   });
   if (msEl) {
-    msEl.textContent = milestones.length
+    msEl.textContent = store.settings.maintenanceMode ? "" : milestones.length
       ? "Milestones reached: " + milestones.map((ms) => ms.lbs + " lbs down on " + formatDate(ms.date)).join(", ") + "."
       : "";
-    msEl.style.display = milestones.length ? "" : "none";
+    msEl.style.display = milestones.length && !store.settings.maintenanceMode ? "" : "none";
   }
 
   // Goal line
   if (goalW > 0) {
     const gy = y(goalW);
     ctx.save();
-    ctx.strokeStyle = "#5A6B52";
+    ctx.strokeStyle = tokenColor("--sage");
     ctx.lineWidth = 3;
     ctx.setLineDash([10, 8]);
     ctx.beginPath();
@@ -8665,7 +12511,7 @@ function drawWeightChart() {
     ctx.lineTo(W - padR, gy);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = "#5A6B52";
+    ctx.fillStyle = tokenColor("--sage");
     ctx.font = "bold 18px sans-serif";
     ctx.textAlign = "left";
     const labelY = gy - 34 < padT ? gy + 28 : gy - 12;
@@ -8755,11 +12601,118 @@ const MEAS_LABELS = { waist: "Waist", hips: "Hips", chest: "Chest", arm: "Arm", 
 
 let measLimit = 10; // entries shown; "show more" loads older ones in batches
 
+
+/* Shareable progress chart (v012): the weight curve rendered onto
+   a branded card with dose changes marked in gold, the product
+   name with its trademark mark, and a copyright line. Sharing runs
+   only when the user taps Share, through the platform share sheet
+   where the browser supports sharing files, and by download
+   everywhere else. Nothing posts automatically, and no health
+   figure leaves the device unless the user taps share. */
+function doseChangePoints(form) {
+  const shots = [...(store.injections || [])].filter((s) => s && s.date && Number(s.dose) > 0 && (s.status || "On time") !== "Missed" && (form === "pill" ? s.form === "pill" : form === "shot" ? s.form !== "pill" : true)).sort(byDate); // v041 review fix: a Missed dose never marks a dose change
+  const changes = [];
+  let prev = null;
+  shots.forEach((s) => {
+    const d = Number(s.dose);
+    if (prev !== null && d !== prev) changes.push({ date: s.date, dose: d });
+    prev = d;
+  });
+  return changes;
+}
+function buildShareChart() {
+  const sorted = [...store.weight].sort(byDate);
+  if (sorted.length < 2) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 1200; canvas.height = 1200;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = tokenColor("--tone-fdfbf7"); ctx.fillRect(0, 0, 1200, 1200);
+  ctx.fillStyle = tokenColor("--sage"); ctx.textAlign = "left";
+  ctx.font = "600 44px Inter, sans-serif";
+  ctx.fillText("New Chapter GLP-1 Tracker\u2122", 72, 104);
+  ctx.font = "64px Georgia, serif"; ctx.fillStyle = tokenColor("--tone-3e4c38");
+  ctx.fillText("My progress", 72, 196);
+  const startW = Number(sorted[0].value), curW = Number(sorted[sorted.length - 1].value);
+  const diff = startW - curW;
+  ctx.font = "40px Inter, sans-serif"; ctx.fillStyle = tokenColor("--sage");
+  ctx.fillText(startW.toFixed(1) + " lbs to " + curW.toFixed(1) + " lbs" + (diff > 0 ? " \u00b7 down " + diff.toFixed(1) + " lbs" : diff < 0 ? " \u00b7 up " + Math.abs(diff).toFixed(1) + " lbs" : " \u00b7 steady"), 72, 262);
+  const padL = 110, padR = 60, padT = 330, padB = 210;
+  const values = sorted.map((w) => Number(w.value));
+  const goalW = Number(store.settings.goalWeight) || 0;
+  const min = Math.min(...values), max = Math.max(...values);
+  const span = Math.max(max - min, 1);
+  let lo = min - span * 0.15, hi = max + span * 0.15;
+  if (goalW > 0) { lo = Math.min(lo, goalW - span * 0.1); hi = Math.max(hi, goalW + span * 0.1); }
+  const X = (i) => padL + (i / (sorted.length - 1)) * (1200 - padL - padR);
+  const Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (1200 - padT - padB);
+  ctx.strokeStyle = tokenColor("--tone-e5e0d5"); ctx.fillStyle = tokenColor("--tone-6e6a5e"); ctx.font = "30px Inter, sans-serif"; ctx.textAlign = "right";
+  for (let g = 0; g <= 4; g++) {
+    const gv = lo + ((hi - lo) / 4) * g;
+    ctx.beginPath(); ctx.moveTo(padL, Y(gv)); ctx.lineTo(1200 - padR, Y(gv)); ctx.stroke();
+    ctx.fillText(gv.toFixed(0), padL - 14, Y(gv) + 10);
+  }
+  if (goalW > 0) {
+    ctx.strokeStyle = tokenColor("--gold"); ctx.setLineDash([12, 10]); ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(padL, Y(goalW)); ctx.lineTo(1200 - padR, Y(goalW)); ctx.stroke();
+    ctx.setLineDash([]); ctx.lineWidth = 1;
+    ctx.fillStyle = tokenColor("--gold-deep"); ctx.textAlign = "right";
+    ctx.fillText("Goal " + goalW + " lbs", 1200 - padR, Y(goalW) - 14);
+  }
+  ctx.strokeStyle = tokenColor("--sage"); ctx.lineWidth = 6; ctx.beginPath();
+  sorted.forEach((w, i) => { const px = X(i), py = Y(Number(w.value)); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+  ctx.stroke(); ctx.lineWidth = 1;
+  ctx.fillStyle = tokenColor("--sage");
+  sorted.forEach((w, i) => { ctx.beginPath(); ctx.arc(X(i), Y(Number(w.value)), 9, 0, Math.PI * 2); ctx.fill(); });
+  const changes = doseChangePoints();
+  ctx.font = "600 30px Inter, sans-serif";
+  changes.forEach((c) => {
+    let best = 0, bestGap = Infinity;
+    sorted.forEach((w, i) => { const gap = Math.abs(new Date(w.date) - new Date(c.date)); if (gap < bestGap) { bestGap = gap; best = i; } });
+    const px = X(best), py = Y(Number(sorted[best].value));
+    ctx.fillStyle = tokenColor("--gold"); ctx.beginPath(); ctx.arc(px, py, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = tokenColor("--gold-deep"); ctx.lineWidth = 3; ctx.stroke(); ctx.lineWidth = 1;
+    ctx.fillStyle = tokenColor("--gold-deep"); ctx.textAlign = "center";
+    ctx.fillText("Dose " + c.dose + " mg", px, py - 30);
+  });
+  ctx.fillStyle = tokenColor("--tone-6e6a5e"); ctx.font = "30px Inter, sans-serif"; ctx.textAlign = "left";
+  ctx.fillText(formatDate(sorted[0].date), padL, 1200 - 130);
+  ctx.textAlign = "right";
+  ctx.fillText(formatDate(sorted[sorted.length - 1].date), 1200 - padR, 1200 - 130);
+  ctx.textAlign = "left"; ctx.font = "32px Inter, sans-serif"; ctx.fillStyle = tokenColor("--sage");
+  ctx.fillText("\u00a9 2026 Jessica A. Miller", 72, 1200 - 56);
+  ctx.textAlign = "right"; ctx.fillStyle = tokenColor("--tone-6e6a5e"); ctx.font = "28px Inter, sans-serif";
+  ctx.fillText("Dose changes marked in gold.", 1200 - 60, 1200 - 56);
+  return canvas;
+}
+async function shareProgressChart() {
+  const msg = document.getElementById("share-chart-msg");
+  const canvas = buildShareChart();
+  if (!canvas) {
+    if (msg) { msg.textContent = "Log two weigh-ins to share your chart."; msg.classList.remove("hidden"); }
+    return;
+  }
+  const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+  if (!blob) return;
+  const file = new File([blob], "new-chapter-progress.png", { type: "image/png" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: "My progress \u2014 New Chapter GLP-1 Tracker\u2122" }); } catch {}
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "new-chapter-progress.png";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  if (msg) { msg.textContent = "Your chart image downloaded. Share it wherever you like."; msg.classList.remove("hidden"); }
+}
+const shareChartBtn = document.getElementById("share-chart-btn");
+if (shareChartBtn) shareChartBtn.addEventListener("click", shareProgressChart);
+
 function renderMeasurements() {
   const list = document.getElementById("measurement-list");
   const sorted = [...store.measurements].sort(byDateDesc);
   if (!sorted.length) {
-    list.innerHTML = '<div class="card"><p class="empty-state" style="margin:0">No measurements yet.</p></div>';
+    list.innerHTML = '<div class="card"><p class="empty-state empty-state-slim" style="margin:0">No measurements yet.</p></div>';
     return;
   }
   const visibleMeas = sorted.slice(0, measLimit);
@@ -8779,7 +12732,7 @@ function renderMeasurements() {
     </div>`;
   }).join("")
     + (remainingMeas > 0
-      ? `<button class="btn" id="more-meas" style="width:100%;margin-top:8px">Show older (${remainingMeas} more)</button>`
+      ? `<button class="btn" id="more-meas" style="width:100%;margin-top:var(--sp-8px)">Show older (${remainingMeas} more)</button>`
       : "");
 
   list.querySelectorAll("[data-edit-meas]").forEach((b) => b.addEventListener("click", () => {
@@ -8800,6 +12753,7 @@ function renderMeasurements() {
 
   list.querySelectorAll("[data-del-meas]").forEach((b) => b.addEventListener("click", () => {
     if (!confirm("Delete these measurements?")) return;
+    markDeliberateShrink();
     store.measurements = store.measurements.filter((x) => x.id !== b.dataset.delMeas);
     saveStore();
     measLimit = 10;
@@ -8862,8 +12816,8 @@ function renderPhotoCompare() {
   box.classList.remove("hidden");
   box.innerHTML = '<div class="photo-compare-row">' + picked.map((p) =>
     '<figure><img src="' + p.dataUrl + '" alt="Progress photo from ' + escapeHtml(formatDate(p.date)) + '"><figcaption>' + escapeHtml(formatDate(p.date)) + '</figcaption></figure>').join("") + '</div>'
-    + (picked.length < 2 ? '<p class="muted" style="margin:8px 0 0;font-size:.9rem">Pick another photo to compare.</p>' : '')
-    + '<p style="margin:8px 0 0"><button type="button" class="btn btn-small" id="photo-compare-clear">Clear comparison</button></p>';
+    + (picked.length < 2 ? '<p class="muted" style="margin:var(--sp-8px) 0 0;font-size:var(--fs-0_9rem)">Pick another photo to compare.</p>' : '')
+    + '<p style="margin:var(--sp-8px) 0 0"><button type="button" class="btn btn-small" id="photo-compare-clear">Clear comparison</button></p>';
   document.getElementById("photo-compare-clear").addEventListener("click", () => { photoCompareIds = []; renderPhotos(); });
 }
 function renderPhotos() {
@@ -8886,6 +12840,7 @@ function renderPhotos() {
 
   grid.querySelectorAll("[data-del-photo]").forEach((b) => b.addEventListener("click", () => {
     if (!confirm("Delete this photo?")) return;
+    markDeliberateShrink();
     store.photos = store.photos.filter((x) => x.id !== b.dataset.delPhoto);
     photoCompareIds = photoCompareIds.filter((id) => id !== b.dataset.delPhoto);
     saveStore();
@@ -8924,7 +12879,7 @@ function renderPhotos() {
   let finalText = "";
   function setListening(on) {
     listening = on;
-    btn.textContent = on ? "⏹ Stop" : "🎤 Speak";
+    btn.innerHTML = on ? ICON_STOP + " Stop" : ICON_MIC + " Speak";
     btn.setAttribute("aria-label", on ? "Stop listening" : "Speak your journal notes");
     if (status) status.textContent = on ? "Listening... Tap Stop when you are done." : "";
   }
@@ -9001,7 +12956,12 @@ journalForm.addEventListener("submit", (e) => {
   setFormStatus(document.getElementById("journal-saved-msg"), "Journal entry saved.", false);
 });
 
-const MOOD_EMOJI = { Great: "😄", Good: "🙂", Okay: "😐", Low: "😔" };
+const MOOD_ICONS = {
+  Great: '<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true" focusable="false" style="vertical-align:-0.16em"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/><path d="M7 13.5c1.4 2 3.2 3 5 3s3.6-1 5-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  Good: '<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true" focusable="false" style="vertical-align:-0.16em"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/><path d="M8 14c1.1 1.3 2.5 2 4 2s2.9-.7 4-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  Okay: '<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true" focusable="false" style="vertical-align:-0.16em"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/><path d="M8.5 15h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  Low: '<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" aria-hidden="true" focusable="false" style="vertical-align:-0.16em"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.1" fill="currentColor"/><circle cx="15" cy="10" r="1.1" fill="currentColor"/><path d="M7.5 16.5c1.2-1.6 2.8-2.4 4.5-2.4s3.3.8 4.5 2.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
+};
 
 let journalLimit = 10; // entries shown; "show more" loads older ones in batches
 
@@ -9019,7 +12979,7 @@ function renderJournal() {
      as they are. */
   const entryHtml = (j) => `
     <div class="entry">
-      <p class="entry-title">${MOOD_EMOJI[j.mood] || ""} ${escapeHtml(j.mood)}</p>
+      <p class="entry-title">${MOOD_ICONS[j.mood] || ""} ${escapeHtml(j.mood)}</p>
       <p class="entry-sub">${escapeHtml(formatDate(j.date))}</p>
       ${j.notes ? `<p class="entry-notes">${escapeHtml(j.notes)}</p>` : ""}
       <div class="entry-actions">
@@ -9038,7 +12998,7 @@ function renderJournal() {
     return `<h3 class="journal-chapter">${escapeHtml(title)}</h3>` + groups[key].map(entryHtml).join("");
   }).join("")
     + (remaining > 0
-      ? `<button class="btn" id="more-journal" style="width:100%;margin-top:8px">Show older (${remaining} more)</button>`
+      ? `<button class="btn" id="more-journal" style="width:100%;margin-top:var(--sp-8px)">Show older (${remaining} more)</button>`
       : "");
 
   list.querySelectorAll("[data-edit-j]").forEach((b) => b.addEventListener("click", () => {
@@ -9058,6 +13018,7 @@ function renderJournal() {
 
   list.querySelectorAll("[data-del-j]").forEach((b) => b.addEventListener("click", () => {
     if (!confirm("Delete this journal entry?")) return;
+    markDeliberateShrink();
     store.journal = store.journal.filter((x) => x.id !== b.dataset.delJ);
     saveStore();
     journalLimit = 10;
@@ -9079,8 +13040,46 @@ function renderJournal() {
    to the presets wherever the list is used, and can be edited or
    removed. The presets never change. */
 
-const MOOD_OPTIONS = ["Great", "Good", "Okay", "Low", "Calm", "Bad", "Terrible"];
-const MEDICATION_OPTIONS = ["Zepbound", "Mounjaro", "Ozempic", "Wegovy", "Saxenda", "Trulicity"];
+const MOOD_OPTIONS = ["Great", "Good", "Calm", "Okay", "Low", "Bad"];
+const MEDICATION_OPTIONS = ["Mounjaro", "Ozempic", "Rybelsus", "Saxenda", "Trulicity", "Wegovy", "Zepbound"];
+/* Medication forms (v038): each shipped medicine carries the
+   form the label gives the medicine, and each log form offers
+   only its own form's medicines. Tirzepatide (Mounjaro,
+   Zepbound), dulaglutide (Trulicity), and liraglutide
+   (Saxenda) come only as injections; semaglutide comes as the
+   Ozempic and Wegovy injections and as the Rybelsus pill, so
+   each form's list carries the name proper to that form. A
+   name the app does not ship (a person's own medication)
+   carries no form here and stands in both lists, as the
+   person's own entry. */
+const MEDICATION_FORMS = {
+  "Mounjaro": "shot", "Ozempic": "shot", "Rybelsus": "pill",
+  "Saxenda": "shot", "Trulicity": "shot", "Wegovy": "shot", "Zepbound": "shot"
+};
+function medShippedName(name) {
+  const typed = String(name || "").trim().toLowerCase();
+  if (!typed) return null;
+  return Object.keys(MEDICATION_FORMS).find((k) => k.toLowerCase() === typed) || null;
+}
+function medFormOf(name) {
+  const shipped = medShippedName(name);
+  return shipped ? MEDICATION_FORMS[shipped] : null;
+}
+/* The wrong-form word for the two log forms: a shipped
+   medicine logged in a form the medicine does not come in
+   states a falsehood on the surface, so the save stops with
+   the plain reason and the way to the right form. An entry
+   already carrying the name keeps the name: editing the entry
+   without changing the name saves as before, so a person's own
+   earlier record stays editable. */
+function medFormMessage(name, form, previousName) {
+  if (previousName && String(previousName).trim().toLowerCase() === String(name || "").trim().toLowerCase()) return "";
+  const shipped = medShippedName(name);
+  if (!shipped || MEDICATION_FORMS[shipped] === form) return "";
+  return form === "pill"
+    ? shipped + " comes only as an injection. Log the dose with the shot form instead."
+    : shipped + " comes only as a pill. Log the dose with the pill form instead.";
+}
 const CUSTOM_LIST_KINDS = {
   symptoms: { title: "Your own side effects", noun: "side effect", presets: () => FEEL_SYMPTOMS },
   sites: { title: "Your own sites", noun: "injection site", presets: () => INJECTION_SITES },
@@ -9141,7 +13140,12 @@ function renameCustomEntry(kind, id, name, extra) {
   const clash = allListOptions(kind).some((n) => n.toLowerCase() === name.toLowerCase()
     && n.toLowerCase() !== entry.name.toLowerCase());
   if (clash) return { ok: false, msg: "That name is already on the list." };
+  const oldName = entry.name;
   entry.name = name;
+  if (kind === "meals" && oldName !== name) {
+    (store.protein || []).forEach((e) => { if (e.meal === oldName) e.meal = name; });
+    (store.savedMeals || []).forEach((m) => { if (m.meal === oldName) m.meal = name; });
+  }
   if (extra) Object.assign(entry, extra);
   saveStore();
   return { ok: true, entry };
@@ -9152,6 +13156,7 @@ function removeCustomEntry(kind, id) {
   const next = list.filter((e) => e.id !== id);
   if (next.length === list.length) return false;
   store.settings.customLists[kind] = next;
+  store.settings.customListRemoved = unionCustomTombstones(store.settings.customListRemoved, { [kind]: [id] });
   saveStore();
   return true;
 }
@@ -9165,13 +13170,14 @@ function refreshCustomManager(kind) {
   else renderCustomListManager(kind);
 }
 
-/* After any add, edit, or remove: rebuild the selects, the datalists,
+/* After any add, edit, or remove: rebuild the selects, the combo lists,
    the manager blocks, and the symptom check-in grid, so the change
    shows everywhere the list is used. */
 function afterCustomListChange(kind) {
   refreshCustomLists();
   if (kind === "foods") renderFoodLibrary();
   if (kind === "symptoms") renderSideEffects();
+  if (kind === "meals") renderFoodList(); // v041: the row changes in the same tap
 }
 
 function customFoodMacroInputs(entry) {
@@ -9351,18 +13357,305 @@ function fillListSelect(id, kind, blankLabel) {
   }
 }
 
-function fillListDatalist(id, names) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.innerHTML = "";
-  for (const name of names) {
-    const opt = document.createElement("option");
-    opt.value = name;
-    el.appendChild(opt);
-  }
+/* v039: the Settings Current medication field is a true list
+   choice (a select under the app's own dropdown control),
+   filled from the same medication list as every other
+   medication field, with the Add your own path as the last
+   row. Choosing Add your own restores the standing value and
+   moves focus to the medication manager's add field under the
+   field, so the sentinel value never reaches the saved
+   settings. Before v039 the field was a filtered text input
+   wearing a dropdown's chevron (the owner's December 8, 2026
+   phone finding: "Can they choose from a list"). */
+let setMedLastValue = "";
+function fillSetMedSelect() {
+  const sel = document.getElementById("set-med");
+  if (!sel) return;
+  if (sel.value === "__add_own__") sel.value = setMedLastValue;
+  fillListSelect("set-med", "medications", "Choose a medication");
+  const add = document.createElement("option");
+  add.value = "__add_own__";
+  add.textContent = "Add your own";
+  sel.appendChild(add);
+  if (sel.value && sel.value !== "__add_own__") setMedLastValue = sel.value;
+  if (typeof ddSyncLabel === "function") ddSyncLabel(sel);
+}
+const setMedSelectEl = document.getElementById("set-med");
+if (setMedSelectEl) {
+  setMedSelectEl.addEventListener("change", () => {
+    if (setMedSelectEl.value === "__add_own__") {
+      setMedSelectEl.value = setMedLastValue;
+      /* Deferred: the form's autosave runs after this listener
+         and re-renders the card, so the focus lands on the
+         manager's add field after the save settles. */
+      setTimeout(() => {
+        const mgrInput = document.querySelector('[data-custom-manager="medications"] input');
+        if (mgrInput) { mgrInput.scrollIntoView({ block: "center" }); mgrInput.focus(); }
+      }, 0);
+      return;
+    }
+    setMedLastValue = setMedSelectEl.value;
+  });
 }
 
-/* Rebuild every select, datalist, manager block, and the symptom
+/* ---------- v033: the app's own dropdown and suggestion controls ----
+   The owner's v032 phone recheck showed two native-control defects:
+   the combo fields drew Apple's small blue datalist indicator beside
+   the brand chevron whenever the field held focus, and native selects
+   opened as unstyled system menus (one carried a gray fill). A native
+   indicator's color and a native select's open menu cannot be styled
+   by a web app, so v033 removes both native behaviors and keeps the
+   function in the app's own controls:
+
+   - Combo fields (input[data-combo]) keep free typing; the app's own
+     suggestion list under the field filters the same preset-plus-own
+     set the datalist offered, and a tap fills the field. Exactly one
+     sage chevron rides the field (the input[data-combo] CSS rule).
+   - Every select keeps its place in the DOM as the single source of
+     truth for options, value, and change events, hidden; a button
+     styled as the app's fields and the app's own option list carry
+     the interaction. Code reading .value reads the same value, code
+     setting .value or .selectedIndex syncs the button label, and
+     choosing a row dispatches input and change on the select exactly
+     as a native pick does. */
+function comboListEl(input) {
+  if (!input || !input.parentElement) return null;
+  return input.parentElement.querySelector(".combo-list");
+}
+function comboOptionsFor(input) {
+  const kind = input.getAttribute("data-combo");
+  let options;
+  try { options = allListOptions(kind); } catch { return []; }
+  /* v038: each medication form offers only its own form's
+     shipped medicines; a person's own medications stand in
+     both lists, as the person's own entries. The Settings
+     field keeps the full list: the field names the person's
+     medicine, in whichever form the medicine comes. */
+  if (kind === "medications" && input.id === "pill-med") options = options.filter((n) => medFormOf(n) !== "shot");
+  if (kind === "medications" && input.id === "inj-med") options = options.filter((n) => medFormOf(n) !== "pill");
+  return options;
+}
+function closeComboList(input) {
+  const list = comboListEl(input);
+  if (list) { list.hidden = true; list.innerHTML = ""; }
+}
+function renderComboList(input, showAll) {
+  const list = comboListEl(input);
+  if (!list) return;
+  /* v039: a tap (focus) opens the full list, so the person can
+     choose from the list; the filter applies only to text the
+     person actually types (the input listener below). Before
+     v039 the focus render filtered by the field's standing
+     value, so a filled field offered only its own value. */
+  const typed = showAll ? "" : (input.value || "").trim().toLowerCase();
+  const options = comboOptionsFor(input).filter((name) =>
+    !typed || String(name).toLowerCase().includes(typed));
+  list.innerHTML = "";
+  if (!options.length) { list.hidden = true; return; }
+  for (const name of options) {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "combo-option";
+    row.textContent = name;
+    row.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      input.value = name;
+      closeComboList(input);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    list.appendChild(row);
+  }
+  list.hidden = false;
+}
+function refreshComboLists() {
+  document.querySelectorAll("input[data-combo]").forEach((input) => {
+    const list = comboListEl(input);
+    if (list && !list.hidden) renderComboList(input);
+  });
+}
+document.querySelectorAll("input[data-combo]").forEach((input) => {
+  input.addEventListener("focus", () => renderComboList(input, true));
+  input.addEventListener("input", (event) => {
+    /* A row tap dispatches an untrusted input event after
+       filling the field; the list closes for that event and
+       reopens, filtered, only for real typing. */
+    if (event.isTrusted) renderComboList(input);
+    else closeComboList(input);
+  });
+  input.addEventListener("blur", () => setTimeout(() => closeComboList(input), 150));
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeComboList(input);
+  });
+});
+
+/* The app's own dropdown control for native selects. */
+const ddValueDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+const ddIndexDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "selectedIndex");
+function ddSyncLabel(sel) {
+  const wrap = sel.closest(".dd-wrap");
+  if (!wrap) return;
+  const text = wrap.querySelector(".dd-btn-text");
+  if (!text) return;
+  const opt = sel.options && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+  text.textContent = opt ? opt.textContent : "";
+  const list = wrap.querySelector(".dd-list");
+  if (list && !list.hidden) ddRenderList(sel);
+}
+function ddCloseList(sel) {
+  const wrap = sel.closest(".dd-wrap");
+  if (!wrap) return;
+  const list = wrap.querySelector(".dd-list");
+  const btn = wrap.querySelector(".dd-btn");
+  if (list) list.hidden = true;
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+function ddCloseAll(except) {
+  document.querySelectorAll("select.dd-native").forEach((sel) => {
+    if (sel !== except) ddCloseList(sel);
+  });
+}
+function ddRenderList(sel) {
+  const wrap = sel.closest(".dd-wrap");
+  if (!wrap) return;
+  const list = wrap.querySelector(".dd-list");
+  if (!list) return;
+  list.innerHTML = "";
+  [...sel.options].forEach((opt, idx) => {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "dd-option" + (idx === sel.selectedIndex ? " dd-chosen" : "");
+    row.setAttribute("role", "option");
+    row.setAttribute("aria-selected", idx === sel.selectedIndex ? "true" : "false");
+    const check = document.createElement("span");
+    check.className = "dd-check";
+    check.setAttribute("aria-hidden", "true");
+    check.textContent = idx === sel.selectedIndex ? "✓" : "";
+    const label = document.createElement("span");
+    label.textContent = opt.textContent;
+    row.appendChild(check);
+    row.appendChild(label);
+    row.addEventListener("click", () => {
+      const changed = idx !== sel.selectedIndex;
+      if (changed && ddIndexDesc && ddIndexDesc.set) ddIndexDesc.set.call(sel, idx);
+      ddSyncLabel(sel);
+      ddCloseList(sel);
+      const btn = wrap.querySelector(".dd-btn");
+      if (btn) btn.focus();
+      if (changed) {
+        sel.dispatchEvent(new Event("input", { bubbles: true }));
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+    list.appendChild(row);
+  });
+}
+function ddToggleList(sel) {
+  const wrap = sel.closest(".dd-wrap");
+  if (!wrap) return;
+  const list = wrap.querySelector(".dd-list");
+  const btn = wrap.querySelector(".dd-btn");
+  if (!list || !btn) return;
+  if (!list.hidden) { ddCloseList(sel); return; }
+  ddCloseAll(sel);
+  ddSyncLabel(sel);
+  ddRenderList(sel);
+  list.hidden = false;
+  btn.setAttribute("aria-expanded", "true");
+}
+function enhanceSelect(sel) {
+  if (!sel || sel.dataset.ddEnhanced) return;
+  sel.dataset.ddEnhanced = "1";
+  try {
+    const wrap = document.createElement("span");
+    wrap.className = "dd-wrap";
+    const cs = sel.style;
+    for (const prop of ["flex", "flexGrow", "flexShrink", "flexBasis", "width", "minWidth", "maxWidth", "margin", "marginTop", "marginBottom", "marginLeft", "marginRight", "alignSelf"]) {
+      if (cs[prop]) wrap.style[prop] = cs[prop];
+    }
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    sel.classList.add("dd-native");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "dd-btn";
+    btn.setAttribute("aria-haspopup", "listbox");
+    btn.setAttribute("aria-expanded", "false");
+    const text = document.createElement("span");
+    text.className = "dd-btn-text";
+    btn.appendChild(text);
+    const list = document.createElement("div");
+    list.className = "dd-list";
+    list.setAttribute("role", "listbox");
+    list.hidden = true;
+    wrap.appendChild(btn);
+    wrap.appendChild(list);
+    btn.addEventListener("click", () => ddToggleList(sel));
+    btn.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") ddCloseList(sel);
+    });
+    if (ddValueDesc && ddValueDesc.get && ddValueDesc.set) {
+      Object.defineProperty(sel, "value", {
+        configurable: true,
+        get() { return ddValueDesc.get.call(this); },
+        set(v) { ddValueDesc.set.call(this, v); ddSyncLabel(sel); },
+      });
+    }
+    if (ddIndexDesc && ddIndexDesc.get && ddIndexDesc.set) {
+      Object.defineProperty(sel, "selectedIndex", {
+        configurable: true,
+        get() { return ddIndexDesc.get.call(this); },
+        set(v) { ddIndexDesc.set.call(this, v); ddSyncLabel(sel); },
+      });
+    }
+    sel.focus = function (options) { btn.focus(options); };
+    ddSyncLabel(sel);
+  } catch {
+    /* One control failing leaves that select native, never broken. */
+    sel.classList.remove("dd-native");
+  }
+}
+function enhanceAllSelects(root) {
+  (root || document).querySelectorAll("select").forEach(enhanceSelect);
+}
+enhanceAllSelects(document);
+new MutationObserver((mutations) => {
+  for (const m of mutations) {
+    m.addedNodes.forEach((node) => {
+      if (node.nodeType !== 1) return;
+      if (node.tagName === "SELECT") enhanceSelect(node);
+      else if (node.querySelectorAll) node.querySelectorAll("select").forEach(enhanceSelect);
+    });
+  }
+}).observe(document.body, { childList: true, subtree: true });
+document.addEventListener("pointerdown", (event) => {
+  if (!event.target.closest(".dd-wrap")) ddCloseAll(null);
+});
+document.addEventListener("reset", () => {
+  setTimeout(() => document.querySelectorAll("select.dd-native").forEach(ddSyncLabel), 0);
+}, true);
+
+/* Water rollover (v033): the Today Water card already sums only the
+   viewed local day's entries (sumForDate on local date strings, never
+   toISOString), so a new day starts at 0 of the goal by construction.
+   The gap this guard closes: a page left open across local midnight
+   kept showing the old day until the next interaction. When the local
+   day changes under an open page, Today re-renders on resume and on a
+   once-a-minute check. */
+let v033RenderedDay = todayStr();
+function v033DayRolloverCheck() {
+  const now = todayStr();
+  if (now === v033RenderedDay) return;
+  v033RenderedDay = now;
+  try { renderToday(); } catch { /* the next interaction re-renders */ }
+  try { renderMaintenanceCheckin(); } catch { /* not in maintenance mode */ }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") v033DayRolloverCheck();
+});
+setInterval(v033DayRolloverCheck, 60000);
+
+/* Rebuild every select, combo suggestion set, manager block, and the symptom
    check-in grid from the presets plus the user's own entries. Called
    from renderToday and after any add, edit, or remove. */
 function refreshCustomLists() {
@@ -9373,8 +13666,8 @@ function refreshCustomLists() {
   fillListSelect("journal-mood", "moods", "Choose a mood");
   fillListSelect("mood-select", "moods", "Choose a mood");
   fillListSelect("macro-food-meal", "meals", "No meal");
-  fillListDatalist("se-symptom-list", allListOptions("symptoms"));
-  fillListDatalist("medication-list", allListOptions("medications"));
+  fillSetMedSelect();
+  refreshComboLists();
   renderFeelCheckin();
 }
 
@@ -9468,6 +13761,7 @@ function bindSeButtons(container) {
   }));
   container.querySelectorAll("[data-del-se]").forEach((b) => b.addEventListener("click", () => {
     if (!confirm("Delete this side effect entry?")) return;
+    markDeliberateShrink();
     store.sideEffects = store.sideEffects.filter((x) => x.id !== b.dataset.delSe);
     saveStore();
     seLimit = 10;
@@ -9521,7 +13815,7 @@ function renderSeTrends() {
       : g.count + " time" + (g.count === 1 ? "" : "s") + " in the last 30 days, average severity " + avg + " of 3";
     return `<li><strong>${escapeHtml(g.display)}</strong>: ${sevText}${shotNote}</li>`;
   }).join("");
-  el.innerHTML = `<h3 style="margin:0 0 6px">Trends, last 30 days</h3><ul style="margin:0;padding-left:20px">${rows}</ul>`;
+  el.innerHTML = `<h3 style="margin:0 0 var(--sp-6px)">Trends, last 30 days</h3><ul style="margin:0;padding-left:var(--sp-20px)">${rows}</ul>`;
 }
 
 /* ---------- v170: daily side-effect check-in ---------- */
@@ -9534,8 +13828,13 @@ function renderSeTrends() {
    that day. Dates come from viewedDateStr(), local components only,
    never toISOString(). Every tap saves at once, and the day stays
    editable by tapping again. */
-const FEEL_SYMPTOMS = ["Nausea", "Vomiting", "Diarrhea", "Constipation", "Tiredness", "Headache", "Heartburn", "Injection site reaction"];
+const FEEL_SYMPTOMS = ["Constipation", "Diarrhea", "Headache", "Heartburn", "Injection site reaction", "Nausea", "Tiredness", "Vomiting"];
 const FEEL_LEVELS = ["", "Mild", "Moderate", "Severe"];
+/* v018 (symptom grid compaction, December 5, 2026): display
+   labels only. The stored symptom name never changes; a name
+   that cannot fit one line beside its level pill at the
+   readable size shows a shorter display label. */
+const FEEL_DISPLAY_LABELS = { "Injection site reaction": "Site reaction" };
 
 function feelEntryFor(date, symptom) {
   const key = symptom.toLowerCase();
@@ -9546,11 +13845,13 @@ function renderFeelCheckin() {
   const grid = document.getElementById("feel-grid");
   if (!grid) return;
   const t = viewedDateStr();
-  grid.innerHTML = allListOptions("symptoms").map((name) => {
+  const watchFirst = (store.settings.watchSymptoms || []);
+  const orderedSymptoms = [...allListOptions("symptoms")].sort((a, b) => (watchFirst.includes(b) ? 1 : 0) - (watchFirst.includes(a) ? 1 : 0));
+  grid.innerHTML = orderedSymptoms.map((name) => {
     const e = feelEntryFor(t, name);
     const level = e && FEEL_LEVELS.indexOf(e.severity) > 0 ? e.severity : "";
     const li = FEEL_LEVELS.indexOf(level);
-    return `<button type="button" class="feel-btn" data-feel="${escapeHtml(name)}" aria-label="${escapeHtml(name)}: ${level || "not logged"}. Tap to change."><span>${escapeHtml(name)}</span><span class="feel-level feel-level-${li}">${level || "None"}</span></button>`;
+    return `<button type="button" class="feel-btn" data-feel="${escapeHtml(name)}" aria-label="${escapeHtml(name)}: ${level || "not logged"}. Tap to change."><span class="feel-name">${escapeHtml(FEEL_DISPLAY_LABELS[name] || name)}</span><span class="feel-level feel-level-${li}">${level || "None"}</span></button>`;
   }).join("");
   grid.querySelectorAll("[data-feel]").forEach((b) => b.addEventListener("click", () => cycleFeel(b.dataset.feel)));
   const flag = document.getElementById("feel-flag");
@@ -9567,7 +13868,7 @@ function cycleFeel(symptom) {
   const cur = e ? FEEL_LEVELS.indexOf(e.severity) : 0;
   const next = ((cur < 0 ? 0 : cur) + 1) % FEEL_LEVELS.length;
   if (next === 0) {
-    if (e) store.sideEffects = store.sideEffects.filter((x) => x.id !== e.id);
+    if (e) { markDeliberateShrink(); store.sideEffects = store.sideEffects.filter((x) => x.id !== e.id); }
   } else if (e) {
     e.severity = FEEL_LEVELS[next];
   } else {
@@ -9605,7 +13906,7 @@ function renderSePattern() {
     const parts = [shotText, effects].filter(Boolean).join(". ");
     return `<li><strong>${escapeHtml(formatDateShort(d))}</strong>: ${parts || "No symptoms logged"}</li>`;
   }).join("");
-  el.innerHTML = `<h3 style="margin:0 0 6px">Pattern, last 14 days</h3><ul style="margin:0;padding-left:20px">${rows}</ul>`;
+  el.innerHTML = `<h3 style="margin:0 0 var(--sp-6px)">Pattern, last 14 days</h3><ul style="margin:0;padding-left:var(--sp-20px)">${rows}</ul>`;
 }
 
 /* ---------- Saved recipes ---------- */
@@ -15856,7 +20157,12 @@ const KITCHEN_RECIPES = [
     ]
   }
 ];
-let kitchenFilter = "all";
+/* v018 (Kitchen filter redesign, December 5, 2026): the chip
+   walls became dropdowns. Meal and Sections are single choices;
+   Dietary is a multi-select set, and the three groups combine. */
+let kitchenFilterMeal = "all";
+let kitchenFilterSection = "all";
+const kitchenDietary = new Set();
 let kitchenSearch = ""; // v053: text typed in the Kitchen search box
 let kitchenLimit = 30; // recipes shown; "Show more" loads the next 30
 const kitchenServings = {}; // recipe id -> servings to add (default 1)
@@ -15904,7 +20210,7 @@ function renderMealIdeas() {
   let html;
   if (!pGoal || !cGoal || !fGoal) {
     html = "<h3>Meal ideas for today</h3>"
-      + "<p class=\"muted\" style=\"font-size:.9em\">Set macro goals in Settings to see ideas for what is left.</p>"
+      + "<p class=\"muted\" style=\"font-size:var(--fs-0_9em)\">Set macro goals in Settings to see ideas for what is left.</p>"
       + "<button type=\"button\" class=\"btn btn-small\" data-goto=\"settings\">Set goals in Settings</button>";
   } else {
     const pLeft = pGoal - sumForDate(store.protein, t, "grams");
@@ -15912,16 +20218,16 @@ function renderMealIdeas() {
     const fLeft = fGoal - sumForDate(store.protein, t, "fat");
     if (pLeft <= 0 && cLeft <= 0 && fLeft <= 0) {
       html = "<h3>Meal ideas for today</h3>"
-        + "<p class=\"muted\" style=\"font-size:.9em\">Goals met for today. Nice work.</p>";
+        + "<p class=\"muted\" style=\"font-size:var(--fs-0_9em)\">Goals met for today. Nice work.</p>";
     } else {
       const fits = kitchenVisibleRecipes().filter((r) => r.protein <= pLeft && r.carbs <= cLeft && r.fat <= fLeft)
         .sort((a, b) => b.protein - a.protein).slice(0, 3);
       if (!fits.length) {
         html = "<h3>Meal ideas for today</h3>"
-          + "<p class=\"muted\" style=\"font-size:.9em\">Nothing fits what is left. Try a snack from Your foods.</p>";
+          + "<p class=\"muted\" style=\"font-size:var(--fs-0_9em)\">Nothing fits what is left. Try a snack from Your foods.</p>";
       } else {
         html = "<h3>Meal ideas for today</h3>"
-          + "<p class=\"muted\" style=\"font-size:.9em\">Fits what is left: "
+          + "<p class=\"muted\" style=\"font-size:var(--fs-0_9em)\">Fits what is left: "
           + Math.max(0, Math.round(pLeft)) + "g protein, "
           + Math.max(0, Math.round(cLeft)) + "g carbs, "
           + Math.max(0, Math.round(fLeft)) + "g fat.</p>"
@@ -15929,11 +20235,11 @@ function renderMealIdeas() {
             const added = kitchenAddedAt[r.id] && Date.now() - kitchenAddedAt[r.id] < 2500;
             return "<div class=\"entry-row\" data-meal-idea=\"" + r.id + "\">"
               + "<div style=\"flex:1\"><strong>" + escapeHtml(r.name) + "</strong>"
-              + " <span class=\"muted\" style=\"font-size:.85em\">" + r.protein + "g protein, " + r.carbs + "g carbs, " + r.fat + "g fat, " + r.calories + " cal</span></div>"
+              + " <span class=\"muted\" style=\"font-size:var(--fs-0_85em)\">" + r.protein + "g protein, " + r.carbs + "g carbs, " + r.fat + "g fat, " + r.calories + " cal</span></div>"
               + "<button type=\"button\" class=\"btn btn-small btn-primary\" data-kitchen-add=\"" + r.id + "\">" + (added ? "Added to today \u2713" : "Add to today") + "</button>"
               + "</div>";
           }).join("")
-          + "<p class=\"muted\" style=\"font-size:.85em\">Per serving. Nutrition is estimated from USDA values.</p>";
+          + "<p class=\"muted\" style=\"font-size:var(--fs-0_85em)\">Per serving. Nutrition is estimated from USDA values.</p>";
       }
     }
   }
@@ -15954,10 +20260,10 @@ function kitchenQuickPool() {
    Tapping the card opens the recipe; the bookmark saves it. v134: a
    heart beside the bookmark marks the recipe as a favorite. Our own
    words and layout, in our colors. */
-const BOOKMARK_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>`;
-const BOOKMARK_SAVED_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="#E8B54A" stroke="#87692B" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>`;
-const HEART_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
-const HEART_FAVORITE_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="#E8B54A" stroke="#87692B" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+const BOOKMARK_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="stroke:var(--tone-ffffff)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>`;
+const BOOKMARK_SAVED_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" style="fill:var(--gold);stroke:var(--gold-deep)" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>`;
+const HEART_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="stroke:var(--tone-ffffff)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+const HEART_FAVORITE_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" style="fill:var(--gold);stroke:var(--gold-deep)" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
 /* Recipe source line (v048): the American Heart Association recipes
    carry a source field and a sourceUrl. The modal shows the full
    attribution with the source as a link; cards show the plain text. */
@@ -15994,6 +20300,7 @@ function toggleKitchenSave(id) {
   const r = KITCHEN_RECIPES.find((x) => x.id === id);
   if (!r) return;
   if (kitchenIsSaved(r.id)) {
+    markDeliberateShrink();
     store.recipes = store.recipes.filter((x) => x.kitchenId !== r.id);
   } else {
     store.recipes.push({ id: uid(), title: r.name, body: kitchenBodyText(r), date: viewedDateStr(), kitchenId: r.id, image: r.image || "", credit: r.credit || "", source: r.source || "", sourceUrl: r.sourceUrl || "", protein: r.protein, carbs: r.carbs, fat: r.fat, calories: r.calories, servings: r.servings });
@@ -16100,57 +20407,135 @@ function bindKitchenCards(root) {
    Hyphens count as spaces, so "high protein" finds the
    "high-protein" tag. Tags are the verified table from
    kitchen-dietary-tags-2026-11-09.md, plus the two v051 recipes. */
-function kitchenFiltered() {
-  let pool;
+function kitchenPoolFor(value, visible) {
+  if (value === "all") return visible.slice();
+  if (value === "favorites") return visible.filter((r) => kitchenIsFavorite(r.id)).sort(byFoodName);
+  if (value === "fresh-picks") return visible.slice(0, 6);
+  if (value === "quick-and-easy") return kitchenQuickPool();
+  return visible.filter((r) => r.tags.includes(value) || r.category.toLowerCase().replace(/ /g, "-") === value);
+}
+function kitchenAnyFilter() {
+  return kitchenFilterMeal !== "all" || kitchenFilterSection !== "all" || kitchenDietary.size > 0;
+}
+function kitchenFiltered() { return kitchenFilteredWith(kitchenFilterMeal, kitchenFilterSection, kitchenDietary, kitchenSearch); }
+
+/* v041 Kitchen filters: one state, read by the list, the live count,
+   the chips, the summary, the boxes, and the empty state, so the
+   surfaces cannot disagree. Restrictions stay strict AND and are
+   never loosened by the GLP-1 Tracker; the person alone removes a
+   filter, one tap, with the resulting count named first. */
+const KITCHEN_RESTRICTIONS = ["gluten-free", "dairy-free", "nut-free", "egg-free", "vegan", "vegetarian", "low-sodium"];
+function kitchenFilteredWith(meal, section, dietary, search) {
   const visible = kitchenVisibleRecipes();
+  let pool;
   if (subLocked()) {
-    // Subscription lock: the library is paid content. Favorites
-    // stay visible, and saved recipes render below as always.
-    pool = visible.filter((r) => kitchenIsFavorite(r.id));
+    pool = visible.filter((r) => kitchenIsFavorite(r.id)).sort(byFoodName);
+  } else {
+    pool = kitchenPoolFor(meal, visible);
+    if (section !== "all") {
+      const ids = new Set(kitchenPoolFor(section, visible).map((r) => r.id));
+      pool = pool.filter((r) => ids.has(r.id));
+    }
+    dietary.forEach((value) => {
+      if (value === "fresh-picks") return;
+      const ids = new Set(kitchenPoolFor(value, visible).map((r) => r.id));
+      pool = pool.filter((r) => ids.has(r.id));
+    });
+    /* Fresh picks names the first six of the pool the person is
+       looking at, so the editorial pick can never zero a meal. */
+    if (dietary.has("fresh-picks")) pool = pool.slice(0, 6);
   }
-  else if (kitchenFilter === "all") pool = visible.slice();
-  else if (kitchenFilter === "favorites") pool = visible.filter((r) => kitchenIsFavorite(r.id));
-  else if (kitchenFilter === "fresh-picks") pool = visible.slice(0, 6);
-  else if (kitchenFilter === "quick-and-easy") pool = kitchenQuickPool();
-  else pool = visible.filter((r) => r.tags.includes(kitchenFilter) || r.category.toLowerCase().replace(/ /g, "-") === kitchenFilter);
-  const q = kitchenSearch.trim().toLowerCase();
+  const q = String(search || "").trim().toLowerCase();
   if (!q) return pool;
   const norm = (s) => String(s || "").toLowerCase().replace(/-/g, " ");
   const nq = norm(q);
-  const rankOf = (r) => {
-    if (norm(r.name).includes(nq)) return 0;
-    if ((r.ingredients || []).some((ing) => norm(ing).includes(nq))) return 1;
-    if ((r.tags || []).some((t) => norm(t).includes(nq))) return 2;
-    return -1;
-  };
-  return pool
-    .map((r, i) => ({ r, i, rank: rankOf(r) }))
-    .filter((x) => x.rank >= 0)
-    .sort((a, b) => (a.rank - b.rank) || (a.i - b.i))
-    .map((x) => x.r);
+  const rankOf = (r) => norm(r.name).includes(nq) ? 0 : (r.ingredients || []).some((ing) => norm(ing).includes(nq)) ? 1 : (r.tags || []).some((t) => norm(t).includes(nq)) ? 2 : -1;
+  return pool.map((r, i) => ({ r, i, rank: rankOf(r) })).filter((x) => x.rank >= 0).sort((a, b) => (a.rank - b.rank) || (a.i - b.i)).map((x) => x.r);
+}
+function kitchenActiveFilters() {
+  const out = [];
+  const mealSel = document.getElementById("kitchen-filter-meal");
+  const sectionSel = document.getElementById("kitchen-filter-section");
+  if (kitchenFilterMeal !== "all") out.push({ kind: "meal", value: kitchenFilterMeal, label: mealSel && mealSel.options[mealSel.selectedIndex] ? mealSel.options[mealSel.selectedIndex].text : kitchenFilterMeal });
+  if (kitchenFilterSection !== "all") out.push({ kind: "section", value: kitchenFilterSection, label: sectionSel && sectionSel.options[sectionSel.selectedIndex] ? sectionSel.options[sectionSel.selectedIndex].text : kitchenFilterSection });
+  kitchenDietary.forEach((v) => out.push({ kind: "dietary", value: v, label: KITCHEN_DIETARY_LABELS[v] || v }));
+  if (kitchenSearch.trim()) out.push({ kind: "search", value: kitchenSearch.trim(), label: "Search: " + kitchenSearch.trim() });
+  return out;
+}
+function kitchenCountWithout(f) {
+  const dietary = new Set(kitchenDietary);
+  if (f.kind === "dietary") dietary.delete(f.value);
+  return kitchenFilteredWith(f.kind === "meal" ? "all" : kitchenFilterMeal, f.kind === "section" ? "all" : kitchenFilterSection, dietary, f.kind === "search" ? "" : kitchenSearch).length;
+}
+function kitchenRemoveFilter(kind, value) {
+  if (kind === "meal") { kitchenFilterMeal = "all"; const s = document.getElementById("kitchen-filter-meal"); if (s) s.value = "all"; }
+  else if (kind === "section") { kitchenFilterSection = "all"; const s = document.getElementById("kitchen-filter-section"); if (s) s.value = "all"; }
+  else if (kind === "search") { kitchenSearch = ""; const s = document.getElementById("kitchen-search-input"); if (s) s.value = ""; }
+  else { kitchenDietary.delete(value); document.querySelectorAll("#kitchen-dietary-panel [data-dietary]").forEach((b) => { if (b.dataset.dietary === value) b.checked = false; }); }
+  kitchenLimit = 30;
+  updateKitchenFilterSummary();
+  renderKitchen();
+}
+function kitchenSyncFilterSurfaces(shownCount) {
+  const total = kitchenVisibleRecipes().length;
+  const count = document.getElementById("kitchen-count");
+  if (count) {
+    count.setAttribute("aria-live", "polite");
+    count.textContent = subLocked() ? shownCount + (shownCount === 1 ? " favorite" : " favorites") : (kitchenActiveFilters().length ? shownCount + " of " + total + " recipes" : total + " recipes");
+  }
+  document.querySelectorAll("#kitchen-dietary-panel [data-dietary]").forEach((box) => {
+    const v = box.dataset.dietary;
+    box.checked = kitchenDietary.has(v);
+    let span = box.closest("label") ? box.closest("label").querySelector(".dietary-option-count") : null;
+    if (!span && box.closest("label")) { span = document.createElement("span"); span.className = "dietary-option-count"; box.closest("label").appendChild(span); }
+    if (span) {
+      const dietary = new Set(kitchenDietary); dietary.add(v);
+      span.textContent = subLocked() ? "" : kitchenFilteredWith(kitchenFilterMeal, kitchenFilterSection, dietary, kitchenSearch).length + " recipes";
+    }
+    box.disabled = subLocked();
+  });
+  ["kitchen-filter-meal", "kitchen-filter-section", "kitchen-dietary-toggle"].forEach((id) => { const el = document.getElementById(id); if (el) el.disabled = subLocked(); });
+  updateKitchenFilterSummary();
+}
+function kitchenEmptyHtml() {
+  const q = kitchenSearch.trim();
+  const hiddenCount = (store.hiddenKitchen || []).length;
+  if (subLocked()) return '<p class="empty-state">The Kitchen library is part of your subscription. Your favorites appear here, and your saved recipes stay below.</p>';
+  const active = kitchenActiveFilters();
+  if (!active.length) return '<p class="empty-state">' + (hiddenCount ? "You have hidden every recipe in the Kitchen. Show hidden recipes above to bring one back." : "No recipes stand in the Kitchen yet.") + "</p>";
+  if (kitchenFilterMeal === "favorites" && active.length === 1) return '<p class="empty-state">No favorites yet. Tap the heart on a recipe card and the recipe will appear here.</p>';
+  const scored = active.map((f) => ({ f, n: kitchenCountWithout(f) }));
+  const culprits = scored.filter((x) => x.n > 0);
+  const named = culprits.length ? culprits : scored;
+  const lead = culprits.length === 1
+    ? "No recipes match, because " + culprits[0].f.label + " empties the list with your other choices."
+    : culprits.length ? "No recipes match this combination. Removing one choice below brings recipes back."
+    : "No recipes match this combination, and removing one choice alone is not enough. Remove a choice below, then check the count again.";
+  const strict = named.some((x) => KITCHEN_RESTRICTIONS.includes(x.f.value)) ? "<p class=\"muted\">Allergen and restriction filters stay strict. The GLP-1 Tracker never loosens a restriction for you, and no close match that breaks a restriction is shown.</p>" : "";
+  return '<div class="empty-state" id="kitchen-empty"><p>' + escapeHtml(lead) + "</p>" + strict
+    + '<div class="kitchen-empty-actions">' + named.map((x) => '<button type="button" class="btn btn-small" data-kitchen-loosen="' + escapeHtml(x.f.kind) + ":" + escapeHtml(x.f.value) + '">Remove ' + escapeHtml(x.f.label) + " (" + x.n + (x.n === 1 ? " recipe" : " recipes") + ")</button>").join("") + "</div></div>";
 }
 let hiddenRecipesOpen = false; // module-level, keeps the Hidden recipes details open across re-renders
 function renderKitchen() {
   const list = document.getElementById("kitchen-list");
   if (!list) return;
-  renderMealIdeas();
-  renderMealPlanner();
-  renderHiddenKitchen();
+  [renderMealIdeas, renderMealPlanner, renderHiddenKitchen].forEach((fn) => { try { fn(); } catch {} }); // v041: a planner fault can never stale the list
   const shown = kitchenFiltered();
-  const kitchenCount = document.getElementById("kitchen-count");
-  if (kitchenCount) kitchenCount.textContent = kitchenVisibleRecipes().length + " recipes";
+  kitchenSyncFilterSurfaces(shown.length);
   if (!shown.length) {
-    const q = kitchenSearch.trim();
-    const hiddenCount = (store.hiddenKitchen || []).length;
-    const msg = subLocked() ? "The Kitchen library is part of your subscription. Your favorites appear here, and your saved recipes stay below." : kitchenFilter === "favorites" && !q ? "No favorites yet. Tap the heart on a recipe card and the recipe will appear here." : q && kitchenFilter !== "all" ? "No recipes match this search and filter." : q ? "No recipes match this search." : kitchenFilter !== "all" ? "No recipes match this filter." : hiddenCount ? "You have hidden every recipe in the Kitchen. Show hidden recipes above to bring one back." : "No recipes match this filter.";
-    list.innerHTML = '<p class="empty-state">' + msg + '</p>';
+    list.innerHTML = kitchenEmptyHtml();
+    list.querySelectorAll("[data-kitchen-loosen]").forEach((btn) => btn.addEventListener("click", () => {
+      const at = btn.dataset.kitchenLoosen.indexOf(":");
+      kitchenRemoveFilter(btn.dataset.kitchenLoosen.slice(0, at), btn.dataset.kitchenLoosen.slice(at + 1));
+    }));
     return;
   }
   const visible = shown.slice(0, kitchenLimit);
   const remaining = shown.length - visible.length;
   list.innerHTML = visible.map((r) => kitchenPhotoCardHtml(r)).join("")
-    + (remaining > 0 ? `<button class="btn" id="more-kitchen" style="width:100%;margin-top:8px">Show more (${remaining} more)</button>` : "");
+    + (remaining > 0 ? `<button class="btn" id="more-kitchen" style="width:100%;margin-top:var(--sp-8px)">Show more (${remaining} more)</button>` : "");
   bindKitchenCards(list);
+  wireRecipePhotoFallbacks(list, false);
   const moreBtn = document.getElementById("more-kitchen");
   if (moreBtn) moreBtn.addEventListener("click", () => {
     kitchenLimit += 30;
@@ -16176,7 +20561,7 @@ function renderHiddenKitchen() {
   box.innerHTML =
     `<details class="card kitchen-hidden-compact"${open ? " open" : ""}>` +
     `<summary>Hidden recipes (${hidden.length})</summary>` +
-    `<p class="muted" style="font-size:.9em;margin:8px 0">These recipes are hidden from your Kitchen. They are not deleted. Show one to bring it back.</p>` +
+    `<p class="muted" style="font-size:var(--fs-0_9em);margin:var(--sp-8px) 0">These recipes are hidden from your Kitchen. They are not deleted. Show one to bring it back.</p>` +
     rows +
     `</details>`;
   const details = box.querySelector("details");
@@ -16185,22 +20570,68 @@ function renderHiddenKitchen() {
   });
   bindKitchenCards(box);
 }
-document.querySelectorAll("#kitchen-filters [data-filter]").forEach((chip) => chip.addEventListener("click", () => {
-  kitchenFilter = chip.dataset.filter;
+/* v018: the dropdown controls. Meal and Sections are native
+   selects (single choice, keyboard operable by the platform);
+   Dietary opens a panel of toggle rows and combines; the
+   summary line names the active choices and Clear filters
+   resets all three groups. */
+const KITCHEN_DIETARY_LABELS = { "fresh-picks": "Fresh picks", "quick-and-easy": "Quick and easy", "high-protein": "High Protein", "vegetarian": "Vegetarian", "vegan": "Vegan", "gluten-free": "Gluten-free", "dairy-free": "Dairy-free", "low-sodium": "Low-sodium", "nut-free": "Nut-free", "egg-free": "Egg-free" };
+function updateKitchenFilterSummary() {
+  const summary = document.getElementById("kitchen-filter-summary");
+  const text = document.getElementById("kitchen-filter-summary-text");
+  const count = document.getElementById("kitchen-dietary-count");
+  if (count) count.textContent = kitchenDietary.size ? " (" + kitchenDietary.size + ")" : "";
+  if (!summary || !text) return;
+  const active = subLocked() ? [] : kitchenActiveFilters();
+  text.innerHTML = active.length ? '<span class="kitchen-filter-chips"><span>Showing:</span>' + active.map((f) => '<button type="button" class="btn btn-small kitchen-filter-chip" data-kitchen-chip="' + escapeHtml(f.kind) + ":" + escapeHtml(f.value) + '" aria-label="Remove the ' + escapeHtml(f.label) + ' filter">' + escapeHtml(f.label) + " \u00d7</button>").join("") + "</span>" : "";
+  text.querySelectorAll("[data-kitchen-chip]").forEach((btn) => btn.addEventListener("click", () => {
+    const at = btn.dataset.kitchenChip.indexOf(":");
+    kitchenRemoveFilter(btn.dataset.kitchenChip.slice(0, at), btn.dataset.kitchenChip.slice(at + 1));
+  }));
+  summary.classList.toggle("hidden", !active.length);
+}
+const kitchenMealSel = document.getElementById("kitchen-filter-meal");
+if (kitchenMealSel) kitchenMealSel.addEventListener("change", () => {
+  kitchenFilterMeal = kitchenMealSel.value;
+  if (kitchenFilterMeal !== "all") { kitchenFilterSection = "all"; const s = document.getElementById("kitchen-filter-section"); if (s) s.value = "all"; }
   kitchenLimit = 30;
-  document.querySelectorAll("#kitchen-filters [data-filter]").forEach((c) => {
-    c.classList.toggle("active", c === chip);
-    c.setAttribute("aria-pressed", c === chip ? "true" : "false");
-  });
-  // v080: when a dietary filter is active, the collapsed "More filters"
-  // summary names it, so the active filter is visible when closed.
-  const moreSummary = document.getElementById("kitchen-more-filters-summary");
-  if (moreSummary) {
-    const dietary = ["fresh-picks", "quick-and-easy", "high-protein", "vegetarian", "vegan", "gluten-free", "dairy-free", "low-sodium", "nut-free", "egg-free"];
-    moreSummary.textContent = dietary.includes(kitchenFilter) ? "More filters (" + chip.textContent + ")" : "More filters";
-  }
+  updateKitchenFilterSummary();
+  renderKitchen();
+});
+const kitchenSectionSel = document.getElementById("kitchen-filter-section");
+if (kitchenSectionSel) kitchenSectionSel.addEventListener("change", () => {
+  kitchenFilterSection = kitchenSectionSel.value;
+  if (kitchenFilterSection !== "all") { kitchenFilterMeal = "all"; const s = document.getElementById("kitchen-filter-meal"); if (s) s.value = "all"; }
+  kitchenLimit = 30;
+  updateKitchenFilterSummary();
+  renderKitchen();
+});
+const kitchenDietaryToggle = document.getElementById("kitchen-dietary-toggle");
+const kitchenDietaryPanel = document.getElementById("kitchen-dietary-panel");
+if (kitchenDietaryToggle && kitchenDietaryPanel) kitchenDietaryToggle.addEventListener("click", () => {
+  const open = kitchenDietaryPanel.classList.toggle("hidden") === false;
+  kitchenDietaryToggle.setAttribute("aria-expanded", open ? "true" : "false");
+});
+document.querySelectorAll("#kitchen-dietary-panel [data-dietary]").forEach((box) => box.addEventListener("change", () => {
+  if (box.checked) kitchenDietary.add(box.dataset.dietary);
+  else kitchenDietary.delete(box.dataset.dietary);
+  kitchenLimit = 30;
+  updateKitchenFilterSummary();
   renderKitchen();
 }));
+const kitchenFilterClear = document.getElementById("kitchen-filter-clear");
+if (kitchenFilterClear) kitchenFilterClear.addEventListener("click", () => {
+  kitchenFilterMeal = "all";
+  kitchenFilterSection = "all";
+  kitchenDietary.clear();
+  kitchenSearch = ""; { const s = document.getElementById("kitchen-search-input"); if (s) s.value = ""; }
+  if (kitchenMealSel) kitchenMealSel.value = "all";
+  if (kitchenSectionSel) kitchenSectionSel.value = "all";
+  document.querySelectorAll("#kitchen-dietary-panel [data-dietary]").forEach((box) => { box.checked = false; });
+  kitchenLimit = 30;
+  updateKitchenFilterSummary();
+  renderKitchen();
+});
 // v080: the shopping list lives below the recipes; this button under
 // the search is its persistent spot, with the item count.
 const kitchenShoppingJump = document.getElementById("kitchen-shopping-jump");
@@ -16258,7 +20689,7 @@ function pantryMatch(text) {
   return null;
 }
 function addRecipeToShoppingList(id) {
-  const r = KITCHEN_RECIPES.find((x) => x.id === id);
+  const r = plannerRecipeById(id);
   if (!r || !Array.isArray(r.ingredients)) return 0;
   const list = loadShoppingList();
   r.ingredients.forEach((ing) => {
@@ -16361,13 +20792,13 @@ function printShoppingList() {
   const groupHtml = (title, items) => {
     if (!items.length) return "";
     return "<h2>" + title + "</h2><ul>"
-      + items.map((x) => "<li>" + escapeHtml(x.text) + " <span style=\"color:#666\">(" + escapeHtml(x.recipe) + ")</span></li>").join("")
+      + items.map((x) => "<li>" + escapeHtml(x.text) + " <span style=\"color:var(--muted)\">(" + escapeHtml(x.recipe) + ")</span></li>").join("")
       + "</ul>";
   };
   const win = window.open("", "_blank");
   if (!win) return;
   win.document.write("<!doctype html><html><head><title>Shopping list</title>"
-    + "<style>body{font-family:Georgia,serif;max-width:640px;margin:24px auto;padding:0 16px;color:#222}h1{font-size:22px}h2{font-size:16px;margin:18px 0 6px}ul{margin:0;padding-left:20px}li{margin:4px 0}</style>"
+    + "<style>body{font-family:" + tokenColor("--font-body") + ";max-width:640px;margin:24px auto;padding:0 16px;color:" + tokenColor("--tone-222222") + "}h1{font-family:" + tokenColor("--font-heading") + ";font-size:" + tokenColor("--fs-1_375rem") + "}h2{font-family:" + tokenColor("--font-heading") + ";font-size:" + tokenColor("--fs-1rem") + ";margin:18px 0 6px}ul{margin:0;padding-left:20px}li{margin:4px 0}</style>"
     + "</head><body><h1>Shopping list</h1>"
     + groupHtml("To buy", toBuy)
     + groupHtml("Check your pantry", checkPantry)
@@ -16405,7 +20836,7 @@ function printPantry() {
   const win = window.open("", "_blank");
   if (!win) return;
   win.document.write("<!doctype html><html><head><title>Pantry staples</title>"
-    + "<style>body{font-family:Georgia,serif;max-width:640px;margin:24px auto;padding:0 16px;color:#222}h1{font-size:22px}ul{margin:0;padding-left:20px}li{margin:4px 0}</style>"
+    + "<style>body{font-family:" + tokenColor("--font-body") + ";max-width:640px;margin:24px auto;padding:0 16px;color:" + tokenColor("--tone-222222") + "}h1{font-family:" + tokenColor("--font-heading") + ";font-size:" + tokenColor("--fs-1_375rem") + "}ul{margin:0;padding-left:20px}li{margin:4px 0}</style>"
     + "</head><body><h1>Pantry staples</h1><ul>"
     + staples.map((s) => "<li>" + (s.have ? "✓ " : "☐ ") + escapeHtml(s.name) + "</li>").join("")
     + "</ul></body></html>");
@@ -16433,8 +20864,9 @@ const PLANNER_SLOTS = [
   { key: "snack", label: "Snack", meal: "Snacks", categories: ["Snacks", "Light Meals"] }
 ];
 const PLANNER_SERVING_STEPS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4];
-let plannerUiDays = 3;
-let plannerUiSnack = true;
+let plannerUiDays = 7;
+let plannerUiSnack = !store.settings || store.settings.plannerSnack !== false;
+let plannerUiFilters = store.settings && Array.isArray(store.settings.plannerFilters) ? [...store.settings.plannerFilters] : [];
 let plannerMsg = "";
 
 function plannerLocked() {
@@ -16481,8 +20913,249 @@ function plannerRecipeAllergenHits(r) {
   }
   return hits;
 }
+/* v021: the Meal Planner dietary filters, per the settled design
+   (ai-meal-planner-design-2026-12-04.md). Five filters. Low sodium
+   rests on the library's curated low-sodium tag, with the sodium
+   figure shown on dishes and days. No refined sugar, kidney
+   friendly, and low oxalate read ingredient words only, the same
+   footing as the allergen guard; the two guides carry their guide
+   wording wherever they are offered. GLP-1 friendly is a computed
+   composite from the protein and portion fields, never a hand tag
+   and never a medical claim. A filter never silently relaxes: a
+   slot the filters empty stays empty and says why. */
+const PLANNER_FILTERS = [
+  { key: "glp1-friendly", label: "GLP-1 friendly" },
+  { key: "low-sodium", label: "Low sodium" },
+  { key: "kidney-friendly", label: "Kidney friendly" },
+  { key: "low-oxalate", label: "Low oxalate" },
+  { key: "no-refined-sugar", label: "No refined sugar" },
+];
+const PLANNER_FILTER_KEYS = PLANNER_FILTERS.map((f) => f.key);
+function plannerFilterLabel(key) { const f = PLANNER_FILTERS.find((x) => x.key === key); if (f) return f.label; const cf = customPlannerFilter(key); return cf ? cf.label : key; }
+/* ---------- Custom dietary filters (v023, item 10) ----------
+   A custom filter is the user's own rule blocks: ingredient words to
+   leave out, a sodium cap per serving, a sugar cap per serving, and a
+   protein floor per serving. A filter with no rule cannot be saved.
+   Caps judge the figures a recipe carries; a recipe with no figure
+   for a capped nutrient does not pass that cap, and the rule line
+   says so in plain words. Custom filters join the chip row marked as
+   the user's own, persist as standing picks, and fall under Reset to
+   defaults as personalization only. */
+let plannerRuleKey = "";
+let plannerEditorOpen = false;
+let plannerDraftFilter = { name: "", words: "", sodium: "", sugar: "", protein: "" };
+let plannerEditorError = "";
+
+const PLANNER_FILTER_RULES = {
+  "glp1-friendly": "Screens for at least 20 g of protein and a portion at or under a third of your daily calorie target.",
+  "low-sodium": "Screens for recipes the recipe library tags as low sodium.",
+  "kidney-friendly": "Screens out beans, lentils, processed meats like bacon and sausage, cola, and phosphate additives. The filter reads ingredient words only.",
+  "low-oxalate": "Screens out spinach, beets, chard, rhubarb, almonds, sesame, soy foods, and dark chocolate. The filter reads ingredient words only.",
+  "no-refined-sugar": "Screens out added sugars, including sugar, brown sugar, corn syrup, maple syrup, molasses, agave, and honey."
+};
+const PLANNER_MEAT_WORDS = ["chicken", "beef", "pork", "turkey", "bacon", "ham", "sausage", "salami", "pepperoni", "lamb", "veal", "duck", "steak", "ground beef", "hot dog", "prosciutto", "chorizo", "meatballs", "meat"];
+const PLANNER_CUSTOM_TEMPLATES = [
+  { name: "No nuts", words: () => [...PLANNER_ALLERGEN_WORDS["peanut"], ...PLANNER_ALLERGEN_WORDS["tree-nuts"]] },
+  { name: "No dairy", words: () => [...PLANNER_ALLERGEN_WORDS["milk"]] },
+  { name: "No soy", words: () => [...PLANNER_ALLERGEN_WORDS["soy"]] },
+  { name: "No shellfish", words: () => [...PLANNER_ALLERGEN_WORDS["shellfish"]] },
+  { name: "Vegetarian", words: () => [...PLANNER_MEAT_WORDS] },
+  { name: "Vegan", words: () => [...PLANNER_MEAT_WORDS, ...PLANNER_ALLERGEN_WORDS["milk"], ...PLANNER_ALLERGEN_WORDS["egg"], ...PLANNER_ALLERGEN_WORDS["fish"], ...PLANNER_ALLERGEN_WORDS["shellfish"], "honey"] }
+];
+
+function customPlannerFilters() {
+  return (store.settings && Array.isArray(store.settings.customPlannerFilters)) ? store.settings.customPlannerFilters : [];
+}
+function customPlannerFilter(key) {
+  if (typeof key !== "string" || !key.startsWith("custom:")) return null;
+  return customPlannerFilters().find((f) => f.id === key.slice(7)) || null;
+}
+function plannerCustomRuleText(cf) {
+  const parts = [];
+  if (cf.excludeWords && cf.excludeWords.length) parts.push("leaves out " + cf.excludeWords.join(", "));
+  if (cf.sodiumMax != null) parts.push("sodium at or under " + cf.sodiumMax + " mg a serving");
+  if (cf.sugarMax != null) parts.push("sugar at or under " + cf.sugarMax + " g a serving");
+  if (cf.proteinMin != null) parts.push("protein at least " + cf.proteinMin + " g a serving");
+  let s = "Your filter: " + parts.join("; ") + ".";
+  if (cf.sugarMax != null) s += " A recipe with no figure for a capped nutrient does not pass that cap. The recipe library carries no sugar figures yet, so a sugar cap screens out every recipe for now.";
+  else if (cf.sodiumMax != null) s += " A recipe with no sodium figure does not pass the sodium cap.";
+  return s;
+}
+function plannerFilterRuleText(key) {
+  const cf = customPlannerFilter(key);
+  if (cf) return plannerCustomRuleText(cf);
+  return PLANNER_FILTER_RULES[key] || "";
+}
+function plannerFillTemplate(name) {
+  const tpl = PLANNER_CUSTOM_TEMPLATES.find((x) => x.name === name);
+  if (!tpl) return;
+  plannerDraftFilter = { name: tpl.name, words: tpl.words().join(", "), sodium: "", sugar: "", protein: "" };
+  plannerEditorError = "";
+  plannerEditorOpen = true;
+  renderMealPlanner();
+}
+function plannerSaveCustomFilter() {
+  if (plannerGuard()) return;
+  const d = plannerDraftFilter;
+  const name = String(d.name || "").trim().slice(0, 40);
+  const words = [...new Set(String(d.words || "").split(",").map((w) => w.trim().toLowerCase()).filter(Boolean))].slice(0, 24);
+  const num = (v, max) => { const n = Number(v); return v !== "" && Number.isFinite(n) && n >= 0 && n <= max ? n : null; };
+  const sodiumMax = num(d.sodium, 10000);
+  const sugarMax = num(d.sugar, 500);
+  const proteinMin = num(d.protein, 200);
+  if (!name) { plannerEditorError = "Give the filter a name first."; renderMealPlanner(); return; }
+  if (!words.length && sodiumMax === null && sugarMax === null && proteinMin === null) {
+    plannerEditorError = "Add at least one rule first: an ingredient word to leave out, a sodium cap, a sugar cap, or a protein floor. A filter with no rule cannot be saved.";
+    renderMealPlanner();
+    return;
+  }
+  let id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "filter";
+  const existing = customPlannerFilters();
+  if (existing.some((f) => f.id === id)) id = id + "-" + (existing.length + 1);
+  const cf = { id, label: name, excludeWords: words, sodiumMax, sugarMax, proteinMin };
+  store.settings.customPlannerFilters = existing.concat(cf).slice(0, 12);
+  const key = "custom:" + id;
+  if (!store.settings.plannerFilters.includes(key)) store.settings.plannerFilters = store.settings.plannerFilters.concat(key);
+  const plan = store.mealPlan;
+  if (plan) { plan.filters = (plan.filters || []).concat(key); }
+  else if (!plannerUiFilters.includes(key)) plannerUiFilters = plannerUiFilters.concat(key);
+  plannerRuleKey = key;
+  plannerEditorOpen = false;
+  plannerEditorError = "";
+  plannerDraftFilter = { name: "", words: "", sodium: "", sugar: "", protein: "" };
+  saveStore();
+  renderMealPlanner();
+}
+function plannerDeleteCustomFilter(id) {
+  if (plannerGuard()) return;
+  const cf = customPlannerFilters().find((f) => f.id === id);
+  if (!cf) return;
+  if (!confirm("Delete your filter \u201C" + cf.label + "\u201D? Plans and standing picks stop using the filter. Recipes and logged entries are not touched.")) return;
+  const key = "custom:" + id;
+  store.settings.customPlannerFilters = customPlannerFilters().filter((f) => f.id !== id);
+  store.settings.plannerFilters = (store.settings.plannerFilters || []).filter((k) => k !== key);
+  plannerUiFilters = plannerUiFilters.filter((k) => k !== key);
+  if (store.mealPlan && Array.isArray(store.mealPlan.filters)) store.mealPlan.filters = store.mealPlan.filters.filter((k) => k !== key);
+  if (plannerRuleKey === key) plannerRuleKey = "";
+  saveStore();
+  renderMealPlanner();
+}
+/* v023 item 39: the built-in filters are the user's to manage,
+   like the custom filters. Deleting one removes the chip from the
+   row and stops plans and standing picks from using the filter;
+   the filter waits in the add list under the row and comes back
+   on one tap, and the screens-for disclosure follows the set. */
+function plannerFilterSet() {
+  const s = store.settings && store.settings.plannerFilterSet;
+  return Array.isArray(s) ? PLANNER_FILTER_KEYS.filter((k) => s.includes(k)) : [...PLANNER_FILTER_KEYS];
+}
+function plannerVisibleFilters() {
+  const set = plannerFilterSet();
+  return PLANNER_FILTERS.filter((f) => set.includes(f.key));
+}
+function plannerDeleteBuiltinFilter(key) {
+  if (plannerGuard()) return;
+  const f = PLANNER_FILTERS.find((x) => x.key === key);
+  if (!f) return;
+  if (!confirm("Remove the \u201C" + f.label + "\u201D filter from your filter row? Plans and standing picks stop using the filter. You can add the filter back any time from the add list under the row. Recipes and logged entries are not touched.")) return;
+  store.settings.plannerFilterSet = plannerFilterSet().filter((k) => k !== key);
+  store.settings.plannerFilters = (store.settings.plannerFilters || []).filter((k) => k !== key);
+  plannerUiFilters = plannerUiFilters.filter((k) => k !== key);
+  if (store.mealPlan && Array.isArray(store.mealPlan.filters)) store.mealPlan.filters = store.mealPlan.filters.filter((k) => k !== key);
+  if (plannerRuleKey === key) plannerRuleKey = "";
+  saveStore();
+  renderMealPlanner();
+}
+function plannerAddBuiltinFilter(key) {
+  if (plannerGuard()) return;
+  if (!PLANNER_FILTER_KEYS.includes(key)) return;
+  const cur = plannerFilterSet();
+  if (cur.includes(key)) return;
+  store.settings.plannerFilterSet = PLANNER_FILTER_KEYS.filter((k) => cur.includes(k) || k === key);
+  saveStore();
+  renderMealPlanner();
+}
+
+const PLANNER_SUGAR_WORDS = ["brown sugar", "cane sugar", "corn syrup", "powdered sugar", "granulated sugar", "coconut sugar", "maple syrup", "molasses", "agave", "honey", "sugar"];
+const PLANNER_KIDNEY_WORDS = ["beans", "bean", "lentils", "lentil", "tomato paste", "tomato puree", "bacon", "sausage", "salami", "pepperoni", "cola", "phosphate", "salt substitute", "potassium chloride"];
+const PLANNER_OXALATE_WORDS = ["spinach", "beets", "beet", "swiss chard", "chard", "rhubarb", "almond", "sesame", "tahini", "tofu", "tempeh", "edamame", "soy sauce", "soy milk", "dark chocolate", "cocoa"];
+function plannerTextHasWord(text, words) {
+  const t = " " + String(text || "").toLowerCase() + " ";
+  return words.some((w) => {
+    const re = new RegExp("[^a-z]" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[^a-z]");
+    if (!re.test(t)) return false;
+    if (w === "sugar" && /sugar snap/.test(t)) {
+      // Sugar snap peas are a whole vegetable, not an added sugar:
+      // the word counts only when it appears away from "snap".
+      const rest = t.replace(/sugar snap/g, "");
+      return /[^a-z]sugar[^a-z]/.test(rest);
+    }
+    return true;
+  });
+}
+function plannerRecipePassesFilters(r, filters) {
+  if (!filters || !filters.length) return true;
+  const tags = Array.isArray(r.tags) ? r.tags : [];
+  const ingText = (Array.isArray(r.ingredients) ? r.ingredients.join(" ") : "") + " " + (r.name || "");
+  for (const key of filters) {
+    if (key === "low-sodium") { if (!tags.includes("low-sodium")) return false; }
+    else if (key === "no-refined-sugar") { if (plannerTextHasWord(ingText, PLANNER_SUGAR_WORDS)) return false; }
+    else if (key === "kidney-friendly") { if (plannerTextHasWord(ingText, PLANNER_KIDNEY_WORDS)) return false; }
+    else if (key === "low-oxalate") { if (plannerTextHasWord(ingText, PLANNER_OXALATE_WORDS)) return false; }
+    else if (key === "glp1-friendly") {
+      const proteinOk = tags.includes("high-protein") || (Number(r.protein) || 0) >= 20;
+      const target = Number(store.settings.calorieTarget) || 0;
+      const share = target > 0 ? target / 3 : 600;
+      const portionOk = tags.includes("small-portions") || (Number(r.calories) || 0) <= share;
+      if (!(proteinOk && portionOk)) return false;
+    }
+    else if (typeof key === "string" && key.startsWith("custom:")) {
+      const cf = customPlannerFilter(key);
+      if (cf) {
+        for (const w of cf.excludeWords || []) { if (plannerTextHasWord(ingText, [w])) return false; }
+        if (cf.sodiumMax != null) { const s = Number(r.sodium); if (r.sodium == null || !Number.isFinite(s) || s > cf.sodiumMax) return false; }
+        if (cf.sugarMax != null) { const s = Number(r.sugars); if (r.sugars == null || !Number.isFinite(s) || s > cf.sugarMax) return false; }
+        if (cf.proteinMin != null) { if ((Number(r.protein) || 0) < cf.proteinMin) return false; }
+      }
+    }
+  }
+  return true;
+}
+let plannerBuildingFilters = null;
+function plannerActiveFilters() {
+  if (plannerBuildingFilters) return plannerBuildingFilters;
+  const plan = store.mealPlan;
+  if (plan && Array.isArray(plan.filters)) return plan.filters;
+  return plannerUiFilters;
+}
+function plannerFiltersNote(filters) {
+  if (!filters || !filters.length) return "";
+  const guides = filters.filter((k) => k === "kidney-friendly" || k === "low-oxalate");
+  let note = "";
+  if (guides.length) note = "The " + guides.map(plannerFilterLabel).join(" and ") + " filter" + (guides.length === 1 ? " is a guide" : "s are guides") + " that read ingredient words only, so check the ingredient list and your own care team's guidance before cooking.";
+  if (filters.includes("glp1-friendly")) note += (note ? " " : "") + "GLP-1 friendly describes how a dish is built (protein for its size, a smaller portion), not what the dish does for anyone's treatment.";
+  return note;
+}
+/* v020: the user's own built and imported recipes join the
+   planner through the same library path as every other recipe.
+   An own recipe carries a meal category and per-serving nutrition
+   from the builder; it maps into the kitchen recipe shape here. */
+function ownPlannerRecipes() {
+  return (store.recipes || []).filter((r) => r && r.category && (Number(r.protein) > 0 || Number(r.calories) > 0)).map((r) => ({
+    id: "own:" + r.id, name: r.title || "Your recipe", category: r.category, time: 0,
+    protein: Number(r.protein) || 0, carbs: Number(r.carbs) || 0, fat: Number(r.fat) || 0, calories: Number(r.calories) || 0,
+    servings: Number(r.servings) || 1, tags: [], ownId: r.id, sodium: null,
+    ingredients: (Array.isArray(r.ingredients) ? r.ingredients : []).map((ing) => ing.name + (ing.grams ? " · " + ing.grams + " g" : "")),
+    steps: [],
+  }));
+}
+function plannerRecipeById(id) {
+  return KITCHEN_RECIPES.find((x) => x.id === id) || ownPlannerRecipes().find((x) => x.id === id) || null;
+}
 function plannerPool(categories) {
-  return kitchenVisibleRecipes().filter((r) => categories.includes(r.category) && plannerRecipeAllergenHits(r).length === 0);
+  const all = kitchenVisibleRecipes().concat(ownPlannerRecipes());
+  const filters = plannerActiveFilters();
+  return all.filter((r) => categories.includes(r.category) && plannerRecipeAllergenHits(r).length === 0 && plannerRecipePassesFilters(r, filters));
 }
 function plannerDatePlus(startStr, n) {
   const parts = startStr.split("-");
@@ -16493,16 +21166,21 @@ function plannerDatePlus(startStr, n) {
    and protein breaks ties, so a week spreads across the library and
    leans toward protein. Recipes in avoidIds are skipped while any
    other candidate remains. */
-function plannerPick(pool, usedCounts, avoidIds) {
+function plannerPick(pool, usedCounts, avoidIds, ctx) {
   let best = null;
   let bestScore = null;
   for (const r of pool) {
     if (avoidIds && avoidIds.has(r.id)) continue;
     let score = usedCounts[r.id] || 0;
     if (kitchenIsFavorite(r.id)) score -= 0.5;
-    if (best === null || score < bestScore || (score === bestScore && (r.protein || 0) > (best.protein || 0))) {
-      best = r;
-      bestScore = score;
+    if (best === null || score < bestScore) { best = r; bestScore = score; continue; }
+    if (score !== bestScore) continue;
+    if ((r.protein || 0) !== (best.protein || 0)) { if ((r.protein || 0) > (best.protein || 0)) best = r; continue; }
+    // v021: on a full tie, the carb and fat goals steer: the dish
+    // that keeps the day closer to both goals wins.
+    if (ctx && ctx.carbGoal > 0 && ctx.fatGoal > 0) {
+      const dist = (x) => Math.abs((ctx.dayCarbs + (x.carbs || 0)) - ctx.carbGoal) + Math.abs((ctx.dayFat + (x.fat || 0)) - ctx.fatGoal);
+      if (dist(r) < dist(best)) best = r;
     }
   }
   return best;
@@ -16510,36 +21188,67 @@ function plannerPick(pool, usedCounts, avoidIds) {
 function plannerBuildDay(dateStr, includeSnack, usedCounts, avoidIds) {
   const meals = {};
   const shown = {};
+  const emptySlots = [];
+  const ctx = { carbGoal: Number(store.settings.carbGoal) || 0, fatGoal: Number(store.settings.fatGoal) || 0, dayCarbs: 0, dayFat: 0 };
   for (const slot of PLANNER_SLOTS) {
     if (slot.key === "snack" && !includeSnack) { meals[slot.key] = null; shown[slot.key] = []; continue; }
     const pool = plannerPool(slot.categories);
-    let pick = plannerPick(pool, usedCounts, avoidIds);
-    if (!pick) pick = plannerPick(pool, usedCounts, null);
+    let pick = plannerPick(pool, usedCounts, avoidIds, ctx);
+    if (!pick) pick = plannerPick(pool, usedCounts, null, ctx);
     if (pick) {
       meals[slot.key] = { recipeId: pick.id, servings: 1, logged: false };
       shown[slot.key] = [pick.id];
       usedCounts[pick.id] = (usedCounts[pick.id] || 0) + 1;
+      ctx.dayCarbs += Number(pick.carbs) || 0;
+      ctx.dayFat += Number(pick.fat) || 0;
     } else {
+      // A slot the filters emptied stays empty and says why (the
+      // caller names the filters in the plan message). The planner
+      // never quietly places a dish that fails a filter.
       meals[slot.key] = null;
       shown[slot.key] = [];
+      if (!pool.length) emptySlots.push(slot.key);
     }
   }
-  return { date: dateStr, meals, shown };
+  const day = { date: dateStr, meals, shown };
+  if (emptySlots.length) day.emptySlots = emptySlots;
+  return day;
 }
 function plannerGenerate() {
   if (plannerGuard()) return;
-  const days = [1, 3, 7].includes(plannerUiDays) ? plannerUiDays : 3;
+  const days = [1, 3, 7].includes(plannerUiDays) ? plannerUiDays : 7;
   const start = todayStr();
+  const old = store.mealPlan;
   const used = {};
   const out = [];
   let prevIds = new Set();
+  plannerBuildingFilters = [...plannerUiFilters];
   for (let i = 0; i < days; i++) {
     const day = plannerBuildDay(plannerDatePlus(start, i), plannerUiSnack, used, prevIds);
     out.push(day);
     prevIds = new Set(PLANNER_SLOTS.map((s) => day.meals[s.key]).filter(Boolean).map((m) => m.recipeId));
   }
-  store.mealPlan = { startDate: start, includeSnack: !!plannerUiSnack, createdAt: Date.now(), days: out };
+  plannerBuildingFilters = null;
+  // Pinned dishes survive a regenerate (design section 4): the
+  // pinned dish returns to its day and slot in the new plan.
+  const pinned = {};
+  if (old && old.pinned) {
+    for (const [key, on] of Object.entries(old.pinned)) {
+      if (!on) continue;
+      const [di, slotKey] = key.split(":");
+      const oi = Number(di), oDay = old.days[oi], nDay = out[oi];
+      if (!oDay || !nDay || !oDay.meals[slotKey]) continue;
+      nDay.meals[slotKey] = { ...oDay.meals[slotKey] };
+      if (!nDay.shown[slotKey].includes(oDay.meals[slotKey].recipeId)) nDay.shown[slotKey].push(oDay.meals[slotKey].recipeId);
+      pinned[key] = true;
+    }
+  }
+  store.mealPlan = { startDate: start, includeSnack: !!plannerUiSnack, createdAt: Date.now(), days: out, filters: [...plannerUiFilters], pinned, groceryStamp: 0 };
   plannerMsg = "Your plan is ready. The plan covers " + days + (days === 1 ? " day" : " days") + " from today.";
+  const empties = out.reduce((n, day) => n + (day.emptySlots ? day.emptySlots.length : 0), 0);
+  if (empties && plannerUiFilters.length) {
+    plannerMsg += " " + empties + (empties === 1 ? " slot is" : " slots are") + " empty: no dish in the library passes the " + plannerUiFilters.map(plannerFilterLabel).join(", ") + " filter" + (plannerUiFilters.length === 1 ? "" : "s") + " for " + (empties === 1 ? "that slot" : "those slots") + ". Turn a filter off or add a recipe that fits, and build again.";
+  }
   saveStore();
   renderMealPlanner();
 }
@@ -16557,7 +21266,17 @@ function plannerRegenerateDay(dayIdx) {
       if (i === dayIdx - 1 || i === dayIdx + 1) avoid.add(m.recipeId);
     });
   });
-  plan.days[dayIdx] = plannerBuildDay(plan.days[dayIdx].date, plan.includeSnack, used, avoid);
+  const oldDay = plan.days[dayIdx];
+  const built = plannerBuildDay(oldDay.date, plan.includeSnack, used, avoid);
+  if (plan.pinned) {
+    for (const slot of PLANNER_SLOTS) {
+      if (plan.pinned[dayIdx + ":" + slot.key] && oldDay.meals[slot.key]) {
+        built.meals[slot.key] = { ...oldDay.meals[slot.key] };
+        if (!built.shown[slot.key].includes(oldDay.meals[slot.key].recipeId)) built.shown[slot.key].push(oldDay.meals[slot.key].recipeId);
+      }
+    }
+  }
+  plan.days[dayIdx] = built;
   plannerMsg = "New dishes for " + formatDateWeekdayShort(plan.days[dayIdx].date) + ".";
   saveStore();
   renderMealPlanner();
@@ -16572,7 +21291,8 @@ function plannerSwap(dayIdx, slotKey) {
   const current = day.meals[slotKey];
   const others = plannerPool(slot.categories).filter((r) => !current || r.id !== current.recipeId);
   if (!others.length) {
-    plannerMsg = "The library has no other " + slot.label.toLowerCase() + " recipe that fits your allergen picks.";
+    const fl = plannerActiveFilters();
+    plannerMsg = "The library has no other " + slot.label.toLowerCase() + " recipe that fits your allergen picks" + (fl.length ? " and your filters (" + fl.map(plannerFilterLabel).join(", ") + ")" : "") + ". The pool is finished: keep this dish, or clear the slot and choose by hand.";
     renderMealPlanner();
     return;
   }
@@ -16646,7 +21366,7 @@ function plannerLogMeal(dayIdx, slotKey) {
   const day = plan.days[dayIdx];
   const m = day.meals[slotKey];
   if (!m || m.logged) return false;
-  const r = KITCHEN_RECIPES.find((x) => x.id === m.recipeId);
+  const r = plannerRecipeById(m.recipeId);
   if (!r) return false;
   const slot = PLANNER_SLOTS.find((s) => s.key === slotKey);
   const n = m.servings || 1;
@@ -16670,19 +21390,75 @@ function plannerLogDay(dayIdx) {
    planned dish sends the dish's ingredients through the same
    add-to-list path a recipe card uses, and the list keeps the
    pantry grouping the list already has. */
+/* v021: the plan's grocery send merges and scales (design
+   section 5). The same ingredient from several dishes becomes one
+   line with the dish names kept on the line; a line with a
+   parseable quantity sums, scaled by each dish's planned
+   servings, never converting units and never rounding beyond a
+   quarter unit. A line with no parseable quantity passes through
+   exactly as written. A re-send refreshes the plan's own unchecked
+   lines and keeps the checked ones. */
+function plannerQtyText(q) {
+  const rounded = Math.round(q * 4) / 4;
+  const whole = Math.floor(rounded);
+  const frac = rounded - whole;
+  const fracText = frac === 0.25 ? "1/4" : frac === 0.5 ? "1/2" : frac === 0.75 ? "3/4" : "";
+  if (whole && fracText) return whole + " " + fracText;
+  if (fracText) return fracText;
+  return String(whole);
+}
 function plannerSendShopping() {
   if (plannerGuard()) return;
   const plan = store.mealPlan;
   if (!plan) return;
-  let added = 0;
+  const stamp = plan.createdAt || 0;
+  let list = loadShoppingList();
+  // Refresh: the plan's earlier unchecked lines come out; checked
+  // lines stay checked and stay on the list, and a checked line is
+  // not added a second time (the user already bought that food).
+  const keptCheckedTexts = new Set(list.filter((x) => x && x.fromPlan === stamp && x.checked).map((x) => x.text));
+  list = list.filter((x) => !(x && x.fromPlan === stamp && !x.checked));
+  const merged = new Map();
+  const passthrough = [];
   for (const day of plan.days) {
     for (const slot of PLANNER_SLOTS) {
       const m = day.meals[slot.key];
-      if (m) added += addRecipeToShoppingList(m.recipeId);
+      if (!m) continue;
+      const r = plannerRecipeById(m.recipeId);
+      if (!r || !Array.isArray(r.ingredients)) continue;
+      const n = m.servings || 1;
+      for (const line of r.ingredients) {
+        const parsed = parseAmountPrefix(String(line));
+        if (parsed.qty && parsed.rest) {
+          const key = (parsed.unit || "") + "|" + parsed.rest.toLowerCase();
+          const cur = merged.get(key) || { qty: 0, unit: parsed.unit, rest: parsed.rest, sources: [] };
+          cur.qty += parsed.qty * n;
+          if (!cur.sources.includes(r.name)) cur.sources.push(r.name);
+          merged.set(key, cur);
+        } else {
+          passthrough.push({ text: String(line), name: r.name });
+        }
+      }
     }
   }
+  let added = 0;
+  for (const cur of merged.values()) {
+    const text = plannerQtyText(cur.qty) + (cur.unit ? " " + cur.unit : "") + " " + cur.rest;
+    if (keptCheckedTexts.has(text)) continue;
+    list.push({ id: uid(), text, recipe: cur.sources.join(", ").slice(0, 120), sources: cur.sources, scaled: true, fromPlan: stamp, pantry: !!pantryMatch(text), checked: false });
+    added++;
+  }
+  for (const p of passthrough) {
+    if (keptCheckedTexts.has(p.text)) continue;
+    list.push({ id: uid(), text: p.text, recipe: p.name, sources: [p.name], scaled: false, fromPlan: stamp, pantry: !!pantryMatch(p.text), checked: false });
+    added++;
+  }
+  plan.groceryStamp = Date.now();
+  saveStore();
+  saveShoppingList(list);
+  renderShoppingList();
   plannerMsg = added
-    ? "Added " + added + (added === 1 ? " ingredient" : " ingredients") + " to the shopping list."
+    ? "Added " + added + (added === 1 ? " ingredient" : " ingredients") + " to the shopping list, merged across the plan's dishes."
     : "The plan has no dishes to shop for yet.";
   renderMealPlanner();
   const section = document.getElementById("shopping-list-section");
@@ -16692,15 +21468,16 @@ function plannerPlanSummaryText() {
   const plan = store.mealPlan;
   if (!plan) return "";
   const lines = ["My meal plan from the New Chapter Kitchen:"];
+  if ((plan.filters || []).length) lines.push("Filters on this plan: " + plan.filters.map(plannerFilterLabel).join(", ") + ".");
   for (const day of plan.days) {
     const parts = [];
     for (const slot of PLANNER_SLOTS) {
       const m = day.meals[slot.key];
       if (!m) continue;
-      const r = KITCHEN_RECIPES.find((x) => x.id === m.recipeId);
+      const r = plannerRecipeById(m.recipeId);
       if (r) parts.push(slot.label + ": " + r.name);
     }
-    if (parts.length) lines.push(formatDateWeekdayShort(day.date) + " - " + parts.join("; "));
+    if (parts.length) lines.push(formatDateWeekdayShort(day.date) + " - " + parts.join("; ") + ((plan.filters || []).length ? " (sodium for the day: " + plannerDaySodium(day) + " mg)" : ""));
   }
   return lines.join("\n");
 }
@@ -16708,6 +21485,140 @@ function plannerPlanSummaryText() {
    message holding the plan summary. The draft sends nothing on its
    own; the user reads the draft and presses Send, so the user
    approves exactly what leaves the device. */
+let todayPlanStripBound = false;
+function renderTodayPlanStrip() {
+  const strip = document.getElementById("today-plan-strip");
+  if (!strip) return;
+  if (!todayPlanStripBound) {
+    todayPlanStripBound = true;
+    strip.addEventListener("click", () => {
+      showTab("recipes");
+      setTimeout(() => { const p = document.getElementById("meal-planner"); if (p) p.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+    });
+  }
+  const plan = store.mealPlan;
+  const t = viewedDateStr();
+  const day = plan && !plannerLocked() ? (plan.days || []).find((x) => x.date === t) : null;
+  const parts = [];
+  if (day) {
+    for (const slot of PLANNER_SLOTS) {
+      const m = day.meals[slot.key];
+      if (!m) continue;
+      const r = plannerRecipeById(m.recipeId);
+      if (r) parts.push(slot.label + ": " + r.name);
+    }
+  }
+  if (!parts.length) { strip.classList.add("hidden"); strip.innerHTML = ""; return; }
+  strip.classList.remove("hidden");
+  strip.innerHTML = "<p style=\"margin:0;font-size:var(--fs-0_95rem)\"><strong>" + (t === todayStr() ? "Today's plan" : "Plan for " + escapeHtml(formatDateWeekdayShort(t))) + ":</strong> " + escapeHtml(parts.join(" · ")) + "</p><p class=\"muted\" style=\"margin:var(--sp-4px) 0 0;font-size:var(--fs-0_85rem)\">Tap to open the Meal Planner. Logging stays in the planner and the food log.</p>";
+}
+function plannerFilterRowHtml(active, onPlan) {
+  const note = plannerFiltersNote(active);
+  const customs = customPlannerFilters();
+  const chip = (key, label, yours) => "<button type=\"button\" class=\"btn btn-small" + (active.includes(key) ? " btn-primary" : "") + "\" data-planner-filter=\"" + key + "\" aria-pressed=\"" + (active.includes(key) ? "true" : "false") + "\">" + escapeHtml(label) + (yours ? " (yours)" : "") + "</button>";
+  let html = "<div class=\"planner-filters\" role=\"group\" aria-label=\"Dietary filters\" style=\"margin:var(--sp-8px) 0\">"
+    + "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:0 0 var(--sp-4px)\">Dietary filters" + (onPlan ? " for this plan" : "") + ":</p>"
+    + "<div style=\"display:flex;gap:6px;flex-wrap:wrap\">"
+    + plannerVisibleFilters().map((f) => chip(f.key, f.label, false) + "<button type=\"button\" class=\"btn btn-small\" data-builtin-filter-delete=\"" + f.key + "\" aria-label=\"Remove the " + escapeHtml(f.label) + " filter from your row\">\u00D7</button>").join("")
+    + customs.map((cf) => chip("custom:" + cf.id, cf.label, true) + "<button type=\"button\" class=\"btn btn-small\" data-custom-filter-delete=\"" + cf.id + "\" aria-label=\"Delete your filter " + escapeHtml(cf.label) + "\">\u00D7</button>").join("")
+    + "</div>";
+  if (plannerRuleKey) {
+    const rule = plannerFilterRuleText(plannerRuleKey);
+    if (rule) html += "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:var(--sp-6px) 0 0\"><strong>" + escapeHtml(plannerFilterLabel(plannerRuleKey)) + ":</strong> " + escapeHtml(rule) + "</p>";
+  }
+  html += "<details style=\"margin:var(--sp-8px) 0 0\"><summary style=\"font-size:var(--fs-0_9rem);font-weight:600\">What each filter screens for</summary>"
+    + plannerVisibleFilters().map((f) => "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:var(--sp-6px) 0 0\"><strong>" + escapeHtml(f.label) + ":</strong> " + escapeHtml(PLANNER_FILTER_RULES[f.key]) + "</p>").join("")
+    + customs.map((cf) => "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:var(--sp-6px) 0 0\"><strong>" + escapeHtml(cf.label) + " (yours):</strong> " + escapeHtml(plannerCustomRuleText(cf)) + "</p>").join("")
+    + "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:var(--sp-6px) 0 0\">The Vegetarian and Vegan templates screen ingredient words only. The screen is a word check, not a certification.</p>"
+    + "</details>";
+  const addBack = PLANNER_FILTERS.filter((f) => !plannerFilterSet().includes(f.key));
+  if (addBack.length) {
+    html += "<div style=\"margin:var(--sp-10px) 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center\"><span class=\"muted\" style=\"font-size:var(--fs-0_85rem)\">Add a filter:</span>"
+      + addBack.map((f) => "<button type=\"button\" class=\"btn btn-small\" data-builtin-filter-add=\"" + f.key + "\">+ " + escapeHtml(f.label) + "</button>").join("")
+      + "</div>";
+  }
+  html += "<div style=\"margin:var(--sp-10px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-custom-filter-open aria-expanded=\"" + (plannerEditorOpen ? "true" : "false") + "\">Add your own filter</button></div>";
+  if (plannerEditorOpen) {
+    const d = plannerDraftFilter;
+    const field = "width:100%;padding:10px;border:1px solid var(--input-border);border-radius:10px;font-size:16px;background:var(--card-bg);color:var(--ink)";
+    html += "<div style=\"margin:var(--sp-10px) 0 0;padding:var(--sp-10px);border:1px solid var(--border);border-radius:10px\">"
+      + "<p style=\"margin:0 0 var(--sp-6px);font-weight:600\">Your own filter</p>"
+      + "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:0 0 var(--sp-8px)\">Start from a template or write your own rules. A filter needs at least one rule.</p>"
+      + "<div style=\"display:flex;gap:6px;flex-wrap:wrap;margin:0 0 var(--sp-10px)\">"
+      + PLANNER_CUSTOM_TEMPLATES.map((t) => "<button type=\"button\" class=\"btn btn-small\" data-custom-template=\"" + t.name + "\">" + t.name + "</button>").join("")
+      + "</div>"
+      + "<label style=\"display:block;font-weight:600;font-size:var(--fs-0_9rem);margin:0 0 var(--sp-8px)\">Filter name <input type=\"text\" data-cpf=\"name\" value=\"" + escapeHtml(d.name) + "\" placeholder=\"e.g. No nuts\" style=\"" + field + "\"></label>"
+      + "<label style=\"display:block;font-weight:600;font-size:var(--fs-0_9rem);margin:0 0 var(--sp-8px)\">Leave out these ingredients (words, separated by commas) <input type=\"text\" data-cpf=\"words\" value=\"" + escapeHtml(d.words) + "\" placeholder=\"e.g. peanut, almond, walnut\" style=\"" + field + "\"></label>"
+      + "<div style=\"display:flex;gap:8px;flex-wrap:wrap\">"
+      + "<label style=\"flex:1;min-width:130px;font-weight:600;font-size:var(--fs-0_9rem)\">Sodium cap, mg a serving <input type=\"number\" data-cpf=\"sodium\" value=\"" + escapeHtml(d.sodium) + "\" min=\"0\" style=\"" + field + "\"></label>"
+      + "<label style=\"flex:1;min-width:130px;font-weight:600;font-size:var(--fs-0_9rem)\">Sugar cap, g a serving <input type=\"number\" data-cpf=\"sugar\" value=\"" + escapeHtml(d.sugar) + "\" min=\"0\" style=\"" + field + "\"></label>"
+      + "<label style=\"flex:1;min-width:130px;font-weight:600;font-size:var(--fs-0_9rem)\">Protein floor, g a serving <input type=\"number\" data-cpf=\"protein\" value=\"" + escapeHtml(d.protein) + "\" min=\"0\" style=\"" + field + "\"></label>"
+      + "</div>"
+      + (plannerEditorError ? "<p style=\"color:var(--danger);font-size:var(--fs-0_9rem);margin:var(--sp-8px) 0 0\">" + escapeHtml(plannerEditorError) + "</p>" : "")
+      + "<div style=\"margin:var(--sp-10px) 0 0\"><button type=\"button\" class=\"btn btn-primary\" data-custom-filter-save>Save filter</button></div>"
+      + "</div>";
+  }
+  html += (note ? "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:var(--sp-4px) 0 0\">" + escapeHtml(note) + "</p>" : "")
+    + "</div>";
+  return html;
+}
+function plannerToggleFilter(key) {
+  if (plannerGuard()) return;
+  plannerRuleKey = key;
+  const plan = store.mealPlan;
+  if (plan) {
+    const cur = Array.isArray(plan.filters) ? [...plan.filters] : [];
+    plan.filters = cur.includes(key) ? cur.filter((k) => k !== key) : cur.concat(key);
+    plannerMsg = "Filters updated for this plan. Swap and Choose now offer only dishes that pass, and New dishes for this day builds with the new set. Dishes already placed stay until you swap them.";
+    saveStore();
+  } else {
+    plannerUiFilters = plannerUiFilters.includes(key) ? plannerUiFilters.filter((k) => k !== key) : plannerUiFilters.concat(key);
+  }
+  renderMealPlanner();
+}
+function plannerTogglePin(dayIdx, slotKey) {
+  if (plannerGuard()) return;
+  const plan = store.mealPlan;
+  if (!plan || !plan.days[dayIdx]) return;
+  if (!plan.pinned || typeof plan.pinned !== "object") plan.pinned = {};
+  const key = dayIdx + ":" + slotKey;
+  if (plan.pinned[key]) delete plan.pinned[key]; else plan.pinned[key] = true;
+  saveStore();
+  renderMealPlanner();
+}
+function plannerCopyDay(dayIdx) {
+  if (plannerGuard()) return;
+  const plan = store.mealPlan;
+  if (!plan || !plan.days[dayIdx]) return;
+  const next = plan.days[dayIdx + 1];
+  if (!next) { plannerMsg = "Copy day copies into the next day. This is the last day of the plan, so there is no next day to copy into."; renderMealPlanner(); return; }
+  if (!window.confirm("Copy " + formatDateWeekdayShort(plan.days[dayIdx].date) + " over " + formatDateWeekdayShort(next.date) + "? The dishes on " + formatDateWeekdayShort(next.date) + " are replaced.")) return;
+  for (const slot of PLANNER_SLOTS) {
+    const m = plan.days[dayIdx].meals[slot.key];
+    next.meals[slot.key] = m ? { recipeId: m.recipeId, servings: m.servings, logged: false } : null;
+    next.shown[slot.key] = m ? [m.recipeId] : [];
+  }
+  plannerMsg = "Copied " + formatDateWeekdayShort(plan.days[dayIdx].date) + " to " + formatDateWeekdayShort(next.date) + ".";
+  saveStore();
+  renderMealPlanner();
+}
+/* Ask the Companion about the filters: the same draft pattern as
+   the plan summary. The draft sends nothing on its own. */
+function plannerAskAboutFilters() {
+  const plan = store.mealPlan;
+  const active = plan && Array.isArray(plan.filters) ? plan.filters : plannerUiFilters;
+  if (!active.length) return;
+  const connected = !!getAuthToken() && !plannerLocked();
+  if (!connected) {
+    plannerMsg = "The Companion is part of the subscription. Connect the Companion in Settings, and the Companion can explain the filters in plain words. The planner works here either way.";
+    renderMealPlanner();
+    return;
+  }
+  const draft = "Please explain the Meal Planner filters I have on (" + active.map(plannerFilterLabel).join(", ") + ") in plain words: what each filter checks, and what the guide filters can and cannot tell me. Keep the ideas to the New Chapter Kitchen library, and name no nutrition figure you do not have.";
+  showTab("chat");
+  const input = document.getElementById("chat-input");
+  if (input) { input.value = draft; input.dispatchEvent(new Event("input", { bubbles: true })); growChatInput(); input.focus(); input.scrollTop = 0; }
+}
 function plannerAskCompanion() {
   const plan = store.mealPlan;
   if (!plan) return;
@@ -16721,16 +21632,34 @@ function plannerAskCompanion() {
   showTab("chat");
   const input = document.getElementById("chat-input");
   if (input) {
+    /* v030: a seeded draft opens grown to fit the text (the
+       growing cap in growChatInput applies; past the cap the
+       text scrolls inside the input), reading from the first
+       line. Before this, the plan summary seed set the value
+       without growing, so the longest draft opened in the
+       one-line composer, clipped at the top. */
     input.value = draft;
+    growChatInput();
     input.focus();
+    input.scrollTop = 0;
   }
+}
+function plannerDaySodium(day) {
+  let total = 0;
+  for (const slot of PLANNER_SLOTS) {
+    const m = day.meals[slot.key];
+    if (!m) continue;
+    const r = plannerRecipeById(m.recipeId);
+    if (r && r.sodium != null) total += (Number(r.sodium) || 0) * (m.servings || 1);
+  }
+  return Math.round(total);
 }
 function plannerDayProtein(day) {
   let total = 0;
   for (const slot of PLANNER_SLOTS) {
     const m = day.meals[slot.key];
     if (!m) continue;
-    const r = KITCHEN_RECIPES.find((x) => x.id === m.recipeId);
+    const r = plannerRecipeById(m.recipeId);
     if (r) total += (r.protein || 0) * (m.servings || 1);
   }
   return Math.round(total);
@@ -16738,24 +21667,68 @@ function plannerDayProtein(day) {
 function plannerServingsLabel(n) {
   return n % 1 === 0 ? String(n) : String(n);
 }
+/* v015: the dish picker. Tapping Choose on a slot opens the
+   picker under the slot: the user's saved recipes first, then
+   the rest of the slot's library pool, then the auto-pick. The
+   auto-pick (Add and Swap) stays one tap, as before. */
+let plannerPicker = null; // { day, slot } or null
+function plannerPickerHtml(day, dayIdx, slot) {
+  if (!plannerPicker || plannerPicker.day !== dayIdx || plannerPicker.slot !== slot.key) return "";
+  const pool = plannerPool(slot.categories);
+  const savedIds = new Set((store.recipes || []).map((r) => r.kitchenId).filter(Boolean));
+  const own = pool.filter((r) => savedIds.has(r.id) || String(r.id).startsWith("own:"));
+  const rest = pool.filter((r) => !savedIds.has(r.id));
+  const item = (r) => "<button type=\"button\" class=\"btn btn-small planner-picker-item\" data-planner-pick=\"" + dayIdx + ":" + slot.key + ":" + r.id + "\">" + escapeHtml(r.name) + " <span class=\"muted\">" + Math.round(r.protein) + "g protein</span></button>";
+  return "<div class=\"planner-picker\" role=\"group\" aria-label=\"Choose a dish for " + slot.label + "\">"
+    + "<p class=\"muted\" style=\"font-size:var(--fs-0_9rem);margin:0 0 var(--sp-6px)\">Choose a dish for " + slot.label + ":</p>"
+    + (own.length ? "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:0 0 var(--sp-4px)\">Your saved recipes</p><div class=\"planner-picker-list\">" + own.map(item).join("") + "</div>" : "")
+    + (rest.length ? "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:var(--sp-8px) 0 var(--sp-4px)\">From the library</p><div class=\"planner-picker-list\">" + rest.map(item).join("") + "</div>" : "")
+    + (!pool.length ? "<p class=\"muted\" style=\"font-size:var(--fs-0_9rem);margin:0\">The library has no dish for this slot that fits your allergen picks" + (plannerActiveFilters().length ? " and your filters (" + plannerActiveFilters().map(plannerFilterLabel).join(", ") + ")" : "") + ".</p>" : "")
+    + "<div style=\"display:flex;gap:8px;flex-wrap:wrap;margin-top:var(--sp-8px)\">"
+    + "<button type=\"button\" class=\"btn btn-small\" data-planner-swap=\"" + dayIdx + ":" + slot.key + "\">Surprise me</button>"
+    + "<button type=\"button\" class=\"btn btn-small\" data-planner-choose-close>Cancel</button>"
+    + "</div></div>";
+}
+function plannerPickDish(dayIdx, slotKey, recipeId) {
+  if (plannerGuard()) return;
+  const plan = store.mealPlan;
+  if (!plan || !plan.days[dayIdx]) return;
+  const day = plan.days[dayIdx];
+  const current = day.meals[slotKey];
+  day.meals[slotKey] = { recipeId, servings: current ? current.servings : 1, logged: false };
+  if (!day.shown || typeof day.shown !== "object" || Array.isArray(day.shown)) day.shown = {};
+  const shownList = Array.isArray(day.shown[slotKey]) ? day.shown[slotKey] : [];
+  if (!shownList.includes(recipeId)) shownList.push(recipeId);
+  day.shown[slotKey] = shownList;
+  plannerPicker = null;
+  plannerMsg = "";
+  saveStore();
+  renderMealPlanner();
+}
+
 function plannerMealRowHtml(day, dayIdx, slot) {
   const m = day.meals[slot.key];
   if (!m) {
     return "<div class=\"planner-meal\">"
       + "<span class=\"planner-meal-slot\">" + slot.label + "</span>"
-      + "<span class=\"muted\" style=\"flex:1;font-size:.9rem\">Nothing planned.</span>"
-      + "<button type=\"button\" class=\"btn btn-small\" data-planner-swap=\"" + dayIdx + ":" + slot.key + "\">Add a dish</button>"
-      + "</div>";
+      + "<span class=\"muted\" style=\"flex:1;font-size:var(--fs-0_9rem)\">Nothing planned.</span>"
+      + "<button type=\"button\" class=\"btn btn-small\" data-planner-swap=\"" + dayIdx + ":" + slot.key + "\">Add</button>"
+      + "<button type=\"button\" class=\"btn btn-small\" data-planner-choose=\"" + dayIdx + ":" + slot.key + "\">Choose</button>"
+      + "</div>"
+      + plannerPickerHtml(day, dayIdx, slot);
   }
-  const r = KITCHEN_RECIPES.find((x) => x.id === m.recipeId);
+  const r = plannerRecipeById(m.recipeId);
   if (!r) return "";
   const n = m.servings || 1;
-  const macros = Math.round(r.protein * n) + "g protein · " + Math.round(r.carbs * n) + "g carbs · " + Math.round(r.fat * n) + "g fat · " + Math.round(r.calories * n) + " cal";
+  const filtersOn = plannerActiveFilters().length > 0;
+  const macros = Math.round(r.protein * n) + "g protein · " + Math.round(r.carbs * n) + "g carbs · " + Math.round(r.fat * n) + "g fat · " + Math.round(r.calories * n) + " cal"
+    + (filtersOn && r.sodium != null ? " · " + Math.round(r.sodium * n) + " mg sodium" : "");
+  const pinnedNow = !!(store.mealPlan && store.mealPlan.pinned && store.mealPlan.pinned[dayIdx + ":" + slot.key]);
   return "<div class=\"planner-meal\">"
     + "<span class=\"planner-meal-slot\">" + slot.label + "</span>"
     + "<div class=\"planner-meal-main\">"
-    + "<button type=\"button\" class=\"btn-link planner-meal-name\" data-planner-open=\"" + r.id + "\">" + escapeHtml(r.name) + "</button>"
-    + "<span class=\"muted\" style=\"font-size:.85em\">" + macros + "</span>"
+    + "<button type=\"button\" class=\"btn-link planner-meal-name\" data-planner-open=\"" + (r.ownId || r.id) + "\">" + escapeHtml(r.name) + "</button>"
+    + "<span class=\"muted\" style=\"font-size:var(--fs-0_85em)\">" + macros + "</span>"
     + "</div>"
     + "<span class=\"kitchen-stepper\" role=\"group\" aria-label=\"Servings for " + escapeHtml(r.name) + "\">"
     + "<button type=\"button\" class=\"stepper-btn\" data-planner-serv=\"" + dayIdx + ":" + slot.key + ":-1\" aria-label=\"Fewer servings of " + escapeHtml(r.name) + "\">−</button>"
@@ -16764,59 +21737,125 @@ function plannerMealRowHtml(day, dayIdx, slot) {
     + "</span>"
     + "<div class=\"planner-meal-actions\">"
     + "<button type=\"button\" class=\"btn btn-small\" data-planner-swap=\"" + dayIdx + ":" + slot.key + "\">Swap</button>"
+    + "<button type=\"button\" class=\"btn btn-small\" data-planner-choose=\"" + dayIdx + ":" + slot.key + "\">Choose</button>"
     + (m.logged
       ? "<button type=\"button\" class=\"btn btn-small\" disabled>Logged ✓</button>"
       : "<button type=\"button\" class=\"btn btn-small\" data-planner-log=\"" + dayIdx + ":" + slot.key + "\">Log</button>")
     + "<button type=\"button\" class=\"btn btn-small\" data-planner-remove=\"" + dayIdx + ":" + slot.key + "\">Remove</button>"
+    + "<button type=\"button\" class=\"btn btn-small\" data-planner-pin=\"" + dayIdx + ":" + slot.key + "\" aria-pressed=\"" + (pinnedNow ? "true" : "false") + "\">" + (pinnedNow ? "Pinned ✓" : "Pin") + "</button>"
     + "</div>"
-    + "</div>";
+    + "</div>"
+    + plannerPickerHtml(day, dayIdx, slot);
+}
+/* ---------- Meal Planner card fold (v034 item 19) ----------
+   The Meal Planner card starts closed. The header carries the
+   card's standing title on the app's standing section-toggle
+   pattern (the Fitness card's button, title, and chevron) and
+   one summary line drawn from the person's own planner state.
+   The collapse covers the setup only: the setup stands in
+   #meal-planner-setup, and the built plan's display (the day
+   folds and the plan actions row) is written after the setup
+   div, outside it, so the display stands exactly as before
+   whether the setup is open or closed. The person's last
+   choice is remembered in settings.mealPlannerOpen, saved
+   through saveStore() at the moment of the tap; the flag
+   absent or false means closed, so the first-run default is
+   closed. The card is a rendered div, not a details section,
+   and the flag is its own: the card is not wired into the
+   generic section state, the deliberate contrast with
+   Settings under item 22, whose sections reset closed on
+   every arrival and remember nothing. */
+function mealPlannerOpen() {
+  return !!(store.settings && store.settings.mealPlannerOpen === true);
+}
+function mealPlannerSummaryText() {
+  const plan = store.mealPlan;
+  if (plan) {
+    const days = Array.isArray(plan.days) ? plan.days : [];
+    const last = days.length ? days[days.length - 1].date : plannerDatePlus(plan.startDate, 0);
+    let text = "Plan: " + formatDate(plan.startDate) + " to " + formatDate(last) + ".";
+    const filters = Array.isArray(plan.filters) ? plan.filters : [];
+    if (filters.length) text += " Filters: " + filters.map(plannerFilterLabel).join(", ") + ".";
+    return text;
+  }
+  const picks = [...plannerUiFilters];
+  const saved = (store.settings && Array.isArray(store.settings.plannerFilters)) ? store.settings.plannerFilters : [];
+  for (const k of saved) if (!picks.includes(k)) picks.push(k);
+  if (picks.length) return "Picks for the next plan: " + picks.map(plannerFilterLabel).join(", ") + ".";
+  return "No plan yet.";
+}
+function plannerHeaderHtml() {
+  const open = mealPlannerOpen();
+  return "<h3 style=\"margin:0;font-weight:normal\"><button type=\"button\" class=\"section-toggle\" id=\"meal-planner-toggle\" aria-expanded=\"" + (open ? "true" : "false") + "\" aria-controls=\"meal-planner-setup\">"
+    + "<span class=\"section-toggle-title\">Meal Planner</span>"
+    + "<span class=\"section-toggle-chevron\" aria-hidden=\"true\">" + (open ? "\u25BE" : "\u25B8") + "</span></button></h3>"
+    + "<p class=\"muted\" id=\"meal-planner-summary\" style=\"font-size:var(--fs-0_9rem);margin:0 0 var(--sp-4px)\">" + escapeHtml(mealPlannerSummaryText()) + "</p>";
 }
 function renderMealPlanner() {
   const box = document.getElementById("meal-planner");
   if (!box) return;
   if (plannerLocked()) {
     box.innerHTML = "<h3 style=\"margin-top:0\">Meal Planner</h3>"
-      + "<p class=\"muted\" style=\"font-size:.9rem\">The Meal Planner is part of your subscription. Your saved recipes and your shopping list stay below.</p>";
+      + "<p class=\"muted\" style=\"font-size:var(--fs-0_9rem)\">The Meal Planner is part of your subscription. Your saved recipes and your shopping list stay below.</p>";
     return;
   }
   const plan = store.mealPlan;
-  let html = "<h3 style=\"margin-top:0\">Meal Planner</h3>";
+  const plannerOpen = mealPlannerOpen();
+  let html = plannerHeaderHtml();
   if (!plan) {
-    html += "<p class=\"muted\" style=\"font-size:.9rem\">The planner builds meals from the New Chapter Kitchen library, around your allergen picks and your protein goal. The plan stays on this device.</p>"
+    html += "<div id=\"meal-planner-setup\"" + (plannerOpen ? "" : " hidden") + ">"
+      + "<p class=\"muted\" style=\"font-size:var(--fs-0_9rem)\">The planner builds meals from the New Chapter Kitchen library, around your allergen picks and your protein goal. The plan stays on this device.</p>"
       + "<div class=\"planner-length\" role=\"group\" aria-label=\"Plan length\">"
       + [1, 3, 7].map((d) => "<button type=\"button\" class=\"btn btn-small" + (plannerUiDays === d ? " btn-primary" : "") + "\" data-planner-days=\"" + d + "\" aria-pressed=\"" + (plannerUiDays === d ? "true" : "false") + "\">" + d + (d === 1 ? " day" : " days") + "</button>").join("")
       + "</div>"
+      + plannerFilterRowHtml(plannerUiFilters, false)
       + "<label class=\"planner-snack-toggle\"><input type=\"checkbox\" id=\"planner-snack-toggle\"" + (plannerUiSnack ? " checked" : "") + "> Add a snack each day</label>"
-      + "<div class=\"planner-plan-actions\"><button type=\"button\" class=\"btn btn-primary\" data-planner-generate>Build my plan</button></div>";
+      + "<div class=\"planner-plan-actions\"><button type=\"button\" class=\"btn btn-primary\" data-planner-generate>Build my plan</button></div>"
+      + "</div>";
   } else {
     const pGoal = Number(store.settings.proteinGoal) || 0;
     const mine = (store.settings.myAllergens || []).length;
-    html += "<p class=\"muted\" style=\"font-size:.9rem\">Your plan starts " + formatDateWeekdayShort(plan.startDate) + ". Tap a dish name to see the recipe.</p>";
+    html += "<div id=\"meal-planner-setup\"" + (plannerOpen ? "" : " hidden") + ">"
+      + "<p class=\"muted\" style=\"font-size:var(--fs-0_9rem)\">Your plan starts " + formatDateWeekdayShort(plan.startDate) + ". Tap a dish name to see the recipe.</p>";
     if (mine) {
-      html += "<p class=\"muted\" style=\"font-size:.85rem\">Recipes that name your allergens in the ingredients stay out of the plan. The planner reads ingredient words only, so check the ingredient list before cooking.</p>";
+      html += "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem)\">Recipes that name your allergens in the ingredients stay out of the plan. The planner reads ingredient words only, so check the ingredient list before cooking.</p>";
     }
+    html += plannerFilterRowHtml(plan.filters || [], true);
+    html += "</div>";
     html += plan.days.map((day, dayIdx) => {
       const protein = plannerDayProtein(day);
-      const proteinLine = "Protein for the day: " + protein + "g" + (pGoal > 0 ? " of your " + pGoal + "g goal" : "");
-      return "<div class=\"planner-day\">"
-        + "<div class=\"planner-day-head\"><strong>" + escapeHtml(formatDateWeekdayShort(day.date)) + "</strong>"
-        + "<span class=\"muted\" style=\"font-size:.85em\">" + proteinLine + "</span></div>"
+      const filtersOn = (plan.filters || []).length > 0;
+      const proteinLine = "Protein for the day: " + protein + "g" + (pGoal > 0 ? " of your " + pGoal + "g goal" : "") + (filtersOn ? " · Sodium for the day: " + plannerDaySodium(day) + " mg" : "");
+      const isToday = day.date === todayStr();
+      return "<details class=\"planner-day\"" + (isToday ? " open" : "") + ">"
+        + "<summary class=\"planner-day-head\"><strong>" + escapeHtml(formatDateWeekdayShort(day.date)) + "</strong>"
+        + "<span class=\"muted\" style=\"font-size:var(--fs-0_85em)\">" + proteinLine + "</span></summary>"
         + PLANNER_SLOTS.map((slot) => plannerMealRowHtml(day, dayIdx, slot)).join("")
         + "<div class=\"planner-day-actions\">"
         + "<button type=\"button\" class=\"btn btn-small\" data-planner-logday=\"" + dayIdx + "\">Log whole day</button>"
         + "<button type=\"button\" class=\"btn btn-small\" data-planner-regenday=\"" + dayIdx + "\">New dishes for this day</button>"
+        + "<button type=\"button\" class=\"btn btn-small\" data-planner-copyday=\"" + dayIdx + "\">Copy day</button>"
+        + "<button type=\"button\" class=\"btn btn-small\" data-planner-delday=\"" + dayIdx + "\">Delete day</button>"
         + "</div>"
-        + "</div>";
+        + "</details>";
     }).join("")
       + "<div class=\"planner-plan-actions\">"
       + "<button type=\"button\" class=\"btn btn-primary\" data-planner-shop>Add the plan to the shopping list</button>"
       + "<button type=\"button\" class=\"btn\" data-planner-ask>Ask the Companion about this plan</button>"
+      + ((plan.filters || []).length ? "<button type=\"button\" class=\"btn\" data-planner-askfilters>Ask the Companion about the filters</button>" : "")
       + "<button type=\"button\" class=\"btn\" data-planner-regen>Regenerate plan</button>"
       + "<button type=\"button\" class=\"btn\" data-planner-clear>Clear plan</button>"
       + "</div>";
   }
-  if (plannerMsg) html += "<p class=\"muted\" id=\"planner-msg\" role=\"status\" style=\"font-size:.9rem;margin:10px 0 0\">" + escapeHtml(plannerMsg) + "</p>";
+  if (plannerMsg) html += "<p class=\"muted\" id=\"planner-msg\" role=\"status\" style=\"font-size:var(--fs-0_9rem);margin:var(--sp-10px) 0 0\">" + escapeHtml(plannerMsg) + "</p>";
   box.innerHTML = html;
+  const plannerToggle = box.querySelector("#meal-planner-toggle");
+  if (plannerToggle) plannerToggle.addEventListener("click", () => {
+    if (!store.settings) store.settings = {};
+    store.settings.mealPlannerOpen = !mealPlannerOpen();
+    saveStore();
+    renderMealPlanner();
+  });
   box.querySelectorAll("[data-planner-days]").forEach((btn) => btn.addEventListener("click", () => {
     plannerUiDays = Number(btn.dataset.plannerDays) || 3;
     renderMealPlanner();
@@ -16837,6 +21876,35 @@ function renderMealPlanner() {
   }));
   box.querySelectorAll("[data-planner-logday]").forEach((btn) => btn.addEventListener("click", () => plannerLogDay(Number(btn.dataset.plannerLogday))));
   box.querySelectorAll("[data-planner-regenday]").forEach((btn) => btn.addEventListener("click", () => plannerRegenerateDay(Number(btn.dataset.plannerRegenday))));
+  box.querySelectorAll("[data-planner-filter]").forEach((btn) => btn.addEventListener("click", () => plannerToggleFilter(btn.dataset.plannerFilter)));
+  box.querySelectorAll("[data-custom-template]").forEach((btn) => btn.addEventListener("click", () => plannerFillTemplate(btn.dataset.customTemplate)));
+  box.querySelectorAll("[data-custom-filter-delete]").forEach((btn) => btn.addEventListener("click", () => plannerDeleteCustomFilter(btn.dataset.customFilterDelete)));
+  box.querySelectorAll("[data-builtin-filter-delete]").forEach((btn) => btn.addEventListener("click", () => plannerDeleteBuiltinFilter(btn.dataset.builtinFilterDelete)));
+  box.querySelectorAll("[data-builtin-filter-add]").forEach((btn) => btn.addEventListener("click", () => plannerAddBuiltinFilter(btn.dataset.builtinFilterAdd)));
+  const cpfOpenBtn = box.querySelector("[data-custom-filter-open]");
+  if (cpfOpenBtn) cpfOpenBtn.addEventListener("click", () => { plannerEditorOpen = !plannerEditorOpen; renderMealPlanner(); });
+  const cpfSaveBtn = box.querySelector("[data-custom-filter-save]");
+  if (cpfSaveBtn) cpfSaveBtn.addEventListener("click", () => plannerSaveCustomFilter());
+  box.querySelectorAll("[data-cpf]").forEach((inp) => inp.addEventListener("input", () => { plannerDraftFilter[inp.dataset.cpf] = inp.value; }));
+  box.querySelectorAll("[data-planner-pin]").forEach((btn) => btn.addEventListener("click", () => { const r = splitRef(btn.dataset.plannerPin); plannerTogglePin(r.day, r.slot); }));
+  box.querySelectorAll("[data-planner-copyday]").forEach((btn) => btn.addEventListener("click", () => plannerCopyDay(Number(btn.dataset.plannerCopyday))));
+  const askFiltersBtn = box.querySelector("[data-planner-askfilters]");
+  if (askFiltersBtn) askFiltersBtn.addEventListener("click", plannerAskAboutFilters);
+  box.querySelectorAll("[data-planner-choose]").forEach((btn) => btn.addEventListener("click", () => { const r = splitRef(btn.dataset.plannerChoose); plannerPicker = { day: r.day, slot: r.slot }; renderMealPlanner(); }));
+  box.querySelectorAll("[data-planner-pick]").forEach((btn) => btn.addEventListener("click", () => { const p = String(btn.dataset.plannerPick).split(":"); plannerPickDish(Number(p[0]), p[1], p.slice(2).join(":")); }));
+  box.querySelectorAll("[data-planner-choose-close]").forEach((btn) => btn.addEventListener("click", () => { plannerPicker = null; renderMealPlanner(); }));
+  box.querySelectorAll("[data-planner-delday]").forEach((btn) => btn.addEventListener("click", () => {
+    const idx = Number(btn.dataset.plannerDelday);
+    const plan = store.mealPlan;
+    if (!plan || !plan.days[idx]) return;
+    if (!confirm("Delete this day from the plan? Food already logged from it stays in the log.")) return;
+    plan.days.splice(idx, 1);
+    if (!plan.days.length) store.mealPlan = null;
+    plannerPicker = null;
+    plannerMsg = "Day deleted.";
+    saveStore();
+    renderMealPlanner();
+  }));
   const shopBtn = box.querySelector("[data-planner-shop]");
   if (shopBtn) shopBtn.addEventListener("click", plannerSendShopping);
   const askBtn = box.querySelector("[data-planner-ask]");
@@ -16864,9 +21932,9 @@ function renderMealPlanner() {
    pantry checklist, so unchecking a staple moves its items to To buy. */
 function shoppingGroupHtml(title, items) {
   if (!items.length) return "";
-  return '<h4 style="margin:12px 0 4px">' + title + " (" + items.length + ")</h4>"
+  return '<h4 style="margin:var(--sp-12px) 0 var(--sp-4px)">' + title + " (" + items.length + ")</h4>"
     + '<div class="shopping-list">' + items.map((x) =>
-      '<label class="shopping-row"><input type="checkbox" data-shop-check="' + x.id + '"' + (x.checked ? " checked" : "") + '> <span class="shopping-text' + (x.checked ? " shopping-done" : "") + '">' + escapeHtml(x.text) + ' <span class="muted" style="font-size:.85em">· ' + escapeHtml(x.recipe) + "</span></span>"
+      '<label class="shopping-row"><input type="checkbox" data-shop-check="' + x.id + '"' + (x.checked ? " checked" : "") + '> <span class="shopping-text' + (x.checked ? " shopping-done" : "") + '">' + escapeHtml(x.text) + ' <span class="muted" style="font-size:var(--fs-0_85em)">· ' + escapeHtml(x.recipe) + "</span></span>"
       + ' <button type="button" class="shopping-remove" data-shop-remove="' + x.id + '" aria-label="Remove ' + escapeHtml(x.text) + '">×</button></label>'
     ).join("") + "</div>";
 }
@@ -16883,35 +21951,35 @@ function renderShoppingList() {
   const toBuy = [];
   const checkPantry = [];
   list.forEach((x) => (pantryMatch(x.text) ? checkPantry : toBuy).push(x));
-  let html = '<h3 style="margin-top:18px">Shopping list</h3>';
+  let html = '<h3 style="margin-top:var(--sp-18px)">Shopping list</h3>';
   if (!list.length) {
-    html += '<p class="muted" style="font-size:.9rem">Your shopping list is empty. Add ingredients from a recipe.</p>';
+    html += '<p class="muted" style="font-size:var(--fs-0_9rem)">Your shopping list is empty. Add ingredients from a recipe.</p>';
   } else {
     html += shoppingGroupHtml("To buy", toBuy);
     if (checkPantry.length) {
-      html += '<p class="muted" style="font-size:.85rem;margin:10px 0 2px">Check your pantry. You keep these on hand, so check before you shop.</p>';
+      html += '<p class="muted" style="font-size:var(--fs-0_85rem);margin:var(--sp-10px) 0 var(--sp-2px)">Check your pantry. You keep these on hand, so check before you shop.</p>';
       html += shoppingGroupHtml("Check your pantry", checkPantry);
     }
-    html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
+    html += '<div style="display:flex;gap:var(--sp-8px);flex-wrap:wrap;margin-top:var(--sp-10px)">'
       + '<button type="button" class="btn btn-small" data-shop-copy-list>Copy list</button>'
       + '<button type="button" class="btn btn-small" data-shop-print-list>Print list</button>'
       + '<button type="button" class="btn btn-small" data-shop-clear-checked>Clear checked</button>'
       + '<button type="button" class="btn btn-small" data-shop-clear-all>Clear all</button></div>'
-      + '<p class="muted" id="shop-copy-status" role="status" style="font-size:.9rem;margin:6px 0 0"></p>';
+      + '<p class="muted" id="shop-copy-status" role="status" style="font-size:var(--fs-0_9rem);margin:var(--sp-6px) 0 0"></p>';
   }
-  html += '<h3 style="margin-top:18px">Pantry staples</h3>'
-    + '<p class="muted" style="font-size:.9rem">Tick what you keep on hand. Staples you have go under "Check your pantry" on the shopping list.</p>'
+  html += '<details class="pantry-fold"><summary>Pantry staples</summary>'
+    + '<p class="muted" style="font-size:var(--fs-0_9rem)">Tick what you keep on hand. Staples you have go under "Check your pantry" on the shopping list.</p>'
     + '<div class="pantry-list">' + staples.map((s, i) =>
       '<label class="pantry-row"><input type="checkbox" data-pantry-have="' + i + '"' + (s.have ? " checked" : "") + '> <span>' + escapeHtml(s.name) + "</span>"
       + ' <button type="button" class="pantry-remove" data-pantry-remove="' + i + '" aria-label="Remove ' + escapeHtml(s.name) + '">×</button></label>'
     ).join("") + "</div>"
-    + (staples.length ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'
+    + (staples.length ? '<div style="display:flex;gap:var(--sp-8px);flex-wrap:wrap;margin-top:var(--sp-8px)">'
       + '<button type="button" class="btn btn-small" data-pantry-copy>Copy pantry</button>'
       + '<button type="button" class="btn btn-small" data-pantry-print>Print pantry</button></div>'
-      + '<p class="muted" id="pantry-copy-status" role="status" style="font-size:.9rem;margin:6px 0 0"></p>' : "")
-    + '<div style="display:flex;gap:8px;margin-top:8px">'
-    + '<input type="text" id="pantry-add-input" maxlength="60" placeholder="Add a staple" aria-label="Add a pantry staple" style="flex:1;padding:8px;border:1px solid #ddd;border-radius:8px;font-size:15px">'
-    + '<button type="button" class="btn btn-small" data-pantry-add>Add</button></div>';
+      + '<p class="muted" id="pantry-copy-status" role="status" style="font-size:var(--fs-0_9rem);margin:var(--sp-6px) 0 0"></p>' : "")
+    + '<div style="display:flex;gap:var(--sp-8px);flex-wrap:wrap;margin-top:var(--sp-8px)">'
+    + '<input type="text" id="pantry-add-input" maxlength="60" placeholder="Add a staple" aria-label="Add a pantry staple" style="flex:1;min-width:0;padding:var(--sp-8px);border:1px solid var(--input-border);border-radius:8px;font:inherit">'
+    + '<button type="button" class="btn btn-small" data-pantry-add>Add</button></div>' + '</details>';
   box.innerHTML = html;
   const input = box.querySelector("#pantry-add-input");
   if (input) input.value = prevVal;
@@ -17090,21 +22158,21 @@ function openRecipeModal(id) {
     const added = kitchenAddedAt[kr.id] && Date.now() - kitchenAddedAt[kr.id] < 2500;
     body.innerHTML = `
       ${kr.image ? `<img class="kitchen-photo" src="${escapeHtml(kr.image)}" alt="${escapeHtml(kr.name)}" style="height:200px">` : ""}
-      <h2 id="recipe-modal-title" style="margin:12px 0 4px">${escapeHtml(kr.name)}</h2>
-      <p class="muted" style="font-size:.9em;margin:0 0 8px">${escapeHtml(kr.category)} · ${kr.time} minutes · ${escapeHtml(kr.difficulty)} · Serves ${kr.servings}</p>
+      <h2 id="recipe-modal-title" style="margin:var(--sp-12px) 0 var(--sp-4px)">${escapeHtml(kr.name)}</h2>
+      <p class="muted" style="font-size:var(--fs-0_9em);margin:0 0 var(--sp-8px)">${escapeHtml(kr.category)} · ${kr.time} minutes · ${escapeHtml(kr.difficulty)} · Serves ${kr.servings}</p>
       ${recipeTagChipsHtml(kr)}
       ${recipeRingHtml(kr)}
       <details class="kitchen-nutrition"${recipeNutritionOpen ? " open" : ""}>
         <summary>${recipeNutritionOpen ? "Hide nutrition" : "Show nutrition"}</summary>
-        ${kr.saturatedFat != null ? `<p style="margin:8px 0 0">Saturated fat: ${kr.saturatedFat}g per serving.</p>` : ""}
-        <p class="muted" style="font-size:.85em;margin:4px 0 0">Values are per serving.</p>
+        ${kr.saturatedFat != null ? `<p style="margin:var(--sp-8px) 0 0">Saturated fat: ${kr.saturatedFat}g per serving.</p>` : ""}
+        <p class="muted" style="font-size:var(--fs-0_85em);margin:var(--sp-4px) 0 0">Values are per serving.</p>
       </details>
-      <h3 style="margin:14px 0 4px">Ingredients</h3>
-      <ul style="margin:0;padding-left:24px">${kr.ingredients.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul>
-      <h3 style="margin:14px 0 4px">Steps</h3>
-      <ol style="margin:0;padding-left:24px">${kr.steps.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>
+      <h3 style="margin:var(--sp-14px) 0 var(--sp-4px)">Ingredients</h3>
+      <ul style="margin:0;padding-left:var(--sp-24px)">${kr.ingredients.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul>
+      <h3 style="margin:var(--sp-14px) 0 var(--sp-4px)">Steps</h3>
+      <ol style="margin:0;padding-left:var(--sp-24px)">${kr.steps.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>
       <div class="kitchen-actions">
-        <button type="button" class="btn btn-small" data-modal-kitchen-save="${kr.id}">${saved ? "Saved ✓" : "Save"}</button>
+        <button type="button" class="btn btn-small btn-primary" data-modal-kitchen-save="${kr.id}">${saved ? "Saved ✓" : "Save"}</button>
         <button type="button" class="btn btn-small" data-modal-kitchen-favorite="${kr.id}" aria-pressed="${fav ? "true" : "false"}">${fav ? "Favorited ✓" : "Favorite"}</button>
         <button type="button" class="btn btn-small" data-modal-kitchen-hide="${kr.id}">Hide this recipe</button>
         <span class="kitchen-stepper">
@@ -17115,8 +22183,8 @@ function openRecipeModal(id) {
         <button type="button" class="btn btn-small" data-modal-kitchen-shop="${kr.id}">Add to shopping list</button>
         <button type="button" class="btn btn-small" data-modal-kitchen-copy="${kr.id}">Copy recipe</button>
       </div>
-      <p class="muted" id="recipe-copy-status" role="status" style="font-size:.85em;margin:6px 0 0"></p>
-      <p class="muted" style="font-size:.85em;margin:6px 0 0">Adds ${n} serving${n === 1 ? "" : "s"}: ${kr.protein * n}g protein, ${kr.carbs * n}g carbs, ${kr.fat * n}g fat, ${kr.calories * n} cal.</p>
+      <p class="muted" id="recipe-copy-status" role="status" style="font-size:var(--fs-0_85em);margin:var(--sp-6px) 0 0"></p>
+      <p class="muted" style="font-size:var(--fs-0_85em);margin:var(--sp-6px) 0 0">Adds ${n} serving${n === 1 ? "" : "s"}: ${kr.protein * n}g protein, ${kr.carbs * n}g carbs, ${kr.fat * n}g fat, ${kr.calories * n} cal.</p>
       ${kr.credit ? `<p class="kitchen-credit">Photo: ${escapeHtml(kr.credit)}</p>` : ""}${recipeSourceHtml(kr)}
       <div class="kitchen-sticky-add">
         <button type="button" class="btn btn-block btn-primary" data-modal-kitchen-add="${kr.id}">${added ? "Added to today ✓" : "Add to today"}</button>
@@ -17125,10 +22193,15 @@ function openRecipeModal(id) {
     const r = (store.recipes || []).find((x) => x.id === id);
     if (!r) return;
     body.innerHTML = `
-      ${recipePhotoHtml(r) || `<div class="recipe-placeholder" aria-hidden="true"><img src="icons/lotus-gold-only-transparent.png" alt=""></div>`}
-      <h2 id="recipe-modal-title" style="margin:12px 0 4px">${escapeHtml(r.title)}</h2>
-      <p style="white-space:pre-wrap;margin:6px 0 0">${escapeHtml(r.body)}</p>
-      ${recipeMacrosHtml(r)}${recipeSourceHtml(r)}`;
+      ${recipePhotoHtml(r)}
+      <h2 id="recipe-modal-title" style="margin:var(--sp-12px) 0 var(--sp-4px)">${escapeHtml(r.title)}</h2>
+      <p style="white-space:pre-wrap;margin:var(--sp-6px) 0 0">${escapeHtml(r.body)}</p>
+      ${recipeMacrosHtml(r)}${recipeSourceHtml(r)}
+      <div class="kitchen-actions">
+        <button type="button" class="btn btn-small btn-primary" data-recipe-add="${r.id}">${recipeAddedAt[r.id] && Date.now() - recipeAddedAt[r.id] < 2500 ? "Added to today \u2713" : "Add to today"}</button>
+        <button type="button" class="btn btn-small" data-recipe-edit="${r.id}">Edit recipe</button>
+        <button type="button" class="btn btn-small btn-danger" data-recipe-del-modal="${r.id}">Delete recipe</button>
+      </div>`;
   }
   bindRecipeModalButtons();
   modal.classList.remove("hidden");
@@ -17182,6 +22255,15 @@ function bindRecipeModalButtons() {
       if (modal && !modal.classList.contains("hidden") && recipeModalId === id) openRecipeModal(id);
     }, 2600);
   }));
+  body.querySelectorAll("[data-recipe-edit]").forEach((btn) => btn.addEventListener("click", () => editOwnRecipe(btn.dataset.recipeEdit)));
+  body.querySelectorAll("[data-recipe-del-modal]").forEach((btn) => btn.addEventListener("click", () => {
+    if (!confirm("Delete this recipe?")) return;
+    markDeliberateShrink();
+    store.recipes = store.recipes.filter((r) => r.id !== btn.dataset.recipeDelModal);
+    saveStore();
+    closeRecipeModal();
+    renderRecipes();
+  }));
   body.querySelectorAll("[data-modal-kitchen-shop]").forEach((btn) => btn.addEventListener("click", () => {
     addRecipeToShoppingList(btn.dataset.modalKitchenShop);
     flashButton(btn, "Added to list ✓");
@@ -17224,15 +22306,13 @@ function recipeMacrosHtml(r) {
   const fat = Number(r.fat) || 0;
   if (!protein && !carbs && !fat) return "";
   const calories = Number(r.calories) || Math.round(protein * 4 + carbs * 4 + fat * 9);
-  const added = recipeAddedAt[r.id] && Date.now() - recipeAddedAt[r.id] < 2500;
   return `<div class="kitchen-macros">
     <div class="kitchen-macro"><b>${protein}g</b><span>Protein</span></div>
     <div class="kitchen-macro"><b>${carbs}g</b><span>Carbs</span></div>
     <div class="kitchen-macro"><b>${fat}g</b><span>Fat</span></div>
     <div class="kitchen-macro"><b>${calories}</b><span>Calories</span></div>
   </div>
-  <p class="muted" style="font-size:.8em;margin:6px 0 0">Per serving${r.servings ? " · Serves " + r.servings : ""}</p>
-  <div style="margin-top:8px"><button type="button" class="btn btn-small btn-primary" data-recipe-add="${r.id}">${added ? "Added to today ✓" : "Add to today"}</button></div>`;
+  <p class="muted" style="font-size:var(--fs-0_8em);margin:var(--sp-6px) 0 0">Per serving${r.servings ? " · Serves " + r.servings : ""}</p>`;
 }
 /* Calories for a saved recipe card: the entered calories, or the 4/4/9
    calculation when they were not entered. Zero when it has no macros. */
@@ -17261,29 +22341,27 @@ function renderRecipes() {
   if (!list) return;
   if (!store.recipes.length) {
     list.innerHTML = '<p class="empty-state">No recipes saved yet.</p>';
+    renderOnlineRecipeSearch();
     return;
   }
   const sorted = [...store.recipes].sort(byDateDesc);
   list.innerHTML = sorted.map((r) => {
     const calories = savedRecipeCalories(r);
-    const photo = (r.photo || r.image)
-      ? `<img class="kitchen-photo" src="${escapeHtml(r.photo || r.image)}" alt="" loading="lazy">`
-      : `<span class="recipe-placeholder"><img src="icons/lotus-gold-only-transparent.png" alt=""></span>`;
-    return `<article class="kitchen-photo-card">
-      <button type="button" class="kitchen-photo-open" data-recipe-open="${r.id}" aria-label="${escapeHtml(r.title)}${calories ? " " + calories + " cal" : ""}${r.source ? " " + escapeHtml(r.source) : ""}. See recipe.">
-        <span class="kitchen-photo-wrap">${photo}</span>
-        <span class="kitchen-photo-body"><strong>${escapeHtml(r.title)}</strong>${calories ? ` <span class="muted">${calories} cal</span>` : ""}</span>
-        ${r.source ? `<span class="kitchen-source">${escapeHtml(r.source)}</span>` : ""}
+    const preview = [calories ? calories + " cal" : "", r.source || "", String(r.body || "").split("\n")[0].slice(0, 60)].filter(Boolean).join(" · ");
+    return `<article class="own-recipe-row">
+      <button type="button" class="own-recipe-open" data-recipe-open="${r.id}" aria-label="${escapeHtml(r.title)}${calories ? " " + calories + " cal" : ""}. See recipe.">
+        ${(r.photo || r.image) ? `<img class="own-recipe-thumb" src="${escapeHtml(r.photo || r.image)}" alt="" loading="lazy">` : ""}<span class="own-recipe-text"><span class="own-recipe-title">${escapeHtml(r.title)}</span>${preview ? `<span class="own-recipe-preview">${escapeHtml(preview)}</span>` : ""}</span>
       </button>
-      <button type="button" class="btn btn-small btn-danger kitchen-card-del" data-recipe-del="${r.id}" aria-label="Delete ${escapeHtml(r.title)}">Delete</button>
     </article>`;
   }).join("");
   list.querySelectorAll("[data-recipe-open]").forEach((btn) => btn.addEventListener("click", () => openRecipeModal(btn.dataset.recipeOpen)));
   list.querySelectorAll("[data-recipe-del]").forEach((btn) => btn.addEventListener("click", () => {
+    markDeliberateShrink();
     store.recipes = store.recipes.filter((r) => r.id !== btn.dataset.recipeDel);
     saveStore();
     renderRecipes();
   }));
+  renderOnlineRecipeSearch();
 }
 /* A photo for a saved recipe. The photo is shrunk to at most 800px wide
    and saved as a JPEG, so it stays small in local storage. It is the
@@ -17303,7 +22381,9 @@ function compressRecipePhoto(file, done) {
       canvas.width = w;
       canvas.height = h;
       canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-      done(canvas.toDataURL("image/jpeg", 0.75));
+      let quality = 0.78, url = canvas.toDataURL("image/jpeg", quality);
+      while (url.length > 260000 && quality > 0.4) { quality -= 0.1; url = canvas.toDataURL("image/jpeg", quality); }
+      done(url);
     };
     img.onerror = () => done("");
     img.src = String(reader.result || "");
@@ -17329,13 +22409,13 @@ document.getElementById("recipe-take-btn").addEventListener("click", () => docum
 document.getElementById("recipe-photo-input").addEventListener("change", (e) => {
   const file = e.target.files && e.target.files[0];
   e.target.value = "";
-  if (file) compressRecipePhoto(file, setRecipePhoto);
+  if (file) compressRecipePhoto(file, (url) => { if (url) setRecipePhoto(url); else setFormStatus(document.getElementById("recipe-msg"), "That picture could not be read on this device. A JPEG or PNG photo will work; some HEIC photos need a JPEG copy first.", true); });
 });
 document.getElementById("recipe-upload-btn").addEventListener("click", () => document.getElementById("recipe-upload-input").click());
 document.getElementById("recipe-upload-input").addEventListener("change", (e) => {
   const file = e.target.files && e.target.files[0];
   e.target.value = "";
-  if (file) compressRecipePhoto(file, setRecipePhoto);
+  if (file) compressRecipePhoto(file, (url) => { if (url) setRecipePhoto(url); else setFormStatus(document.getElementById("recipe-msg"), "That picture could not be read on this device. A JPEG or PNG photo will work; some HEIC photos need a JPEG copy first.", true); });
 });
 document.getElementById("recipe-remove-photo-btn").addEventListener("click", () => setRecipePhoto(""));
 document.getElementById("recipe-form").addEventListener("submit", (e) => {
@@ -17345,7 +22425,9 @@ document.getElementById("recipe-form").addEventListener("submit", (e) => {
   const body = document.getElementById("recipe-body").value.trim().slice(0, 4000);
   if (!title) { setFormStatus(msg, "Type a title first.", true); return; }
   if (!body) { setFormStatus(msg, "Paste the recipe first.", true); return; }
-  const entry = { id: uid(), title, body, date: viewedDateStr() };
+  const prior = editingRecipeId ? (store.recipes || []).find((x) => x.id === editingRecipeId) : null;
+  const entry = prior ? Object.assign({}, prior, { title, body }) : { id: uid(), title, body, date: viewedDateStr() };
+  if (!recipePhotoDataUrl) delete entry.photo;
   if (recipePhotoDataUrl) entry.photo = recipePhotoDataUrl;
   const protein = Math.max(0, Math.round((Number(document.getElementById("recipe-protein").value) || 0) * 10) / 10);
   const carbs = Math.max(0, Math.round((Number(document.getElementById("recipe-carbs").value) || 0) * 10) / 10);
@@ -17359,8 +22441,17 @@ document.getElementById("recipe-form").addEventListener("submit", (e) => {
   }
   const servings = Math.max(0, Math.round(Number(document.getElementById("recipe-servings").value) || 0));
   if (servings > 0) entry.servings = servings;
-  store.recipes.push(entry);
-  saveStore();
+  const at = prior ? store.recipes.findIndex((x) => x.id === prior.id) : -1;
+  if (at >= 0) store.recipes[at] = entry; else store.recipes.push(entry);
+  if (!saveStore()) {
+    /* v041 review fix: the save failed, so the store rolls back to
+       the saved copy. Saving again then writes one recipe, never a
+       duplicate, and an edit keeps the recipe the person had. */
+    const backAt = (store.recipes || []).findIndex((x) => x.id === entry.id);
+    if (backAt >= 0) { if (prior) store.recipes[backAt] = prior; else store.recipes.splice(backAt, 1); }
+    setFormStatus(msg, "The recipe could not be saved because this device is out of room for the app. Download a backup, remove a few old photos, then save again. Nothing was quietly dropped.", true); return;
+  }
+  endRecipeEdit();
   document.getElementById("recipe-form").reset();
   setRecipePhoto("");
   setRecipeFormOpen(false);
@@ -17387,12 +22478,12 @@ function syncRecipeCalories() {
   if (input) input.addEventListener("input", syncRecipeCalories);
 });
 /* Paste a Recipe and the saved-recipe form (v039): both collapse
-   behind one button each, so the Kitchen opens short. The AI step that
+   behind one button each, so the Kitchen opens short. The parse step that
    reads a pasted recipe and fills in the name, servings, and nutrition
-   arrives after November 30, when the Worker can parse it. Until then
-   the pasted text goes into the recipe form below, and the name,
-   servings, and nutrition stay blank for the user to fill in. Nothing
-   is guessed or invented. */
+   is parsed on the device since v020 (see parsePastedRecipe
+   below): the name, servings, and ingredient lines are read from
+   the text, each ingredient is matched the guarded plate-scan
+   way, and anything unmatched is flagged, never guessed. */
 function setPasteRecipeOpen(open) {
   const form = document.getElementById("paste-recipe-form");
   if (form) form.classList.toggle("hidden", !open);
@@ -17406,6 +22497,10 @@ function setPasteRecipeOpen(open) {
     if (box) box.focus();
   }
 }
+/* The online recipe a "Make your own version" form session came
+   from (v010), so the return button above the form can reopen it.
+   Blank when the form was opened any other way. */
+let onlineFormReturnId = "";
 function setRecipeFormOpen(open) {
   const form = document.getElementById("recipe-form");
   if (form) form.classList.toggle("hidden", !open);
@@ -17413,6 +22508,13 @@ function setRecipeFormOpen(open) {
   if (toggle) {
     toggle.setAttribute("aria-expanded", open ? "true" : "false");
     toggle.textContent = open ? "Hide form" : "Add your own recipe";
+  }
+  if (!open) {
+    // Leaving the form ends the reading session: the return
+    // button hides with the form.
+    const back = document.getElementById("recipe-form-back");
+    if (back) back.classList.add("hidden");
+    onlineFormReturnId = "";
   }
 }
 const pasteRecipeToggleBtn = document.getElementById("paste-recipe-toggle");
@@ -17430,27 +22532,1007 @@ document.getElementById("paste-recipe-form").addEventListener("submit", (e) => {
   const msg = document.getElementById("paste-recipe-msg");
   const text = document.getElementById("paste-recipe-text").value.trim().slice(0, 4000);
   if (!text) { setFormStatus(msg, "Paste a recipe first.", true); return; }
-  document.getElementById("recipe-body").value = text;
   document.getElementById("paste-recipe-text").value = "";
   setPasteRecipeOpen(false);
-  setRecipeFormOpen(true);
-  setFormStatus(document.getElementById("recipe-msg"), "Recipe AI is coming soon. Your pasted recipe is in the form below. Edit it, then save it to your Kitchen.", false);
-  document.getElementById("recipe-form").scrollIntoView({ behavior: "smooth", block: "start" });
-  document.getElementById("recipe-title").focus();
+  importPastedRecipe(text);
 });
-/* Recipe search (online database). The live lookup arrives after
-   November 30, when the Worker can call the FatSecret recipe database.
-   Until then the box shows what is coming, the same pattern as Scan my
-   plate. */
-document.getElementById("recipe-search-form").addEventListener("submit", (e) => {
-  e.preventDefault();
+/* v020: the recipe builder, paste-a-recipe import v2, and saved
+   meals. The builder sums nutrition from the same guarded food
+   matching the plate scan uses (plateMatchFood: your foods first,
+   then the databases, plain entries ahead of form words, the
+   calorie sanity range applied). A line the matcher cannot place
+   is flagged, never guessed; the user can type per-100 g values
+   for it by hand. Paste import parses on the device: weight units
+   convert exactly, volume and count amounts leave the grams blank
+   for the user, because a cup of flour and a cup of milk do not
+   weigh the same. Saved meals ride the store like everything else
+   and re-log in one tap. */
+let builderRows = [];
+function builderPer100FromFood(food) {
+  if (!food || !food.per100) return null;
+  const p = food.per100;
+  const num = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0);
+  if (!(Number(p.kcal) > 0) && !(Number(p.protein) > 0)) return null;
+  return { protein: num(p.protein), carbs: num(p.carbs), fat: num(p.fat), calories: num(p.kcal) };
+}
+function builderRowHtml(row, i) {
+  const status = row.per100
+    ? "<span class=\"muted\">Matched: " + escapeHtml(row.matchedName || row.name) + " · per 100 g: " + Math.round(row.per100.protein) + "g protein, " + Math.round(row.per100.carbs) + "g carbs, " + Math.round(row.per100.fat) + "g fat, " + Math.round(row.per100.calories) + " cal</span>"
+    : "<span style=\"color:var(--danger)\">Needs a match. Type the name again and tap Match, or fill the per-100 g values below.</span>";
+  const manual = row.per100 ? "" : "<div class=\"builder-manual-grid\">"
+    + "<label>Protein /100 g<input type=\"number\" min=\"0\" step=\"0.1\" inputmode=\"decimal\" data-builder-manual=\"" + i + ":protein\" value=\"" + (row.manual && row.manual.protein ? row.manual.protein : "") + "\"></label>"
+    + "<label>Carbs /100 g<input type=\"number\" min=\"0\" step=\"0.1\" inputmode=\"decimal\" data-builder-manual=\"" + i + ":carbs\" value=\"" + (row.manual && row.manual.carbs ? row.manual.carbs : "") + "\"></label>"
+    + "<label>Fat /100 g<input type=\"number\" min=\"0\" step=\"0.1\" inputmode=\"decimal\" data-builder-manual=\"" + i + ":fat\" value=\"" + (row.manual && row.manual.fat ? row.manual.fat : "") + "\"></label>"
+    + "<label>Cal /100 g<input type=\"number\" min=\"0\" step=\"1\" inputmode=\"numeric\" data-builder-manual=\"" + i + ":calories\" value=\"" + (row.manual && row.manual.calories ? row.manual.calories : "") + "\"></label></div>";
+  return "<div class=\"builder-row\" style=\"border-top:1px solid var(--border);padding:var(--sp-8px) 0\">"
+    + "<div class=\"builder-row-fields\">"
+    + "<label style=\"flex:2;min-width:140px\">Ingredient<input type=\"text\" data-builder-name=\"" + i + "\" maxlength=\"120\" value=\"" + escapeHtml(row.name || "") + "\" placeholder=\"e.g. Greek yogurt\"></label>"
+    + "<label style=\"flex:1;min-width:90px\">Grams<input type=\"number\" min=\"0\" step=\"1\" inputmode=\"numeric\" data-builder-grams=\"" + i + "\" value=\"" + (row.grams ? row.grams : "") + "\" placeholder=\"g\"></label>"
+    + "<button type=\"button\" class=\"btn btn-small\" data-builder-match=\"" + i + "\">Match</button>"
+    + "<button type=\"button\" class=\"btn btn-small\" data-builder-remove=\"" + i + "\" aria-label=\"Remove this ingredient\">Remove</button>"
+    + "</div><div style=\"font-size:var(--fs-0_85em);margin-top:var(--sp-4px)\">" + status + "</div>" + manual + "</div>";
+}
+function builderTotalsCalc() {
+  let t = { protein: 0, carbs: 0, fat: 0, calories: 0 }, counted = 0, missing = 0;
+  for (const row of builderRows) {
+    const per = row.per100 || (row.manual && (row.manual.protein || row.manual.carbs || row.manual.fat || row.manual.calories) ? { protein: Number(row.manual.protein) || 0, carbs: Number(row.manual.carbs) || 0, fat: Number(row.manual.fat) || 0, calories: Number(row.manual.calories) || 0 } : null);
+    const g = Number(row.grams) || 0;
+    if (per && g > 0) { counted++; t.protein += per.protein * g / 100; t.carbs += per.carbs * g / 100; t.fat += per.fat * g / 100; t.calories += per.calories * g / 100; }
+    else missing++;
+  }
+  return { t, counted, missing };
+}
+function renderBuilder() {
+  const box = document.getElementById("builder-rows");
+  if (!box) return;
+  box.innerHTML = builderRows.map(builderRowHtml).join("");
+  const totals = document.getElementById("builder-totals");
+  if (totals) {
+    const { t, counted, missing } = builderTotalsCalc();
+    const servings = Math.max(1, Math.round(Number(document.getElementById("builder-servings").value) || 1));
+    totals.textContent = counted
+      ? "Whole recipe: " + Math.round(t.protein) + "g protein · " + Math.round(t.carbs) + "g carbs · " + Math.round(t.fat) + "g fat · " + Math.round(t.calories) + " cal. Per serving (" + servings + "): " + Math.round(t.protein / servings) + "g protein · " + Math.round(t.calories / servings) + " cal." + (missing ? " " + missing + " ingredient" + (missing === 1 ? " is" : "s are") + " not counted yet." : "")
+      : "Match each ingredient and set its grams, and the nutrition adds itself up here.";
+  }
+}
+function builderHarvest() {
+  builderRows.forEach((row, i) => {
+    const nameEl = document.querySelector("[data-builder-name=\"" + i + "\"]");
+    if (nameEl) row.name = nameEl.value;
+    const gEl = document.querySelector("[data-builder-grams=\"" + i + "\"]");
+    if (gEl) row.grams = gEl.value === "" ? "" : Number(gEl.value);
+    document.querySelectorAll("[data-builder-manual^=\"" + i + ":\"]").forEach((el) => {
+      const field = el.dataset.builderManual.split(":")[1];
+      if (!row.manual) row.manual = {};
+      row.manual[field] = el.value === "" ? "" : Number(el.value);
+    });
+  });
+}
+async function builderMatchRow(i) {
+  builderHarvest();
+  const row = builderRows[i];
+  if (!row || !String(row.name || "").trim()) return;
+  const msg = document.getElementById("builder-msg");
+  setFormStatus(msg, "Matching " + row.name + "…", false);
+  let food = null;
+  try { food = await plateMatchFood(String(row.name).trim()); } catch {}
+  const per = builderPer100FromFood(food);
+  if (per) { row.per100 = per; row.matchedName = food.name || row.name; row.flagged = !!food.sanityFlag; }
+  else { row.per100 = null; row.matchedName = ""; row.flagged = true; }
+  setFormStatus(msg, per ? "Matched " + row.name + "." : "No match for " + row.name + ". The line is flagged, not guessed.", !per);
+  renderBuilder();
+}
+function openBuilder(draft) {
+  const panel = document.getElementById("builder-panel");
+  const toggle = document.getElementById("builder-toggle");
+  if (draft) {
+    document.getElementById("builder-title").value = draft.title || "";
+    document.getElementById("builder-category").value = draft.category || "";
+    document.getElementById("builder-servings").value = draft.servings || 1;
+    document.getElementById("builder-steps").value = draft.steps || "";
+    builderRows = (draft.rows || []).map((r) => ({ name: r.name || "", grams: r.grams || "", per100: r.per100 || null, matchedName: r.matchedName || "", manual: null, flagged: !r.per100 }));
+  }
+  if (!builderRows.length) builderRows = [{ name: "", grams: "", per100: null, matchedName: "", manual: null, flagged: false }];
+  if (panel) panel.classList.remove("hidden");
+  if (toggle) { toggle.setAttribute("aria-expanded", "true"); toggle.textContent = "Hide the recipe builder"; }
+  renderBuilder();
+  if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function setBuilderOpen(open) {
+  const panel = document.getElementById("builder-panel");
+  const toggle = document.getElementById("builder-toggle");
+  if (open) { openBuilder(null); return; }
+  if (panel) panel.classList.add("hidden");
+  if (toggle) { toggle.setAttribute("aria-expanded", "false"); toggle.textContent = "Build a recipe from ingredients"; }
+}
+function saveBuilderRecipe() {
+  builderHarvest();
+  const msg = document.getElementById("builder-msg");
+  const title = document.getElementById("builder-title").value.trim().slice(0, 120);
+  if (!title) { setFormStatus(msg, "Give the recipe a name first.", true); return; }
+  const servings = Math.max(1, Math.round(Number(document.getElementById("builder-servings").value) || 1));
+  const { t, counted, missing } = builderTotalsCalc();
+  if (!counted) { setFormStatus(msg, "Match at least one ingredient and set its grams, so the recipe carries its nutrition.", true); return; }
+  const ingredients = builderRows.filter((r) => String(r.name || "").trim()).map((r) => {
+    const per = r.per100 || (r.manual && (r.manual.protein || r.manual.carbs || r.manual.fat || r.manual.calories) ? { protein: Number(r.manual.protein) || 0, carbs: Number(r.manual.carbs) || 0, fat: Number(r.manual.fat) || 0, calories: Number(r.manual.calories) || 0 } : null);
+    return { name: String(r.name).trim().slice(0, 120), grams: Number(r.grams) || 0, per100: per, matchedName: r.matchedName || "", flagged: !per };
+  });
+  const steps = document.getElementById("builder-steps").value.trim().slice(0, 3000);
+  const bodyLines = ingredients.map((ing) => ing.name + (ing.grams ? " · " + ing.grams + " g" : "") + (ing.flagged ? " (nutrition not counted)" : ""));
+  const body = bodyLines.join("\n") + (steps ? "\n\n" + steps : "");
+  const entry = { id: uid(), title, body, date: viewedDateStr(), builtBy: builderDraftSource || "builder",
+    protein: Math.round(t.protein / servings * 10) / 10, carbs: Math.round(t.carbs / servings * 10) / 10,
+    fat: Math.round(t.fat / servings * 10) / 10, calories: Math.round(t.calories / servings), servings, ingredients };
+  entry.steps = steps;
+  const category = document.getElementById("builder-category").value;
+  if (category) entry.category = category;
+  const priorB = editingRecipeId ? (store.recipes || []).find((x) => x.id === editingRecipeId) : null;
+  if (priorB) { entry.id = priorB.id; entry.date = priorB.date; if (priorB.kitchenId) entry.kitchenId = priorB.kitchenId; }
+  if (builderPhotoTouched) { if (builderPhotoDataUrl) entry.photo = builderPhotoDataUrl; }
+  else if (priorB && priorB.photo) entry.photo = priorB.photo;
+  else if (builderPhotoDataUrl) entry.photo = builderPhotoDataUrl;
+  const atB = priorB ? store.recipes.findIndex((x) => x.id === priorB.id) : -1;
+  if (atB >= 0) store.recipes[atB] = entry; else store.recipes.push(entry);
+  if (!saveStore()) {
+    /* v041 review fix: roll back on a failed save, the typed path
+       shape, so saving again writes one recipe, never a duplicate. */
+    const backAtB = (store.recipes || []).findIndex((x) => x.id === entry.id);
+    if (backAtB >= 0) { if (priorB) store.recipes[backAtB] = priorB; else store.recipes.splice(backAtB, 1); }
+    setFormStatus(msg, "The recipe could not be saved because this device is out of room for the app. Download a backup, remove a few old photos, then save again. Nothing was quietly dropped.", true); return;
+  }
+  endRecipeEdit();
+  builderRows = []; builderDraftSource = "";
+  setBuilderOpen(false);
+  renderRecipes();
+  setFormStatus(document.getElementById("recipe-msg"), "Recipe saved to your Kitchen." + (missing ? " " + missing + " ingredient" + (missing === 1 ? " was" : "s were") + " saved without nutrition, flagged in the recipe." : ""), false);
+}
+let builderDraftSource = "";
+function parseAmountPrefix(line) {
+  let s = line.trim().replace(/^[-*•]\s*/, "");
+  const m = s.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?|[¼½¾⅓⅔⅛])\s*(.*)$/);
+  if (!m) return { qty: null, unit: "", rest: s };
+  const fracMap = { "¼": 0.25, "½": 0.5, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 0.125 };
+  let qty;
+  if (fracMap[m[1]] !== undefined) qty = fracMap[m[1]];
+  else if (m[1].includes(" ")) { const parts = m[1].split(/\s+/); qty = Number(parts[0]) + (Number(parts[1].split("/")[0]) / Number(parts[1].split("/")[1])); }
+  else if (m[1].includes("/")) qty = Number(m[1].split("/")[0]) / Number(m[1].split("/")[1]);
+  else qty = Number(m[1]);
+  let rest = m[2].trim();
+  const unitMatch = rest.match(/^(cups?|tbsp|tablespoons?|tsp|teaspoons?|oz|ounces?|lbs?|pounds?|g|grams?|kg|ml|cloves?|cans?|pieces?|whole|slices?|medium|large|small)\b\.?\s*(.*)$/i);
+  let unit = "";
+  if (unitMatch) { unit = unitMatch[1].toLowerCase(); rest = unitMatch[2].trim(); }
+  rest = rest.replace(/^of\s+/i, "").replace(/,.*$/, "").trim();
+  return { qty, unit, rest };
+}
+const WEIGHT_UNIT_GRAMS = { g: 1, gram: 1, grams: 1, kg: 1000, oz: 28.35, ounce: 28.35, ounces: 28.35, lb: 453.6, lbs: 453.6, pound: 453.6, pounds: 453.6 };
+function parsePastedRecipe(text) {
+  const lines = String(text || "").split(/\r?\n/).map((l) => l.trim());
+  let title = "";
+  let servings = 0;
+  let section = "ingredients";
+  const ingLines = [];
+  const stepLines = [];
+  for (const raw of lines) {
+    if (!raw) continue;
+    const serv = raw.match(/(?:serves|yield|makes)\s*:?\s*(\d+)/i);
+    if (serv) { if (!servings) servings = Math.min(48, Math.max(1, Number(serv[1]))); continue; }
+    if (/^ingredients?\s*:?$/i.test(raw)) { section = "ingredients"; continue; }
+    if (/^(directions|instructions|method|steps|preparation)\s*:?$/i.test(raw)) { section = "steps"; continue; }
+    if (!title && section === "ingredients" && !/^[-*•\d]/.test(raw) && !serv) { title = raw.replace(/^recipe\s*:\s*/i, "").slice(0, 120); continue; }
+    if (section === "steps") stepLines.push(raw.replace(/^\d+[.)]\s*/, ""));
+    else ingLines.push(raw);
+  }
+  const rows = ingLines.slice(0, 40).map((raw) => {
+    const parsed = parseAmountPrefix(raw);
+    let grams = "";
+    if (parsed.qty && WEIGHT_UNIT_GRAMS[parsed.unit]) grams = Math.round(parsed.qty * WEIGHT_UNIT_GRAMS[parsed.unit]);
+    return { name: parsed.rest || raw, grams, per100: null, matchedName: "", manual: null, flagged: true };
+  }).filter((r) => r.name);
+  return { title, servings: servings || 1, rows, steps: stepLines.join("\n") };
+}
+async function importPastedRecipe(text) {
+  const draft = parsePastedRecipe(text);
+  builderDraftSource = "paste"; editingRecipeId = ""; builderPhotoTouched = false; setBuilderPhoto("");
+  openBuilder(draft);
+  setFormStatus(document.getElementById("builder-msg"), "Matching the ingredients…", false);
+  for (let i = 0; i < builderRows.length; i++) {
+    const row = builderRows[i];
+    if (!row.name) continue;
+    let food = null;
+    try { food = await plateMatchFood(row.name); } catch {}
+    const per = builderPer100FromFood(food);
+    if (per) { row.per100 = per; row.matchedName = food.name || row.name; row.flagged = false; }
+    renderBuilder();
+  }
+  const unmatched = builderRows.filter((r) => !r.per100).length;
+  setFormStatus(document.getElementById("builder-msg"), "Your pasted recipe is drafted here. Check the matches and the grams, then save." + (unmatched ? " " + unmatched + " ingredient" + (unmatched === 1 ? " has" : "s have") + " no match and no weight yet; those lines are flagged, not guessed." : ""), false);
+}
+/* Saved meals (v020): a meal group from the day's log, saved under a
+   name and re-logged in one tap. */
+let saveMealFor = null;
+function renderSavedMeals() {
+  const box = document.getElementById("saved-meals-block");
+  if (!box) return;
+  const meals = Array.isArray(store.savedMeals) ? store.savedMeals : [];
+  if (!meals.length) { box.innerHTML = ""; return; }
+  box.innerHTML = "<h4 style=\"margin:var(--sp-14px) 0 var(--sp-6px)\">Your saved meals</h4>" + meals.map((m) => {
+    const kcal = (m.items || []).reduce((s, it) => s + (Number(it.calories) || 0), 0);
+    const protein = (m.items || []).reduce((s, it) => s + (Number(it.grams) || 0), 0);
+    return "<div class=\"entry-row\"><div class=\"entry-row-main\"><span class=\"entry-row-title\">" + escapeHtml(m.name) + "</span>"
+      + "<span class=\"muted entry-row-sub\">" + (m.items || []).length + " foods · " + Math.round(protein) + "g protein · " + Math.round(kcal) + " cal</span></div>"
+      + "<div class=\"entry-row-actions\"><button type=\"button\" class=\"btn btn-small\" data-saved-meal-log=\"" + m.id + "\">Log</button><button type=\"button\" class=\"btn btn-small\" data-saved-meal-edit=\"" + m.id + "\">Edit name</button>"
+      + "<button type=\"button\" class=\"btn btn-small btn-danger\" data-saved-meal-del=\"" + m.id + "\">Delete</button></div></div>";
+  }).join("");
+}
+function logSavedMeal(id) {
+  const m = (store.savedMeals || []).find((x) => x.id === id);
+  if (!m) return;
+  const t = viewedDateStr();
+  for (const it of (m.items || [])) {
+    store.protein.push({ id: uid(), date: t, grams: Number(it.grams) || 0, carbs: Number(it.carbs) || 0, fat: Number(it.fat) || 0, calories: Number(it.calories) || 0, food: it.food || "Saved meal food", meal: m.meal || "", ...(it.serving ? { serving: it.serving } : {}) });
+  }
+  saveStore();
+  renderToday();
+}
+function saveMealGroup(meal) {
+  const nameEl = document.getElementById("save-meal-name");
+  const name = nameEl ? nameEl.value.trim().slice(0, 80) : "";
+  if (!name) return;
+  const t = viewedDateStr();
+  const items = (store.protein || []).filter((e) => e.date === t && mealOf(e) === meal).map((e) => ({ food: e.food || "Logged food", grams: Number(e.grams) || 0, carbs: Number(e.carbs) || 0, fat: Number(e.fat) || 0, calories: entryCalories(e), serving: e.serving || "" }));
+  if (!items.length) return;
+  if (!Array.isArray(store.savedMeals)) store.savedMeals = [];
+  store.savedMeals.push({ id: uid(), name, meal, items });
+  saveMealFor = null;
+  saveStore();
+  if (typeof renderFoodList === "function") renderFoodList();
+  else if (typeof renderFoodLog === "function") renderFoodLog();
+}
+
+
+/* v041 recipe editing: a recipe opens whole. Built and pasted
+   recipes reopen in the builder with every ingredient match, grams,
+   per-100 g values, servings, steps, and picture intact; typed
+   recipes reopen in the typed form. Save updates the same recipe.
+   Cancel changes nothing. Meals already logged are copies in the
+   day log and keep the nutrition logged that day. */
+let editingRecipeId = "";
+let builderPhotoDataUrl = "";
+let builderPhotoTouched = false;
+function setBuilderPhoto(url) {
+  builderPhotoDataUrl = url || "";
+  const p = document.getElementById("builder-photo-preview");
+  const rm = document.getElementById("builder-remove-photo-btn");
+  if (p) { if (url) p.src = url; p.classList.toggle("hidden", !url); }
+  if (rm) rm.classList.toggle("hidden", !url);
+}
+function endRecipeEdit() {
+  editingRecipeId = ""; builderPhotoTouched = false; setBuilderPhoto("");
+  ["builder-cancel", "recipe-cancel"].forEach((id) => { const el = document.getElementById(id); if (el) el.classList.add("hidden"); });
+}
+function editOwnRecipe(id) {
+  const r = (store.recipes || []).find((x) => x.id === id);
+  if (!r) return;
+  closeRecipeModal();
+  editingRecipeId = id; builderPhotoTouched = false;
+  if (Array.isArray(r.ingredients) && r.ingredients.length) {
+    const steps = typeof r.steps === "string" ? r.steps : String(r.body || "").split("\n\n").slice(1).join("\n\n");
+    openBuilder({ title: r.title, category: r.category || "", servings: r.servings || 1, steps,
+      rows: r.ingredients.map((ing) => ({ name: ing.name || "", grams: ing.grams || "", per100: ing.per100 || null, matchedName: ing.matchedName || "" })) });
+    /* Manual per-100 g values were saved as the row per100, so a
+       hand-filled row reopens counted, never as Needs a match. */
+    setBuilderPhoto(r.photo || "");
+    const c = document.getElementById("builder-cancel"); if (c) c.classList.remove("hidden");
+    setFormStatus(document.getElementById("builder-msg"), "Editing " + r.title + ". Save updates this recipe; Cancel changes nothing.", false);
+  } else {
+    setRecipeFormOpen(true);
+    document.getElementById("recipe-title").value = r.title || "";
+    document.getElementById("recipe-body").value = r.body || "";
+    document.getElementById("recipe-protein").value = r.protein || "";
+    document.getElementById("recipe-carbs").value = r.carbs || "";
+    document.getElementById("recipe-fat").value = r.fat || "";
+    document.getElementById("recipe-calories").value = r.calories || "";
+    document.getElementById("recipe-servings").value = r.servings || "";
+    setRecipePhoto(r.photo || "");
+    const c = document.getElementById("recipe-cancel"); if (c) c.classList.remove("hidden");
+    const form = document.getElementById("recipe-form"); if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
+    setFormStatus(document.getElementById("recipe-msg"), "Editing " + r.title + ". Save updates this recipe; Cancel changes nothing.", false);
+  }
+}
+(function () {
+  const btn = document.getElementById("builder-photo-btn");
+  const input = document.getElementById("builder-photo-input");
+  const rm = document.getElementById("builder-remove-photo-btn");
+  if (btn && input) btn.addEventListener("click", () => input.click());
+  if (input) input.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0]; e.target.value = "";
+    if (file) compressRecipePhoto(file, (url) => {
+      if (url) { builderPhotoTouched = true; setBuilderPhoto(url); }
+      else setFormStatus(document.getElementById("builder-msg"), "That picture could not be read on this device. A JPEG or PNG photo will work; some HEIC photos need a JPEG copy first.", true);
+    });
+  });
+  if (rm) rm.addEventListener("click", () => { builderPhotoTouched = true; setBuilderPhoto(""); });
+  const bc = document.getElementById("builder-cancel");
+  if (bc) bc.addEventListener("click", () => { endRecipeEdit(); builderRows = []; setBuilderOpen(false); renderRecipes(); });
+  const rc = document.getElementById("recipe-cancel");
+  if (rc) rc.addEventListener("click", () => { endRecipeEdit(); document.getElementById("recipe-form").reset(); setRecipePhoto(""); setRecipeFormOpen(false); renderRecipes(); });
+})();
+
+const builderToggleBtn = document.getElementById("builder-toggle");
+if (builderToggleBtn) builderToggleBtn.addEventListener("click", () => {
+  const panel = document.getElementById("builder-panel");
+  setBuilderOpen(panel ? panel.classList.contains("hidden") : true);
+});
+const builderAddBtn = document.getElementById("builder-add-row");
+if (builderAddBtn) builderAddBtn.addEventListener("click", () => { builderHarvest(); builderRows.push({ name: "", grams: "", per100: null, matchedName: "", manual: null, flagged: false }); renderBuilder(); });
+const builderSaveBtn = document.getElementById("builder-save");
+if (builderSaveBtn) builderSaveBtn.addEventListener("click", saveBuilderRecipe);
+const builderRowsBox = document.getElementById("builder-rows");
+if (builderRowsBox) builderRowsBox.addEventListener("click", (e) => {
+  const matchBtn = e.target.closest("[data-builder-match]");
+  if (matchBtn) { builderMatchRow(Number(matchBtn.dataset.builderMatch)); return; }
+  const removeBtn = e.target.closest("[data-builder-remove]");
+  if (removeBtn) { builderHarvest(); builderRows.splice(Number(removeBtn.dataset.builderRemove), 1); renderBuilder(); }
+});
+if (builderRowsBox) builderRowsBox.addEventListener("input", () => { builderHarvest(); renderBuilderTotalsOnly(); });
+function renderBuilderTotalsOnly() { builderHarvest(); const { t, counted, missing } = builderTotalsCalc(); const totals = document.getElementById("builder-totals"); if (!totals) return; const servings = Math.max(1, Math.round(Number(document.getElementById("builder-servings").value) || 1)); totals.textContent = counted ? "Whole recipe: " + Math.round(t.protein) + "g protein · " + Math.round(t.carbs) + "g carbs · " + Math.round(t.fat) + "g fat · " + Math.round(t.calories) + " cal. Per serving (" + servings + "): " + Math.round(t.protein / servings) + "g protein · " + Math.round(t.calories / servings) + " cal." + (missing ? " " + missing + " ingredient" + (missing === 1 ? " is" : "s are") + " not counted yet." : "") : totals.textContent; }
+const savedMealsBox = document.getElementById("saved-meals-block");
+if (savedMealsBox) savedMealsBox.addEventListener("click", (e) => {
+  const logBtn = e.target.closest("[data-saved-meal-log]");
+  if (logBtn) { logSavedMeal(logBtn.dataset.savedMealLog); flashButton(logBtn, "Logged ✓"); return; }
+  const delBtn = e.target.closest("[data-saved-meal-del]");
+  if (delBtn) {
+    const m = (store.savedMeals || []).find((x) => x.id === delBtn.dataset.savedMealDel);
+    if (m && window.confirm("Delete this saved meal? Your logged days do not change.")) {
+      store.savedMeals = store.savedMeals.filter((x) => x.id !== m.id);
+      saveStore(); renderSavedMeals();
+    }
+  }
+});
+/* Recipe search (online database, v008): the Kitchen searches the
+   FatSecret recipe database through the Worker, so the OAuth
+   credentials stay on the server and only the search words and the
+   filter picks leave the device. FatSecret's terms allow the app
+   to store the recipe ID and nothing more: a saved online recipe
+   keeps its ID in store.savedOnlineRecipes, the full recipe is
+   fetched live by ID every time the recipe opens, and the detail
+   cache below lives for this session only, never in storage. The
+   block follows the Kitchen's subscription lock: searching is
+   locked with the library, and saved online recipes stay listed
+   and openable, the same as saved recipes. */
+const onlineRecipeCache = new Map();
+let onlineRecipeSearchSeq = 0;
+let onlineSavedRenderSeq = 0;
+
+function onlineRecipesLocked() {
+  return typeof subLocked === "function" ? subLocked() : false;
+}
+
+async function fatSecretSearchRecipes(query, filters) {
+  try {
+    const res = await fetchWithTimeout(WORKER_URL + "/api/fatsecret/recipes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, ...filters }),
+    }, 15000);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data && Array.isArray(data.recipes) ? data : null;
+  } catch { return null; }
+}
+
+async function fatSecretRecipeDetail(id) {
+  if (onlineRecipeCache.has(id)) return onlineRecipeCache.get(id);
+  try {
+    const res = await fetchWithTimeout(WORKER_URL + "/api/fatsecret/recipe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    }, 15000);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const recipe = data && data.recipe ? data.recipe : null;
+    if (recipe) onlineRecipeCache.set(id, recipe);
+    return recipe;
+  } catch { return null; }
+}
+
+/* The filter row: recipe type, a calorie range, the high-protein
+   option (a protein percentage floor of 30, passed to FatSecret
+   rather than filtered locally), a ready-in cap, and the sort.
+   Blank and unchecked controls send nothing. */
+function onlineRecipeFilters() {
+  const filters = {};
+  const type = document.getElementById("recipe-filter-type");
+  if (type && type.value) filters.recipeType = type.value;
+  const calFromEl = document.getElementById("recipe-filter-cal-from");
+  const calFrom = calFromEl ? Number(calFromEl.value) : NaN;
+  if (Number.isFinite(calFrom) && calFrom > 0) filters.caloriesFrom = Math.round(calFrom);
+  const calToEl = document.getElementById("recipe-filter-cal-to");
+  const calTo = calToEl ? Number(calToEl.value) : NaN;
+  if (Number.isFinite(calTo) && calTo > 0) filters.caloriesTo = Math.round(calTo);
+  const protein = document.getElementById("recipe-filter-protein");
+  if (protein && protein.checked) filters.proteinPctFrom = 30;
+  const prep = document.getElementById("recipe-filter-prep");
+  if (prep && prep.value) filters.prepTo = Number(prep.value);
+  const sort = document.getElementById("recipe-filter-sort");
+  if (sort && sort.value) filters.sortBy = sort.value;
+  return filters;
+}
+
+/* Photo fallback: a recipe photo that fails to load (a dead URL, a
+   blocked host) must not leave an empty box behind. On a card the
+   photo swaps for the lotus placeholder the no-photo recipes use;
+   in the modal the photo element is removed outright, so a recipe
+   whose photo cannot load shows no box at all. */
+function recipePhotoFallback(img, inModal) {
+  const swap = () => {
+    if (inModal) { img.remove(); return; }
+    const ph = document.createElement("span");
+    ph.className = "recipe-placeholder";
+    ph.innerHTML = '<img src="icons/lotus-gold-only-transparent.png" alt="">';
+    img.replaceWith(ph);
+  };
+  if (img.complete && img.naturalWidth === 0 && img.getAttribute("src")) { swap(); return; }
+  img.addEventListener("error", swap, { once: true });
+}
+function wireRecipePhotoFallbacks(container, inModal) {
+  if (!container) return;
+  container.querySelectorAll("img.kitchen-photo").forEach((img) => recipePhotoFallback(img, inModal));
+}
+
+function onlineRecipeCardHtml(r) {
+  const n = r.perServing || {};
+  const meta = [n.kcal != null ? Math.round(n.kcal) + " cal" : "", n.protein != null ? Math.round(n.protein) + "g protein" : ""].filter(Boolean).join(" · ");
+  const photo = r.image
+    ? `<img class="kitchen-photo" src="${escapeHtml(r.image)}" alt="" loading="lazy">`
+    : `<span class="recipe-placeholder"><img src="icons/lotus-gold-only-transparent.png" alt=""></span>`;
+  return `<article class="kitchen-photo-card">
+      <button type="button" class="kitchen-photo-open" data-online-recipe-open="${r.id}" aria-label="${escapeHtml(r.name)}${meta ? ", " + escapeHtml(meta) + " per serving" : ""}. See recipe.">
+        <span class="kitchen-photo-wrap">${photo}</span>
+        <span class="kitchen-photo-body"><strong>${escapeHtml(r.name)}</strong>${meta ? ` <span class="muted">${escapeHtml(meta)}</span>` : ""}</span>
+        <span class="kitchen-source">FatSecret</span>
+      </button>
+    </article>`;
+}
+
+async function runOnlineRecipeSearch() {
   const msg = document.getElementById("recipe-search-msg");
   const results = document.getElementById("recipe-search-results");
-  const q = document.getElementById("recipe-search-input").value.trim();
+  const input = document.getElementById("recipe-search-input");
+  if (!msg || !results || !input) return;
+  if (onlineRecipesLocked()) { setFormStatus(msg, "Online recipe search is part of your subscription.", true); return; }
+  const q = input.value.trim();
   if (!q) { setFormStatus(msg, "Type a dish first.", true); results.innerHTML = ""; return; }
-  setFormStatus(msg, "", false);
-  results.innerHTML = `<p class="muted">Recipe search is coming soon. After November 30, a search for "${escapeHtml(q)}" here will find the recipe, photo, and nutrition. For now, try the Kitchen recipes below, or save your own above.</p>`;
+  if (q.length < 2) { setFormStatus(msg, "Type at least 2 letters first.", true); results.innerHTML = ""; return; }
+  setFormStatus(msg, "Searching FatSecret…", false);
+  const seq = ++onlineRecipeSearchSeq;
+  const data = await fatSecretSearchRecipes(q, onlineRecipeFilters());
+  if (seq !== onlineRecipeSearchSeq) return;
+  if (!data) { setFormStatus(msg, "Recipe search is unavailable right now. Try again in a moment.", true); results.innerHTML = ""; return; }
+  if (!data.recipes.length) {
+    setFormStatus(msg, "", false);
+    /* v042, December 10, 2026, the owner's phone: an extreme filter
+       combination answered with a bare no-match line and no way back.
+       The empty state names the standing choices and offers one tap
+       that clears the filters and searches the same words again. */
+    const standing = onlineRecipeFilterWords();
+    results.innerHTML = '<p class="muted">No online recipes match "' + escapeHtml(q) + '"' + (standing.length ? " with " + escapeHtml(standing.join(", ")) : "") + '. The filters are the likely culprit.</p>'
+      + (standing.length ? '<button type="button" class="btn btn-small" id="recipe-search-widen">Clear filters and search again</button>' : '<p class="muted">Try different words.</p>');
+    setKitchenSearchState(true);
+    const widen = document.getElementById("recipe-search-widen");
+    if (widen) widen.addEventListener("click", () => { clearOnlineRecipeFilters(); runOnlineRecipeSearch(); });
+    return;
+  }
+  setFormStatus(msg, data.total > data.recipes.length ? "Showing the first " + data.recipes.length + " of " + data.total + " recipes." : "", false);
+  results.innerHTML = data.recipes.map(onlineRecipeCardHtml).join("");
+  setKitchenSearchState(true);
+  wireRecipePhotoFallbacks(results, false);
+  results.querySelectorAll("[data-online-recipe-open]").forEach((btn) => btn.addEventListener("click", () => openOnlineRecipe(btn.dataset.onlineRecipeOpen)));
+}
+
+document.getElementById("recipe-search-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  runOnlineRecipeSearch();
 });
+/* Kitchen layout (v010): the tab opens on the online search bar
+   with the filter row folded into a Filters toggle, closed by
+   default. While search results show, the results are the tab's
+   whole state below the search bar: the library sections hide,
+   so results and library never stack in one scroll, and Clear
+   search returns the tab to its normal state (library first,
+   then the meal planner, then saved online recipes). */
+function onlineRecipeFilterWords() {
+  const f = onlineRecipeFilters(); const words = [];
+  if (f.recipeType) words.push(f.recipeType);
+  if (f.prepTo) words.push("ready in " + f.prepTo + " minutes or less");
+  if (f.caloriesFrom || f.caloriesTo) words.push((f.caloriesFrom || 0) + " to " + (f.caloriesTo || "any") + " calories");
+  if (f.proteinPctFrom) words.push("high protein");
+  return words;
+}
+function clearOnlineRecipeFilters() {
+  for (const id of ["recipe-filter-type", "recipe-filter-prep", "recipe-filter-cal-from", "recipe-filter-cal-to"]) { const el = document.getElementById(id); if (el) el.value = ""; }
+  const sort = document.getElementById("recipe-filter-sort"); if (sort) sort.value = "newest";
+  const protein = document.getElementById("recipe-filter-protein"); if (protein) protein.checked = false;
+}
+function setKitchenSearchState(active) {
+  const normal = document.getElementById("kitchen-normal");
+  const state = document.getElementById("kitchen-results-state");
+  if (normal) normal.classList.toggle("hidden", active);
+  if (state) state.classList.toggle("hidden", !active);
+  /* v042, December 10, 2026: the Meal Planner card stood outside the
+     normal state, so a search left the planner stacked between the
+     search bar and its own results, and the owner's phone read the
+     whole tab as one confusing scroll. Results are the whole state. */
+  const planner = document.getElementById("meal-planner");
+  if (planner) planner.classList.toggle("hidden", active);
+}
+const recipeFiltersToggle = document.getElementById("recipe-filters-toggle");
+if (recipeFiltersToggle) recipeFiltersToggle.addEventListener("click", () => {
+  const wrap = document.getElementById("recipe-filters-wrap");
+  const open = wrap ? wrap.classList.contains("hidden") : false;
+  if (wrap) wrap.classList.toggle("hidden", !open);
+  recipeFiltersToggle.setAttribute("aria-expanded", open ? "true" : "false");
+});
+const recipeSearchClearBtn = document.getElementById("recipe-search-clear");
+if (recipeSearchClearBtn) recipeSearchClearBtn.addEventListener("click", () => {
+  const input = document.getElementById("recipe-search-input");
+  if (input) input.value = "";
+  const results = document.getElementById("recipe-search-results");
+  if (results) results.innerHTML = "";
+  const msg = document.getElementById("recipe-search-msg");
+  if (msg) msg.textContent = "";
+  clearOnlineRecipeFilters(); // v042: Clear search leaves no extreme filter standing behind the fold
+  setKitchenSearchState(false);
+});
+/* A filter change re-runs the search when words are already in
+   the box, so the row behaves like the Kitchen chips above. */
+["recipe-filter-type", "recipe-filter-cal-from", "recipe-filter-cal-to", "recipe-filter-prep", "recipe-filter-sort", "recipe-filter-protein"].forEach((id) => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener("change", () => {
+    const input = document.getElementById("recipe-search-input");
+    if (input && input.value.trim().length >= 2 && !onlineRecipesLocked()) runOnlineRecipeSearch();
+  });
+});
+
+function onlineRecipeIsSaved(id) {
+  return (store.savedOnlineRecipes || []).includes(id);
+}
+/* Saving stores the FatSecret recipe ID and nothing else; the
+   recipe is never copied into the store. */
+function toggleOnlineRecipeSave(id) {
+  if (!Array.isArray(store.savedOnlineRecipes)) store.savedOnlineRecipes = [];
+  if (onlineRecipeIsSaved(id)) store.savedOnlineRecipes = store.savedOnlineRecipes.filter((x) => x !== id);
+  else store.savedOnlineRecipes.unshift(id);
+  store.savedOnlineRecipes = store.savedOnlineRecipes.slice(0, 200);
+  saveStore();
+  renderSavedOnlineRecipes();
+}
+
+/* "Make your own version" (v010): FatSecret's terms allow the
+   app to store the recipe ID and nothing more, so nothing from
+   the online recipe is carried into the form: not the name, not
+   the ingredients or steps, not the photo, not the nutrition or
+   servings. The form is reset to completely empty and the user
+   writes her own version in her own words; saving runs through
+   the form's own submit handler, the ordinary Kitchen save path,
+   and lands in her own recipe library. The online recipe stays
+   reachable while she types: the return button above the form
+   reopens it (from the session cache, no new fetch), and the
+   form with her typing stays open behind the recipe. */
+function openOwnVersionForm(id) {
+  onlineFormReturnId = id;
+  const modal = document.getElementById("recipe-modal");
+  if (modal) modal.classList.add("hidden");
+  // The form lives in the tab's normal state; leave the search
+  // results state so the form is on screen (v010).
+  setKitchenSearchState(false);
+  const form = document.getElementById("recipe-form");
+  if (form) form.reset();
+  setRecipePhoto("");
+  const msg = document.getElementById("recipe-msg");
+  if (msg) msg.textContent = "";
+  setRecipeFormOpen(true);
+  const back = document.getElementById("recipe-form-back");
+  if (back) back.classList.remove("hidden");
+  if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
+  const title = document.getElementById("recipe-title");
+  if (title) title.focus();
+}
+const recipeFormBackBtn = document.getElementById("recipe-form-back");
+if (recipeFormBackBtn) recipeFormBackBtn.addEventListener("click", () => {
+  if (onlineFormReturnId) openOnlineRecipe(onlineFormReturnId);
+});
+
+/* The saved online recipes list: names and photos come from live
+   details (session cache first), because the store holds IDs
+   only. A recipe whose detail cannot load still lists, as a
+   saved recipe whose tap tries the fetch again. */
+async function renderSavedOnlineRecipes() {
+  const wrap = document.getElementById("online-recipe-saved-wrap");
+  const list = document.getElementById("online-recipe-saved");
+  if (!wrap || !list) return;
+  const ids = (store.savedOnlineRecipes || []).filter((id) => typeof id === "string" && /^\d{1,12}$/.test(id));
+  if (!ids.length) { wrap.classList.add("hidden"); list.innerHTML = ""; return; }
+  wrap.classList.remove("hidden");
+  const seq = ++onlineSavedRenderSeq;
+  const paint = () => {
+    list.innerHTML = ids.map((id) => {
+      const r = onlineRecipeCache.get(id);
+      const name = r ? r.name : "Saved recipe";
+      const kcal = r && r.perServing && r.perServing.kcal != null ? " " + Math.round(r.perServing.kcal) + " cal" : "";
+      const photo = r && r.image
+        ? `<img class="kitchen-photo" src="${escapeHtml(r.image)}" alt="" loading="lazy">`
+        : `<span class="recipe-placeholder"><img src="icons/lotus-gold-only-transparent.png" alt=""></span>`;
+      return `<article class="kitchen-photo-card">
+      <button type="button" class="kitchen-photo-open" data-online-recipe-open="${id}" aria-label="${escapeHtml(name)}. See recipe.">
+        <span class="kitchen-photo-wrap">${photo}</span>
+        <span class="kitchen-photo-body"><strong>${escapeHtml(name)}</strong>${kcal ? ` <span class="muted">${escapeHtml(kcal)}</span>` : ""}</span>
+        <span class="kitchen-source">FatSecret</span>
+      </button>
+      <button type="button" class="btn btn-small btn-danger kitchen-card-del" data-online-recipe-del="${id}" aria-label="Remove ${escapeHtml(name)} from your saved online recipes">Remove</button>
+    </article>`;
+    }).join("");
+    wireRecipePhotoFallbacks(list, false);
+    list.querySelectorAll("[data-online-recipe-open]").forEach((btn) => btn.addEventListener("click", () => openOnlineRecipe(btn.dataset.onlineRecipeOpen)));
+    list.querySelectorAll("[data-online-recipe-del]").forEach((btn) => btn.addEventListener("click", () => toggleOnlineRecipeSave(btn.dataset.onlineRecipeDel)));
+  };
+  paint();
+  const missing = ids.filter((id) => !onlineRecipeCache.has(id));
+  if (!missing.length) return;
+  await Promise.all(missing.map((id) => fatSecretRecipeDetail(id)));
+  if (seq === onlineSavedRenderSeq) paint();
+}
+
+/* The block's lock state and saved list refresh with the saved
+   recipes render (renderRecipes calls this): the form hides
+   behind the lock, the saved list stays, as saved recipes do. */
+function renderOnlineRecipeSearch() {
+  const form = document.getElementById("recipe-search-form");
+  const lock = document.getElementById("recipe-search-lock");
+  if (!form || !lock) return;
+  const locked = onlineRecipesLocked();
+  form.classList.toggle("hidden", locked);
+  lock.classList.toggle("hidden", !locked);
+  renderSavedOnlineRecipes();
+}
+
+/* One online recipe, opened in the Kitchen's recipe modal. The
+   detail is fetched live by ID; nothing about the recipe is read
+   from storage, because nothing about the recipe is stored. */
+async function openOnlineRecipe(id) {
+  const modal = document.getElementById("recipe-modal");
+  const body = document.getElementById("recipe-modal-body");
+  if (!modal || !body) return;
+  recipeModalId = "fs:" + id;
+  const wasHidden = modal.classList.contains("hidden");
+  if (wasHidden) recordDialogOpener("recipe-modal");
+  body.innerHTML = '<h2 id="recipe-modal-title" style="margin:var(--sp-12px) 0 var(--sp-4px)">Loading the recipe…</h2><p class="muted">The recipe is fetched live from FatSecret.</p>';
+  modal.classList.remove("hidden");
+  if (wasHidden) {
+    const x = document.getElementById("recipe-modal-x");
+    if (x) x.focus();
+  }
+  const r = await fatSecretRecipeDetail(id);
+  if (recipeModalId !== "fs:" + id) return;
+  if (!r) {
+    body.innerHTML = '<h2 id="recipe-modal-title" style="margin:var(--sp-12px) 0 var(--sp-4px)">The recipe could not be loaded.</h2><p class="muted">Check the connection and try again. A saved recipe stays in your list either way.</p>';
+    return;
+  }
+  const n = r.perServing || {};
+  const bits = [];
+  if (n.kcal != null) bits.push(Math.round(n.kcal) + " cal");
+  if (n.protein != null) bits.push(Math.round(n.protein) + "g protein");
+  if (n.carbs != null) bits.push(Math.round(n.carbs) + "g carbs");
+  if (n.fat != null) bits.push(Math.round(n.fat) + "g fat");
+  if (n.fiber != null) bits.push(Math.round(n.fiber) + "g fiber");
+  if (n.sugars != null) bits.push(Math.round(n.sugars) + "g sugar");
+  if (n.sodium != null) bits.push(Math.round(n.sodium * 1000) + " mg sodium");
+  const meta = [r.types.join(" · "), r.servings ? "Serves " + r.servings : "", r.gramsPerPortion ? Math.round(r.gramsPerPortion) + " g per portion" : "", r.prepMinutes ? "Prep " + r.prepMinutes + " minutes" : "", r.cookMinutes ? "Cook " + r.cookMinutes + " minutes" : ""].filter(Boolean).join(" · ");
+  const saved = onlineRecipeIsSaved(r.id);
+  body.innerHTML = `
+    ${r.image ? `<img class="kitchen-photo" src="${escapeHtml(r.image)}" alt="${escapeHtml(r.name)}" style="height:200px">` : ""}
+    <h2 id="recipe-modal-title" style="margin:var(--sp-12px) 0 var(--sp-4px)">${escapeHtml(r.name)}</h2>
+    ${meta ? `<p class="muted" style="font-size:var(--fs-0_9em);margin:0 0 var(--sp-8px)">${escapeHtml(meta)}</p>` : ""}
+    ${r.description ? `<p style="margin:0 0 var(--sp-8px)">${escapeHtml(r.description)}</p>` : ""}
+    ${bits.length ? `<p style="margin:0 0 var(--sp-8px)">Per serving: ${bits.join(" · ")}.</p>` : ""}
+    <h3 style="margin:var(--sp-14px) 0 var(--sp-4px)">Ingredients</h3>
+    <ul style="margin:0;padding-left:var(--sp-24px)">${r.ingredients.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul>
+    <h3 style="margin:var(--sp-14px) 0 var(--sp-4px)">Steps</h3>
+    <ol style="margin:0;padding-left:var(--sp-24px)">${r.directions.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>
+    <div class="kitchen-actions">
+      <button type="button" class="btn btn-small btn-primary" data-online-recipe-save="${r.id}">${saved ? "Saved ✓" : "Save recipe"}</button>
+      <button type="button" class="btn btn-small" data-online-recipe-own="${r.id}">Make your own version</button>
+    </div>
+    <p class="kitchen-credit">Recipe and photo by FatSecret.${r.url ? ` <a href="${escapeHtml(r.url)}" target="_blank" rel="noopener">See this recipe on FatSecret</a>.` : ""}</p>`;
+  wireRecipePhotoFallbacks(body, true);
+  body.querySelectorAll("[data-online-recipe-save]").forEach((btn) => btn.addEventListener("click", () => {
+    toggleOnlineRecipeSave(btn.dataset.onlineRecipeSave);
+    openOnlineRecipe(id);
+  }));
+  body.querySelectorAll("[data-online-recipe-own]").forEach((btn) => btn.addEventListener("click", () => openOwnVersionForm(id)));
+}
+
+
+/* Watched side effects (v013): the picks from onboarding, named at
+   the top of the Side Effects tab. The same picks lead the Today
+   check-in grid (renderFeelCheckin). */
+function renderSeWatching() {
+  const el = document.getElementById("se-watching");
+  if (!el) return;
+  const w = store.settings.watchSymptoms || [];
+  el.textContent = w.length ? "You are watching: " + w.join(", ") + ". Your picks lead the check-in list on Today." : "";
+  el.classList.toggle("hidden", !w.length);
+}
+
+/* Dose-escalation framing (v013): the side effects log, framed
+   against where the user sits in the dose escalation pattern.
+   Informational only: no medical advice, no diagnosis, and no
+   dose recommendation. The percentages are the Zepbound label
+   figures (nausea 25 to 29 percent, diarrhea 19 to 23 percent,
+   constipation 11 to 17 percent, with most events during dose
+   escalation), and the paragraph runs only for tirzepatide
+   medications, the label the figures come from. */
+function medFamily() {
+  const shots = [...(store.injections || [])].filter((s) => s && s.date && Number(s.dose) > 0).sort(byDate);
+  const text = ((shots.length ? shots[shots.length - 1].medication : "") + " " + (store.settings.medication || "")).toLowerCase();
+  if (/sema|wegovy|ozempic|rybelsus/.test(text)) return "semaglutide";
+  if (/tirz|zepbound|mounjaro/.test(text)) return "tirzepatide";
+  return "";
+}
+function renderEscalationFraming() {
+  const card = document.getElementById("se-escalation");
+  if (!card) return;
+  const shots = [...(store.injections || [])].filter((s) => s && s.date && Number(s.dose) > 0).sort(byDate);
+  if (!shots.length) { card.classList.add("hidden"); card.innerHTML = ""; return; }
+  let incIdx = -1;
+  for (let i = 1; i < shots.length; i++) if (Number(shots[i].dose) > Number(shots[i - 1].dose)) incIdx = i;
+  const last = shots[shots.length - 1];
+  const daysSince = (dstr) => Math.floor((new Date(todayStr(0) + "T12:00:00") - new Date(dstr + "T12:00:00")) / 86400000);
+  let context = "";
+  if (incIdx >= 0 && daysSince(shots[incIdx].date) <= 28) {
+    const wks = Math.max(1, Math.round(daysSince(shots[incIdx].date) / 7));
+    context = "Your dose rose to " + Number(shots[incIdx].dose) + " mg on " + formatDate(shots[incIdx].date) + ", about " + wks + (wks === 1 ? " week" : " weeks") + " ago. You are in the weeks after a dose increase, when side effects are most common.";
+  } else {
+    const sinceDate = incIdx >= 0 ? shots[incIdx].date : shots[0].date;
+    const wks = Math.floor(daysSince(sinceDate) / 7);
+    context = "Your dose has been steady at " + Number(last.dose) + " mg for about " + wks + (wks === 1 ? " week" : " weeks") + ". Side effects are most common in the weeks after a dose increase, and they often ease as the weeks pass on a steady dose.";
+  }
+  let html = "<h3 style=\"margin:0 0 var(--sp-6px)\">Where you are in the dose pattern</h3>" +
+    "<p style=\"margin:0 0 var(--sp-8px)\">" + escapeHtml(context) + "</p>" +
+    "<p style=\"margin:0 0 var(--sp-8px)\">Doses rise no sooner than every 4 weeks, and side effects are most common in the weeks after a dose increase.</p>";
+  if (medFamily() === "tirzepatide") {
+    html += "<p style=\"margin:0 0 var(--sp-8px)\">In the trials behind the FDA label, nausea showed up in 25 to 29 percent of people, diarrhea in 19 to 23 percent, and constipation in 11 to 17 percent, and most of those events happened while the dose was rising.</p>" +
+      "<p class=\"muted\" style=\"margin:0;font-size:var(--fs-0_9rem)\">Source: Zepbound (tirzepatide) prescribing information, U.S. Food and Drug Administration label. This framing is information only. The GLP-1 Tracker does not give medical advice; always share symptoms with your prescribing doctor.</p>";
+  } else {
+    html += "<p class=\"muted\" style=\"margin:0;font-size:var(--fs-0_9rem)\">This framing is information only. The GLP-1 Tracker does not give medical advice; always share symptoms with your prescribing doctor.</p>";
+  }
+  card.innerHTML = html;
+  card.classList.remove("hidden");
+}
+
+/* Estimated medication level (v013): a standard accumulation
+   model over the logged doses. Each dose fades by half every
+   half-life (about 5 days for tirzepatide, about 7 days for
+   semaglutide, the published label values) and the doses add up.
+   The chart is an estimate from logged doses, never a measured
+   level, and the note beside the chart says so. */
+/* v018 (level curve accuracy audit, December 5, 2026): each dose
+   carries the half-life and absorption ramp of its own medicine,
+   so a user who switches medicines keeps each segment at its own
+   label values (tirzepatide: half-life about 5 days, peak about
+   1 day after the shot; semaglutide: half-life about 7 days, peak
+   1 to 3 days after the shot). The rise is a short ramp to the
+   peak before the decay begins, so the teeth are rounded rather
+   than peaking at full height on the shot day. A medicine the
+   matcher cannot read falls back to the overall family, and if
+   that fails too, to 5 days, and the note under the chart says
+   so instead of defaulting silently. */
+function shotMedParams(s) {
+  const text = ((s && s.medication) || "").toLowerCase();
+  if (/sema|wegovy|ozempic|rybelsus/.test(text)) return { family: "semaglutide", halfLife: 7, ramp: 2 };
+  if (/tirz|zepbound|mounjaro/.test(text)) return { family: "tirzepatide", halfLife: 5, ramp: 1 };
+  return null;
+}
+/* v038: the model runs per form. Each form's curve is computed
+   from that form's doses alone, the same summed-decay
+   mathematics: the shot curve from the logged shots, and the
+   pill curve from the logged pills, the daily doses stacking
+   and decaying at the medicine's half-life. Before v038 the
+   one model summed every entry into a single series, pills
+   included, so a pill dose stood in the shot curve's
+   milligrams; the forms now stand apart, and the card presents
+   the lead form's curve first. In the pill series the v023
+   next-day marker below is the curve's next dose; in the shot
+   series the marker never fires. */
+function medLevelModel(form) {
+  const wantPill = form === "pill";
+  const shots = [...(store.injections || [])].filter((s) => s && s.date && Number(s.dose) > 0 && (s.status || "On time") !== "Missed" && (wantPill ? s.form === "pill" : s.form !== "pill")).sort(byDate); // v041 review fix: a dose marked Missed was not taken, so the dose adds nothing to the estimate; Delayed counts on the logged date
+  if (!shots.length) return null;
+  const fallbackFam = medFamily();
+  const fallback = fallbackFam === "semaglutide"
+    ? { family: "semaglutide", halfLife: 7, ramp: 2 }
+    : { family: fallbackFam || "", halfLife: 5, ramp: 1 };
+  let unknown = false;
+  const params = shots.map((s) => {
+    const p = shotMedParams(s);
+    if (!p) { unknown = true; return fallback; }
+    return p;
+  });
+  const start = new Date(shots[0].date + "T12:00:00");
+  const todayD = new Date(); todayD.setHours(12, 0, 0, 0);
+  const end = new Date(todayD); end.setDate(end.getDate() + 7);
+  const pts = [];
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    let level = 0;
+    shots.forEach((s, i) => {
+      const sd = new Date(s.date + "T12:00:00");
+      if (d < sd) return;
+      const t = (d - sd) / 86400000;
+      const p = params[i];
+      let f;
+      if (t < p.ramp) f = (t + 0.5) / p.ramp;
+      else f = Math.pow(0.5, (t - p.ramp) / p.halfLife);
+      if (f > 1) f = 1;
+      level += Number(s.dose) * f;
+    });
+    pts.push({ date: dateStrOf(d), level: level });
+  }
+  /* The next shot day, when the user's pattern makes the day
+     clear: the shot day in Settings first, then a steady weekly
+     gap between the last two logged shots. */
+  let nextShot = "";
+  if (!wantPill) {
+  const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const sdName = store.settings.shotDay;
+  if (sdName && dayNames.indexOf(sdName) >= 0) {
+    for (let k = 1; k <= 7; k++) {
+      const cand = new Date(todayD); cand.setDate(cand.getDate() + k);
+      if (dayNames[cand.getDay()] === sdName) { nextShot = dateStrOf(cand); break; }
+    }
+  }
+  if (!nextShot && shots.length >= 2) {
+    const last = shots[shots.length - 1], prev = shots[shots.length - 2];
+    const gap = Math.round((new Date(last.date + "T12:00:00") - new Date(prev.date + "T12:00:00")) / 86400000);
+    if (gap >= 5 && gap <= 10) {
+      const cand = new Date(last.date + "T12:00:00"); cand.setDate(cand.getDate() + gap);
+      if (cand > todayD && cand <= end) nextShot = dateStrOf(cand);
+  }
+    }
+  }
+  /* v023: when the most recent taken entry is a daily pill, the next
+     dose marker is the next day, the pill schedule. */
+  const takenEntries = shots.filter((s) => (s.status || "On time") !== "Missed");
+  const lastTakenAny = takenEntries.length ? takenEntries[takenEntries.length - 1] : null;
+  if (lastTakenAny && lastTakenAny.form === "pill") {
+    const cand = new Date(lastTakenAny.date + "T12:00:00");
+    cand.setDate(cand.getDate() + 1);
+    nextShot = (cand > todayD && cand <= end) ? dateStrOf(cand) : null;
+  }
+  const families = [...new Set(params.map((p) => p.family).filter(Boolean))];
+  return { pts: pts, halfLife: params[params.length - 1].halfLife, families: families, unknown: unknown, nextShot: nextShot, today: dateStrOf(todayD) };
+}
+let medLevelRangeDays = 0; // v018: 0 is All time; 7, 30, 90 window the chart
+let medLevelFormShown = ""; // v038: "" follows the lead form; the card's form toggle sets the shown form
+function medLevelShownForm() {
+  return medLevelFormShown === "pill" || medLevelFormShown === "shot" ? medLevelFormShown : leadMedForm();
+}
+function renderMedLevelChart() {
+  const canvas = document.getElementById("med-level-chart");
+  const note = document.getElementById("med-level-note");
+  const empty = document.getElementById("med-level-empty");
+  const todayLine = document.getElementById("med-level-today-line");
+  if (!canvas || !note || !empty) return;
+  const form = medLevelShownForm();
+  const model = medLevelModel(form);
+  document.querySelectorAll(".med-form-btn").forEach((b) => b.setAttribute("aria-pressed", b.getAttribute("data-med-form") === form ? "true" : "false"));
+  const deviceLine = document.getElementById("med-level-device-line");
+  if (!model) {
+    canvas.style.display = "none"; note.textContent = ""; empty.style.display = "";
+    empty.textContent = form === "pill" ? "Log a pill to see your estimated level." : "Log a shot to see your estimated level.";
+    if (todayLine) { todayLine.textContent = ""; todayLine.hidden = true; }
+    if (deviceLine) deviceLine.hidden = false; // v041: the sentence stands in the empty state too
+    return;
+  }
+  if (deviceLine) deviceLine.hidden = false;
+  empty.style.display = "none"; canvas.style.display = "";
+  /* v023 item 44: the full method text (the half-lives, the FDA
+     label sourcing, and the accumulation model) lives in Help,
+     under How the medication level estimate works. The card
+     disclosure below keeps the short reading lines only. */
+  note.textContent = "An estimate from the doses you took, not a measured level.";
+  if (todayLine) {
+    const todayPt = model.pts.find((p) => p.date === model.today);
+    if (todayPt) {
+      todayLine.textContent = "Today's estimate: about " + String(Math.round(todayPt.level * 10) / 10) + " mg left from the doses you took, figured from the medicine's half-life.";
+      todayLine.hidden = false;
+    } else { todayLine.textContent = ""; todayLine.hidden = true; }
+  }
+  const moreText = document.getElementById("med-level-more-text");
+  /* v041: the fold carries three short paragraphs as separate <p>
+     elements with the standard step between the paragraphs. The
+     next dose date stays dynamic, computed from the person's own
+     shot pattern through model.nextShot and formatDate; when no
+     next dose day is projected, the sentence stands without a date.
+     The Help fold keeps the full working. The unknown-medicine
+     sentence is dynamic and conditional, so the sentence stands as
+     an additional paragraph after the three when a medicine cannot
+     be matched. */
+  if (moreText) {
+    const paras = [
+      "The chart adds the estimated amount left from each dose you took, in milligrams. A dose marked Missed adds nothing.",
+      "The estimate is not a blood level. The dashed line past today is a projection" + (model.nextShot ? ", and a marker shows your next dose day, " + formatDate(model.nextShot) : "") + ". Gold dots mark dose changes.",
+      "Help gives the full working under How the medication level estimate works."
+    ];
+    if (model.unknown) paras.push("One or more logged medicines could not be matched to a known half-life, so the 5 day half-life was used for those doses.");
+    moreText.innerHTML = "";
+    paras.forEach((t) => {
+      const p = document.createElement("p");
+      p.className = "muted";
+      p.style.cssText = "font-size:var(--fs-0_9rem);margin:var(--sp-8px) 0 0";
+      p.textContent = t;
+      moreText.appendChild(p);
+    });
+  }
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const padL = 52, padR = 16, padT = 16, padB = 34;
+  let pts = model.pts;
+  if (medLevelRangeDays > 0) {
+    const cutoffD = new Date(model.today + "T12:00:00");
+    cutoffD.setDate(cutoffD.getDate() - (medLevelRangeDays - 1));
+    const cutoff = dateStrOf(cutoffD);
+    const sliced = pts.filter((p) => p.date >= cutoff);
+    if (sliced.length >= 2) pts = sliced;
+  }
+  const max = Math.max(...pts.map((p) => p.level), 0.1);
+  const X = (i) => padL + (i / Math.max(pts.length - 1, 1)) * (W - padL - padR);
+  const Y = (v) => padT + (1 - v / (max * 1.1)) * (H - padT - padB);
+  ctx.strokeStyle = tokenColor("--tone-e5e0d5"); ctx.fillStyle = tokenColor("--tone-6e6a5e"); ctx.font = "20px sans-serif"; ctx.textAlign = "right";
+  for (let g = 0; g <= 3; g++) {
+    const gv = (max * 1.1 / 3) * g;
+    ctx.beginPath(); ctx.moveTo(padL, Y(gv)); ctx.lineTo(W - padR, Y(gv)); ctx.stroke();
+    ctx.fillText(gv.toFixed(1), padL - 8, Y(gv) + 7);
+  }
+  /* v018: the part of the line past today is a projection, drawn
+     dashed so the future never reads as a record, and the next
+     shot day carries a marker on the dashed stretch when the
+     user's pattern makes the day clear. */
+  let todayIdx = pts.length - 1;
+  pts.forEach((p, i) => { if (p.date <= model.today) todayIdx = i; });
+  ctx.strokeStyle = tokenColor("--sage"); ctx.lineWidth = 3; ctx.beginPath();
+  pts.forEach((p, i) => { if (i === 0) ctx.moveTo(X(i), Y(p.level)); else if (i <= todayIdx) ctx.lineTo(X(i), Y(p.level)); });
+  ctx.stroke();
+  if (todayIdx < pts.length - 1) {
+    ctx.beginPath(); ctx.setLineDash([7, 6]);
+    ctx.moveTo(X(todayIdx), Y(pts[todayIdx].level));
+    pts.forEach((p, i) => { if (i > todayIdx) ctx.lineTo(X(i), Y(p.level)); });
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.lineWidth = 1;
+  if (model.nextShot) {
+    const ni = pts.findIndex((p) => p.date >= model.nextShot);
+    if (ni >= 0) {
+      ctx.strokeStyle = tokenColor("--gold-deep"); ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(X(ni), padT); ctx.lineTo(X(ni), H - padB); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = tokenColor("--gold-deep"); ctx.font = "18px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("Next shot", Math.min(Math.max(X(ni), padL + 44), W - padR - 44), padT + 16);
+      ctx.font = "20px sans-serif";
+    }
+  }
+  const changes = doseChangePoints(form);
+  ctx.fillStyle = tokenColor("--gold"); ctx.strokeStyle = tokenColor("--gold-deep");
+  changes.forEach((c) => {
+    const i = pts.findIndex((p) => p.date >= c.date);
+    if (i < 0) return;
+    ctx.beginPath(); ctx.arc(X(i), Y(pts[i].level), 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  });
+  ctx.fillStyle = tokenColor("--tone-6e6a5e"); ctx.textAlign = "left";
+  ctx.fillText(formatDate(pts[0].date).replace(/, \d{4}$/, ""), padL, H - 8);
+  ctx.textAlign = "right";
+  ctx.fillText(formatDate(pts[pts.length - 1].date).replace(/, \d{4}$/, ""), W - padR, H - 8);
+}
 
 function renderSideEffects() {
   const list = document.getElementById("sideeffect-list");
@@ -17458,6 +23540,8 @@ function renderSideEffects() {
   renderSeTrends();
   renderSePattern();
   renderDoctorReminder();
+  renderSeWatching();
+  renderEscalationFraming();
   const sorted = [...store.sideEffects].sort(byDateDesc);
   if (!sorted.length) {
     list.innerHTML = '<p class="empty-state">No side effects logged yet.</p>';
@@ -17470,7 +23554,7 @@ function renderSideEffects() {
      easy to see. Edit and Delete stay on every entry. */
   list.innerHTML = `<div class="se-timeline">` + visibleSe.map(seItemHtml).join("") + `</div>`
     + (remainingSe > 0
-      ? `<button class="btn" id="more-se" style="width:100%;margin-top:8px">Show older (${remainingSe} more)</button>`
+      ? `<button class="btn" id="more-se" style="width:100%;margin-top:var(--sp-8px)">Show older (${remainingSe} more)</button>`
       : "");
   bindSeButtons(list);
   const moreSeBtn = document.getElementById("more-se");
@@ -17505,12 +23589,23 @@ function renderSettings() {
   updateCoachStatus();
   updateResubscribeBtn();
   updateSubscriptionStatus();
+  renderTodayCardToggles();
   renderPlaySubscription();
   renderLockState();
   refreshSubscriptionStatus();
-  document.getElementById("set-med").value = s.medication || "";
+  fillSetMedSelect();
+  const setMedEl = document.getElementById("set-med");
+  if (s.medication && ![...setMedEl.options].some((o) => o.value === s.medication)) {
+    const opt = document.createElement("option");
+    opt.value = s.medication;
+    opt.textContent = s.medication;
+    setMedEl.insertBefore(opt, setMedEl.lastElementChild);
+  }
+  setMedEl.value = s.medication || "";
+  setMedLastValue = s.medication || "";
   document.getElementById("set-dose").value = s.dose || "";
   document.getElementById("set-shot-day").value = s.shotDay || "";
+  const lfSel = document.getElementById("set-lead-form"); if (lfSel) lfSel.value = s.leadForm || "";
   document.getElementById("set-water-goal").value = s.waterGoal || 92;
   document.getElementById("set-protein-goal").value = s.proteinGoal || "";
   document.getElementById("set-movement-goal").value = s.movementGoal || 30;
@@ -17519,10 +23614,12 @@ function renderSettings() {
     // v110: "My plan" is offered while a custom plan is saved, and is
     // the selected value while it is active.
     syncStrengthPlanOptions(sp);
-    sp.value = customPlanActive() ? "custom" : ((s.strengthPlan === "3day" || s.strengthPlan === "ymca") ? s.strengthPlan : "4day");
+    sp.value = getStrengthPlan();
   }
   const sra = document.getElementById("strength-reset-all");
-  if (sra) sra.disabled = !Object.keys(s.strengthCustom || {}).length && !Object.keys(s.strengthDateRoutine || {}).length && !customPlanActive();
+  if (sra) sra.disabled = !Object.keys(s.strengthCustom || {}).length && !Object.keys(s.strengthDateRoutine || {}).length && !customPlanActive() && !(s.strengthRoutines || []).length && !s.strengthUserRoutineId;
+  renderStrengthRoutinesList();
+  renderV025Settings();
   // v168: carbs and fat targets for the Your Macros card, and height
   // in feet and inches for BMI.
   document.getElementById("set-carbs-goal").value = s.carbGoal || "";
@@ -17569,11 +23666,13 @@ function renderSettings() {
   if (sizeRadio) sizeRadio.checked = true;
   const readAloudBox = document.getElementById("set-read-aloud");
   if (readAloudBox) readAloudBox.checked = s.readAloud === true;
+  const promptsBox = document.getElementById("set-companion-prompts");
+  if (promptsBox) promptsBox.checked = !(s.companionPromptsHidden === true);
   renderAllergenSettings();
+  renderPlannerPrefSettings();
   populateVoicePicker();
   renderRefillCountdown();
   renderShotReminderMismatch();
-  clearSettingsDirtyStates();
 }
 
 /* The refill line, shared by the Settings countdown and the Today
@@ -17605,13 +23704,14 @@ function renderTodayRefillLine() {
   line.classList.remove("hidden");
 }
 
-/* v146: the Companion name and look and the Appearance controls
-   stage in the form like every other Settings field. Each card's
-   Save button writes them (collectSettingsFromForm reads the name,
-   avatar, theme, text size, read-aloud, and voice), and the card's
-   save refresh applies them: renderChat for the name and avatar,
-   applyAppearance for the theme and text size. Only the voice list
-   still fills itself in here. */
+/* v034 item 15: the Companion name and look and the Appearance
+   controls save as each field changes, like every other Settings
+   field in the five autosave cards. The form change handler
+   saves the field's own card (collectSettingsFromForm reads the
+   name, avatar, theme, text size, read-aloud, and voice), and
+   the card's save refresh applies them: renderChat for the name
+   and avatar, applyAppearance for the theme and text size. Only
+   the voice list still fills itself in here. */
 if ("speechSynthesis" in window) {
   try { window.speechSynthesis.addEventListener("voiceschanged", populateVoicePicker); } catch {}
 }
@@ -17631,7 +23731,7 @@ function keepMacroTarget(raw, current, fallback) {
 
 /* Set macro gram goals from calories and percentages. Protein and
    carbs are 4 calories a gram, fat is 9. The percentages must add
-   up to 100. Fills the gram fields above; Save Settings keeps them. */
+   up to 100. Fills the gram fields above; the targets card autosave keeps them. */
 /* Macro percentage sliders (v048): each percentage has a slider under
    its type-in field. Protein and carbs are the adjustable pair; fat is
    always the remainder, so the three always add up to 100. The same
@@ -17672,7 +23772,7 @@ function fillMacroGramsFromPct() {
   document.getElementById("set-carbs-goal").value = cg;
   document.getElementById("set-fat-goal").value = fg;
   const msg = document.getElementById("set-macro-pct-msg");
-  if (msg) msg.textContent = "Set to " + pg + "g protein, " + cg + "g carbs, " + fg + "g fat. Tap Save below to keep them.";
+  if (msg) msg.textContent = "Set to " + pg + "g protein, " + cg + "g carbs, " + fg + "g fat.";
   return true;
 }
 function balanceMacroPct(changed) {
@@ -17724,13 +23824,15 @@ document.getElementById("set-macro-pct-btn").addEventListener("click", () => {
 /* Read the Settings form into store.settings (v049, R-01).
    v146: each Settings card saves on its own, so the read takes
    the card's id and writes only that card's fields; with no id it
-   reads every field, as the old single Save button did. */
+   reads every field. v034 item 15: the card's save runs from
+   the form change handler, as each field changes. */
 function collectSettingsFromForm(cardId) {
   const allCards = !cardId;
-  if (allCards || cardId === "settings-goals-card") {
+  if (allCards || cardId === "settings-goals-card" || cardId === "settings-targets-card" || cardId === "settings-body-card") {
   store.settings.medication = document.getElementById("set-med").value.trim() || "";
   store.settings.dose = document.getElementById("set-dose").value;
   store.settings.shotDay = document.getElementById("set-shot-day").value;
+  const lfEl = document.getElementById("set-lead-form"); if (lfEl) store.settings.leadForm = lfEl.value;
   const wg = Number(document.getElementById("set-water-goal").value);
   store.settings.waterGoal = wg > 0 ? wg : 92;
   // v169: a blank or invalid macro target keeps the existing target.
@@ -17771,8 +23873,16 @@ function collectSettingsFromForm(cardId) {
   const allergenWrap = document.getElementById("set-allergens");
   if (allergenWrap) {
     const picked = new Set(Array.from(allergenWrap.querySelectorAll("input[type='checkbox']:checked")).map((b) => b.value));
-    store.settings.myAllergens = ALLERGEN_OPTIONS.map((o) => o.key).filter((k) => picked.has(k));
+    store.settings.myAllergens = effectiveAllergenList().map((o) => o.key).filter((k) => picked.has(k));
   }
+  const plannerPrefWrap = document.getElementById("set-planner-prefs");
+  if (plannerPrefWrap) {
+    const pickedP = new Set(Array.from(plannerPrefWrap.querySelectorAll("input[type='checkbox']:checked")).map((b) => b.value));
+    store.settings.plannerFilters = PLANNER_FILTER_KEYS.filter((k) => pickedP.has(k)).concat((store.settings.customPlannerFilters || []).map((f) => "custom:" + f.id).filter((k) => pickedP.has(k)));
+    plannerUiFilters = [...store.settings.plannerFilters];
+  }
+  const plannerSnackBox = document.getElementById("set-planner-snack");
+  if (plannerSnackBox) { store.settings.plannerSnack = plannerSnackBox.checked; plannerUiSnack = plannerSnackBox.checked; }
   }
   if (allCards || cardId === "settings-your-companion-card") {
   // v000: Companion name and avatar, Appearance theme and text size,
@@ -17792,6 +23902,8 @@ function collectSettingsFromForm(cardId) {
   if (allCards || cardId === "settings-your-companion-card") {
   const readAloudChecked = document.getElementById("set-read-aloud");
   store.settings.readAloud = readAloudChecked ? readAloudChecked.checked === true : false;
+  const promptsChecked = document.getElementById("set-companion-prompts");
+  if (promptsChecked) store.settings.companionPromptsHidden = promptsChecked.checked !== true;
   const voiceSelSave = document.getElementById("set-companion-voice");
   if (voiceSelSave) store.settings.companionVoice = voiceSelSave.value || "";
   }
@@ -17819,8 +23931,9 @@ document.getElementById("settings-form").addEventListener("submit", (e) => {
     keySaved = !tokenSaveFailed;
   }
   // v146: this Save button belongs to the Companion access card
-  // and saves only the companion key. Every other section saves from
-  // its own Save button, so no other fields are collected here.
+  // and saves only the companion key. Every other section saves on
+  // its own as each field changes (v034 item 15), so no other
+  // fields are collected here.
   updateCoachStatus();
   renderChat();
   const savedMsg = document.getElementById("settings-saved-msg");
@@ -17828,44 +23941,27 @@ document.getElementById("settings-form").addEventListener("submit", (e) => {
     savedMsg.textContent = tokenSaveFailed
       ? "The companion key could not be saved on this device. It may be out of space. Download a backup from Settings, then delete a few old photos, and enter the key again."
       : "Companion key saved.";
-    savedMsg.classList.add("success");
+    savedMsg.classList.toggle("success", !tokenSaveFailed);
   }
 });
 
 
-/* Settings per-section Save (v146): a card's fields stage in
-   the form while they are edited. The card's Save button writes just
-   that card's fields, refreshes the screens those fields feed, and
-   confirms inside the card. While a card holds unsaved edits, its
-   Save button shows the gold active state. */
+/* Settings autosave (v034 item 15): a committed change to a
+   field in one of the five autosave cards writes just that
+   card's fields at once, refreshes the screens those fields
+   feed, and confirms inside the card with the quiet "Saved."
+   note. The handler stands below saveSettingsCard. */
 function settingsCardMsg(card, text, ok) {
   const msg = card ? card.querySelector(".settings-save-msg") : null;
   if (!msg) return;
   msg.textContent = text;
   msg.classList.toggle("success", !!ok);
 }
-function settingsCardButton(card) {
-  return card ? card.querySelector(".settings-save-btn") : null;
-}
-function markSettingsCardDirty(card) {
-  const btn = settingsCardButton(card);
-  if (!btn || btn.classList.contains("settings-dirty")) return;
-  btn.classList.add("settings-dirty");
-  settingsCardMsg(card, "Unsaved changes in this section.", false);
-}
-function clearSettingsCardDirty(card) {
-  const btn = settingsCardButton(card);
-  if (btn) btn.classList.remove("settings-dirty");
-}
-function clearSettingsDirtyStates() {
-  document.querySelectorAll(".settings-save-btn").forEach((b) => b.classList.remove("settings-dirty"));
-  document.querySelectorAll(".settings-save-msg").forEach((m) => { m.textContent = ""; m.classList.remove("success"); });
-}
 function saveSettingsCard(card) {
   if (!card) return;
   collectSettingsFromForm(card.id);
   saveStore();
-  if (card.id === "settings-goals-card") {
+  if (card.id === "settings-goals-card" || card.id === "settings-targets-card" || card.id === "settings-body-card") {
     renderShotReminderMismatch();
     renderRefillCountdown();
     if (typeof renderGreeting === "function") renderGreeting();
@@ -17877,30 +23973,38 @@ function saveSettingsCard(card) {
   } else if (card.id === "settings-appearance-card") {
     applyAppearance();
   }
-  clearSettingsCardDirty(card);
   settingsCardMsg(card, "Saved.", true);
 }
-document.querySelectorAll(".settings-save-btn").forEach((btn) => {
-  const card = btn.closest("details.card");
-  btn.addEventListener("click", () => saveSettingsCard(card));
-});
-/* Stage edits: a change to a plain field inside a card that has a
-   Save button lights that button up. Action controls run their own
-   flows and never stage: the access code and the companion key are
-   handled by the Companion access card, and buttons fire clicks,
-   not input or change events. */
+/* Settings autosave (v034 item 15, owner decision December 7,
+   2026, superseding the December 2, 2026 per-section Save button
+   decision): a change event on a field inside one of the five
+   autosave cards saves that card at once. Selects, toggles,
+   checkboxes, radios, and steppers fire change when they
+   change; typed text and number fields fire change when the
+   value commits (blur or Enter), so every save reads the
+   settled value. No input listener stands here by design:
+   per-keystroke saves would fight collectSettingsFromForm's
+   keep-existing-value fallbacks on a half-typed field.
+   Action controls inside the cards (the maintenance switch,
+   the reminder download, the routine editor, the preference
+   list add and delete buttons) keep their own immediate
+   flows and are not fields, so the handler never reaches
+   them. The companion key field never autosaves; the
+   Companion access card's own flow stands. Cards outside the
+   five (Companion access, Subscription, Companion memory,
+   Personalize) keep their own flows, and the handler's card
+   list leaves them alone. */
+const SETTINGS_AUTOSAVE_CARDS = ["settings-goals-card", "settings-targets-card", "settings-body-card", "settings-your-companion-card", "settings-appearance-card"];
 const settingsFormEl = document.getElementById("settings-form");
-function settingsStageEvent(e) {
+function settingsAutosaveEvent(e) {
   const t = e.target;
   if (!t || !t.closest) return;
-  if (t.id === "set-access-code" || t.id === "set-companion-key") return;
+  if (t.id === "set-companion-key") return;
   const card = t.closest("details.card");
-  if (card && settingsCardButton(card)) markSettingsCardDirty(card);
+  if (!card || !SETTINGS_AUTOSAVE_CARDS.includes(card.id)) return;
+  saveSettingsCard(card);
 }
-if (settingsFormEl) {
-  settingsFormEl.addEventListener("input", settingsStageEvent);
-  settingsFormEl.addEventListener("change", settingsStageEvent);
-}
+if (settingsFormEl) settingsFormEl.addEventListener("change", settingsAutosaveEvent);
 
 
 /* ---------- Strength routine: reset all changes (v088) ---------- */
@@ -17910,20 +24014,189 @@ if (settingsFormEl) {
 const strengthResetAllBtn = document.getElementById("strength-reset-all");
 if (strengthResetAllBtn) strengthResetAllBtn.addEventListener("click", () => {
   const msg = document.getElementById("strength-reset-msg");
-  if (!Object.keys(store.settings.strengthCustom || {}).length && !Object.keys(store.settings.strengthDateRoutine || {}).length && !customPlanActive()) {
+  if (!Object.keys(store.settings.strengthCustom || {}).length && !Object.keys(store.settings.strengthDateRoutine || {}).length && !customPlanActive() && !(store.settings.strengthRoutines || []).length && !store.settings.strengthUserRoutineId) {
     if (msg) msg.textContent = "No routine changes to reset.";
     return;
   }
-  if (!window.confirm("Remove all routine changes?")) return;
+  if (!window.confirm("Remove all routine changes and your added routines? The three built-in routines stay as shipped. Your logged movement and strength history are not touched.")) return;
   store.settings.strengthCustom = {};
   if (store.settings.strengthDateRoutine) delete store.settings.strengthDateRoutine;
   store.settings.strengthCustomPlanActive = false; // v110: Reset all deactivates "My plan" but never deletes it.
+  store.settings.strengthRoutines = []; // v018: Restore defaults clears the routine library too.
+  store.settings.strengthUserRoutineId = "";
   saveStore();
   renderSettings();
   renderToday();
   const msg2 = document.getElementById("strength-reset-msg");
   if (msg2) msg2.textContent = "Routine changes reset.";
 });
+
+/* ---------- Strength routine library (v018) ----------
+   Add your own routine, copy any routine (a built-in preset
+   included) into your own editable version, delete your own
+   routines, all from Settings beside the plan picker. Built-in
+   presets are never edited in place. A routine in use cannot
+   be deleted until another routine is selected. Everything
+   stores in settings, so the library rides the backup export
+   like the rest of the personalisation layer. */
+const SR_WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
+const SR_DAY_NAMES = { 0: "Sunday", 1: "Monday", 2: "Tuesday", 3: "Wednesday", 4: "Thursday", 5: "Friday", 6: "Saturday" };
+const SR_BUILTINS = [["3day", "3-day starter"], ["4day", "4-day split"], ["home", "Home resistance"], ["ymca", "YMCA machines"]];
+let srEditingId = null;
+
+function srSourceDays(value) {
+  if (!value) return {};
+  if (value === "custom") return store.settings.strengthCustomPlan ? JSON.parse(JSON.stringify(store.settings.strengthCustomPlan.days || {})) : {};
+  if (value.indexOf("user:") === 0) {
+    const r = (store.settings.strengthRoutines || []).find((x) => x.id === value.slice(5));
+    return r ? JSON.parse(JSON.stringify(r.days || {})) : {};
+  }
+  const plan = STRENGTH_ROUTINES[value];
+  if (!plan) return {};
+  const days = {};
+  Object.keys(plan).forEach((k) => {
+    days[k] = { name: plan[k].name, exercises: plan[k].exercises.map((e) => ({ name: e.name, sets: e.sets, reps: e.reps })) };
+  });
+  return days;
+}
+function srFillDays(days) {
+  SR_WEEKDAYS.forEach((wd) => {
+    const on = document.querySelector('[data-sr-on="' + wd + '"]');
+    const nameEl = document.querySelector('[data-sr-dayname="' + wd + '"]');
+    const textEl = document.querySelector('[data-sr-exercises="' + wd + '"]');
+    const day = days[String(wd)];
+    if (on) on.checked = !!day;
+    if (nameEl) nameEl.value = day ? (day.name || "") : "";
+    if (textEl) textEl.value = day ? day.exercises.map((e) => e.name + ", " + e.sets + " x " + e.reps).join("\n") : "";
+  });
+}
+function srSyncSourceOptions() {
+  const sel = document.getElementById("sr-source");
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Start blank</option>'
+    + SR_BUILTINS.map(([v, n]) => '<option value="' + v + '">Copy of ' + n + "</option>").join("")
+    + (store.settings.strengthCustomPlan ? '<option value="custom">Copy of My plan</option>' : "")
+    + (store.settings.strengthRoutines || []).map((r) => '<option value="user:' + r.id + '">Copy of ' + escapeHtml(r.name) + "</option>").join("");
+  sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "";
+}
+function openStrengthRoutineEditor(copyValue, editId) {
+  const editor = document.getElementById("strength-routine-editor");
+  if (!editor) return;
+  srEditingId = editId || null;
+  srSyncSourceOptions();
+  const nameEl = document.getElementById("sr-name");
+  const sourceSel = document.getElementById("sr-source");
+  const msg = document.getElementById("sr-msg");
+  if (msg) msg.textContent = "";
+  if (editId) {
+    const r = (store.settings.strengthRoutines || []).find((x) => x.id === editId);
+    if (!r) return;
+    if (nameEl) nameEl.value = r.name;
+    if (sourceSel) sourceSel.value = "";
+    srFillDays(JSON.parse(JSON.stringify(r.days || {})));
+  } else if (copyValue) {
+    const srcName = copyValue.indexOf("user:") === 0
+      ? ((store.settings.strengthRoutines || []).find((x) => x.id === copyValue.slice(5)) || {}).name || "routine"
+      : copyValue === "custom" ? "My plan" : (SR_BUILTINS.find(([v]) => v === copyValue) || ["", "routine"])[1];
+    if (nameEl) nameEl.value = "My " + srcName;
+    if (sourceSel) sourceSel.value = copyValue;
+    srFillDays(srSourceDays(copyValue));
+  } else {
+    if (nameEl) nameEl.value = "";
+    if (sourceSel) sourceSel.value = "";
+    srFillDays({});
+  }
+  editor.classList.remove("hidden");
+}
+function closeStrengthRoutineEditor() {
+  const editor = document.getElementById("strength-routine-editor");
+  if (editor) editor.classList.add("hidden");
+  srEditingId = null;
+}
+function renderStrengthRoutinesList() {
+  const list = document.getElementById("strength-routines-list");
+  if (!list) return;
+  const activeId = store.settings.strengthUserRoutineId || "";
+  const builtinRows = SR_BUILTINS.map(([v, n]) =>
+    '<div class="sr-row"><span>' + n + ' <span class="muted">(built-in)</span></span><button type="button" class="btn btn-small" data-sr-copy="' + v + '">Copy</button></div>'
+  ).join("");
+  const userRows = (store.settings.strengthRoutines || []).map((r) =>
+    '<div class="sr-row"><span>' + escapeHtml(r.name) + (r.id === activeId ? ' <span class="muted">(in use)</span>' : "") + '</span><span class="sr-row-btns">'
+    + '<button type="button" class="btn btn-small" data-sr-copy="user:' + r.id + '">Copy</button>'
+    + '<button type="button" class="btn btn-small" data-sr-edit="' + r.id + '">Edit</button>'
+    + '<button type="button" class="btn btn-small" data-sr-delete="' + r.id + '">Delete</button></span></div>'
+  ).join("");
+  list.innerHTML = builtinRows + userRows;
+  list.querySelectorAll("[data-sr-copy]").forEach((b) => b.addEventListener("click", () => openStrengthRoutineEditor(b.dataset.srCopy, null)));
+  list.querySelectorAll("[data-sr-edit]").forEach((b) => b.addEventListener("click", () => openStrengthRoutineEditor(null, b.dataset.srEdit)));
+  list.querySelectorAll("[data-sr-delete]").forEach((b) => b.addEventListener("click", () => {
+    const id = b.dataset.srDelete;
+    const msg = document.getElementById("strength-routines-msg");
+    if (id === (store.settings.strengthUserRoutineId || "")) {
+      if (msg) msg.textContent = "That routine is in use. Select another routine first, then delete it.";
+      return;
+    }
+    const r = (store.settings.strengthRoutines || []).find((x) => x.id === id);
+    if (!r) return;
+    if (!window.confirm("Delete your routine \"" + r.name + "\"? Your logged movement and strength history stay.")) return;
+    store.settings.strengthRoutines = store.settings.strengthRoutines.filter((x) => x.id !== id);
+    saveStore();
+    renderStrengthRoutinesList();
+    renderSettings();
+    if (msg) msg.textContent = "Routine deleted.";
+  }));
+}
+(function () {
+  const addBtn = document.getElementById("strength-routine-add");
+  if (addBtn) addBtn.addEventListener("click", () => openStrengthRoutineEditor(null, null));
+  const cancelBtn = document.getElementById("sr-cancel");
+  if (cancelBtn) cancelBtn.addEventListener("click", closeStrengthRoutineEditor);
+  const sourceSel = document.getElementById("sr-source");
+  if (sourceSel) sourceSel.addEventListener("change", () => srFillDays(srSourceDays(sourceSel.value)));
+  const saveBtn = document.getElementById("sr-save");
+  if (saveBtn) saveBtn.addEventListener("click", () => {
+    const msg = document.getElementById("sr-msg");
+    const name = (document.getElementById("sr-name").value || "").trim().slice(0, 60);
+    if (!name) { if (msg) msg.textContent = "Give the routine a name first."; return; }
+    const days = {};
+    const unknown = [];
+    SR_WEEKDAYS.forEach((wd) => {
+      const on = document.querySelector('[data-sr-on="' + wd + '"]');
+      if (!on || !on.checked) return;
+      const textEl = document.querySelector('[data-sr-exercises="' + wd + '"]');
+      const dayName = (document.querySelector('[data-sr-dayname="' + wd + '"]').value || "").trim().slice(0, 20);
+      const exercises = [];
+      (textEl.value || "").split("\n").forEach((line) => {
+        const raw = line.trim();
+        if (!raw) return;
+        let exName = raw, sets = 3, reps = 10;
+        const m = raw.match(/^(.*?),?\s+(\d+)\s*x\s*(\d+)\s*$/i);
+        if (m) { exName = m[1].replace(/,+$/, "").trim(); sets = Number(m[2]); reps = Number(m[3]); }
+        if (!strengthExercise(exName)) { unknown.push(exName); return; }
+        exercises.push({ name: exName, sets: Math.max(1, Math.min(6, sets)), reps: Math.max(1, Math.min(30, reps)) });
+      });
+      if (exercises.length) days[String(wd)] = { name: dayName || SR_DAY_NAMES[wd], exercises: exercises.slice(0, 12) };
+    });
+    if (unknown.length) { if (msg) msg.textContent = "These exercises are not in the exercise library yet: " + unknown.join(", ") + ". Check the spelling against All Exercises."; return; }
+    if (!Object.keys(days).length) { if (msg) msg.textContent = "Choose at least one training day and add an exercise to it."; return; }
+    if (!Array.isArray(store.settings.strengthRoutines)) store.settings.strengthRoutines = [];
+    if (srEditingId) {
+      const r = store.settings.strengthRoutines.find((x) => x.id === srEditingId);
+      if (r) { r.name = name; r.days = days; }
+    } else {
+      if (store.settings.strengthRoutines.length >= 10) { if (msg) msg.textContent = "The library holds 10 routines. Delete one before adding another."; return; }
+      const id = "r" + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+      store.settings.strengthRoutines.push({ id, name, days });
+    }
+    saveStore();
+    closeStrengthRoutineEditor();
+    renderStrengthRoutinesList();
+    renderSettings();
+    const msg2 = document.getElementById("strength-routines-msg");
+    if (msg2) msg2.textContent = "Routine saved. Pick it in the Strength routine list above to use it.";
+  });
+})();
 
 /* ---------- Strength routine: plan change saves with Your goals (v146) ---------- */
 /* The plan select stages with the rest of the Your goals card. That
@@ -17940,7 +24213,7 @@ if (weekPlanSel) weekPlanSel.addEventListener("change", () => {
   renderStrength();
 });
 
-/* ---------- Companion access code ---------- */
+/* ---------- Companion connection ---------- */
 
 const WORKER_URL = "https://github-fetcher.millrjess.workers.dev";
 
@@ -17950,11 +24223,11 @@ function updateCoachStatus() {
   if (!line) return;
   const token = getAuthToken();
   if (token && token.length >= 16) {
-    line.textContent = "Your AI Wellness Companion is connected and ready.";
+    line.textContent = "Your Wellness Companion is connected and ready.";
     line.style.color = "var(--sage-dark)";
     if (entry) entry.classList.add("hidden");
   } else if (isPlayEntitled()) {
-    line.textContent = "Your Play subscription is active, and your AI Wellness Companion is ready to connect.";
+    line.textContent = "Your Play subscription is active, and your Wellness Companion is ready to connect.";
     line.style.color = "var(--sage-dark)";
     if (entry) entry.classList.remove("hidden");
   } else if (hadCompanionToken()) {
@@ -17962,7 +24235,7 @@ function updateCoachStatus() {
     line.style.color = "";
     if (entry) entry.classList.remove("hidden");
   } else {
-    line.textContent = "Your AI Wellness Companion is not connected yet.";
+    line.textContent = "Your Wellness Companion is not connected yet.";
     line.style.color = "";
     if (entry) entry.classList.remove("hidden");
   }
@@ -17991,6 +24264,38 @@ function setSubLock(locked, endsAt) {
 }
 function subLocked() { return getSubLock().locked; }
 
+/* Entitlement cache (December 2026): the Worker is the single
+   source of truth for the entitlement state (trial, active, or
+   ended). The app asks the Worker when the app opens, when the
+   app resumes, when the Companion tab opens, and when Settings
+   opens, and it caches the Worker's last answer on this device.
+   The cache carries a 24 hour grace window: inside the window, a
+   cached answer is applied when the Worker cannot be reached, so
+   an offline launch follows the last word the Worker gave. The
+   subscription lock engages only from a Worker answer, fresh or
+   cached, never from the device clock. */
+const ENTITLEMENT_CACHE_KEY = "newChapterTracker.entitlementCache.v1";
+const ENTITLEMENT_CACHE_GRACE_MS = 24 * 3600 * 1000;
+function cacheEntitlementAnswer(status, endsAt) {
+  try { localStorage.setItem(ENTITLEMENT_CACHE_KEY, JSON.stringify({ status: status, endsAt: endsAt || null, checkedAt: Date.now() })); } catch {}
+}
+function cachedEntitlementAnswer() {
+  try {
+    const rec = JSON.parse(localStorage.getItem(ENTITLEMENT_CACHE_KEY) || "null");
+    if (!rec || !rec.status || !rec.checkedAt) return null;
+    if (Date.now() - rec.checkedAt > ENTITLEMENT_CACHE_GRACE_MS) return null;
+    return rec;
+  } catch { return null; }
+}
+function applyEntitlementAnswer(status, endsAt) {
+  if (status === "ended" || status === "revoked") setSubLock(true, endsAt || null);
+  else if (status === "active" || status === "grace" || status === "trial") setSubLock(false, null);
+}
+function applyCachedEntitlementAnswer() {
+  const rec = cachedEntitlementAnswer();
+  if (rec) applyEntitlementAnswer(rec.status, rec.endsAt);
+}
+
 async function refreshSubscriptionStatus() {
   // An active Play purchase on this device always clears the lock.
   if (isPlayEntitled()) { if (subLocked()) setSubLock(false, null); return; }
@@ -18001,17 +24306,19 @@ async function refreshSubscriptionStatus() {
       method: "GET",
       headers: { "X-Auth-Token": token },
     });
-    if (!res.ok) return; // a failed check never locks
+    if (!res.ok) { applyCachedEntitlementAnswer(); return; }
     const data = await res.json();
-    if (data.status === "ended" || data.status === "revoked") setSubLock(true, data.endsAt || null);
-    else if (data.status === "active" || data.status === "grace") setSubLock(false, null);
-  } catch { /* offline: keep the last known state */ }
+    const endsAt = data.status === "trial" ? (data.trialEndsAt || null) : (data.endsAt || null);
+    cacheEntitlementAnswer(data.status, endsAt);
+    applyEntitlementAnswer(data.status, endsAt);
+  } catch { applyCachedEntitlementAnswer(); }
 }
 
 const LOCK_PANELS = ["tab-today", "tab-progress", "tab-shots", "tab-weight", "tab-journal", "tab-side-effects", "tab-recipes", "tab-chat"];
 function renderLockState() {
   const lock = getSubLock();
   document.body.classList.toggle("sub-locked", lock.locked);
+  if (lock.locked) { try { localStorage.setItem("newChapterTracker.paywallShownAt", String(Date.now())); } catch {} }
   for (const id of LOCK_PANELS) {
     const panel = document.getElementById(id);
     if (!panel) continue;
@@ -18021,14 +24328,13 @@ function renderLockState() {
       banner.className = "sub-lock-banner hidden";
       banner.setAttribute("role", "status");
       banner.innerHTML = '<p class="sub-lock-text"><strong>Your subscription ended<span class="sub-lock-date"></span>.</strong> Your entries are safe.</p>'
+        + '<p class="sub-lock-text">How to resubscribe, in Help.</p>'
         + '<div class="sub-lock-actions">'
         + '<button type="button" class="btn-primary sub-lock-resub">Resubscribe</button>'
         + '<button type="button" class="btn sub-lock-backup">Download a backup</button>'
-        + '<button type="button" class="btn sub-lock-code">Enter your code</button>'
         + '</div>';
       banner.querySelector(".sub-lock-resub").addEventListener("click", () => openSettingsAt("settings-subscription-card"));
       banner.querySelector(".sub-lock-backup").addEventListener("click", () => { const b = document.getElementById("backup-data"); if (b) b.click(); });
-      banner.querySelector(".sub-lock-code").addEventListener("click", () => openSettingsAt("settings-companion-card"));
       panel.insertBefore(banner, panel.firstChild);
     }
     const dateEl = banner.querySelector(".sub-lock-date");
@@ -18061,26 +24367,100 @@ function guardLocked() {
   return true;
 }
 
-/* The device id a code ties to (Worker device tying, December
-   2026). Generated once and kept on this device; a fresh code
-   from the welcome page is how a second device gets its own. */
-const DEVICE_ID_KEY = "newChapterTracker.deviceId.v1";
-function getDeviceId() {
+/* In-app review prompt (v012): the platform system rating prompt
+   only. The app prepares the moment and calls the store shell's
+   review bridge only where the platform supports it; on the open
+   web no bridge exists and the function returns without showing
+   anything. Timing follows the store guidance: after a success
+   moment (the 2nd or 3rd logged shot, or the first weight
+   milestone), never during onboarding, never on first open, never
+   while the subscription is locked, never within a week of the
+   paywall being shown, and at most once per user inside a 180 day
+   cooldown. */
+const REVIEW_PROMPT_KEY = "newChapterTracker.reviewPrompt.v1";
+function weightMilestoneReached() {
+  const goalW = Number(store.settings.goalWeight) || 0;
+  const sorted = [...store.weight].sort(byDate);
+  if (!(goalW > 0) || sorted.length < 2) return false;
+  const frozenStart = getStartingWeight();
+  const startW = frozenStart ? Number(frozenStart.value) : Number(sorted[0].value);
+  const curW = Number(sorted[sorted.length - 1].value);
+  const total = startW - goalW;
+  if (!total) return false;
+  const pct = total > 0 ? (startW - curW) / total : (curW - startW) / -total;
+  return pct >= 0.25;
+}
+function maybePromptReview(trigger) {
   try {
-    let id = localStorage.getItem(DEVICE_ID_KEY);
-    if (!id) {
-      id = "dev_" + (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : (Date.now() + "-" + Math.floor(Math.random() * 1e9)));
-      localStorage.setItem(DEVICE_ID_KEY, id);
+    if (!window.NewChapterReview || typeof window.NewChapterReview.requestReview !== "function") return;
+    const setup = document.getElementById("setup-overlay");
+    if (setup && !setup.classList.contains("hidden")) return;
+    if (subLocked()) return;
+    let rec = null;
+    try { rec = JSON.parse(localStorage.getItem(REVIEW_PROMPT_KEY) || "null"); } catch {}
+    if (rec && rec.shownAt && Date.now() - rec.shownAt < 180 * 24 * 3600 * 1000) return;
+    const paywallAt = Number(localStorage.getItem("newChapterTracker.paywallShownAt") || 0);
+    if (paywallAt && Date.now() - paywallAt < 7 * 24 * 3600 * 1000) return;
+    let eligible = false;
+    if (trigger === "shot") { const n = (store.injections || []).length; eligible = n === 2 || n === 3; }
+    if (trigger === "weight") eligible = weightMilestoneReached();
+    if (!eligible) return;
+    try { localStorage.setItem(REVIEW_PROMPT_KEY, JSON.stringify({ shownAt: Date.now(), trigger: trigger })); } catch {}
+    window.NewChapterReview.requestReview();
+  } catch {}
+}
+
+/* Trial pre-charge reminder (v012): in the final 3 days of a
+   trial, Today carries the exact reminder with the trial end
+   date, so the first charge never arrives as a surprise. The date
+   comes from the entitlement answer the Worker gave; the app
+   never invents a date. */
+function renderTrialReminder() {
+  const card = document.getElementById("trial-reminder-card");
+  const text = document.getElementById("trial-reminder-text");
+  if (!card || !text) return;
+  const ent = (typeof cachedEntitlementAnswer === "function") ? cachedEntitlementAnswer() : null;
+  let show = false;
+  if (ent && ent.status === "trial" && ent.endsAt) {
+    const end = new Date(ent.endsAt);
+    if (!isNaN(end)) {
+      const ms = end.getTime() - Date.now();
+      if (ms > 0 && ms <= 3 * 24 * 3600 * 1000) {
+        text.textContent = "Your trial ends on " + end.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) + ". The yearly plan at $39.99 starts then unless you cancel.";
+        show = true;
+      }
     }
-    return id;
-  } catch { return ""; }
+  }
+  card.classList.toggle("hidden", !show);
 }
 
 /* Subscription status in Settings. Uses only the paid access this device
    already tracks (the companion token from the website flow, or a Play
    entitlement). It never invents a plan type: the app does not store
    whether a website subscriber is monthly or annual. */
+/* v015: the Subscription controls match the state the Worker
+   reports. While a trial or subscription is active there is
+   nothing to resubscribe to, so the button and its plans hide
+   and Manage subscription is the control that stays.
+   Resubscribe (or Subscribe, before the first subscription)
+   shows only in the ended and never-subscribed states. */
+function syncSubscriptionControls() {
+  const btn = document.getElementById("resubscribe-btn");
+  if (!btn) return;
+  const plans = document.getElementById("resubscribe-plans");
+  const manage = document.getElementById("manage-subscription-btn");
+  const ent = cachedEntitlementAnswer();
+  const token = getAuthToken();
+  const active = !subLocked() && ((ent && (ent.status === "trial" || ent.status === "active")) || (token && token.length >= 16) || isPlayEntitled());
+  btn.classList.toggle("hidden", !!active);
+  if (plans && active) plans.classList.add("hidden");
+  if (manage) manage.classList.toggle("hidden", !active);
+  if (!active) updateResubscribeBtn();
+}
+
 function updateSubscriptionStatus() {
+  renderTrialReminder();
+  syncSubscriptionControls();
   const line = document.getElementById("subscription-status-line");
   if (!line) return;
   if (subLocked()) {
@@ -18088,9 +24468,20 @@ function updateSubscriptionStatus() {
     line.style.color = "";
     return;
   }
+  const entAnswer = cachedEntitlementAnswer();
+  if (entAnswer && entAnswer.status === "trial") {
+    let trialLine = "Your free trial is active, and your Wellness Companion is connected.";
+    if (entAnswer.endsAt) {
+      const trialEnd = new Date(entAnswer.endsAt);
+      if (!isNaN(trialEnd)) { const endStr = trialEnd.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); trialLine = "Your free trial ends on " + endStr + ". The yearly plan at $39.99 starts on " + endStr + " unless you cancel."; }
+    }
+    line.textContent = trialLine;
+    line.style.color = "var(--sage-dark)";
+    return;
+  }
   const token = getAuthToken();
   if (token && token.length >= 16) {
-    line.textContent = "Your subscription is active, and your AI Wellness Companion is connected.";
+    line.textContent = "Your subscription is active, and your Wellness Companion is connected.";
     line.style.color = "var(--sage-dark)";
   } else if (isPlayEntitled()) {
     line.textContent = "Your Play subscription is active.";
@@ -18100,81 +24491,6 @@ function updateSubscriptionStatus() {
     line.style.color = "";
   }
 }
-
-function setCodeError(text) {
-  const input = document.getElementById("set-access-code");
-  const msg = document.getElementById("code-msg");
-  if (!msg) return;
-  // Clear first so a repeated empty click still produces a fresh alert announcement.
-  msg.textContent = "";
-  void msg.offsetHeight;
-  msg.textContent = text;
-  msg.classList.remove("success");
-  if (input) {
-    input.setAttribute("aria-invalid", "true");
-    input.focus();
-  }
-}
-
-async function redeemAccessCode() {
-  const input = document.getElementById("set-access-code");
-  const msg = document.getElementById("code-msg");
-  const btn = document.getElementById("redeem-code-btn");
-  const code = (input.value || "").replace(/\D/g, "").slice(0, 6);
-  if (code.length !== 6) {
-    setCodeError("Enter all 6 digits.");
-    return;
-  }
-  if (input) input.setAttribute("aria-invalid", "false");
-  msg.classList.remove("success");
-  msg.textContent = "Connecting...";
-  btn.disabled = true;
-  try {
-    const res = await fetchWithTimeout(WORKER_URL + "/api/code/redeem", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, deviceId: getDeviceId() }),
-    }, 15000);
-    const data = await res.json();
-    if (data.ok && data.token) {
-      // Verify the key actually stuck: a full or blocked store would
-      // otherwise report "connected" while every chat message fails.
-      let tokenSaved = false;
-      try {
-        localStorage.setItem(TOKEN_KEY, data.token);
-        tokenSaved = localStorage.getItem(TOKEN_KEY) === data.token;
-      } catch {}
-      if (tokenSaved) rememberCompanionToken();
-      if (!tokenSaved) {
-        setCodeError("Your code worked, but the companion key could not be saved on this device. It may be out of space. Download a backup from Settings, then delete a few old photos, and try the code again.");
-        return;
-      }
-      document.getElementById("set-companion-key").value = maskToken(data.token);
-      msg.textContent = "Your AI Wellness Companion is connected and ready.";
-      msg.classList.add("success");
-      if (input) input.setAttribute("aria-invalid", "false");
-      input.value = "";
-      updateCoachStatus();
-      updateResubscribeBtn();
-      refreshSubscriptionStatus();
-      showGettingStartedVideo();
-    } else {
-      setCodeError(data.error || "That code did not work. Try again.");
-      const m = document.getElementById("code-msg");
-      if (m) {
-        const a = document.createElement("a");
-        a.href = "https://millerwebcare.com/tracker/welcome/";
-        a.textContent = " Get a new code from the welcome page.";
-        m.appendChild(a);
-      }
-    }
-  } catch (e) {
-    setCodeError("Could not reach the service. Check your connection.");
-  }
-  btn.disabled = false;
-}
-
-document.getElementById("redeem-code-btn").addEventListener("click", redeemAccessCode);
 
 /* ---------- Getting Started video: first launch (v079) ----------
    After a successful code redemption, show the Getting Started video
@@ -18211,7 +24527,7 @@ function closeGettingStartedVideo() {
   if (!overlay || overlay.classList.contains("hidden")) return;
   if (video) video.pause();
   overlay.classList.add("hidden");
-  returnDialogFocus("getting-started-overlay", "redeem-code-btn");
+  returnDialogFocus("getting-started-overlay", "set-companion-key");
 }
 document.getElementById("getting-started-close").addEventListener("click", closeGettingStartedVideo);
 document.getElementById("getting-started-overlay").addEventListener("click", (e) => {
@@ -18234,6 +24550,170 @@ document.addEventListener("keydown", (e) => {
 });
 bindDialogFocusTrap("getting-started-overlay");
 
+/* ---------- Settings section state (v034 item 22) ----------
+   Settings sections carry no remembered state. Every arrival
+   at Settings finds every section closed (the reset stands in
+   showTab), sections open and close freely within a visit,
+   and nothing stores a section's open state across visits,
+   tab switches, or restarts. The v015 remembered-state
+   wiring is retired, and the v063 generic section state
+   block above skips the Settings panel. The native details
+   and summary pattern carries the keyboard operation and the
+   open state announcement. */
+
+/* ---------- Today layout and personalisation (v016) ----------
+   The user's Today arrangement: an order and a hidden list,
+   stored in settings with the rest of the user's data, so the
+   choices ride the backup export like everything else. The
+   shipped order is the settled one; the core four cards (Next
+   shot, Water, Fitness, Weight) can move but never hide. */
+function todayCardOrder() {
+  const saved = store.settings.todayCards && Array.isArray(store.settings.todayCards.order) ? store.settings.todayCards.order : [];
+  const order = saved.filter((id) => TODAY_CARD_IDS.includes(id));
+  TODAY_CARD_IDS.forEach((id) => { if (!order.includes(id)) order.push(id); });
+  return order;
+}
+function todayHiddenSet() {
+  const saved = store.settings.todayCards && Array.isArray(store.settings.todayCards.hidden) ? store.settings.todayCards.hidden : [];
+  return new Set(saved.filter((id) => TODAY_CARD_IDS.includes(id) && !TODAY_CORE_IDS.includes(id)));
+}
+function saveTodayCards(order, hidden) {
+  store.settings.todayCards = { order, hidden: [...hidden] };
+  saveStore();
+}
+function applyTodayLayout() {
+  const tab = document.getElementById("tab-today");
+  if (!tab) return;
+  const hidden = todayHiddenSet();
+  // Move cards only when the order actually differs. A DOM move
+  // between a pointer press and its click drops the click (and
+  // any focus inside the moved card), so a render that changes
+  // nothing must touch nothing.
+  const order = todayCardOrder();
+  const current = [...tab.children].map((el) => el.id).filter((id) => TODAY_CARD_IDS.includes(id));
+  const wanted = order.filter((id) => current.includes(id));
+  if (JSON.stringify(current) !== JSON.stringify(wanted)) {
+    order.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) tab.appendChild(el);
+    });
+  }
+  TODAY_CARDS.forEach((c) => {
+    const el = document.getElementById(c.id);
+    if (el) el.classList.toggle("user-hidden", hidden.has(c.id));
+  });
+}
+function renderTodayLayoutPanel() {
+  const list = document.getElementById("today-layout-list");
+  if (!list) return;
+  const order = todayCardOrder();
+  list.innerHTML = "";
+  order.forEach((id, idx) => {
+    const card = TODAY_CARDS.find((c) => c.id === id);
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-8px);padding:var(--sp-6px) 0;border-top:1px solid var(--border)";
+    const name = document.createElement("span");
+    name.className = "row-label";
+    name.textContent = card.label + (card.core ? " (always shown)" : "");
+    const up = document.createElement("button");
+    up.type = "button";
+    up.className = "btn btn-small";
+    up.textContent = "Move up";
+    up.setAttribute("aria-label", "Move " + card.label + " up");
+    up.disabled = idx === 0;
+    up.addEventListener("click", () => {
+      const o = todayCardOrder();
+      const at = o.indexOf(id);
+      if (at > 0) { o.splice(at, 1); o.splice(at - 1, 0, id); saveTodayCards(o, todayHiddenSet()); applyTodayLayout(); renderTodayLayoutPanel(); }
+    });
+    const down = document.createElement("button");
+    down.type = "button";
+    down.className = "btn btn-small";
+    down.textContent = "Move down";
+    down.setAttribute("aria-label", "Move " + card.label + " down");
+    down.disabled = idx === order.length - 1;
+    down.addEventListener("click", () => {
+      const o = todayCardOrder();
+      const at = o.indexOf(id);
+      if (at >= 0 && at < o.length - 1) { o.splice(at, 1); o.splice(at + 1, 0, id); saveTodayCards(o, todayHiddenSet()); applyTodayLayout(); renderTodayLayoutPanel(); }
+    });
+    row.append(name, up, down);
+    list.appendChild(row);
+  });
+}
+(function () {
+  const btn = document.getElementById("today-layout-btn");
+  const panel = document.getElementById("today-layout-panel");
+  const done = document.getElementById("today-layout-done");
+  if (btn && panel) btn.addEventListener("click", () => {
+    const open = panel.classList.toggle("hidden") === false;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) renderTodayLayoutPanel();
+  });
+  if (done && panel && btn) done.addEventListener("click", () => {
+    panel.classList.add("hidden");
+    btn.setAttribute("aria-expanded", "false");
+  });
+  const editBtn = document.getElementById("movement-preset-edit-btn");
+  if (editBtn) editBtn.addEventListener("click", () => { presetEditMode = true; renderMovementPresets(); });
+})();
+
+/* The Personalize card in Settings: show and hide for the
+   optional Today cards, and the Reset to defaults. The reset
+   covers exactly the personalisation layer (presets, card
+   choices and order, targets) and never touches a logged
+   entry, a history, a recipe, or a plan. */
+function renderTodayCardToggles() {
+  const box = document.getElementById("today-cards-toggles");
+  if (!box) return;
+  const hidden = todayHiddenSet();
+  box.innerHTML = "";
+  TODAY_CARDS.filter((c) => !c.core).forEach((c) => {
+    const label = document.createElement("label");
+    label.style.cssText = "display:flex;gap:var(--sp-10px);align-items:center;padding:var(--sp-6px) 0;font-size:var(--fs-1rem)";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = !hidden.has(c.id);
+    cb.style.cssText = "width:auto;height:auto;min-height:0;margin:0;padding:0;flex:none";
+    cb.addEventListener("change", () => {
+      const h = todayHiddenSet();
+      if (cb.checked) h.delete(c.id); else h.add(c.id);
+      saveTodayCards(todayCardOrder(), h);
+      applyTodayLayout();
+    });
+    const text = document.createElement("span");
+    text.textContent = c.label;
+    label.append(cb, text);
+    box.appendChild(label);
+  });
+}
+(function () {
+  const btn = document.getElementById("reset-personalization-btn");
+  if (!btn) return;
+  btn.addEventListener("click", () => {
+    if (!confirm("Reset personalization to the app defaults? Your movement presets and Quick add recents, your Today card order and show-and-hide choices, and your targets (protein, water, movement, calories, carbs, fat, and goal weight) go back to the starting values. Your Strength preservation program enrollment is cleared. Your standing Meal Planner filters and your custom dietary filters are cleared. Your logged entries, history, recipes, and plans are not touched. Maintenance mode stays as it is.")) return;
+    const d = DEFAULTS.settings;
+    ["proteinGoal", "waterGoal", "movementGoal", "carbGoal", "fatGoal", "calorieTarget", "goalWeight"].forEach((k) => { store.settings[k] = d[k]; });
+    store.settings.movementPresets = null;
+    movementRecentPresets().forEach((r) => dismissMovementRecent(r.entryId));
+    store.settings.todayCards = null;
+    store.settings.strengthProgram = "";
+    store.settings.plannerFilters = [];
+    store.settings.customPlannerFilters = [];
+    store.settings.plannerFilterSet = [...d.plannerFilterSet];
+    store.settings.allergenList = null;
+    store.settings.plannerPrefList = null;
+    store.settings.companionPromptsHidden = false;
+    presetEditMode = false;
+    saveStore();
+    if (typeof renderAll === "function") renderAll(); else renderToday();
+    renderSettings();
+    renderTodayCardToggles();
+    const msg = document.getElementById("reset-personalization-msg");
+    if (msg) msg.textContent = "Personalization is back to the defaults.";
+  });
+})();
+
 /* ---------- Help videos ----------
    Native <details>/<summary> exposes its open state on its own;
    aria-expanded is not valid on <summary>, so nothing is synced here. */
@@ -18248,9 +24728,11 @@ function updateResubscribeBtn() {
   btn.textContent = hadCompanionToken() ? "Resubscribe" : "Subscribe";
 }
 
-/* Subscription section in Settings: Resubscribe reveals the two Stripe
-   plan links; Manage subscription opens the Stripe Billing portal in a
-   new tab (v049). The Worker endpoint is live. */
+/* Subscription section in Settings: Resubscribe reveals the store link;
+   Manage subscription opens the subscription in Google Play, where the
+   subscription is managed and cancelled. Subscriptions are sold only in
+   Google Play (Dec 4, 2026), so the app carries no purchase or billing
+   flow of its own. */
 document.getElementById("resubscribe-btn").addEventListener("click", () => {
   const btn = document.getElementById("resubscribe-btn");
   const plans = document.getElementById("resubscribe-plans");
@@ -18260,48 +24742,24 @@ document.getElementById("resubscribe-btn").addEventListener("click", () => {
   btn.setAttribute("aria-expanded", opening ? "true" : "false");
   updateResubscribeBtn();
 });
-/* Manage subscription opens the Stripe Billing portal in a new tab.
-   Any failure shows the email line. */
+/* Manage subscription (v033): the shipping product is the Android app
+   sold through Google Play, so the button opens the Play subscriptions
+   deep link for this app, and the line under the button names the path
+   inside Google Play. */
+const PLAY_SUBSCRIPTIONS_URL = "https://play.google.com/store/account/subscriptions?package=com.anewchaptertracker.app&sku=anewchapter_monthly";
 const manageSubscriptionBtn = document.getElementById("manage-subscription-btn");
-if (manageSubscriptionBtn) manageSubscriptionBtn.addEventListener("click", async () => {
-  const btn = manageSubscriptionBtn;
+if (manageSubscriptionBtn) manageSubscriptionBtn.addEventListener("click", () => {
+  window.open(PLAY_SUBSCRIPTIONS_URL, "_blank", "noopener");
   const msg = document.getElementById("portal-msg");
-  const setMsg = (t) => { if (msg) msg.textContent = t; };
-  const token = getAuthToken();
-  if (!token) { setMsg("Email jessica@millerwebcare.com for cancellation help."); return; }
-  btn.disabled = true;
-  setMsg("Opening your billing page...");
-  try {
-    const res = await fetchWithTimeout(WORKER_URL + "/api/portal", { method: "POST", headers: { "X-Auth-Token": token } }, 15000);
-    const data = await res.json().catch(() => ({}));
-    if (res.ok && data.url) {
-      setMsg("");
-      window.open(data.url, "_blank", "noopener");
-    } else {
-      setMsg("Email jessica@millerwebcare.com for cancellation help.");
-    }
-  } catch {
-    setMsg("Email jessica@millerwebcare.com for cancellation help.");
-  } finally {
-    btn.disabled = false;
-  }
+  if (msg) msg.textContent = "Opening your subscriptions in Google Play. In Google Play, tap your profile picture, then Payments and subscriptions, then Subscriptions to manage or cancel. Email help@millerwebcare.com for help.";
 });
-document.getElementById("set-access-code").addEventListener("input", () => {
-  const input = document.getElementById("set-access-code");
-  const msg = document.getElementById("code-msg");
-  if (input && input.getAttribute("aria-invalid") === "true") {
-    input.setAttribute("aria-invalid", "false");
-    if (msg) msg.textContent = "";
-  }
-});
-
 /* ---------- Google Play Billing (Digital Goods API) ---------- */
 
 // Play Billing is only available when the app runs inside the Google Play
 // installed app (Trusted Web Activity). On the website, in a desktop browser,
 // or in a website installed PWA, window.getDigitalGoodsService is missing and
 // this whole section stays silent: no Play card is shown, no Play call is made,
-// and the website Stripe flow is untouched. The Play card is filled in by
+// and no purchase flow runs on the website. The Play card is filled in by
 // JavaScript only when Play is detected, so website users never see it.
 //
 // Subscription: anewchapter_monthly, base plan monthly. There is one base
@@ -18415,8 +24873,8 @@ async function postPlayVerify(purchaseToken) {
 
 // Send a Play purchase token to the Worker for server side verification
 // and acknowledgement, and store the Companion token the Worker returns.
-// Play only: this is never called on the website, and the website Stripe
-// flow is untouched. Returns true only when a Companion token was stored.
+// Play only: this is never called on the website, where no purchase
+// flow runs. Returns true only when a Companion token was stored.
 // A failed verification keeps the local Play entitlement (the purchase
 // itself is still in Play) but stores no token, so chat stays blocked
 // until verification succeeds, instead of unlocking on an unverified buy.
@@ -18427,7 +24885,15 @@ async function verifyPlayPurchase(purchaseToken) {
   const data = result.data || {};
   if (data.ok && data.token && data.token.length >= 16) {
     try { localStorage.setItem(TOKEN_KEY, data.token); } catch {}
+    // The verify answer is a Worker entitlement answer: cache the
+    // state like any other, so the trial state survives offline.
+    cacheEntitlementAnswer(data.entitlement === "trial" ? "trial" : "active", data.trialEndsAt || null);
     setSubLock(false, null);
+    // v019: the Getting Started video's trigger moved here from
+    // the retired Settings code redemption (the audit's one
+    // re-homing): a successful Play Connect Companion, or the
+    // purchase-time auto-connect, shows the video once.
+    if (typeof showGettingStartedVideo === "function") showGettingStartedVideo();
     return true;
   }
   return false;
@@ -18524,15 +24990,15 @@ async function renderPlaySubscription() {
     if (entitled) {
       const token = getAuthToken();
       if (token && token.length >= 16) {
-        statusLine.textContent = "Your Play subscription is active, and your AI Wellness Companion is connected.";
+        statusLine.textContent = "Your Play subscription is active, and your Wellness Companion is connected.";
         statusLine.style.color = "var(--sage-dark)";
         actionArea.innerHTML = "<p class=\"muted\">Manage your subscription in the Play Store app under Payments and subscriptions.</p><button type=\"button\" class=\"btn\" id=\"play-refresh-btn\">Refresh status</button>";
         bindRefresh();
         return;
       }
-      statusLine.textContent = "Your Play subscription is active, and your AI Wellness Companion is ready. Tap Connect Companion to link your subscription.";
+      statusLine.textContent = "Your Play subscription is active, and your Wellness Companion is ready. Tap Connect Companion to link your subscription.";
       statusLine.style.color = "var(--sage-dark)";
-      actionArea.innerHTML = "<p class=\"muted\">Manage your subscription in the Play Store app under Payments and subscriptions.</p><button type=\"button\" class=\"btn-primary\" id=\"play-connect-btn\" style=\"margin-top:12px;width:100%;padding:16px;font-size:1.1rem\">Connect Companion</button><p class=\"muted\" id=\"play-connect-msg\" style=\"min-height:1.2em\"></p><button type=\"button\" class=\"btn\" id=\"play-refresh-btn\">Refresh status</button>";
+      actionArea.innerHTML = "<p class=\"muted\">Manage your subscription in the Play Store app under Payments and subscriptions.</p><button type=\"button\" class=\"btn-primary\" id=\"play-connect-btn\" style=\"margin-top:var(--sp-12px);width:100%;padding:var(--sp-16px);font-size:var(--fs-1_1rem)\">Connect Companion</button><p class=\"muted\" id=\"play-connect-msg\" style=\"min-height:1.2em\"></p><button type=\"button\" class=\"btn\" id=\"play-refresh-btn\">Refresh status</button>";
       bindRefresh();
       const connectBtn = document.getElementById("play-connect-btn");
       if (connectBtn) connectBtn.addEventListener("click", async () => {
@@ -18567,7 +25033,7 @@ async function renderPlaySubscription() {
     statusLine.textContent = "You are not subscribed through Google Play yet.";
     statusLine.style.color = "";
     const priceLabel = price ? " for " + price + " a month" : "";
-    actionArea.innerHTML = "<button type=\"button\" class=\"btn-primary\" id=\"play-subscribe-btn\" style=\"margin-top:12px;width:100%;padding:16px;font-size:1.1rem\">Subscribe" + priceLabel + "</button><p class=\"muted\" id=\"play-purchase-msg\" style=\"min-height:1.2em\"></p>";
+    actionArea.innerHTML = "<button type=\"button\" class=\"btn-primary\" id=\"play-subscribe-btn\" style=\"margin-top:var(--sp-12px);width:100%;padding:var(--sp-16px);font-size:var(--fs-1_1rem)\">Subscribe" + priceLabel + "</button><p class=\"muted\" id=\"play-purchase-msg\" style=\"min-height:1.2em\"></p>";
     const subBtn = document.getElementById("play-subscribe-btn");
     if (subBtn) subBtn.addEventListener("click", () => startPlayPurchase());
   } finally {
@@ -18930,12 +25396,98 @@ function snapshotSummary(s) {
 
 const SNAP_KEY = "nct-snapshots";
 
-/* Safety net: if the main store has zero entries but a non-empty snapshot
-   exists, restore the newest non-empty snapshot instead of showing a blank
-   app. Called once at startup, before the first render and before any
-   save, so the restored data is what the user sees and what gets saved. */
+/* One-time recovery of a copy an older version set aside (December 10,
+   2026). An older load could fail on an intact saved copy, set the
+   intact copy aside, and restore an older backup over the copy. On the
+   first fixed load, a set-aside copy that reads cleanly and holds
+   entries is combined with the saved copy: the set-aside entries win
+   where both copies hold the same entry, because the set-aside copy is
+   the copy that was current when the older load failed, the saved
+   settings stand where the saved copy holds a value, a settings
+   feature only the set-aside copy holds comes back, and every entry
+   either copy holds is kept. The notice names the conflict rule in
+   plain words, because no per-entry time stands in the store to
+   decide a same-entry conflict any other way. The
+   set-aside copy moves to an archive place only after the combined
+   save is read back and verified, so the recovery runs once and a
+   second load stands clean. A set-aside copy identical to the saved
+   copy, or the damaged copy behind a damage warning, is never touched
+   here. */
+function recoverSetAsideCopy() {
+  let stashRaw = null;
+  let mainRaw = null;
+  try { stashRaw = localStorage.getItem(LS_KEY + ".corrupt"); } catch {}
+  try { mainRaw = localStorage.getItem(LS_KEY); } catch {}
+  if (!stashRaw || stashRaw === mainRaw || storeDamaged) return false;
+  const stash = readSavedStore(stashRaw);
+  if (stash.kind !== "ok" || !storeHasAnyData(stash.store)) return false;
+  const main = readSavedStore(mainRaw);
+  let merged = null;
+  if (main.kind === "ok") {
+    merged = mergeStores(stash.store, main.store);
+    const frozen = merged.settings && merged.settings.startingWeight;
+    merged.settings = recoverySettings(main.store.settings, stash.store.settings);
+    if (!merged.settings.startingWeight && frozen) merged.settings.startingWeight = frozen;
+    if (canonicalStringify(merged) === canonicalStringify(main.store)) {
+      archiveSetAsideCopy(stashRaw);
+      return false;
+    }
+  } else if (main.kind === "blocked") {
+    return false;
+  } else {
+    merged = stash.store;
+  }
+  store = merged;
+  ensureEntryIds();
+  syncStartingWeight();
+  loadFailed = false;
+  storeBaseRaw = mainRaw;
+  try { loadedGen = Number(localStorage.getItem(GEN_KEY)) || 0; } catch {}
+  if (!saveStore()) return false;
+  let written = null;
+  try { written = localStorage.getItem(LS_KEY); } catch {}
+  const check = readSavedStore(written);
+  if (check.kind !== "ok" || countStoreEntries(check.store) < countStoreEntries(merged)) return false;
+  archiveSetAsideCopy(stashRaw);
+  showDataSafetyNotice("recovery:" + savedTextId(stashRaw),
+    "The GLP-1 Tracker recovered entries from a copy the GLP-1 Tracker had set aside. Where both copies held the same entry, the recovered copy stood, so a recent edit may have gone back to the recovered copy. Anything you deleted may have come back, so please check your entries.",
+    "The recovered copy holds " + snapshotSummary(store) + ". The set-aside copy stays archived on this device.");
+  return true;
+}
+function archiveSetAsideCopy(stashRaw) {
+  try {
+    const place = localStorage.getItem(LS_KEY + ".corrupt.recovered")
+      ? LS_KEY + ".corrupt.recovered." + Date.now()
+      : LS_KEY + ".corrupt.recovered";
+    localStorage.setItem(place, stashRaw);
+    localStorage.removeItem(LS_KEY + ".corrupt");
+  } catch {}
+}
+
+/* Safety net: a backup saved in the app restores only where the saved
+   copy is missing, unreadable, or readable and empty. A readable copy
+   holding anything of the person's is adopted exactly as the copy
+   stands and is never replaced by an older backup, in any branch:
+   generation moved or still, settings matching or different, entry
+   count greater, equal, or smaller. The saved copy is read again here,
+   after every table in the GLP-1 Tracker stands ready, so the decision rests
+   on the copy on the device and never on a copy an early load produced.
+   A checker failure fails closed and restores nothing. */
 function maybeRestoreFromSnapshot() {
-  if (countStoreEntries(store) !== 0) return;
+  if (storeLoadBlocked) return;
+  if (recoverSetAsideCopy()) return;
+  let mainRaw = null;
+  try { mainRaw = localStorage.getItem(LS_KEY); } catch {}
+  const main = readSavedStore(mainRaw);
+  if (main.kind === "blocked") { storeLoadBlocked = true; return; }
+  if (main.kind === "ok" && storeHasAnyData(main.store)) {
+    store = main.store;
+    storeBaseRaw = mainRaw;
+    ensureEntryIds();
+    syncStartingWeight();
+    return;
+  }
+  const genAtRestore = loadedGen;
   const snaps = loadSnapshots();
   for (const sn of snaps) {
     // A safety copy kept when data was deleted on purpose must never
@@ -18943,15 +25495,19 @@ function maybeRestoreFromSnapshot() {
     // reset: the "Before reset" copy is there to restore by hand, not
     // to undo the reset on its own.
     if (sn.label === "Before delete" || sn.label === "Before reset") continue;
-    let snapStore = null;
-    try { snapStore = validateStore(JSON.parse(sn.data)); } catch { continue; }
-    if (!snapStore || countStoreEntries(snapStore) === 0) continue;
-    store = snapStore;
+    const snap = readSavedStore(sn.data);
+    if (snap.kind !== "ok" || countStoreEntries(snap.store) === 0) continue;
+    store = snap.store;
     ensureEntryIds();
-    syncStartingWeight(); // K3: freeze from the restored first weigh-in if the snapshot predates the freeze
+    syncStartingWeight();
     loadFailed = false;
-    storeDamaged = false; // a restored copy replaces the damaged one
-    restoredFromSnapshot = { at: sn.at, summary: snapshotSummary(snapStore) };
+    storeDamaged = false;
+    storeBaseRaw = mainRaw;
+    restoredFromSnapshot = { at: sn.at, summary: snapshotSummary(snap.store) };
+    const label = new Date(sn.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    showDataSafetyNotice("restore:" + sn.at + ":" + genAtRestore,
+      "Your entries were restored from a backup saved in this app on " + label + ". Please check Settings, then Backup, restore, and privacy, if anything looks wrong.",
+      "The backup holds " + restoredFromSnapshot.summary + ".");
     saveStore();
     return;
   }
@@ -18966,13 +25522,19 @@ function maybeRestoreFromSnapshot() {
 function renderCorruptNotice() {
   const card = document.getElementById("corrupt-notice");
   if (!card) return;
+  if (storeLoadBlocked) {
+    document.getElementById("corrupt-notice-text").textContent =
+      "Your saved entries are still on this device, but the GLP-1 Tracker could not check the saved copy safely. The GLP-1 Tracker has not changed or replaced your entries, and saving is paused. Please check Settings, then Backup, restore, and privacy, and contact support before adding new entries.";
+    card.classList.remove("hidden");
+    return;
+  }
   if ((!loadFailed && !storeDamaged) || restoredFromSnapshot) { card.classList.add("hidden"); return; }
   if (storeDamaged) {
     document.getElementById("corrupt-notice-text").textContent =
-      "Some of your saved entries could not be read, so those entries are not showing. Your other entries are safe. Before adding new entries, check Settings, then Backup & restore, for a backup to restore. Nothing new will be saved until you tap Got it.";
+      "Some of your saved entries could not be read, so those entries are not showing. Your other entries are safe. Before adding new entries, check Settings, then Backup, restore, and privacy, for a backup to restore. Nothing new will be saved until you tap Got it.";
   } else {
     document.getElementById("corrupt-notice-text").textContent =
-      "Your saved entries could not be read, so the app started fresh to keep your old data safe. Your old data is still saved on this device. Before adding new entries, check Settings, then Backup & restore, for a backup to restore.";
+      "Your saved entries could not be read, so the app started fresh to keep your old data safe. Your old data is still saved on this device. Before adding new entries, check Settings, then Backup, restore, and privacy, for a backup to restore.";
   }
   card.classList.remove("hidden");
 }
@@ -19013,6 +25575,23 @@ function isStandaloneApp() {
   return false;
 }
 
+/* v033: in the installed app (the standalone display mode: the
+   Trusted Web Activity and the installed PWA), the access key card
+   does not render at all. Companion access in the installed app
+   comes from the store entitlement, and a person with an active
+   entitlement lands connected with no key asked. In an ordinary
+   browser tab the card stays exactly as it is, because the public
+   web page still needs its gate. The key flow, the token gate, and
+   the fallback fold are untouched; only the rendering changes. */
+function applyAccessKeyCardVisibility() {
+  if (!isStandaloneApp()) return;
+  for (const id of ["companion-key-fold", "companion-key-save", "companion-key-note"]) {
+    const el = document.getElementById(id);
+    if (el) el.classList.add("hidden");
+  }
+}
+applyAccessKeyCardVisibility();
+
 /* v150: the store loaded empty and the safety net had nothing to restore.
    Say so in plain words instead of silently showing a blank app. In a
    browser tab the message is guidance (the entries live in the
@@ -19021,19 +25600,19 @@ function isStandaloneApp() {
 function renderEmptyNotice() {
   const card = document.getElementById("empty-notice");
   if (!card) return;
-  if (countStoreEntries(store) !== 0 || restoredFromSnapshot || loadFailed || storeDamaged) {
+  if (countStoreEntries(store) !== 0 || restoredFromSnapshot || loadFailed || storeDamaged || storeLoadBlocked) {
     card.classList.add("hidden");
     return;
   }
   if (!isStandaloneApp()) {
     document.getElementById("empty-notice-text").textContent =
-      "Tip: your entries stay on this device. If you add the tracker to your home screen, open it from there so everything stays in one place.";
+      "Tip: your entries stay on this device. If you add the GLP-1 Tracker to your home screen, open it from there so everything stays in one place.";
     card.classList.remove("hidden");
     return;
   }
   if (!hasUsedAppBefore()) { card.classList.add("hidden"); return; }
   document.getElementById("empty-notice-text").textContent =
-    "Your entries are not showing here. Entries stay only in this app on this phone. If you opened the tracker in Safari, from a link, or from a new app icon, that is a separate, empty copy. Open the tracker from your home-screen app icon, or restore a backup in Settings.";
+    "Your entries are not showing here. Entries stay only in this app on this phone. If you opened the GLP-1 Tracker in Safari, from a link, or from a new app icon, that is a separate, empty copy. Open the GLP-1 Tracker from your home-screen app icon, or restore a backup in Settings.";
   card.classList.remove("hidden");
 }
 
@@ -19047,17 +25626,14 @@ document.getElementById("storage-warning-hide").addEventListener("click", () => 
   if (card) card.classList.add("hidden");
 });
 
-function renderRestoreNotice() {
-  const card = document.getElementById("restore-notice");
-  if (!card) return;
-  if (!restoredFromSnapshot) { card.classList.add("hidden"); return; }
-  const label = new Date(restoredFromSnapshot.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  document.getElementById("restore-notice-text").textContent =
-    "Your entries were restored from a backup saved in this app on " + label + ". It has " + restoredFromSnapshot.summary + ". If anything looks wrong, check Settings, then Backup & restore.";
-  card.classList.remove("hidden");
-}
+function renderRestoreNotice() { renderDataSafetyNotice(); }
 
 document.getElementById("restore-notice-hide").addEventListener("click", () => {
+  /* Got it is remembered for this event, so the same notice never
+     nags at the next open. A genuinely new event carries a new
+     name and still shows. */
+  if (dataSafetyNotice) rememberNoticeDismissal(dataSafetyNotice.id);
+  dataSafetyNotice = null;
   const card = document.getElementById("restore-notice");
   if (card) card.classList.add("hidden");
 });
@@ -19118,7 +25694,7 @@ function renderSnapshots() {
   // restore points are still there when she needs one.
   const rowHtml = (sn, i) => {
     const label = new Date(sn.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" }) + (i === 0 ? " · Newest" : "")
-      + (sn.label === "Before delete" ? " · Safety copy kept when you deleted your data" : sn.label ? " · " + sn.label : "");
+      + (sn.label === "Before delete" ? " · Safety copy kept by an older version when you deleted your data" : sn.label ? " · " + sn.label : "");
     let summary = "Could not be read";
     let corrupt = false;
     try {
@@ -19127,13 +25703,13 @@ function renderSnapshots() {
       summary = snapshotSummary(parsed);
     } catch { corrupt = true; }
     if (corrupt) {
-      return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><span>' + label + '<br><span class="muted" style="font-size:.85em">This backup is damaged and cannot be restored.</span></span><button type="button" class="btn btn-small" disabled aria-label="Backup from ' + escapeHtml(label) + ' is damaged and cannot be restored">Restore</button></div>';
+      return '<div style="display:flex;justify-content:space-between;align-items:center;gap:var(--sp-10px);padding:var(--sp-6px) 0;border-top:1px solid var(--line)"><span>' + label + '<br><span class="muted" style="font-size:var(--fs-0_85em)">This backup is damaged and cannot be restored.</span></span><button type="button" class="btn btn-small" disabled aria-label="Backup from ' + escapeHtml(label) + ' is damaged and cannot be restored">Restore</button></div>';
     }
-    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><span>' + label + '<br><span class="muted" style="font-size:.85em">' + escapeHtml(summary) + '</span></span><button type="button" class="btn btn-small" data-restore-snap="' + escapeHtml(sn.at) + '" aria-label="Restore backup from ' + escapeHtml(label) + '">Restore</button></div>';
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:var(--sp-10px);padding:var(--sp-6px) 0;border-top:1px solid var(--line)"><span>' + label + '<br><span class="muted" style="font-size:var(--fs-0_85em)">' + escapeHtml(summary) + '</span></span><button type="button" class="btn btn-small" data-restore-snap="' + escapeHtml(sn.at) + '" aria-label="Restore backup from ' + escapeHtml(label) + '">Restore</button></div>';
   };
-  let html = '<p class="muted" style="margin:0 0 4px">Recent backups saved in this app:</p>' + rowHtml(snaps[0], 0);
+  let html = '<p class="muted" style="margin:0 0 var(--sp-4px)">Recent backups saved in this app:</p>' + rowHtml(snaps[0], 0);
   if (snaps.length > 1) {
-    html += '<details style="margin-top:6px"><summary>Show older backups (' + (snaps.length - 1) + ')</summary>' + snaps.slice(1).map((sn, j) => rowHtml(sn, j + 1)).join("") + '</details>';
+    html += '<details style="margin-top:var(--sp-6px)"><summary>Show older backups (' + (snaps.length - 1) + ')</summary>' + snaps.slice(1).map((sn, j) => rowHtml(sn, j + 1)).join("") + '</details>';
   }
   box.innerHTML = html;
   box.querySelectorAll("[data-restore-snap]").forEach((b) => b.addEventListener("click", () => {
@@ -19500,6 +26076,157 @@ document.addEventListener("keydown", (e) => {
     closeDayCalModal();
   }
 });
+/* ---------- In-app date fields (v035) ----------
+   The history and entry-editing date fields open the app's own
+   calendar sheet, the same mini-calendar the tabs carry, instead
+   of the phone's native picker: one calendar, in brand,
+   everywhere. Each converted field keeps a hidden input with its
+   original id, so every existing read and write works unchanged;
+   the visible control is a brand button whose label mirrors the
+   value, kept in sync by a value hook on the input itself. The
+   sheet carries the native picker's capabilities as brand
+   controls: month navigation, day selection, Reset (back to the
+   value the sheet opened with), and Done (commit, firing change
+   so the copy-day hand-picked flag still sets). Days after the
+   field's limit (its max attribute, else today) are disabled,
+   matching the day view picker's rule. Fields outside this class
+   (the refill reminder date in Settings and the doctor summary
+   range) keep the native picker; the v035 deploy record names
+   them and the reason. */
+const DATE_PICK_FIELDS = {
+  "inj-date": "Shot date",
+  "pill-date": "Pill date",
+  "weight-date": "Weigh-in date",
+  "meas-date": "Measurement date",
+  "journal-date": "Journal date",
+  "se-date": "Side effect date",
+  "copy-food-date": "Day to copy from"
+};
+let datePickField = null;
+let datePickOriginal = "";
+let datePickSelected = "";
+let datePickYear = 0;
+let datePickMonth = 0;
+function syncDatePickBtn(id) {
+  const input = document.getElementById(id);
+  const btn = document.querySelector('[data-date-pick="' + id + '"]');
+  if (!input || !btn) return;
+  const name = DATE_PICK_FIELDS[id] || "Date";
+  const val = input.value || "";
+  btn.textContent = val ? formatDate(val) : "Choose a date";
+  btn.setAttribute("aria-label", name + ": " + (val ? formatDate(val) : "no date chosen") + ". Activate to choose a date.");
+}
+function datePickLimit() {
+  const input = datePickField ? document.getElementById(datePickField) : null;
+  const max = input ? input.getAttribute("max") : null;
+  return max || todayStr();
+}
+function renderDatePick() {
+  const grid = document.getElementById("date-pick-grid");
+  const title = document.getElementById("date-pick-month");
+  if (!grid || !title) return;
+  title.textContent = new Date(datePickYear, datePickMonth, 1)
+    .toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const limit = datePickLimit();
+  const startDow = new Date(datePickYear, datePickMonth, 1).getDay();
+  const daysInMonth = new Date(datePickYear, datePickMonth + 1, 0).getDate();
+  let html = '<div class="cal-row" role="row">' + ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    .map((d) => '<div class="dow" role="columnheader">' + d + "</div>").join("") + "</div>";
+  const cells = [];
+  for (let i = 0; i < startDow; i++) cells.push('<div class="day other-month" role="gridcell" aria-hidden="true"></div>');
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = datePickYear + "-" + String(datePickMonth + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+    const cls = ["day"];
+    if (key === todayStr()) cls.push("today");
+    if (key === datePickSelected) cls.push("selected");
+    const dis = key > limit;
+    /* v039: a day the field disallows renders as a visible
+       disabled cell (.day.disabled), never as an other-month
+       padding cell: the padding treatment hides the day
+       (visibility: hidden), which is what emptied the date
+       sheet's later weeks in v038. */
+    if (dis) cls.push("disabled");
+    cells.push('<button type="button" class="' + cls.join(" ") + '" data-dp-date="' + key + '"' + (dis ? " disabled" : "") + ' aria-label="' + formatDate(key) + '">' + d + "</button>");
+  }
+  while (cells.length % 7 !== 0) cells.push('<div class="day other-month" role="gridcell" aria-hidden="true"></div>');
+  for (let i = 0; i < cells.length; i += 7) html += '<div class="cal-row" role="row">' + cells.slice(i, i + 7).join("") + "</div>";
+  grid.innerHTML = html;
+  grid.querySelectorAll("[data-dp-date]").forEach((b) => {
+    b.addEventListener("click", () => { datePickSelected = b.getAttribute("data-dp-date"); renderDatePick(); });
+  });
+}
+function openDatePick(id) {
+  const input = document.getElementById(id);
+  if (!input) return;
+  datePickField = id;
+  datePickOriginal = input.value || "";
+  datePickSelected = datePickOriginal;
+  const base = datePickSelected || todayStr();
+  const parts = base.split("-");
+  datePickYear = Number(parts[0]); datePickMonth = Number(parts[1]) - 1;
+  const titleEl = document.getElementById("date-pick-title");
+  if (titleEl) titleEl.textContent = DATE_PICK_FIELDS[id] || "Pick a date";
+  renderDatePick();
+  recordDialogOpener("date-pick-modal");
+  document.getElementById("date-pick-modal").classList.remove("hidden");
+  const done = document.getElementById("date-pick-done");
+  /* v036: focus without scrolling. WebKit scrolls the sheet's
+     overlay to reveal the focused button, which shifted the
+     calendar grid off the viewport edge at the narrowest width;
+     preventScroll keeps the sheet standing still in both
+     engines while focus still lands on Done. */
+  if (done) done.focus({ preventScroll: true });
+}
+function closeDatePick(commit) {
+  const modal = document.getElementById("date-pick-modal");
+  if (commit && datePickField && datePickSelected) {
+    const input = document.getElementById(datePickField);
+    if (input && input.value !== datePickSelected) {
+      input.value = datePickSelected;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+  datePickField = null;
+  if (modal) modal.classList.add("hidden");
+  returnDialogFocus("date-pick-modal");
+}
+(function initDatePick() {
+  const protoDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  Object.keys(DATE_PICK_FIELDS).forEach((id) => {
+    const input = document.getElementById(id);
+    const btn = document.querySelector('[data-date-pick="' + id + '"]');
+    if (!input || !btn) return;
+    Object.defineProperty(input, "value", {
+      configurable: true,
+      get() { return protoDesc.get.call(this); },
+      set(v) { protoDesc.set.call(this, v); syncDatePickBtn(id); }
+    });
+    btn.addEventListener("click", () => openDatePick(id));
+    syncDatePickBtn(id);
+  });
+  const modal = document.getElementById("date-pick-modal");
+  if (!modal) return;
+  bindDialogFocusTrap("date-pick-modal");
+  document.getElementById("date-pick-prev").addEventListener("click", () => {
+    datePickMonth--; if (datePickMonth < 0) { datePickMonth = 11; datePickYear--; } renderDatePick();
+  });
+  document.getElementById("date-pick-next").addEventListener("click", () => {
+    datePickMonth++; if (datePickMonth > 11) { datePickMonth = 0; datePickYear++; } renderDatePick();
+  });
+  document.getElementById("date-pick-reset").addEventListener("click", () => {
+    datePickSelected = datePickOriginal;
+    const base = datePickSelected || todayStr();
+    const parts = base.split("-");
+    datePickYear = Number(parts[0]); datePickMonth = Number(parts[1]) - 1;
+    renderDatePick();
+  });
+  document.getElementById("date-pick-done").addEventListener("click", () => closeDatePick(true));
+  document.getElementById("date-pick-close").addEventListener("click", () => closeDatePick(false));
+  modal.addEventListener("click", (e) => { if (e.target === modal) closeDatePick(false); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !modal.classList.contains("hidden")) { e.preventDefault(); closeDatePick(false); }
+  });
+})();
 
 /* ---------- Shared dialog focus handling (WCAG 2.4.3, 2.1.1) ----------
    The date picker dialog is the pattern to copy: record the opener,
@@ -19600,19 +26327,69 @@ function setupTermsMsg(text) {
 })();
 
 /* ---------- First-run setup ---------- */
-/* A 5-step setup shown once, on a fresh install: name, medication +
-   dose, shot day, height + goal weight, and macro targets. Nothing is required: every
-   step can be left blank, and Skip closes the setup without saving.
-   Existing installs already have nct-setup-done set and never see it. */
+/* A 13-step setup shown once, on a fresh install (v013 rebuild):
+   privacy first, then name, medication, dose, shot day, the side
+   effects the user wants to watch, height, current weight, a
+   protein target computed from that weight, goal weight, the
+   remaining macro targets, a plan reveal built from the answers,
+   and the trial offer. Nothing is required: every step can be
+   left blank, and Skip closes the setup without saving. The data
+   model and settings are the ones the app already had, plus the
+   watched-symptoms list. Existing installs already have
+   nct-setup-done set and never see it. */
 let setupStep = 1;
 function showSetupStep(n) {
   setupStep = n;
   document.querySelectorAll("#setup-overlay .setup-step").forEach((s) => {
     s.classList.toggle("hidden", Number(s.dataset.step) !== n);
   });
-  document.getElementById("setup-step-label").textContent = "Step " + n + " of 5";
+  document.getElementById("setup-step-label").textContent = "Step " + n + " of 13";
   document.getElementById("setup-back").classList.toggle("hidden", n === 1);
-  document.getElementById("setup-next").textContent = n === 5 ? "Finish" : "Next";
+  document.getElementById("setup-next").textContent = n === 13 ? "Finish" : "Next";
+  if (n === 9) setupProteinPrefill();
+  if (n === 12) renderSetupPlan();
+}
+/* The protein target (v013): computed from the current weight at
+   1.1 grams per kilogram, the middle of the 1.0 to 1.2 grams per
+   kilogram range in the canonical facts for protecting muscle
+   during weight loss. Prefilled only while the field is blank, so
+   a number the user typed is never overwritten. */
+function setupProteinPrefill() {
+  const input = document.getElementById("setup-protein-goal");
+  const note = document.getElementById("setup-protein-note");
+  if (!input) return;
+  const lbs = Number(document.getElementById("setup-weight").value);
+  if (!(lbs > 0)) {
+    if (note) note.textContent = "No weight was entered, so no target was computed. Set any target you like here, or leave it blank and set one later in Settings.";
+    return;
+  }
+  const grams = Math.round(lbs / 2.20462 * 1.1);
+  if (!input.value) input.value = grams;
+  if (note) note.textContent = "From your weight of " + lbs + " lbs, your target is about " + grams + " grams a day, at 1.1 grams per kilogram of body weight, the middle of the 1.0 to 1.2 range for protecting muscle during weight loss. Change it to anything you like.";
+}
+/* The plan reveal (v013): the user's own answers, read back as a
+   set-up tracker, so the personalisation is visible before the
+   trial screen. */
+function renderSetupPlan() {
+  const el = document.getElementById("setup-plan-reveal");
+  if (!el) return;
+  const val = (id) => { const n = document.getElementById(id); return n ? n.value.trim() : ""; };
+  const lines = [];
+  const med = val("setup-med"), dose = val("setup-dose");
+  if (med) lines.push("Medication: " + med + (dose ? ", " + dose + " mg" : ""));
+  const day = val("setup-shot-day");
+  if (day) lines.push("Shot day: " + day);
+  const watch = [...document.querySelectorAll('input[name="setup-watch"]:checked')].map((b) => b.value);
+  if (watch.length) lines.push("Watching for: " + watch.join(", "));
+  const cw = val("setup-weight");
+  if (cw) lines.push("Starting weight: " + cw + " lbs, logged as your first weigh-in");
+  const pg = val("setup-protein-goal");
+  if (pg) lines.push("Protein target: " + pg + " grams a day");
+  const gw = val("setup-goal-weight");
+  if (gw) lines.push("Goal weight: " + gw + " lbs");
+  el.innerHTML = lines.length
+    ? "<ul style=\"margin:0;padding-left:var(--sp-20px)\">" + lines.map((l) => "<li style=\"margin:0 0 var(--sp-8px)\">" + escapeHtml(l) + "</li>").join("") + "</ul><p class=\"muted\" style=\"margin:var(--sp-12px) 0 0\">Every answer can be changed later in Settings.</p>"
+    : "<p class=\"muted\" style=\"margin:0\">You left the answers blank, and that is fine. Your tracker is ready, and every answer can be set later in Settings.</p>";
 }
 function finishSetup(save) {
   if (save) {
@@ -19624,6 +26401,16 @@ function finishSetup(save) {
     if (dose) store.settings.dose = dose;
     const shotDay = document.getElementById("setup-shot-day").value;
     if (shotDay) store.settings.shotDay = shotDay;
+    const watch = [...document.querySelectorAll('input[name="setup-watch"]:checked')].map((b) => b.value);
+    if (watch.length) store.settings.watchSymptoms = watch;
+    // v013: a current weight entered in onboarding becomes the
+    // starting weigh-in, but only on a fresh log; the setup never
+    // writes over weigh-ins the user already has.
+    const cw = Number(document.getElementById("setup-weight").value);
+    if (cw > 0 && store.weight.length === 0) {
+      store.weight.push({ id: uid(), date: todayStr(0), value: cw });
+      syncStartingWeight();
+    }
     // v057: a blank height field stays blank (Number("") is 0, which
     // used to save 0 and show 0 in Settings). Same blank check as
     // the Settings save.
@@ -19655,7 +26442,7 @@ const setupBackBtn = document.getElementById("setup-back");
 const setupSkipBtn = document.getElementById("setup-skip");
 const setupOverlayEl = document.getElementById("setup-overlay");
 if (setupNextBtn) setupNextBtn.addEventListener("click", () => {
-  if (setupStep < 5) showSetupStep(setupStep + 1);
+  if (setupStep < 13) showSetupStep(setupStep + 1);
   else {
     if (!setupTermsChecked()) { setupTermsMsg("Please agree to the Terms to continue."); return; }
     setupTermsMsg("");
@@ -19676,8 +26463,9 @@ if (setupSkipBtn) setupSkipBtn.addEventListener("click", () => {
 if (setupOverlayEl) setupOverlayEl.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { e.preventDefault(); if (setupSkipBtn) setupSkipBtn.click(); }
 });
-/* Setup step 5: fill macro grams from the calorie target at the
-   decided split, 35% carbs, 33% fat, 32% protein. */
+/* Setup step 11: fill carb and fat grams from the calorie target
+   at the decided split, 35% carbs and 33% fat. Protein has its
+   own screen (step 9) and is never overwritten here. */
 const setupFillPctBtn = document.getElementById("setup-fill-percent");
 if (setupFillPctBtn) setupFillPctBtn.addEventListener("click", () => {
   const note = document.getElementById("setup-percent-note");
@@ -19686,7 +26474,6 @@ if (setupFillPctBtn) setupFillPctBtn.addEventListener("click", () => {
     if (note) setFormStatus(note, "Enter your daily calorie target first.", true);
     return;
   }
-  document.getElementById("setup-protein-goal").value = Math.round(cal * 32 / 100 / 4);
   document.getElementById("setup-carb-goal").value = Math.round(cal * 35 / 100 / 4);
   document.getElementById("setup-fat-goal").value = Math.round(cal * 33 / 100 / 9);
   if (note) setFormStatus(note, "Filled from your calorie target. You can change any number.", false);
@@ -19702,66 +26489,16 @@ if (!localStorage.getItem("nct-setup-done") && setupOverlayEl) {
   if (setupName) setupName.focus();
 }
 
-/* v063: Reset my lotus. Clears the lotus and the log only: the eleven
-   log collections. Settings (goals, targets, companion name/avatar,
-   theme) and Companion Memory (server-side, with its own Forget me
-   control) stay untouched. The lotus is computed from logged dates
-   (bloomProgress / loggedDates), so clearing the log closes it back
-   to a closed bud automatically; nothing about the bloom is stored
-   separately. Two steps in the page: the first tap shows exactly what
-   clears and offers a backup first; only the second tap clears. A
-   "Before reset" snapshot is kept in Backup & restore, so the reset
-   can be undone by restoring it. The "ever had entries" marker is
-   cleared with the log, the same as a deliberate delete. */
-const RESET_LOG_KEYS = ["water", "protein", "exercise", "strength", "injections", "weight", "measurements", "photos", "journal", "sideEffects", "moods"];
-function resetLotusLog() {
-  let preResetSnap = null;
-  try {
-    if (countStoreEntries(store) > 0) {
-      const built = buildSnapshotRaw(store);
-      preResetSnap = { at: new Date().toISOString(), data: built.raw, label: "Before reset" };
-    }
-  } catch {}
-  RESET_LOG_KEYS.forEach((k) => { store[k] = Array.isArray(store[k]) ? [] : {}; });
-  saveStore();
-  try { localStorage.removeItem("nct-ever-had-entries"); } catch {}
-  try {
-    if (preResetSnap) {
-      const snaps = loadSnapshots();
-      snaps.unshift(preResetSnap);
-      localStorage.setItem(SNAP_KEY, JSON.stringify(snaps));
-    }
-  } catch {}
-  renderToday();
-  renderSnapshots();
-}
-document.getElementById("reset-lotus-start").addEventListener("click", () => {
-  document.getElementById("reset-lotus-confirm").classList.remove("hidden");
-  document.getElementById("reset-lotus-start").classList.add("hidden");
-});
-document.getElementById("reset-lotus-cancel").addEventListener("click", () => {
-  document.getElementById("reset-lotus-confirm").classList.add("hidden");
-  document.getElementById("reset-lotus-start").classList.remove("hidden");
-  const msg = document.getElementById("reset-lotus-msg");
-  if (msg) msg.textContent = "";
-});
-document.getElementById("reset-lotus-backup").addEventListener("click", () => {
-  document.getElementById("backup-data").click();
-});
-document.getElementById("reset-lotus-confirm-btn").addEventListener("click", () => {
-  resetLotusLog();
-  document.getElementById("reset-lotus-confirm").classList.add("hidden");
-  document.getElementById("reset-lotus-start").classList.remove("hidden");
-  const msg = document.getElementById("reset-lotus-msg");
-  if (msg) { msg.textContent = "Your lotus is a bud again, and your log is empty. Start fresh whenever you are ready."; msg.classList.add("success"); }
-});
 
-document.getElementById("clear-all-data").addEventListener("click", () => {
-  if (!confirm("Delete all your data? Your entries and the backups saved in the app will be gone.")) return;
-  if (!confirm("This deletes your entries, chat history, custom activities, and the backups saved in the app. Your companion access stays connected.")) return;
-  // No safety copy (v154): delete.html and the privacy policy promise
-  // that deleting removes the backups saved in the app too, so the
-  // delete takes the snapshot store with everything else.
+/* The device wipe core (v038), shared by Delete tracking
+   data and Start over, so the two controls can never drift
+   apart: the logged data, the snapshots, the chat history,
+   and the app's own keys go, and the app reloads. Start over
+   (firstRun true) also removes the Companion access token and
+   the remaining app keys, so the app returns to its first-run
+   state; Delete tracking data keeps its standing promise that
+   Companion access stays connected. */
+function wipeDeviceData(firstRun) {
   clearWeekDismissKeys();
   localStorage.removeItem(LS_KEY);
   // Leave a delete marker stamped with a fresh generation, so any other
@@ -19771,7 +26508,10 @@ document.getElementById("clear-all-data").addEventListener("click", () => {
   try { localStorage.setItem(GEN_KEY, String(deleteGen)); } catch {}
   try { localStorage.setItem("nct-store-tombstone", String(deleteGen)); } catch {}
   localStorage.removeItem("nct-ever-had-entries");
-  localStorage.removeItem(LS_KEY + ".corrupt");
+  try {
+    Object.keys(localStorage).filter((k) => k.indexOf(LS_KEY + ".corrupt") === 0).forEach((k) => localStorage.removeItem(k));
+  } catch {}
+  localStorage.removeItem(NOTICE_DISMISSED_KEY);
   localStorage.removeItem("nct-snapshots.corrupt");
   localStorage.removeItem("nct-last-snapshot-day");
   localStorage.removeItem("nc_custom_activities");
@@ -19781,8 +26521,54 @@ document.getElementById("clear-all-data").addEventListener("click", () => {
   localStorage.removeItem(CHAT_KEY);
   localStorage.removeItem("nct-setup-done");
   try { localStorage.removeItem(SNAP_KEY); } catch {}
+  if (firstRun) {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(SHOPPING_KEY);
+    localStorage.removeItem(REMINDER_SHOT_DAY_KEY);
+    localStorage.removeItem(DOCTOR_REMINDER_KEY);
+    localStorage.removeItem("nct-discover-dismissed");
+    localStorage.removeItem("newChapterTracker.paywallShownAt");
+  }
   location.reload();
+}
+
+document.getElementById("clear-all-data").addEventListener("click", () => {
+  if (!confirm("Delete all your data on this device? Your entries, settings, goals, chat history, and the backups saved in the app will be gone. The deletion cannot be undone.")) return;
+  if (!confirm("One more check. Your Companion access stays connected, and your Companion memory stays saved unless you remove the memory with Forget me in the Companion. Delete everything on this device now?")) return;
+  // No safety copy (v154): delete.html and the privacy policy promise
+  // that deleting removes the backups saved in the app too, so the
+  // delete takes the snapshot store with everything else.
+  wipeDeviceData(false);
 });
+
+/* Start over (v038, finding 7): the full start-over control.
+   The panel states the scope in plain words and offers the
+   backup export before the typed confirmation; the final
+   button stays disabled until the person types START OVER. */
+(() => {
+  const btn = document.getElementById("start-over-btn");
+  const panel = document.getElementById("start-over-confirm");
+  if (!btn || !panel) return;
+  const type = document.getElementById("start-over-type");
+  const go = document.getElementById("start-over-confirm-btn");
+  btn.addEventListener("click", () => {
+    panel.classList.remove("hidden");
+    btn.classList.add("hidden");
+    if (type) type.focus();
+  });
+  document.getElementById("start-over-cancel").addEventListener("click", () => {
+    panel.classList.add("hidden");
+    btn.classList.remove("hidden");
+    if (type) type.value = "";
+    if (go) go.disabled = true;
+  });
+  document.getElementById("start-over-backup").addEventListener("click", () => {
+    const b = document.getElementById("backup-data");
+    if (b) b.click();
+  });
+  if (type && go) type.addEventListener("input", () => { go.disabled = type.value.trim().toUpperCase() !== "START OVER"; });
+  if (go) go.addEventListener("click", () => wipeDeviceData(true));
+})();
 
 /* ---------- Init ---------- */
 
@@ -19830,15 +26616,11 @@ function showVersionConfirmation() {
     text.textContent = "Updated to " + APP_VERSION + ".";
     card.classList.remove("hidden");
     // v162: the confirmation clears itself after 8 seconds, so it does
-    // not sit on screen until she taps Got it. Got it still hides it now.
+    // not sit on screen. (The Got it button was removed in v010; the
+    // timer is the only dismissal.)
     setTimeout(() => { card.classList.add("hidden"); }, 8000);
   }
 }
-
-document.getElementById("version-notice-hide").addEventListener("click", () => {
-  const card = document.getElementById("version-notice");
-  if (card) card.classList.add("hidden");
-});
 
 /* Check whether a newer app version is published, even when the service
    worker has not picked it up yet. version.json is fetched fresh on
@@ -19887,11 +26669,11 @@ function loadCustomActivities() {
    picker can tell them apart from phone voice names. */
 const AZURE_TTS_URL = "https://website-agent-tts.millrjess.workers.dev/api/speak";
 const AZURE_VOICES = [
-  { name: "Jenny", voice: "en-US-JennyNeural" },
   { name: "Aria", voice: "en-US-AriaNeural" },
   { name: "Ava", voice: "en-US-AvaNeural" },
-  { name: "Nancy", voice: "en-US-NancyNeural" },
   { name: "Guy", voice: "en-US-GuyNeural" },
+  { name: "Jenny", voice: "en-US-JennyNeural" },
+  { name: "Nancy", voice: "en-US-NancyNeural" },
 ];
 const AZURE_PREFIX = "azure:";
 function azureVoiceFor(value) {
@@ -19943,17 +26725,33 @@ renderCorruptNotice();
 renderEmptyNotice();
 showVersionConfirmation();
 checkForAppUpdate();
+/* Entitlement ask (December 2026): the Worker is the source of
+   truth for the entitlement state, so the app asks on open and
+   again every time the app resumes (the page becoming visible).
+   The Companion tab and Settings asks ride in their own paths. */
+refreshSubscriptionStatus();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refreshSubscriptionStatus();
+});
 
-/* ---------- AI Wellness Companion chat ---------- */
+/* ---------- Wellness Companion chat ---------- */
 
 // Update this URL after deploying the Worker
 const COMPANION_API_URL = "https://github-fetcher.millrjess.workers.dev/api/chat";
 const MEMORY_API_URL = "https://github-fetcher.millrjess.workers.dev/api/memory";
 
-/* Build the GLP-1 context sent with each Companion chat message so
-   replies are personalized to this user's treatment, not generic.
-   Only includes what the user has already logged in the app. */
+/* Build the GLP-1 context for a Companion chat message, only where
+   the person turned the include choice on in Settings, under
+   Companion memory. The choice starts off, and with the choice off
+   the context stands empty. Where the choice stands on, the context
+   holds the medication, dose, and shot day; today's protein logged
+   against the target, movement minutes, and water; the latest
+   weight and change since starting; and recent side effects from
+   the last 30 days, up to five. The name and the allergens never
+   ride. The saved goals and note join on the server only under the
+   same choice. */
 function buildCompanionContext() {
+  if (!companionIncludeProfile()) return {};
   const s = store.settings || {};
   const ctx = {};
   if (s.medication) ctx.medication = s.medication;
@@ -19983,6 +26781,51 @@ function buildCompanionContext() {
   return ctx;
 }
 
+
+/* v041: one source of truth per fact. The Companion card reads the
+   name, medication, dose, shot day, and allergens from the records
+   that own those facts, and each row taps through to that record.
+   Nothing here is a second editable copy. Profile facts ride in a
+   Companion message only where the person turned the include choice
+   on; the choice starts off. */
+function companionIncludeProfile() { return store.settings.companionIncludeProfile === true; }
+function renderCompanionKnown() {
+  const box = document.getElementById("companion-known");
+  if (!box) return;
+  const s = store.settings || {};
+  const med = [s.medication, s.dose ? s.dose + " mg" : ""].filter(Boolean).join(" ");
+  const rows = [
+    ["Name", s.yourName || "Not set yet", "settings-goals-card", "set-your-name"],
+    ["Medication", med || "Not set yet", "settings-goals-card", "set-med"],
+    ["Shot day", s.shotDay || "Not set yet", "settings-goals-card", "set-shot-day"],
+    ["Allergens", (s.myAllergens || []).length ? (s.myAllergens || []).map((k) => { const own = effectiveAllergenList().find((o) => o.key === k) || ALLERGEN_OPTIONS.find((o) => o.key === k); return own ? own.label : k; }).join(", ") : "None picked", "settings-targets-card", "set-allergens"],
+  ];
+  box.innerHTML = "<h4 style=\"margin:0 0 var(--sp-6px)\">Your Companion already knows</h4>"
+    + rows.map((r) => "<div class=\"companion-known-row\"><span><strong>" + escapeHtml(r[0]) + ":</strong> " + escapeHtml(r[1]) + "</span>"
+      + "<button type=\"button\" class=\"btn btn-small\" data-known-edit=\"" + r[2] + ":" + r[3] + "\">Edit</button></div>").join("")
+    + "<p class=\"muted\" style=\"font-size:var(--fs-0_9rem);margin:var(--sp-8px) 0 0\">These facts come from your Settings, so you never type a fact twice. A change in Settings shows here at once.</p>";
+  box.querySelectorAll("[data-known-edit]").forEach((btn) => btn.addEventListener("click", () => {
+    const parts = btn.dataset.knownEdit.split(":");
+    const card = document.getElementById(parts[0]);
+    if (card) { card.setAttribute("open", ""); card.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    const field = document.getElementById(parts[1]);
+    /* v041 review fix: focus lands where the person works. A hidden
+       native select hands focus to the dropdown button the person
+       sees, and the allergen group hands focus to the first allergen
+       control, so a keyboard or screen reader person is never left
+       on the Edit button. */
+    let focusTarget = field;
+    if (field) {
+      const ddWrap = field.closest ? field.closest(".dd-wrap") : null;
+      if (ddWrap && ddWrap.querySelector(".dd-btn")) focusTarget = ddWrap.querySelector(".dd-btn");
+      else if (field.id === "set-allergens") focusTarget = field.querySelector('input[type="checkbox"], input, button') || field;
+    }
+    if (focusTarget && typeof focusTarget.focus === "function") setTimeout(() => focusTarget.focus(), 350);
+  }));
+  const include = document.getElementById("companion-include-profile");
+  if (include) include.checked = companionIncludeProfile();
+}
+
 /* ---------- Companion memory (opt-in) ---------- */
 
 function memoryHeaders() {
@@ -19993,6 +26836,7 @@ function memoryHeaders() {
 }
 
 async function loadCoachMemory() {
+  renderCompanionKnown();
   const toggle = document.getElementById("memory-toggle");
   if (!toggle) return;
   try {
@@ -20002,7 +26846,6 @@ async function loadCoachMemory() {
     if (data.profile) {
       toggle.checked = true;
       document.getElementById("memory-fields").classList.remove("hidden");
-      document.getElementById("memory-name").value = data.profile.name || "";
       // v004: if the greeting name is blank, fill it from the name already
       // saved here, so the greeting uses it without typing it twice.
       if (!(store.settings.yourName || "").trim() && data.profile.name) {
@@ -20010,11 +26853,23 @@ async function loadCoachMemory() {
         saveStore();
         renderGreeting();
       }
+      /* v041 migration: an older saved profile fills an owning
+         record only where that record stands blank, and the goals
+         and note carry over whole. The next Save stores goals and
+         the note alone. */
+      /* v041 review fix: the shipped medication default is not a
+         choice. A record still on the default with no dose and no
+         shot day was never set by the person, so a legacy medication
+         fills the record. Any dose or shot day stands as the
+         person's own record and is never overwritten. */
+      const medicationNeverSet = !store.settings.dose && !store.settings.shotDay
+        && (!store.settings.medication || store.settings.medication === DEFAULTS.settings.medication);
+      if (!store.settings.dose && data.profile.dose && Number.isFinite(parseFloat(data.profile.dose))) store.settings.dose = String(parseFloat(data.profile.dose));
+      if (!store.settings.shotDay && ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"].includes(data.profile.shotDay)) store.settings.shotDay = data.profile.shotDay;
+      if (medicationNeverSet && data.profile.medication) store.settings.medication = String(data.profile.medication).slice(0, 60);
+      saveStore();
       document.getElementById("memory-goals").value = data.profile.goals || "";
       document.getElementById("memory-preferences").value = data.profile.preferences || "";
-      document.getElementById("memory-medication").value = data.profile.medication || "";
-      document.getElementById("memory-dose").value = data.profile.dose || "";
-      document.getElementById("memory-shot-day").value = data.profile.shotDay || "";
       document.getElementById("memory-saved-msg").classList.remove("hidden");
       document.getElementById("memory-optin-card").removeAttribute("open");
     }
@@ -20045,12 +26900,8 @@ document.getElementById("memory-toggle").addEventListener("change", (e) => {
 
 document.getElementById("memory-save").addEventListener("click", async () => {
   const profile = {
-    name: document.getElementById("memory-name").value.trim(),
     goals: document.getElementById("memory-goals").value.trim(),
     preferences: document.getElementById("memory-preferences").value.trim(),
-    medication: document.getElementById("memory-medication").value.trim(),
-    dose: document.getElementById("memory-dose").value.trim(),
-    shotDay: document.getElementById("memory-shot-day").value.trim(),
   };
   try {
     const res = await fetchWithTimeout(MEMORY_API_URL, {
@@ -20079,7 +26930,7 @@ document.getElementById("memory-optin-card").addEventListener("toggle", (e) => {
 });
 
 document.getElementById("forget-me").addEventListener("click", async () => {
-  if (!confirm("Delete everything your AI Wellness Companion remembers about you? This cannot be undone.")) return;
+  if (!confirm("Delete everything your Wellness Companion remembers about you? This cannot be undone.")) return;
   let ok = false;
   try {
     const res = await fetchWithTimeout(MEMORY_API_URL, { method: "DELETE", headers: memoryHeaders() }, 15000);
@@ -20157,23 +27008,34 @@ function renderMarkdown(text) {
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|\W)\*(.+?)\*/g, "$1<em>$2</em>");
 
-  // Build lists line by line so spacing stays clean
-  const lines = withInline.split("\n");
-  let html = "";
-  let inList = false;
-  for (const line of lines) {
-    const bullet = line.match(/^\s*[-*]\s+(.+)$/);
-    if (bullet) {
-      if (!inList) { html += "<ul>"; inList = true; }
-      html += "<li>" + bullet[1] + "</li>";
-    } else {
-      if (inList) { html += "</ul>"; inList = false; }
-      if (line.trim()) html += line + "<br>";
+  // Build blocks split on blank lines (v033): each block becomes a
+  // paragraph with a clear gap after it, single line breaks inside a
+  // block stay line breaks, and a run of bullet lines becomes one
+  // list. Before v033 every line was joined with a single <br>, so a
+  // paragraph break collapsed into the same step as a line wrap and
+  // long replies read as one continuous block on the owner's phone.
+  const blocks = withInline.split(/\n\s*\n/);
+  const htmlBlocks = [];
+  for (const block of blocks) {
+    const lines = block.split("\n").filter((line) => line.trim());
+    if (!lines.length) continue;
+    let html = "";
+    let listItems = null;
+    const flushList = () => {
+      if (listItems) { html += "<ul>" + listItems.map((item) => "<li>" + item + "</li>").join("") + "</ul>"; listItems = null; }
+    };
+    const textLines = [];
+    for (const line of lines) {
+      const bullet = line.match(/^\s*[-*]\s+(.+)$/);
+      if (bullet) { listItems = listItems || []; listItems.push(bullet[1]); }
+      else { flushList(); textLines.push(line); }
     }
+    flushList();
+    if (textLines.length) html = "<p>" + textLines.join("<br>") + "</p>" + html;
+    else if (html) html = "<p>" + html + "</p>";
+    if (html) htmlBlocks.push(html);
   }
-  if (inList) html += "</ul>";
-  // Remove trailing <br>
-  return html.replace(/(<br>)+$/, "");
+  return htmlBlocks.join("");
 }
 
 /* Morning check-in (v166): local and rule-based only, no worker call.
@@ -20239,42 +27101,54 @@ function applyAppearance() {
    speech (speechSynthesis), on-device and free; no server, no cost.
    The voice is the phone's own system voice, not a custom voice. */
 let currentUtterance = null;
-function speakCompanion(text) {
+function speakCompanion(text, events) {
   const clean = String(text || "").replace(/[*#_`>\[\]()]/g, "").replace(/\s+/g, " ").trim();
   if (!clean) return false;
-  return speakWithVoice(store.settings.companionVoice || "", clean);
+  return speakWithVoice(store.settings.companionVoice || "", clean, events);
 }
 /* v114: one place that picks how a reply is spoken. An Azure choice
    goes through the TTS Worker; anything else uses the phone's own
    speech, exactly as before. */
-function speakWithVoice(value, clean) {
+function speakWithVoice(value, clean, events) {
   const azure = azureVoiceFor(value);
-  if (azure) return speakWithAzure(azure.voice, clean);
-  return speakWithPhone(clean, value ? phoneVoiceByName(value) : null);
+  if (azure) return speakWithAzure(azure.voice, clean, events);
+  return speakWithPhone(clean, value ? phoneVoiceByName(value) : null, events);
 }
-function speakWithPhone(clean, voice) {
-  if (!("speechSynthesis" in window)) return false;
+let pendingSpeakTimer = null;
+function speakWithPhone(clean, voice, events) {
+  if (!("speechSynthesis" in window)) { if (events && events.onFail) events.onFail(); return false; }
   try {
     stopSpeaking();
-    const u = new SpeechSynthesisUtterance(clean);
-    if (voice) u.voice = voice;
-    u.rate = 0.9; // v004: a slightly slower read, so the Companion sounds calm and relaxed.
-    currentUtterance = u;
-    u.onend = () => { if (currentUtterance === u) currentUtterance = null; };
-    u.onerror = () => { if (currentUtterance === u) currentUtterance = null; };
-    window.speechSynthesis.speak(u);
+    /* v023: cancel and speak are separated by a beat. On iOS a speak
+       issued in the same tick as the cancel can drop the first
+       utterance, so the speak waits a short moment. stopSpeaking
+       clears the wait, so a Stop tap in the window cancels cleanly. */
+    pendingSpeakTimer = setTimeout(() => {
+      pendingSpeakTimer = null;
+      try {
+        const u = new SpeechSynthesisUtterance(clean);
+        if (voice) u.voice = voice;
+        u.rate = 0.9; // v004: a slightly slower read, so the Companion sounds calm and relaxed.
+        currentUtterance = u;
+        u.onstart = () => { if (events && events.onStart) events.onStart(); };
+        u.onend = () => { if (currentUtterance === u) currentUtterance = null; };
+        u.onerror = () => { if (currentUtterance === u) currentUtterance = null; if (events && events.onFail) events.onFail(); };
+        window.speechSynthesis.speak(u);
+      } catch { if (events && events.onFail) events.onFail(); }
+    }, 60);
     return true;
-  } catch { return false; }
+  } catch { if (events && events.onFail) events.onFail(); return false; }
 }
 /* v114: speak through the Azure TTS Worker. Fetches MP3 audio and
    plays it. On any failure, falls back to the phone default voice.
    The Listen button listens for "error" on the audio, so the
    fallback fires it first to reset the button. */
-function speakWithAzure(voiceName, clean) {
-  if (typeof Audio === "undefined") return speakWithPhone(clean, null);
+function speakWithAzure(voiceName, clean, events) {
+  if (typeof Audio === "undefined") return speakWithPhone(clean, null, events);
   stopSpeaking();
   const audio = new Audio();
   currentUtterance = audio;
+  audio.addEventListener("playing", () => { if (events && events.onStart) events.onStart(); });
   audio.onended = () => { if (currentUtterance === audio) currentUtterance = null; };
   audio.onerror = () => { if (currentUtterance === audio) currentUtterance = null; };
   fetchWithTimeout(AZURE_TTS_URL, {
@@ -20292,11 +27166,12 @@ function speakWithAzure(voiceName, clean) {
   }).catch(() => {
     if (currentUtterance !== audio) return;
     try { audio.dispatchEvent(new Event("error")); } catch {}
-    speakWithPhone(clean, null);
+    speakWithPhone(clean, null, events);
   });
   return true;
 }
 function stopSpeaking() {
+  if (pendingSpeakTimer) { clearTimeout(pendingSpeakTimer); pendingSpeakTimer = null; }
   if (currentUtterance && typeof currentUtterance.pause === "function") {
     try { currentUtterance.pause(); } catch {}
   }
@@ -20360,7 +27235,7 @@ function populateVoicePicker() {
     sel.appendChild(o);
   });
   const known = !!azureVoiceFor(current);
-  sel.value = known ? current : AZURE_PREFIX + AZURE_VOICES[0].voice;
+  sel.value = known ? current : AZURE_PREFIX + (AZURE_VOICES.find((v) => v.name === "Jenny") || AZURE_VOICES[0]).voice;
   if (sel.value !== current) store.settings.companionVoice = sel.value;
 }
 /* v004: Preview the voice. Speaks a sample line in the voice currently
@@ -20373,7 +27248,7 @@ const voicePreviewBtn = document.getElementById("companion-voice-preview");
 if (voicePreviewBtn) voicePreviewBtn.addEventListener("click", () => {
   const sel = document.getElementById("set-companion-voice");
   const name = sel ? sel.value : "";
-  speakWithVoice(name, "Hello. I am your AI Wellness Companion. I am here to help you stay strong while the medicine works.");
+  speakWithVoice(name, "Hello. I am your Wellness Companion. I am here to help you stay strong while the medicine works.");
 });
 function isSpeaking() { return currentUtterance !== null; }
 let lastSpokenReply = "";
@@ -20406,6 +27281,21 @@ function renderChatGate() {
   const micBtn = document.getElementById("chat-mic");
   const locked = subLocked();
   const connected = !!getAuthToken() && !locked;
+  // v011: the message box stays hidden until the connection
+  // exists; the connect card above it carries the code field, so
+  // the tab is never a dead end. The in-card code field hides in
+  // the locked state, where a code cannot help and resubscribing
+  // is the path.
+  const chatForm = document.getElementById("chat-form");
+  if (chatForm) chatForm.classList.toggle("hidden", !connected);
+  const capNote = document.getElementById("chat-cap-note");
+  if (capNote) capNote.classList.toggle("hidden", !connected);
+  // v019 (real-estate audit C2): Clear chat history shows only
+  // once the Companion is connected.
+  const clearBtn = document.getElementById("chat-clear-btn");
+  if (clearBtn && clearBtn.parentElement) clearBtn.parentElement.classList.toggle("hidden", !connected);
+  const connectBlock = document.getElementById("chat-connect-block");
+  if (connectBlock) connectBlock.classList.toggle("hidden", locked);
   if (banner) {
     banner.classList.toggle("hidden", connected);
     const playMsg = document.getElementById("chat-not-connected-play");
@@ -20430,7 +27320,7 @@ function renderChatGate() {
       if (playMsg) playMsg.classList.toggle("hidden", !playBlocked);
       if (webMsg) webMsg.classList.toggle("hidden", playBlocked);
       const lapsed = !connected && !playBlocked && hadCompanionToken();
-      if (title) title.textContent = lapsed ? "Your subscription ended." : "Your AI Wellness Companion is not connected yet.";
+      if (title) title.textContent = lapsed ? "Your subscription ended." : "Your Wellness Companion is not connected yet.";
       if (webMsg && lapsed) webMsg.textContent = "Resubscribe in Settings to reconnect your Companion.";
       if (goBtn) {
         goBtn.textContent = lapsed ? "Resubscribe in Settings" : "Go to Settings";
@@ -20443,6 +27333,174 @@ function renderChatGate() {
   if (micBtn) micBtn.disabled = !connected;
 }
 
+/* Reply reports (December 2026): Google Play's AI-generated content
+   policy asks apps with generative AI to let people report a
+   generated reply inside the app. A quiet Report link sits under
+   every Companion reply. The link opens a small sheet with three
+   reasons (Wrong information, Unhelpful, Offensive or unsafe) and
+   an optional note. A report is written to this device only (the
+   reply text, the reason, the note, and the date; newest 50 kept).
+   Nothing leaves the device unless the person taps Send report in
+   the sheet, which opens their own email app addressed to Jessica
+   through the same support address the app lists in Settings. */
+const REPLY_REPORTS_KEY = "newChapterTracker.replyReports.v1";
+
+function saveReplyReport(replyText, reason, note) {
+  let reports = [];
+  try { reports = JSON.parse(localStorage.getItem(REPLY_REPORTS_KEY) || "[]"); } catch { reports = []; }
+  if (!Array.isArray(reports)) reports = [];
+  reports.push({ text: String(replyText || ""), reason: reason, note: note || "", date: todayStr() });
+  if (reports.length > 50) reports = reports.slice(reports.length - 50);
+  try { localStorage.setItem(REPLY_REPORTS_KEY, JSON.stringify(reports)); } catch {}
+}
+
+function openReportSheet(replyText, linkEl) {
+  const existing = document.getElementById("report-sheet-overlay");
+  if (existing) existing.remove();
+  const overlay = document.createElement("div");
+  overlay.id = "report-sheet-overlay";
+  overlay.style.cssText = "position:fixed;inset:0;background:var(--alpha-black-50);z-index:1100;display:flex;align-items:flex-end;justify-content:center";
+  const sheet = document.createElement("div");
+  // min-width: 0 (v010): the sheet is a flex item, and a flex
+  // item will not shrink below its widest content unless it is
+  // allowed to; without this the sheet can render wider than
+  // the phone screen and clip on both sides.
+  sheet.style.cssText = "background:var(--card-bg);width:100%;max-width:520px;min-width:0;border-radius:16px 16px 0 0;padding:var(--sp-20px);max-height:85vh;overflow:auto";
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-modal", "true");
+  sheet.setAttribute("aria-label", "Report this reply");
+  const title = document.createElement("h3");
+  title.textContent = "Report this reply";
+  title.style.cssText = "margin:0 0 var(--sp-6px)";
+  sheet.appendChild(title);
+  const intro = document.createElement("p");
+  intro.className = "muted";
+  intro.textContent = "Your report is saved on this device only. Nothing is sent unless you tap Send report.";
+  sheet.appendChild(intro);
+  const hint = document.createElement("p");
+  hint.className = "muted";
+  hint.setAttribute("role", "alert"); // v014: "Choose a reason first." is announced (WCAG 4.1.3)
+  hint.style.cssText = "min-height:1.2em;margin:var(--sp-6px) 0 0";
+  let chosen = "";
+  ["Wrong information", "Unhelpful", "Offensive or unsafe"].forEach((r) => {
+    const label = document.createElement("label");
+    label.style.cssText = "display:flex;gap:var(--sp-10px);align-items:center;padding:var(--sp-10px) 0;font-size:var(--fs-1rem);min-width:0;max-width:100%";
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "report-reason";
+    radio.value = r;
+    // The site's global label input rule (width: 100%, padding,
+    // border) is written for text fields and inflates a radio
+    // into a wide block; on iOS the reason row then cannot
+    // shrink and pushes the whole sheet past the screen edge
+    // (v010). The radio carries its own reset so the rule
+    // cannot reach it.
+    radio.style.cssText = "width:auto;height:auto;min-height:0;margin:0;padding:0;border:none;background:none;display:inline-block;flex:none";
+    radio.addEventListener("change", () => { chosen = r; hint.textContent = ""; });
+    label.appendChild(radio);
+    const text = document.createElement("span");
+    text.style.cssText = "min-width:0";
+    text.textContent = r;
+    label.appendChild(text);
+    sheet.appendChild(label);
+  });
+  const note = document.createElement("textarea");
+  note.placeholder = "Add a note (optional)";
+  note.rows = 3;
+  note.style.cssText = "width:100%;box-sizing:border-box;margin-top:var(--sp-8px)";
+  note.setAttribute("aria-label", "Add a note (optional)");
+  sheet.appendChild(note);
+  sheet.appendChild(hint);
+  // v014: the sheet follows the app's dialog pattern (WCAG
+  // 2.4.3, 2.1.1, 2.4.7): focus moves into the sheet on open,
+  // Tab stays inside, Escape closes, and focus returns to the
+  // Report link on close.
+  const openerEl = linkEl || document.activeElement;
+  const close = () => { overlay.remove(); if (openerEl && document.contains(openerEl)) openerEl.focus(); };
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+  const markReported = () => { if (linkEl) { linkEl.textContent = "Reported"; linkEl.disabled = true; } };
+  const row = document.createElement("div");
+  row.style.cssText = "display:flex;gap:var(--sp-10px);flex-wrap:wrap;margin-top:var(--sp-10px)";
+  const saveBtn = document.createElement("button");
+  saveBtn.type = "button";
+  saveBtn.className = "btn btn-primary"; // v015: one button shape for the whole sheet; Save stays the primary
+  saveBtn.textContent = "Save report";
+  saveBtn.addEventListener("click", () => {
+    if (!chosen) { hint.textContent = "Choose a reason first."; return; }
+    saveReplyReport(replyText, chosen, note.value.trim());
+    markReported();
+    close();
+  });
+  const sendBtn = document.createElement("button");
+  sendBtn.type = "button";
+  sendBtn.className = "btn";
+  sendBtn.textContent = "Send report";
+  sendBtn.addEventListener("click", () => {
+    if (!chosen) { hint.textContent = "Choose a reason first."; return; }
+    const noteText = note.value.trim();
+    saveReplyReport(replyText, chosen, noteText);
+    markReported();
+    const subject = encodeURIComponent("New Chapter Tracker: Companion reply report");
+    let bodyText = "I am reporting a Companion reply.\n\nReason: " + chosen + "\n\nDate: " + todayStr() + "\n\nReply:\n" + String(replyText || "");
+    if (noteText) bodyText += "\n\nNote:\n" + noteText;
+    window.location.href = "mailto:help@millerwebcare.com?subject=" + subject + "&body=" + encodeURIComponent(bodyText);
+    close();
+  });
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.className = "btn";
+  cancelBtn.textContent = "Cancel";
+  cancelBtn.addEventListener("click", close);
+  row.appendChild(saveBtn);
+  row.appendChild(sendBtn);
+  row.appendChild(cancelBtn);
+  sheet.appendChild(row);
+  overlay.appendChild(sheet);
+  document.body.appendChild(overlay);
+  overlay.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); close(); return; }
+    trapTabInDialog(sheet, e);
+  });
+  const firstField = sheet.querySelector('input[name="report-reason"]');
+  if (firstField) firstField.focus();
+}
+
+/* v023 item 41: the Companion's prompt chips follow the user's
+   day. The choices read only the day state the Today cards already
+   compute: today's protein and water against their goals, today's
+   movement minutes, the strength plan's rest days, and the logged
+   shots. A state that applies offers its prompt, in the order
+   protein, movement, feeling, water; the teaching set fills any
+   open slots, and a new user (or a day with no state) gets the
+   teaching set unchanged. The wording is encouragement and
+   logging help only. */
+const COMPANION_TEACHING_PROMPTS = ["How can I get more protein today?", "What is a good walk to try?", "I feel tired today"];
+function companionPromptChoices() {
+  const picks = [];
+  try {
+    const today = todayStr();
+    const hour = new Date().getHours();
+    const s = store.settings || {};
+    const protein = sumForDate(store.protein, today, "grams");
+    const proteinGoal = Number(s.proteinGoal) || 0;
+    if (hour >= 12 && proteinGoal > 0 && protein < proteinGoal / 2) picks.push("What protein can I add to my next meal?");
+    const mins = sumForDate(store.exercise, today, "minutes");
+    let restDay = false;
+    try { restDay = !routineForWeekday(new Date().getDay()); } catch (e) { restDay = false; }
+    if (restDay) picks.push("What is a gentle walk I can try today?");
+    else if (hour >= 17 && mins === 0) picks.push("What is a good walk to try?");
+    const yesterday = todayStr(-1);
+    const shotRecent = (store.injections || []).some((i) => i && i.form !== "pill" && (i.date === today || i.date === yesterday));
+    const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    if (shotRecent || s.shotDay === dayNames[new Date().getDay()]) picks.push("I feel tired today");
+    const water = sumForDate(store.water, today, "oz");
+    const waterGoal = Number(s.waterGoal) || 0;
+    if (hour >= 12 && waterGoal > 0 && water < waterGoal * 0.4) picks.push("Help me keep up with my water today");
+  } catch (e) { /* a state that cannot be read offers no prompt */ }
+  const out = [];
+  for (const p of picks.concat(COMPANION_TEACHING_PROMPTS)) { if (!out.includes(p)) out.push(p); if (out.length >= 3) break; }
+  return out;
+}
 function renderChat() {
   renderMorningCheckin();
   renderChatGate();
@@ -20464,6 +27522,16 @@ function renderChat() {
   // v000: assistant messages sit in a row with the Companion's chosen
   // avatar beside them, and a speaker button that reads the reply
   // aloud with the phone's own voice.
+  const reportLink = (text) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chat-report-link";
+    b.textContent = "Report";
+    b.setAttribute("aria-label", "Report this reply");
+    b.style.cssText = "background:none;border:none;padding:var(--sp-2px) var(--sp-6px);margin-top:var(--sp-2px);font-size:var(--fs-0_8rem);color:var(--tone-6e6a5e);text-decoration:underline;cursor:pointer;align-self:flex-start";
+    b.addEventListener("click", () => openReportSheet(text, b));
+    return b;
+  };
   const listenBtn = (text) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -20472,25 +27540,44 @@ function renderChat() {
     b.innerHTML = SPEAKER_SVG + " Listen";
     b.dataset.text = text;
     b.addEventListener("click", () => {
-      if (isSpeaking()) { stopSpeaking(); b.innerHTML = SPEAKER_SVG + " Listen"; b.classList.remove("playing"); b.setAttribute("aria-label", "Listen to this reply"); return; }
-      if (speakCompanion(text)) {
-        b.innerHTML = STOP_SVG + " Stop";
-        b.classList.add("playing");
-        b.setAttribute("aria-label", "Stop listening");
-        const u = currentUtterance;
-        if (u) {
-          const done = () => { b.innerHTML = SPEAKER_SVG + " Listen"; b.classList.remove("playing"); b.setAttribute("aria-label", "Listen to this reply"); };
-          /* v114: Azure playback is an Audio element, which fires
-             "ended" instead of "end". */
-          if (typeof u.play === "function") {
-            u.addEventListener("ended", done);
-            u.addEventListener("error", done);
-          } else {
-            u.addEventListener("end", done);
-            u.addEventListener("error", done);
+      const resetBtn = () => { b.dataset.loading = ""; b.innerHTML = SPEAKER_SVG + " Listen"; b.classList.remove("playing"); b.setAttribute("aria-label", "Listen to this reply"); };
+      if (isSpeaking() || b.classList.contains("playing") || b.dataset.loading === "1") { stopSpeaking(); resetBtn(); return; }
+      /* v023: the button shows a loading state from the tap until
+         sound actually starts, so a slow voice never looks dead. */
+      b.dataset.loading = "1";
+      b.innerHTML = SPEAKER_SVG + " Starting\u2026";
+      b.setAttribute("aria-label", "Starting the voice");
+      const started = speakCompanion(text, {
+        onStart: () => {
+          b.dataset.loading = "";
+          b.innerHTML = STOP_SVG + " Stop";
+          b.classList.add("playing");
+          b.setAttribute("aria-label", "Stop listening");
+          const u = currentUtterance;
+          if (u) {
+            /* v114: Azure playback is an Audio element, which fires
+               "ended" instead of "end". */
+            if (typeof u.play === "function") {
+              u.addEventListener("ended", resetBtn);
+              u.addEventListener("error", resetBtn);
+            } else {
+              u.addEventListener("end", resetBtn);
+              u.addEventListener("error", resetBtn);
+            }
+          }
+        },
+        onFail: () => {
+          resetBtn();
+          if (b.parentNode && !b.parentNode.querySelector(".chat-voice-error")) {
+            const line = document.createElement("p");
+            line.className = "chat-voice-error muted";
+            line.style.cssText = "flex-basis:100%;font-size:var(--fs-0_85rem);margin:var(--sp-6px) 0 0";
+            line.textContent = "The voice could not play. Check your connection, or pick a phone voice in Settings under Your Companion.";
+            b.parentNode.appendChild(line);
           }
         }
-      }
+      });
+      if (!started) resetBtn();
     });
     return b;
   };
@@ -20513,20 +27600,56 @@ function renderChat() {
     box.appendChild(row);
     // v080: three tappable prompts under the greeting; tapping one
     // fills the input so it can be sent or edited first.
-    const prompts = document.createElement("div");
-    prompts.className = "chat-prompts";
-    ["How can I get more protein today?", "What is a good walk to try?", "I feel tired today"].forEach((p) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "btn btn-small chat-prompt";
-      b.textContent = p;
-      b.addEventListener("click", () => {
-        const input = document.getElementById("chat-input");
-        if (input) { input.value = p; input.focus(); growChatInput(); }
+    // v028 finding 7: the prompts ride in one slim Prompt ideas
+    // row that expands only when the person opens the row, and
+    // the row's Hide control removes the row until Settings
+    // brings the prompts back. The hidden state is the person's
+    // own setting and persists across sessions and updates.
+    if (!(store.settings && store.settings.companionPromptsHidden)) {
+      const prompts = document.createElement("div");
+      prompts.className = "chat-prompts";
+      const bar = document.createElement("div");
+      bar.className = "chat-prompts-bar";
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "btn btn-small chat-prompts-toggle";
+      toggle.textContent = "Prompt ideas";
+      toggle.setAttribute("aria-expanded", "false");
+      const hide = document.createElement("button");
+      hide.type = "button";
+      hide.className = "btn btn-small chat-prompts-hide";
+      hide.textContent = "Hide";
+      hide.setAttribute("aria-label", "Hide the prompt ideas");
+      bar.appendChild(toggle);
+      bar.appendChild(hide);
+      const chips = document.createElement("div");
+      chips.className = "chat-prompt-chips";
+      chips.hidden = true;
+      companionPromptChoices().forEach((p) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn btn-small chat-prompt";
+        b.textContent = p;
+        b.addEventListener("click", () => {
+          const input = document.getElementById("chat-input");
+          if (input) { input.value = p; input.focus(); growChatInput(); }
+        });
+        chips.appendChild(b);
       });
-      prompts.appendChild(b);
-    });
-    box.appendChild(prompts);
+      toggle.addEventListener("click", () => {
+        const open = chips.hidden;
+        chips.hidden = !open;
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+      hide.addEventListener("click", () => {
+        store.settings.companionPromptsHidden = true;
+        saveStore();
+        renderChat();
+      });
+      prompts.appendChild(bar);
+      prompts.appendChild(chips);
+      box.appendChild(prompts);
+    }
     return;
   }
   chatHistory.forEach((m) => {
@@ -20541,6 +27664,7 @@ function renderChat() {
       div.innerHTML = renderMarkdown(m.content);
       wrap.appendChild(div);
       wrap.appendChild(listenBtn(m.content));
+      wrap.appendChild(reportLink(m.content));
       row.appendChild(wrap);
     } else {
       const div = document.createElement("div");
@@ -20604,7 +27728,7 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
   if (!getAuthToken() && !playChatBlocked()) {
     chatHistory.push({
       role: "assistant",
-      content: "Your AI Wellness Companion is not connected yet. Enter your code in Settings.",
+      content: "Your Wellness Companion is not connected yet. Connect your Companion in Settings.",
     });
     saveChatHistory();
     renderChat();
@@ -20644,7 +27768,7 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
       // only when a custom name is set. Also send the GLP-1 context
       // (medication, dose, shot day, today's protein/movement/water,
       // weight trend, recent side effects) so replies are personalized.
-      body: JSON.stringify({ messages: chatHistory, companionName: companionDisplayName() === COMPANION_DEFAULT_NAME ? undefined : companionDisplayName(), context: buildCompanionContext() }),
+      body: JSON.stringify({ messages: chatHistory, companionName: companionDisplayName() === COMPANION_DEFAULT_NAME ? undefined : companionDisplayName(), includeProfile: companionIncludeProfile(), context: buildCompanionContext() }),
     }, 60000);
 
     const data = await res.json();
@@ -20658,14 +27782,14 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
       if (playService) {
         chatHistory.push({
           role: "assistant",
-          content: "Your AI Wellness Companion is not connected yet. Subscribe in Settings, or enter a companion key if you have one from the website.",
+          content: "Your Wellness Companion is not connected yet. Subscribe in Settings, or enter a companion key if you have one from the website.",
         });
       } else {
         chatHistory.push({
           role: "assistant",
           content: hadCompanionToken()
             ? "Your subscription ended. Resubscribe in Settings to reconnect your Companion."
-            : "Your AI Wellness Companion is not connected yet. Enter your code in Settings.",
+            : "Your Wellness Companion is not connected yet. Connect your Companion in Settings.",
         });
       }
     } else if (data.reply) {
@@ -20683,7 +27807,7 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
     if (typing) typing.remove();
     chatHistory.push({
       role: "assistant",
-      content: "I could not reach the AI Wellness Companion service. Check your connection and try again.",
+      content: "I could not reach the Wellness Companion service. Check your connection and try again.",
     });
   }
 
@@ -20791,3 +27915,21 @@ function submitChatForm() {
 // Render chat when tab is opened
 /* The chat tab is on the main nav, so showTab renders the chat
    itself; no separate [data-tab="chat"] listener is needed. */
+
+/* v041: the explicit include choice, saved in Settings. */
+(function () {
+  const include = document.getElementById("companion-include-profile");
+  if (include) include.addEventListener("change", () => { store.settings.companionIncludeProfile = include.checked === true; saveStore(); });
+  const card = document.getElementById("memory-optin-card");
+  if (card) card.addEventListener("toggle", () => { if (card.open) renderCompanionKnown(); });
+  /* A wrapped bottom navigation needs its own room, so the page
+     padding follows the measured bar at every text size. */
+  const bar = document.querySelector(".tab-bar");
+  const fit = () => { if (!bar) return; const h = bar.getBoundingClientRect().height + 16; document.body.style.paddingBottom = h + "px"; document.documentElement.style.scrollPaddingBottom = h + "px"; };
+  if (bar && typeof ResizeObserver === "function") new ResizeObserver(fit).observe(bar);
+  window.addEventListener("resize", fit);
+  fit();
+})();
+
+/* v041: Edit meals in place on the Food card. */
+(function () { const b = document.getElementById("edit-meals-btn"); if (b) b.addEventListener("click", () => { mealEditMode = !mealEditMode; renderFoodList(); }); })();
