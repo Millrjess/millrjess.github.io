@@ -1,6 +1,8 @@
 /*
- * A New Chapter Tracker
- * Copyright (c) 2026 Jessica A. Miller. All rights reserved.
+ * New Chapter GLP-1 Tracker™
+ * Copyright © 2026 Jessica A. Miller. All rights reserved.
+ * Description: GLP-1 lifestyle tracker. Records stay on your device; protein, fiber, shots, weight, Kitchen, and a Wellness Companion in one calm place.
+ * Keywords: GLP-1 tracker, Zepbound tracker, protein, fiber, shot tracker, records on your device, Jessica A. Miller
  * https://millerwebcare.com/tracker/
  */
 
@@ -12,9 +14,12 @@
    phone can be checked at a glance. Bump with every tracker-app change,
    together with CACHE_NAME in sw.js, the ?v= tokens in index.html, and
    version.json (the staleness check compares against this value). */
-const APP_VERSION = "v042";
+const APP_VERSION = "v044";
 
 const LS_KEY = "newChapterTracker.v1";
+/* v044: the mirrored appearance key, up here with LS_KEY because
+   startup calls applyAppearance long before the appearance section. */
+const APPEARANCE_KEY = LS_KEY + ".appearance.v1";
 /* Generation counter for the store (v150): bumped on every successful
    save. An instance remembers the generation it loaded; if the saved
    generation changed since, another copy of the app saved newer entries,
@@ -62,7 +67,7 @@ const DEFAULTS = {
     dose: "",
     shotDay: "",
     leadForm: "", // v038: the Settings lead-form choice ("", "shot", "pill"); "" follows the logged doses
-    waterGoal: 92,
+    waterGoal: 92, // v044: a personal starting goal, editable in Settings; a starting point, not a recommended amount
     proteinGoal: "", // v005: no preset; the user sets their own target in Settings
     movementGoal: 30,
     carbGoal: "", // v005: no preset; the user sets their own target in Settings
@@ -70,7 +75,7 @@ const DEFAULTS = {
     calorieTarget: "", // v169: optional daily calorie target for the macros card; blank means none, no default
     heightFt: "", // v168: feet, for BMI on the Weight tab
     heightIn: "", // v168: inches, for BMI on the Weight tab
-    movementPlan: null, // v042: null or empty means no routine yet; the user picks their own moves; otherwise [{ name, detail }]
+    movementPlan: null, // v043: null or empty means no routine yet; the user picks their own moves; otherwise [{ name, detail }]
     strengthPlan: "4day", // v088: "4day", "3day", or "ymca"; which strength routine shows on Today
     strengthCustom: {}, // v088: routine swaps and removals, { "4day:1": { "Band Row": { swap: "Floor Press" } | { removed: true } } }
     strengthDateRoutine: {}, // v109: routine picked for one date, { "2026-11-13": "Upper A" }
@@ -86,7 +91,7 @@ const DEFAULTS = {
     goalWeight: "",
     startingWeight: null, // { value, date } frozen from the first weigh-in (K3); null until the first weigh-in
     companionName: "", // v000: the Companion's chosen name; blank means the default "Wellness Companion"
-    companionAvatar: "gold", // v000: gold | sage | deep-gold | sage-tile
+    companionAvatar: "gold", // v000: gold | sage | deep-gold; a saved sage-tile reads as gold, the disc retired v044
     theme: "sage", // v000: sage | dark | cream
     textSize: "normal", // v000: normal | large
     readAloud: false, // v000: read Companion replies aloud with the phone's own voice
@@ -112,10 +117,19 @@ const DEFAULTS = {
     strengthProgram: "", // v025: "" or the date the user joined the Strength preservation program
     maintenanceMode: null, // v025: null, or { since, trigger: "reduced" or "last", entryId, lastDate }; set only from a dose mark on a logged entry
     maintenanceBand: null, // v031: null, or { low, high } in lbs; the person's own holding range, read by the Weight view in maintenance mode
-    maintenancePlan: "" // v031: the person's written regain plan, in their own words; on this device only, like everything else in the store
+    maintenancePlan: "", // v031: the person's written regain plan, in their own words; on this device only, like everything else in the store
+    cardStatesDay: null, // v044: null, or { date, open: { card id: true or false } }, the explicit Show and Hide taps for one local day only. A stored date that is not the local today reads empty, and the next tap overwrites the map whole. A view, never a diary.
+    cardStatesRoom: {}, // v044: explicit open and closed taps for the standing rooms (charts, calendars, Body details, the maintenance workshop), { surface id: true or false }. fitnessRows keeps its own name and meaning.
+    movementFavorites: [], // v044: move names the person favorited in Edit moves; personalisation only, never a record
+    tenderDayDate: null, // v044: one local date string, or null. Tender day is on only where the string equals the local today. No history field exists anywhere; a hard day is not data.
+    whatYouCanDoSeen: false, // v044: the one time What you can do sheet was seen. The doorway wave sets the flag for a person who predates the sheet; the data layer only holds the shape.
+    hostLineHidden: false, // v044 Wave 7: the one host line, hidden in place by the person; Edit layout brings the line back
+    todayLayoutVersion: 0, // v044: 0 names a store that predates the quiet doorway. todayCards null keeps the v043 meaning until the doorway wave maps the layout once, with the notice.
+    fiberGoal: "", // v044: optional daily fiber goal in grams; blank means none, no default, no judgment. The fiber line stands without a target until the person asks for one.
+    quietPrefs: { smallerCounts: false, rests: false, tones: false, vibration: false, stillScreen: false, spokenCues: false, lengths: {} } // v044: breathing and meditation preferences. Silence is the default room: no tones, no vibration, no rests, no spoken cues until the person chooses each one. lengths holds the last chosen minutes per piece id.
   },
   water: [],        // { id, date: "YYYY-MM-DD", oz: number }
-  protein: [],      // { id, date, grams, food, carbs, fat, calories } (carbs/fat added v168, calories v042; grams is protein)
+  protein: [],      // { id, date, grams, food, carbs, fat, calories } (carbs/fat added v168, calories v043; grams is protein)
   exercise: [],     // { id, date, minutes, label }
   strength: [],     // v033: { id, date, name, sets, reps, weight } strength exercises
   maintCheckins: [], // v031: { id, date, hunger, foodNoise, energy } the thirty second maintenance check-in; one entry per day, re-saving a day edits that day
@@ -148,8 +162,7 @@ const DEFAULTS = {
 const COMPANION_AVATARS = {
   "gold": { label: "Gold lotus", filter: "", tile: false },
   "sage": { label: "Sage lotus", filter: "avatar-sage", tile: false },
-  "deep-gold": { label: "Deep gold lotus", filter: "avatar-deep-gold", tile: false },
-  "sage-tile": { label: "Gold lotus on sage", filter: "", tile: true }
+  "deep-gold": { label: "Deep gold lotus", filter: "avatar-deep-gold", tile: false }
 };
 const COMPANION_DEFAULT_NAME = "Wellness Companion";
 function companionDisplayName() {
@@ -165,7 +178,6 @@ function companionAvatarImg(className) {
   img.alt = "";
   img.setAttribute("aria-hidden", "true");
   if (v.filter) img.classList.add(v.filter);
-  if (v.tile) img.classList.add("avatar-tile");
   return img;
 }
 
@@ -187,25 +199,551 @@ const COLLECTION_KEYS = ["water", "protein", "exercise", "strength", "injections
    first. Defined before loadStore, because the store validator
    checks saved layouts against this list. */
 const TODAY_CARDS = [
-  { id: "affirmation-card", label: "Daily affirmation" },
-  { id: "welcome-card", label: "Welcome" },
-  { id: "discover-card", label: "What you can do" },
   { id: "next-shot-card", label: "Next shot", core: true },
   { id: "feel-card", label: "How do you feel today?" },
   { id: "water-card", label: "Water", core: true },
   { id: "fitness-card", label: "Fitness", core: true },
   { id: "strength-program-card", label: "Strength program" },
   { id: "weight-today-card", label: "Weight", core: true },
-  { id: "macros-card", label: "Macros" },
   { id: "foods-card", label: "Food" },
   { id: "nutrient-week-card", label: "Nutrition this week" },
-  { id: "coach-insight-card", label: "Companion insight" },
-  { id: "digest-details", label: "Your week at a glance" },
 ];
 const TODAY_CARD_IDS = TODAY_CARDS.map((c) => c.id);
 const TODAY_CORE_IDS = TODAY_CARDS.filter((c) => c.core).map((c) => c.id);
 
 
+
+/* ---------- v044 data layer: optional nutrients, card states,
+   tender day, the thirty minute doorway, and drafts ----------
+   Unknown is absent, never zero. A nutrient figure stands only where a
+   source carried the figure; null, blank, damaged, and out of range
+   values delete the field, and a real measured 0 stays 0. One cleaner
+   serves logged entries, saved meal items, and the food library and
+   archive, so no path can invent a figure another path refused. */
+const OPTIONAL_NUTRIENTS = ["fiber", "sugar", "sodium", "saturatedFat", "calcium", "iron", "vitaminD"];
+const NUTRIENT_SOURCES = ["USDA", "FatSecret", "Recipe, USDA values", "Open Food Facts", "Edited by you"];
+function cleanOptionalNutrients(src, dest) {
+  for (const k of OPTIONAL_NUTRIENTS) {
+    const v = src ? src[k] : undefined;
+    const n = (typeof v === "number" || (typeof v === "string" && v.trim() !== "")) ? Number(v) : NaN;
+    if (Number.isFinite(n) && n >= 0 && n <= 100000) dest[k] = n; else delete dest[k];
+  }
+  if (src && NUTRIENT_SOURCES.includes(src.nutrientSource)) dest.nutrientSource = src.nutrientSource;
+  else delete dest.nutrientSource;
+  if (src && typeof src.recipeId === "string" && src.recipeId.trim() !== "") dest.recipeId = src.recipeId.trim().slice(0, 120);
+  else delete dest.recipeId;
+  return dest;
+}
+/* The honest fiber total for a set of logged foods: grams summed from
+   known figures only, null where no food carries a figure, and the two
+   counts named so a surface can say the true total may be higher. */
+function fiberTotalsFor(entries) {
+  let grams = 0, known = 0, unknown = 0;
+  for (const e of entries || []) {
+    if (e && typeof e.fiber === "number" && Number.isFinite(e.fiber) && e.fiber >= 0) { grams += e.fiber; known++; }
+    else unknown++;
+  }
+  return { grams: known ? Math.round(grams * 10) / 10 : null, known, unknown };
+}
+/* Card states, closed-cards design. Only explicit taps are stored; an
+   absent card reads the surface default the caller names. The day map
+   belongs to the local today alone. Callers pass the local date string
+   from todayStr, never an ISO instant. */
+function cardDayOpen(id, localDate, fallback) {
+  const d = store.settings.cardStatesDay;
+  if (!d || d.date !== localDate || typeof d.open[id] !== "boolean") return fallback === true;
+  return d.open[id];
+}
+function setCardDayOpen(id, open, localDate) {
+  if (!TODAY_CARD_IDS.includes(id) || !isValidDateStr(localDate)) return false;
+  const d = store.settings.cardStatesDay;
+  store.settings.cardStatesDay = (d && d.date === localDate) ? d : { date: localDate, open: {} };
+  store.settings.cardStatesDay.open[id] = open === true;
+  return true;
+}
+function cardRoomOpen(id, fallback) {
+  const v = store.settings.cardStatesRoom[id];
+  return typeof v === "boolean" ? v : fallback === true;
+}
+function setCardRoomOpen(id, open) {
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) return false;
+  store.settings.cardStatesRoom[id] = open === true;
+  return true;
+}
+function tenderDayOn(localDate) { return store.settings.tenderDayDate === localDate; }
+
+/* The thirty minute doorway, resume-doorway design. Two device keys
+   beside the store, never inside the store: a place is a moment and a
+   draft is unfinished, so neither rides a backup, a snapshot, or the
+   generation guard, and scroll never serializes the whole record. The
+   demo and sandbox inherit their own LS_KEY by construction. */
+const RESUME_KEY = LS_KEY + ".resume.v1";
+const DRAFTS_KEY = LS_KEY + ".drafts.v1";
+const RESUME_PANELS = ["today", "progress", "shots", "weight", "journal", "side-effects", "recipes", "chat", "settings", "help"];
+function cleanPlainValues(v, depth) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const out = {};
+  for (const [k, x] of Object.entries(v).slice(0, 40)) {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(k)) continue;
+    if (typeof x === "string") out[k] = x.slice(0, 8000);
+    else if (typeof x === "number" && Number.isFinite(x)) out[k] = x;
+    else if (typeof x === "boolean" || x === null) out[k] = x;
+    else if (Array.isArray(x)) out[k] = x.filter((i) => typeof i === "string" || (typeof i === "number" && Number.isFinite(i))).slice(0, 40).map((i) => typeof i === "string" ? i.slice(0, 200) : i);
+    else if (depth > 0 && typeof x === "object") out[k] = cleanPlainValues(x, depth - 1);
+  }
+  return out;
+}
+function cleanResumeState(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v) || v.v !== 1) return null;
+  if (!Number.isFinite(v.leftAt) || v.leftAt <= 0 || !isValidDateStr(v.leftLocalDate)) return null;
+  if (!RESUME_PANELS.includes(v.panel)) return null;
+  const num = (x) => Number.isFinite(x) ? Math.max(-100000, Math.min(1000000, x)) : 0;
+  return {
+    v: 1, leftAt: v.leftAt, leftLocalDate: v.leftLocalDate,
+    reloadIntent: Number.isFinite(v.reloadIntent) && v.reloadIntent > 0 ? v.reloadIntent : null,
+    panel: v.panel,
+    viewedDate: isValidDateStr(v.viewedDate) ? v.viewedDate : v.leftLocalDate,
+    anchorId: typeof v.anchorId === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(v.anchorId) ? v.anchorId : "",
+    anchorOffset: num(v.anchorOffset), scrollY: Math.max(0, num(v.scrollY)),
+    room: cleanPlainValues(v.room, 1),
+    folds: Array.isArray(v.folds) ? v.folds.filter((f) => typeof f === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(f)).slice(0, 20) : [],
+  };
+}
+/* One pure decision, gated with a fake clock. The law in order: no or
+   damaged state opens Today plain; a different local date always opens
+   Today; a clock that moved backward opens Today; an update reload
+   inside five minutes on the same local date resumes exact; thirty
+   minutes or less resumes exact, thirty minutes and one millisecond
+   opens Today. Drafts are read apart, so a damaged place can never
+   take a draft down, and the draft line stands wherever a draft waits. */
+function decideResume(state, nowMs, localDate, hasDraft) {
+  const draftLine = hasDraft === true;
+  const s = cleanResumeState(state);
+  if (!s || !Number.isFinite(nowMs) || !isValidDateStr(localDate))
+    return { action: "today", returnLine: false, draftLine, reason: "no-state" };
+  const realPlace = s.panel !== "today";
+  if (s.leftLocalDate !== localDate)
+    return { action: "today", returnLine: realPlace, draftLine, reason: "new-day" };
+  const away = nowMs - s.leftAt;
+  if (away < 0) return { action: "today", returnLine: realPlace, draftLine, reason: "clock-backward" };
+  if (s.reloadIntent !== null && nowMs - s.reloadIntent >= 0 && nowMs - s.reloadIntent <= 300000)
+    return { action: "resume", returnLine: false, draftLine, reason: "update-reload" };
+  if (away <= 1800000) return { action: "resume", returnLine: false, draftLine, reason: "inside-thirty" };
+  return { action: "today", returnLine: realPlace, draftLine, reason: "away-longer" };
+}
+function readResumeState() {
+  try { return cleanResumeState(JSON.parse(localStorage.getItem(RESUME_KEY) || "null")); } catch { return null; }
+}
+function writeResumeState(state) {
+  const s = cleanResumeState(state);
+  if (!s) return false;
+  try { localStorage.setItem(RESUME_KEY, JSON.stringify(s)); return true; } catch { return false; }
+}
+function cleanDrafts(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v) || v.v !== 1 || !v.drafts || typeof v.drafts !== "object" || Array.isArray(v.drafts)) return null;
+  const out = {};
+  for (const [form, d] of Object.entries(v.drafts).slice(0, 16)) {
+    if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(form) || !d || typeof d !== "object" || Array.isArray(d)) continue;
+    if (!Number.isFinite(d.at) || d.at <= 0 || !isValidDateStr(d.localDate)) continue;
+    out[form] = {
+      at: d.at, localDate: d.localDate,
+      editingId: typeof d.editingId === "string" ? d.editingId.slice(0, 80) : "",
+      fields: cleanPlainValues(d.fields, 0), baseline: cleanPlainValues(d.baseline, 0),
+    };
+  }
+  return out;
+}
+/* A damaged drafts key is set aside under a corrupt name, never
+   overwritten in silence, and the caller hears about the stash so
+   Today can carry the plain line. Drafts do not expire. */
+function readDrafts() {
+  let raw = null;
+  try { raw = localStorage.getItem(DRAFTS_KEY); } catch {}
+  if (raw === null) return { drafts: {}, damaged: false };
+  let parsed = null;
+  try { parsed = JSON.parse(raw); } catch {}
+  const clean = cleanDrafts(parsed);
+  if (clean) return { drafts: clean, damaged: false };
+  try {
+    const stash = localStorage.getItem(DRAFTS_KEY + ".corrupt") === null ? DRAFTS_KEY + ".corrupt" : DRAFTS_KEY + ".corrupt." + Date.now();
+    localStorage.setItem(stash, raw);
+    localStorage.removeItem(DRAFTS_KEY);
+  } catch {}
+  return { drafts: {}, damaged: true };
+}
+function writeDrafts(drafts) {
+  const clean = cleanDrafts({ v: 1, drafts });
+  if (!clean) return false;
+  try { localStorage.setItem(DRAFTS_KEY, JSON.stringify({ v: 1, drafts: clean })); return true; } catch { return false; }
+}
+
+/* ---------- v044 Wave 2: the quiet doorway ----------
+   Six cards for a new person, an existing layout preserved with one
+   kind offer, growing cards closed each local morning, one Tender
+   day tap, the feel card naming its day with a direct chooser, the
+   thirty minute doorway with named drafts, and quiet Weight details.
+   Records are never mapped, reset, or reinterpreted here. */
+var V044_SIX = ["next-shot-card", "feel-card", "foods-card", "water-card", "fitness-card", "weight-today-card"];
+var V044_CLOSED = ["feel-card", "foods-card", "nutrient-week-card"];
+var V044_HAD_STORE = false; try { V044_HAD_STORE = localStorage.getItem(LS_KEY) !== null; } catch (e) {}
+var v044FeelUndo = null, v044FeelStatus = "", v044DoorwayLine = null, v044HiddenAt = null, v044Baselines = {}, v044SetupGrouped = false;
+function v044El(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+function v044DayName(iso) { var p = String(iso).split("-"); var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); return d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }); }
+function v044ApplySix() {
+  store.settings.todayCards = { order: V044_SIX.concat(TODAY_CARD_IDS.filter(function (id) { return !V044_SIX.includes(id); })),
+    hidden: TODAY_CARD_IDS.filter(function (id) { return !V044_SIX.includes(id) && !TODAY_CORE_IDS.includes(id); }) };
+  store.settings.todayLayoutVersion = 2;
+}
+function v044LayoutInit() {
+  if (storeLoadBlocked || store.settings.todayLayoutVersion >= 2) return;
+  if (store.settings.todayLayoutVersion === 1) {
+    /* Wave 7 migration, authorized: retired cards leave the registry,
+       surviving order and hidden choices stand relative and whole (the
+       validator already kept known ids only), records untouched. */
+    store.settings.todayLayoutVersion = 2; saveStore(); return;
+  }
+  var isDemo = LS_KEY.indexOf(".demo.") !== -1;
+  var fresh = !V044_HAD_STORE; /* a store that exists is a person, however quiet: no silent write ever */
+  if (fresh) { v044ApplySix(); saveStore(); }
+  /* An existing person, customized or not, keeps the exact layout.
+     The offer below is the only door to the six, and keeping is the
+     outcome of every path except the explicit tap. */
+}
+function v044EnsureDoorwayDom() {
+  var tab = document.getElementById("tab-today"); if (!tab || document.getElementById("v044-doorway")) return;
+  var box = v044El("div", "v044-doorway"); box.id = "v044-doorway";
+  box.innerHTML = '<p class="greeting-line" id="greeting-line" aria-live="off"></p>' +
+    '<div class="v044-host" id="v044-host"><p id="affirmation-text" aria-live="off"></p><button type="button" class="btn btn-small" id="v044-host-hide">Hide</button></div>' +
+    '<p class="v044-offline" id="v044-offline-line" role="status" hidden></p>' +
+    '<div class="v044-line hidden" id="v044-return-line" role="status"></div>' +
+    '<div class="v044-line hidden" id="v044-layout-offer"></div>' +
+    '<p class="v044-tender-row"><button type="button" class="btn btn-small" id="v044-tender-btn" aria-pressed="false">Tender day</button>' +
+    '<span class="muted hidden" id="v044-tender-line" role="status">Tender day is on. Gentle counts today. Rest is part of the work, and nothing here is behind.</span></p>' +
+    '<div class="v044-tender-doors" id="v044-tender-doors" hidden><button type="button" class="btn" id="v044-tender-breathe">Breathe</button><button type="button" class="btn" id="v044-tender-plates">Small and cool plates</button><button type="button" class="btn" id="v044-tender-rest">Rest</button></div>';
+  var strip = document.getElementById("week-strip");
+  if (strip && strip.parentNode === tab) strip.after(box); else tab.prepend(box);
+  document.getElementById("v044-host-hide").addEventListener("click", function () { store.settings.hostLineHidden = true; saveStore(); v044HostSync(); });
+  window.addEventListener("online", v044OfflineSync); window.addEventListener("offline", v044OfflineSync);
+  document.getElementById("v044-tender-btn").addEventListener("click", function () {
+    /* Mercy open (Jessica, Dec 11, 2026): tender day is not logging.
+       The quiet stands open under lapse; the ledger stays gated at
+       the save path. A hard day is not data, and kindness is never
+       behind a paywall. */
+    var today = todayStr();
+    if (tenderDayOn(today)) store.settings.tenderDayDate = null;
+    else { store.settings.tenderDayDate = today; V044_CLOSED.forEach(function (id) { setCardDayOpen(id, false, today); }); }
+    saveStore(); renderToday();
+  });
+}
+function v044CardSummary(id) {
+  var t = viewedDateStr(), foods = (store.protein || []).filter(function (e) { return e.date === t; });
+  var m = macroTotals(t), f = fiberTotalsFor(foods);
+  var fiber = f.grams === null ? "fiber not known yet" : "about " + f.grams + " g fiber" + (f.unknown ? " (some foods carry no fiber figure, so the true total may be higher)" : "");
+  if (id === "foods-card") { var goal = Number(store.settings.proteinGoal) || 0; var face = Math.round(m.protein) + (goal > 0 ? " of " + goal : "") + " g protein, " + fiber + ".";
+    return foods.length ? face + " " + foods.length + (foods.length === 1 ? " food" : " foods") + " logged." : face + " Nothing logged yet, whenever you are ready."; }
+  if (id === "feel-card") { var n = (store.sideEffects || []).filter(function (e) { return e.date === t; }).length;
+    return n ? n + (n === 1 ? " symptom" : " symptoms") + " logged for " + v044DayName(t) + "." : "No symptoms logged for " + v044DayName(t) + "."; }
+  if (id === "nutrient-week-card") return "The week in nutrients, one tap away.";
+  return "";
+}
+function v044WrapCard(id, actionLabel) {
+  var card = document.getElementById(id); if (!card || card.querySelector(":scope > .v044-card-body")) return;
+  var title = card.querySelector(":scope > h2, :scope > h3");
+  var body = v044El("div", "v044-card-body"); body.id = id + "-v044-body";
+  Array.from(card.children).forEach(function (c) { if (c !== title) body.appendChild(c); });
+  var head = v044El("div", "v044-card-head");
+  var sum = v044El("p", "v044-card-summary"); sum.id = id + "-v044-summary"; sum.setAttribute("aria-live", "off");
+  var row = v044El("p", "v044-card-actions");
+  if (actionLabel) { var act = v044El("button", "btn btn-primary btn-small", actionLabel); act.type = "button"; act.id = id + "-v044-action";
+    act.addEventListener("click", function () { v044SetCard(id, true); if (id === "foods-card") { var fm = document.getElementById("macro-food-form"); if (fm) fm.classList.remove("hidden"); var nm = document.getElementById("macro-food-name"); if (nm) nm.focus(); } });
+    row.appendChild(act); }
+  var btn = v044El("button", "btn btn-small v044-toggle"); btn.type = "button"; btn.id = id + "-v044-toggle";
+  btn.setAttribute("aria-controls", body.id);
+  btn.addEventListener("click", function () { v044SetCard(id, body.hidden); });
+  row.appendChild(btn); head.append(sum, row);
+  if (id === "feel-card") { var st = v044El("p", "v044-feel-status"); st.id = "feel-status"; st.setAttribute("role", "status"); st.setAttribute("aria-live", "polite"); head.appendChild(st);
+    var ret = v044El("button", "btn btn-small hidden", "Return to today"); ret.type = "button"; ret.id = "feel-return-today";
+    ret.addEventListener("click", function () { viewOffset = 0; renderToday(); }); head.appendChild(ret); }
+  card.append(head, body);
+}
+function v044SetCard(id, open) { setCardDayOpen(id, open, todayStr()); saveStore(); v044SyncCards(); }
+function v044SyncCards() {
+  V044_CLOSED.forEach(function (id) {
+    var body = document.getElementById(id + "-v044-body"), btn = document.getElementById(id + "-v044-toggle"), sum = document.getElementById(id + "-v044-summary");
+    if (!body || !btn) return;
+    var open = cardDayOpen(id, todayStr(), false); /* the local morning resets: another day reads closed */
+    body.hidden = !open; btn.setAttribute("aria-expanded", open ? "true" : "false");
+    var name = { "feel-card": "symptoms", "foods-card": "protein and food", "nutrient-week-card": "nutrition this week" }[id];
+    btn.textContent = (open ? "Hide " : "Show ") + name;
+    if (sum) sum.textContent = v044CardSummary(id);
+  });
+  var st = document.getElementById("feel-status");
+  if (st) { st.textContent = v044FeelStatus;
+    if (v044FeelUndo) { var u = v044El("button", "btn btn-small", "Undo"); u.type = "button"; u.id = "feel-undo";
+      u.addEventListener("click", v044UndoFeel); st.appendChild(document.createTextNode(" ")); st.appendChild(u); } }
+  var ret = document.getElementById("feel-return-today"); if (ret) ret.classList.toggle("hidden", viewOffset === 0);
+  try { v044RedFlagsSync(); v044HostSync(); } catch (e) { /* late constants on first paint; final sync covers */ }
+}
+function v044NameDays() {
+  var t = viewedDateStr(), today = t === todayStr(), day = v044DayName(t);
+  var set = function (id, base) { var c = document.getElementById(id); if (!c) return; var h = c.querySelector(":scope > h2, :scope > h3"); if (h) h.textContent = today ? base : base + ", " + day; c.setAttribute("aria-label", (today ? base : base + ", " + day)); };
+  set("water-card", "Water"); set("foods-card", "Protein and food"); set("weight-today-card", "Weight");
+  var feel = document.getElementById("feel-card");
+  if (feel) { var h = feel.querySelector(":scope > h2"); var words = today ? "How do you feel today, " + day + "?" : "How did you feel on " + day + "?";
+    if (h) h.textContent = words; feel.setAttribute("aria-label", words); }
+  var ft = document.querySelector("#fitness-card .section-toggle-title"); if (ft) ft.textContent = today ? "Movement" : "Movement, " + day;
+  var sl = document.getElementById("water-slider"); if (sl) sl.setAttribute("aria-label", "Water drunk on " + day + ", in ounces");
+  /* The refill line stands apart from the next shot, with its own
+     label and date, never readable as the shot date. */
+  var line = document.getElementById("today-refill-line"), shot = document.getElementById("next-shot-card");
+  if (line && shot && line.parentNode === shot) { line.classList.add("v044-refill"); shot.after(line); }
+}
+function v044RenderTodayExtras() {
+  try {
+    v044LayoutInit(); applyTodayLayout(); v044EnsureDoorwayDom();
+    v044WrapCard("feel-card", "Check in"); v044WrapCard("foods-card", "Log food"); v044WrapCard("nutrient-week-card", "");
+    v044NameDays(); v044SyncCards(); v044WeightDetails();
+    var today = todayStr(), on = tenderDayOn(today);
+    var tb = document.getElementById("v044-tender-btn"), tl = document.getElementById("v044-tender-line");
+    if (tb) { tb.setAttribute("aria-pressed", on ? "true" : "false"); tb.textContent = on ? "Tender day is on" : "Tender day"; tb.classList.toggle("hidden", viewOffset !== 0); }
+    if (tl) tl.classList.toggle("hidden", !on || viewOffset !== 0);
+    v044Wave7Today();
+    var offer = document.getElementById("v044-layout-offer");
+    if (offer) { var show = store.settings.todayLayoutVersion < 1 && !storeLoadBlocked;
+      offer.classList.toggle("hidden", !show);
+      if (show && !offer.dataset.built) { offer.dataset.built = "1";
+        offer.appendChild(v044El("p", "", "Today can be quieter now: six cards, with every room still one tap away. Your layout and your records stay exactly as they are unless you choose the quiet six."));
+        var keep = v044El("button", "btn btn-small", "Keep my layout"); keep.type = "button"; keep.id = "v044-keep-layout";
+        var six = v044El("button", "btn btn-small", "Use the quiet six"); six.type = "button"; six.id = "v044-use-six";
+        keep.addEventListener("click", function () { store.settings.todayLayoutVersion = 2; saveStore(); renderToday(); });
+        six.addEventListener("click", function () { v044ApplySix(); saveStore(); renderToday(); });
+        offer.append(keep, six); } }
+    v044RenderDoorwayLine();
+  } catch (e) { /* the doorway never tears Today */ }
+}
+/* Weight details: charts stay open in their room; the words fold.
+   The not-a-medical-device sentence stands outside every fold. */
+function v044FoldWords(cardId, roomId, label, ids) {
+  var card = document.getElementById(cardId); if (!card || document.getElementById(roomId + "-body")) return;
+  var body = v044El("div", "v044-details-body"); body.id = roomId + "-body";
+  ids.forEach(function (id) { var e = document.getElementById(id); if (e) body.appendChild(e); });
+  if (!body.children.length) return;
+  var btn = v044El("button", "btn btn-small v044-toggle"); btn.type = "button"; btn.id = roomId + "-toggle"; btn.setAttribute("aria-controls", body.id);
+  var sync = function () { var open = cardRoomOpen(roomId, false); body.hidden = !open; btn.setAttribute("aria-expanded", open ? "true" : "false"); btn.textContent = (open ? "Hide " : "Show ") + label; };
+  btn.addEventListener("click", function () { setCardRoomOpen(roomId, body.hidden); saveStore(); sync(); });
+  card.append(btn, body); sync();
+}
+function v044WeightDetails() {
+  v044FoldWords("weight-chart-card", "progress-details", "progress details", ["weight-milestones", "weight-per-week", "weight-goal-date", "weight-band-block"]);
+  v044FoldWords("med-level-card", "medication-details", "medication details", ["med-level-note", "med-level-more"]);
+}
+/* ----- the feel chooser: direct choice, clear never passes Severe ----- */
+function v044FeelWrite(symptom, level) {
+  if (typeof guardLocked === "function" && guardLocked()) return;
+  var t = viewedDateStr(), e = feelEntryFor(t, symptom);
+  v044FeelUndo = { date: t, symptom: symptom, prior: e ? JSON.parse(JSON.stringify(e)) : null };
+  if (!level) { if (e) { markDeliberateShrink(); store.sideEffects = store.sideEffects.filter(function (x) { return x.id !== e.id; }); } }
+  else if (e) e.severity = level;
+  else store.sideEffects.push({ id: uid(), date: t, symptom: symptom, severity: level, notes: "" });
+  saveStore();
+  v044FeelStatus = level ? "Saved: " + symptom + ", " + level + ", for " + v044DayName(t) + "." : "Saved: " + symptom + " cleared for " + v044DayName(t) + ".";
+  renderFeelCheckin(); renderSideEffects(); v044SyncCards();
+}
+function v044UndoFeel() {
+  if (!v044FeelUndo) return;
+  var u = v044FeelUndo; v044FeelUndo = null;
+  var e = feelEntryFor(u.date, u.symptom);
+  if (!u.prior) { if (e) { markDeliberateShrink(); store.sideEffects = store.sideEffects.filter(function (x) { return x.id !== e.id; }); } }
+  else if (e) Object.assign(e, u.prior); else store.sideEffects.push(u.prior);
+  saveStore(); v044FeelStatus = "Undone. " + u.symptom + " stands as the record stood for " + v044DayName(u.date) + ".";
+  renderFeelCheckin(); renderSideEffects(); v044SyncCards();
+}
+function v044OpenFeelChooser(symptom, anchor) {
+  var old = document.getElementById("feel-chooser"); if (old) old.remove();
+  var t = viewedDateStr(), e = feelEntryFor(t, symptom), cur = v044FeelLevel(e);
+  var box = v044El("div", "v044-chooser"); box.id = "feel-chooser"; box.setAttribute("role", "group");
+  box.setAttribute("aria-label", symptom + " on " + v044DayName(t) + ". Choose a level.");
+  box.appendChild(v044El("p", "v044-chooser-title", symptom + ", " + v044DayName(t)));
+  var row = v044El("p", "v044-card-actions");
+  [["", "None"], ["Mild", "Mild"], ["Moderate", "Moderate"], ["Severe", "Severe"]].forEach(function (pair) {
+    var b = v044El("button", "btn btn-small" + (cur === pair[0] ? " btn-primary" : ""), pair[1] + (cur === pair[0] ? " (current)" : ""));
+    b.type = "button"; b.dataset.feelLevel = pair[0]; b.setAttribute("aria-pressed", cur === pair[0] ? "true" : "false");
+    b.addEventListener("click", function () { box.remove(); v044FeelWrite(symptom, pair[0]); });
+    row.appendChild(b);
+  });
+  var cancel = v044El("button", "btn btn-small", "Cancel"); cancel.type = "button";
+  cancel.addEventListener("click", function () { box.remove(); if (anchor) anchor.focus(); });
+  row.appendChild(cancel); box.appendChild(row);
+  anchor.after(box); var first = box.querySelector("button"); if (first) first.focus();
+}
+/* ----- onboarding, five screens, every field id kept ----- */
+function v044GroupSetup() {
+  if (v044SetupGrouped) return; v044SetupGrouped = true;
+  var overlay = document.getElementById("setup-overlay"); if (!overlay) return;
+  var steps = {}; overlay.querySelectorAll(".setup-step").forEach(function (s) { steps[s.dataset.step] = s; });
+  if (!steps[13]) return;
+  var groups = [[1, 3], [2, 4, 5], [8], [9], [13]]; /* Wave 7: screen 1 one job, name moved to screen 2 */
+  if (typeof fillListSelect === "function" && document.getElementById("setup-med")) {
+    fillListSelect("setup-med", "medications", "Choose a medication");
+    var other = document.createElement("option"); other.value = "__other__"; other.textContent = "Other";
+    document.getElementById("setup-med").appendChild(other);
+    document.getElementById("setup-med").addEventListener("change", function () {
+      var w = document.getElementById("setup-med-other-wrap");
+      if (w) w.classList.toggle("hidden", this.value !== "__other__");
+    });
+    if (typeof ddSyncLabel === "function") ddSyncLabel(document.getElementById("setup-med"));
+  }
+  [["setup-text-normal", "normal"], ["setup-text-large", "large"]].forEach(function (pair) {
+    var b = document.getElementById(pair[0]); if (!b) return;
+    b.setAttribute("aria-pressed", store.settings.textSize === pair[1] ? "true" : "false");
+    b.addEventListener("click", function () { store.settings.textSize = pair[1]; saveStore(); applyAppearance();
+      document.getElementById("setup-text-normal").setAttribute("aria-pressed", pair[1] === "normal" ? "true" : "false");
+      document.getElementById("setup-text-large").setAttribute("aria-pressed", pair[1] === "large" ? "true" : "false"); });
+  });
+  var rd = document.getElementById("setup-restore-door");
+  if (rd) rd.addEventListener("click", function () { var r = document.getElementById("restore-input"); if (r) r.click(); });
+  var later = v044El("div", "hidden"); later.id = "setup-later-fields"; later.setAttribute("aria-hidden", "true");
+  [6, 7, 10, 11, 12].forEach(function (n) { if (steps[n]) { steps[n].classList.remove("setup-step"); steps[n].removeAttribute("data-step"); later.appendChild(steps[n]); } });
+  groups.forEach(function (g, i) {
+    var host = steps[g[0]]; host.dataset.step = String(i + 1); host.classList.toggle("hidden", i !== 0);
+    g.slice(1).forEach(function (n) { if (steps[n]) { steps[n].classList.remove("setup-step", "hidden"); host.appendChild(steps[n]); } });
+    if (i === 4) host.appendChild(v044El("p", "muted", "Height, goal weight, watched symptoms, and calorie, carb, and fat targets wait in Settings and on the cards themselves, asked in place when the answer means something."));
+  });
+  overlay.querySelector(".modal-card").appendChild(later);
+}
+/* ----- the thirty minute doorway and named drafts ----- */
+var V044_FORMS = {
+  "macro-food-form": ["today", "an unsaved food"], "injection-form": ["shots", "an unsaved shot"], "pill-form": ["shots", "an unsaved pill dose"],
+  "weight-form": ["weight", "an unsaved weigh-in"], "measurement-form": ["weight", "unsaved measurements"], "journal-form": ["journal", "an unsaved journal entry"],
+  "sideeffect-form": ["side-effects", "an unsaved side effect"], "strength-form": ["today", "an unsaved strength entry"],
+  "recipe-form": ["recipes", "an unsaved recipe"], "paste-recipe-form": ["recipes", "an unsaved recipe"], "chat-form": ["chat", "a message to the Companion you did not send"]
+};
+var V044_PLACES = { progress: "Your week", shots: "Shots", weight: "Weight", journal: "your journal", "side-effects": "Side effects", recipes: "the Kitchen", chat: "the Companion", settings: "Settings", help: "Help" };
+function v044FormFields(form) {
+  var out = {};
+  form.querySelectorAll("input, textarea, select").forEach(function (f) {
+    if (!f.id || f.type === "password" || f.type === "file" || f.id === "setup-terms") return;
+    out[f.id] = f.type === "checkbox" || f.type === "radio" ? f.checked : f.value;
+  });
+  return out;
+}
+function v044CaptureDraft(formId) {
+  var form = document.getElementById(formId); if (!form) return;
+  var fields = v044FormFields(form), base = v044Baselines[formId] || {};
+  var read = readDrafts(), drafts = read.drafts;
+  if (JSON.stringify(fields) === JSON.stringify(base)) { if (drafts[formId]) { delete drafts[formId]; writeDrafts(drafts); } return; }
+  drafts[formId] = { at: Date.now(), localDate: todayStr(), editingId: "", fields: fields, baseline: base };
+  writeDrafts(drafts);
+}
+function v044CurrentPanel() { var p = document.querySelector(".tab-panel.active"); var n = p ? p.id.replace("tab-", "") : "today"; return RESUME_PANELS.includes(n) ? n : "today"; }
+function v044CapturePlace(intent) {
+  if (window.__v044Wiped) return; /* a wipe is never resurrected by pagehide */
+  Object.keys(V044_FORMS).forEach(function (id) { if (v044Baselines[id]) v044CaptureDraft(id); });
+  var anchor = "", off = 0;
+  document.querySelectorAll(".tab-panel.active .card[id], .tab-panel.active section[id]").forEach(function (c) {
+    var r = c.getBoundingClientRect(); if (!anchor && r.bottom > 0 && r.top <= 120) { anchor = c.id; off = Math.round(-r.top); }
+  });
+  var search = document.getElementById("kitchen-search-input");
+  writeResumeState({ v: 1, leftAt: Date.now(), leftLocalDate: todayStr(), reloadIntent: intent || null,
+    panel: v044CurrentPanel(), viewedDate: viewedDateStr(), anchorId: anchor, anchorOffset: off, scrollY: Math.round(window.scrollY),
+    room: search && search.value ? { kitchenSearch: search.value } : {}, folds: [] });
+}
+function v044RestorePlace(s) {
+  viewOffset = daysBetween(todayStr(), s.viewedDate); if (viewOffset > 0) viewOffset = 0;
+  showTab(s.panel); if (s.panel === "today") renderToday();
+  var search = document.getElementById("kitchen-search-input");
+  if (search && s.room && s.room.kitchenSearch) { search.value = s.room.kitchenSearch; search.dispatchEvent(new Event("input", { bubbles: true })); }
+  requestAnimationFrame(function () { requestAnimationFrame(function () {
+    var a = s.anchorId && document.getElementById(s.anchorId);
+    if (a) window.scrollTo(0, Math.max(0, window.scrollY + a.getBoundingClientRect().top + (s.anchorOffset || 0)));
+    else window.scrollTo(0, s.scrollY || 0);
+  }); });
+}
+function v044DraftWhen(d) { return d.localDate === todayStr() ? "from earlier today" : d.localDate === todayStr(-1) ? "from yesterday" : "from " + formatDate(d.localDate); }
+function v044RenderDoorwayLine() {
+  var line = document.getElementById("v044-return-line"); if (!line) return;
+  var read = readDrafts(), ids = Object.keys(read.drafts).sort(function (a, b) { return read.drafts[b].at - read.drafts[a].at; });
+  line.innerHTML = "";
+  if (read.damaged) { line.classList.remove("hidden"); line.appendChild(v044El("p", "", "An unsaved draft on this device could not be read. The damaged copy was set aside whole, and your saved records are untouched.")); return; }
+  if (ids.length) {
+    var id = ids[0], d = read.drafts[id], meta = V044_FORMS[id] || ["today", "an unsaved entry"];
+    var name = d.fields["macro-food-name"] ? meta[1] + ", " + d.fields["macro-food-name"] : meta[1];
+    line.classList.remove("hidden");
+    line.appendChild(v044El("p", "", "You have " + name + " " + v044DraftWhen(d) + "." + (ids.length > 1 ? " And " + (ids.length - 1) + " more draft" + (ids.length > 2 ? "s" : "") + " waiting." : "")));
+    var resume = v044El("button", "btn btn-primary btn-small", "Resume"); resume.type = "button"; resume.id = "v044-draft-resume";
+    var discard = v044El("button", "btn btn-small", "Discard"); discard.type = "button"; discard.id = "v044-draft-discard";
+    resume.addEventListener("click", function () {
+      showTab(meta[0]);
+      if (id === "macro-food-form") v044SetCard("foods-card", true);
+      var form = document.getElementById(id); if (!form) return;
+      form.classList.remove("hidden"); form.hidden = false;
+      v044Baselines[id] = d.baseline || {};
+      Object.entries(d.fields).forEach(function (pair) { var f = document.getElementById(pair[0]); if (!f) return;
+        if (f.type === "checkbox" || f.type === "radio") f.checked = pair[1] === true; else f.value = pair[1]; });
+      form.scrollIntoView({ block: "start" });
+    });
+    discard.addEventListener("click", function () {
+      if (!confirm("Discard " + name + "? The words will be gone.")) return;
+      var again = readDrafts(); delete again.drafts[id]; writeDrafts(again.drafts); v044RenderDoorwayLine();
+    });
+    line.append(resume, discard); return;
+  }
+  if (v044DoorwayLine) {
+    var s = v044DoorwayLine; line.classList.remove("hidden");
+    line.appendChild(v044El("p", "", "You were in " + (V044_PLACES[s.panel] || "another room") + (s.room && s.room.kitchenSearch ? ", searching for " + s.room.kitchenSearch : "") + "."));
+    var back = v044El("button", "btn btn-primary btn-small", "Go back"); back.type = "button"; back.id = "v044-go-back";
+    var dismiss = v044El("button", "btn btn-small", "Dismiss"); dismiss.type = "button"; dismiss.id = "v044-dismiss-place";
+    back.addEventListener("click", function () { v044DoorwayLine = null; v044RestorePlace(s); });
+    dismiss.addEventListener("click", function () { v044DoorwayLine = null; try { localStorage.removeItem(RESUME_KEY); } catch (e) {} v044RenderDoorwayLine(); });
+    line.append(back, dismiss); return;
+  }
+  line.classList.add("hidden");
+}
+function v044DoorwayStartup() {
+  try {
+    v044LayoutInit(); v044EnsureDoorwayDom(); v044BindDrafts();
+    var setup = document.getElementById("setup-overlay");
+    if (setup && !setup.classList.contains("hidden")) return; /* setup outranks the doorway */
+    var s = readResumeState(), drafts = readDrafts();
+    var decision = decideResume(s, Date.now(), todayStr(), Object.keys(drafts.drafts).length > 0);
+    if (decision.action === "resume" && s) {
+      /* showTab touches late-script state (the read-aloud timer), so
+         the restore runs one tick after the script finishes, with
+         the calm shell held until the place stands. */
+      setTimeout(function () { try { v044RestorePlace(s); } catch (e) {} document.documentElement.classList.remove("app-loading"); v044RenderDoorwayLine(); }, 0);
+      return true;
+    }
+    else { viewOffset = 0; if (decision.returnLine && s) v044DoorwayLine = s; }
+    v044RenderDoorwayLine();
+  } catch (e) { window.__v044DoorwayError = String(e && e.message || e); /* a damaged place opens Today plain */ }
+}
+function v044BindDrafts() {
+  if (v044BindDrafts.done) return; v044BindDrafts.done = true;
+  Object.keys(V044_FORMS).forEach(function (id) {
+    var form = document.getElementById(id); if (!form) return;
+    form.addEventListener("focusin", function () { if (!v044Baselines[id]) v044Baselines[id] = v044FormFields(form); });
+    form.addEventListener("input", function () { if (!v044Baselines[id]) v044Baselines[id] = {}; v044CaptureDraft(id); });
+    form.addEventListener("change", function () { if (v044Baselines[id]) v044CaptureDraft(id); });
+    form.addEventListener("submit", function () { setTimeout(function () {
+      /* Save clears the draft only where the form closed or emptied;
+         a failed save keeps the draft and the error together. */
+      if (form.classList.contains("hidden") || JSON.stringify(v044FormFields(form)) === JSON.stringify(v044Baselines[id] || {})) {
+        var r = readDrafts(); delete r.drafts[id]; writeDrafts(r.drafts); delete v044Baselines[id]; v044RenderDoorwayLine();
+      }
+    }, 350); });
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") { v044HiddenAt = Date.now(); v044CapturePlace(null); }
+    else if (v044HiddenAt) {
+      var s = readResumeState(), d = decideResume(s, Date.now(), todayStr(), Object.keys(readDrafts().drafts).length > 0);
+      v044HiddenAt = null;
+      if (d.action !== "resume") { viewOffset = 0; showTab("today"); renderToday(); if (d.returnLine && s) v044DoorwayLine = s; v044RenderDoorwayLine(); }
+    }
+  });
+  window.addEventListener("pagehide", function () { v044CapturePlace(null); });
+  var update = document.getElementById("update-now");
+  if (update) update.addEventListener("click", function () { v044CapturePlace(Date.now()); }, true);
+}
 
 function validateStore(parsed, strict) {
   lastValidateDropped = [];
@@ -247,10 +785,9 @@ function validateStore(parsed, strict) {
         // v141: extended nutrients ride on entries filled from USDA
         // FoodData Central or FatSecret; sanitize the same way, and
         // keep the source tag only when the tag names one of them.
-        for (const nk of ["fiber", "calcium", "iron", "vitaminD"]) {
-          if (e[nk] !== undefined) e[nk] = Number.isFinite(Number(e[nk])) && Number(e[nk]) >= 0 ? Number(e[nk]) : 0;
-        }
-        if (e.nutrientSource !== undefined && e.nutrientSource !== "USDA" && e.nutrientSource !== "FatSecret") delete e.nutrientSource;
+        // v044: unknown is absent, never zero, and sugar, sodium, and
+        // saturated fat ride beside fiber under the same law.
+        cleanOptionalNutrients(e, e);
       }
       // v033: strength entries keep a name and counts only; sets and
       // reps are whole numbers of at least 1, weight is pounds or
@@ -300,6 +837,7 @@ function validateStore(parsed, strict) {
     out.settings.movementRecentsDismissed = Array.isArray(out.settings.movementRecentsDismissed) ? [...new Set(out.settings.movementRecentsDismissed.filter((x) => typeof x === "string" && x).map((x) => x.slice(0, 64)))].slice(0, 100) : [];
     const tcv = out.settings.todayCards;
     if (tcv && typeof tcv === "object" && !Array.isArray(tcv)) {
+      if (Array.isArray(tcv.hidden) && tcv.hidden.includes("affirmation-card")) out.settings.hostLineHidden = true; /* Wave 7: a hidden affirmation stays hidden as the host line */
       const known = TODAY_CARD_IDS;
       const core = TODAY_CORE_IDS;
       out.settings.todayCards = {
@@ -513,12 +1051,12 @@ function validateStore(parsed, strict) {
     if (ce === null || ce === undefined) {
       out.settings.customExercises = [];
     } else if (Array.isArray(ce)) {
-      const patterns = ["Squat", "Hinge", "Push", "Pull", "Carry", "Core", "Other"];
+      const patterns = ["Squat", "Hinge", "Push", "Pull", "Carry", "Core", "Strength at home", "Walk", "Core and balance", "Yoga", "Pilates", "Tai chi", "Water", "Fun and everyday", "Cardio and machines", "Your moves"];
       out.settings.customExercises = ce.filter((m) => m && typeof m === "object" && typeof m.name === "string" && m.name.trim() !== "")
         .slice(0, 50)
         .map((m) => ({
           name: String(m.name).trim().slice(0, 80),
-          pattern: patterns.includes(m.pattern) ? m.pattern : "Other",
+          pattern: patterns.includes(m.pattern) ? m.pattern : "Your moves",
           detail: typeof m.detail === "string" ? m.detail.trim().slice(0, 40) : ""
         }));
     } else {
@@ -609,9 +1147,9 @@ function validateStore(parsed, strict) {
         const words = Array.isArray(raw.excludeWords)
           ? [...new Set(raw.excludeWords.filter((w) => typeof w === "string").map((w) => w.trim().toLowerCase()).filter(Boolean))].slice(0, 24)
           : [];
-        const capOrNull = (v, max) => (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= max ? Number(v) : null);
-        const cf = { id, label, excludeWords: words, sodiumMax: capOrNull(raw.sodiumMax, 10000), sugarMax: capOrNull(raw.sugarMax, 500), proteinMin: capOrNull(raw.proteinMin, 200) };
-        if (!words.length && cf.sodiumMax === null && cf.sugarMax === null && cf.proteinMin === null) continue;
+        const capOrNull = (v, max) => (v === null || v === undefined || v === "" ? null : (Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= max ? Number(v) : null)); // v043: a resting cap is null, never zero
+        const cf = { id, label, excludeWords: words, sodiumMax: capOrNull(raw.sodiumMax, 10000), sugarMax: capOrNull(raw.sugarMax, 500), proteinMin: capOrNull(raw.proteinMin, 200), carbsMax: capOrNull(raw.carbsMax, 500), caloriesMax: capOrNull(raw.caloriesMax, 5000) };
+        if (!words.length && cf.sodiumMax === null && cf.sugarMax === null && cf.proteinMin === null && cf.carbsMax === null && cf.caloriesMax === null) continue;
         seenCf.add(id);
         cleanCustomFilters.push(cf);
         if (cleanCustomFilters.length >= 12) break;
@@ -695,12 +1233,49 @@ function validateStore(parsed, strict) {
       out.settings.portionMemory = cleanPm;
     }
     const ca = out.settings.companionAvatar;
-    out.settings.companionAvatar = ["gold", "sage", "deep-gold", "sage-tile"].includes(ca) ? ca : "gold";
+    out.settings.companionAvatar = ["gold", "sage", "deep-gold"].includes(ca) ? ca : "gold";
     const th = out.settings.theme;
     out.settings.theme = ["sage", "dark", "cream"].includes(th) ? th : "sage";
     const ts = out.settings.textSize;
     out.settings.textSize = ["normal", "large"].includes(ts) ? ts : "normal";
     out.settings.readAloud = out.settings.readAloud === true;
+    // v044 data layer. Each field drops to the default alone where the
+    // value is damaged; no record is touched, an older backup restores
+    // whole, and a restored daily card map from another day reads empty
+    // by the date law. Card states never live inside todayCards, because
+    // saveTodayCards rewrites that field as order and hidden alone.
+    const csd = out.settings.cardStatesDay;
+    if (csd && typeof csd === "object" && !Array.isArray(csd) && isValidDateStr(csd.date) && csd.open && typeof csd.open === "object" && !Array.isArray(csd.open)) {
+      const open = {};
+      for (const id of TODAY_CARD_IDS) if (typeof csd.open[id] === "boolean") open[id] = csd.open[id];
+      out.settings.cardStatesDay = { date: csd.date, open };
+    } else out.settings.cardStatesDay = null;
+    const csr = out.settings.cardStatesRoom;
+    out.settings.cardStatesRoom = {};
+    if (csr && typeof csr === "object" && !Array.isArray(csr)) {
+      for (const [id, v] of Object.entries(csr).slice(0, 32))
+        if (/^[a-z0-9][a-z0-9-]{0,63}$/.test(id) && typeof v === "boolean") out.settings.cardStatesRoom[id] = v;
+    }
+    out.settings.movementFavorites = Array.isArray(out.settings.movementFavorites) ? [...new Set(out.settings.movementFavorites.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 80)))].slice(0, 80) : [];
+    out.settings.tenderDayDate = isValidDateStr(out.settings.tenderDayDate) ? out.settings.tenderDayDate : null;
+    out.settings.whatYouCanDoSeen = out.settings.whatYouCanDoSeen === true;
+    out.settings.hostLineHidden = out.settings.hostLineHidden === true;
+    out.settings.todayLayoutVersion = Number.isInteger(out.settings.todayLayoutVersion) && out.settings.todayLayoutVersion >= 0 && out.settings.todayLayoutVersion <= 99 ? out.settings.todayLayoutVersion : 0;
+    const fgRaw = out.settings.fiberGoal;
+    out.settings.fiberGoal = (fgRaw === "" || fgRaw === undefined || fgRaw === null) ? ""
+      : (Number.isFinite(Number(fgRaw)) && Number(fgRaw) > 0 && Number(fgRaw) <= 200 ? Math.round(Number(fgRaw) * 10) / 10 : "");
+    const qp = (out.settings.quietPrefs && typeof out.settings.quietPrefs === "object" && !Array.isArray(out.settings.quietPrefs)) ? out.settings.quietPrefs : {};
+    const qpLengths = {};
+    if (qp.lengths && typeof qp.lengths === "object" && !Array.isArray(qp.lengths)) {
+      for (const [id, v] of Object.entries(qp.lengths).slice(0, 16))
+        if (/^[a-z0-9][a-z0-9-]{0,63}$/.test(id) && [2, 5, 10].includes(v)) qpLengths[id] = v;
+    }
+    out.settings.quietPrefs = {
+      smallerCounts: qp.smallerCounts === true, rests: qp.rests === true,
+      tones: qp.tones === true, vibration: qp.vibration === true,
+      stillScreen: qp.stillScreen === true, spokenCues: qp.spokenCues === true,
+      lengths: qpLengths,
+    };
     out.settings.companionVoice = typeof out.settings.companionVoice === "string" ? out.settings.companionVoice.slice(0, 200) : "";
     const gw = Number(out.settings.goalWeight);
     out.settings.goalWeight = Number.isFinite(gw) && gw > 0 ? gw : "";
@@ -731,7 +1306,7 @@ function validateStore(parsed, strict) {
         id: typeof m.id === "string" && m.id ? m.id : uid(),
         name: m.name.trim().slice(0, 80),
         meal: typeof m.meal === "string" ? m.meal.slice(0, 40) : "",
-        items: m.items.filter((it) => it && typeof it === "object").slice(0, 30).map((it) => ({ food: String(it.food || "Logged food").slice(0, 120), grams: smNum(it.grams), carbs: smNum(it.carbs), fat: smNum(it.fat), calories: smNum(it.calories), serving: typeof it.serving === "string" ? it.serving.slice(0, 80) : "" })),
+        items: m.items.filter((it) => it && typeof it === "object").slice(0, 30).map((it) => cleanOptionalNutrients(it, { food: String(it.food || "Logged food").slice(0, 120), grams: smNum(it.grams), carbs: smNum(it.carbs), fat: smNum(it.fat), calories: smNum(it.calories), serving: typeof it.serving === "string" ? it.serving.slice(0, 80) : "" })),
       }));
     }
   }
@@ -790,7 +1365,7 @@ function validateStore(parsed, strict) {
       const barcode = typeof f.barcode === "string" && f.barcode.trim() !== "" ? f.barcode.trim().slice(0, 40) : String(code).trim().slice(0, 40);
       if (!barcode || typeof f.name !== "string" || f.name.trim() === "") continue;
       const num = (v) => Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0;
-      cleanLib[barcode] = {
+      cleanLib[barcode] = cleanOptionalNutrients(f, {
         barcode,
         name: f.name.trim().slice(0, 120),
         brand: typeof f.brand === "string" ? f.brand.trim().slice(0, 80) : "",
@@ -808,7 +1383,7 @@ function validateStore(parsed, strict) {
         servingGrams: Number.isFinite(Number(f.servingGrams)) && Number(f.servingGrams) > 0 ? Math.round(Number(f.servingGrams)) : null,
         serving: typeof f.serving === "string" ? f.serving.slice(0, 80) : "",
         savedAt: Number.isFinite(Number(f.savedAt)) ? Number(f.savedAt) : 0
-      };
+      });
     }
     out.foodLibrary = cleanLib;
   }
@@ -823,7 +1398,7 @@ function validateStore(parsed, strict) {
       const barcode = typeof f.barcode === "string" && f.barcode.trim() !== "" ? f.barcode.trim().slice(0, 40) : String(code).trim().slice(0, 40);
       if (!barcode || typeof f.name !== "string" || f.name.trim() === "") continue;
       const num = (v) => Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0;
-      cleanArch[barcode] = {
+      cleanArch[barcode] = cleanOptionalNutrients(f, {
         barcode,
         name: f.name.trim().slice(0, 120),
         brand: typeof f.brand === "string" ? f.brand.trim().slice(0, 80) : "",
@@ -841,7 +1416,7 @@ function validateStore(parsed, strict) {
         servingGrams: Number.isFinite(Number(f.servingGrams)) && Number(f.servingGrams) > 0 ? Math.round(Number(f.servingGrams)) : null,
         serving: typeof f.serving === "string" ? f.serving.slice(0, 80) : "",
         savedAt: Number.isFinite(Number(f.savedAt)) ? Number(f.savedAt) : 0
-      };
+      });
     }
     out.foodArchive = cleanArch;
   }
@@ -854,7 +1429,7 @@ function validateStore(parsed, strict) {
     lastValidateDropped.push("hiddenKitchen");
   } else if (Array.isArray(parsed.hiddenKitchen)) {
     const seen = new Set();
-    out.hiddenKitchen = parsed.hiddenKitchen.filter((id) => typeof id === "string" && id.trim() !== "" && !seen.has(id) && seen.add(id)).slice(0, 200);
+    out.hiddenKitchen = parsed.hiddenKitchen.filter((id) => typeof id === "string" && id.trim() !== "" && !seen.has(id) && seen.add(id)).slice(0, 500); // v044: the library passes 200 recipes
   }
   // Kitchen favorites: the same ids-only shape as hiddenKitchen,
   // validated the same way.
@@ -862,7 +1437,7 @@ function validateStore(parsed, strict) {
     lastValidateDropped.push("favoriteKitchen");
   } else if (Array.isArray(parsed.favoriteKitchen)) {
     const seen = new Set();
-    out.favoriteKitchen = parsed.favoriteKitchen.filter((id) => typeof id === "string" && id.trim() !== "" && !seen.has(id) && seen.add(id)).slice(0, 200);
+    out.favoriteKitchen = parsed.favoriteKitchen.filter((id) => typeof id === "string" && id.trim() !== "" && !seen.has(id) && seen.add(id)).slice(0, 500); // v044: the library passes 200 recipes
   }
   // Saved online recipes (v008): FatSecret recipe IDs only, the one
   // value FatSecret's terms allow the app to store. Same ids-only
@@ -1774,11 +2349,10 @@ function formatDateWeekdayShort(iso) {
 /* v035: the canvas charts read the brand tokens like every other
    surface; tokenColor resolves a CSS variable at draw time. */
 function tokenColor(name) {
-  const cache = tokenColor._c || (tokenColor._c = {});
-  if (!(name in cache)) {
-    cache[name] = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  }
-  return cache[name];
+  /* v044 Wave 6: no cache. The old cache kept the first theme's chart
+     colors for the whole session, so a switch to dark drew light-theme
+     axes at 2.41 to 1. Charts make few calls; the read is cheap. */
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 const ICON_MIC = '<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false" style="vertical-align:-0.12em"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 18v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 const ICON_STOP = '<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false" style="vertical-align:-0.12em"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>';
@@ -1790,58 +2364,6 @@ function escapeHtml(s) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
-}
-
-/* Daily encouragement: rotate through supportive messages by day of year */
-
-const ENCOURAGEMENTS = [
-  "Strong, not small. Protein first, every day.",
-  "Muscle is longevity. Every gram of protein protects it.",
-  "You showed up today. That matters most.",
-  "Consistency beats perfection.",
-  "Energy is the real goal. The rest follows.",
-  "This is your chapter. Write it strong.",
-  "Be patient with your body. It has carried you far.",
-  "Small habits, repeated daily, last.",
-  "Progress is not always visible, but it is happening.",
-  "You earned the wisdom. Your body is catching up.",
-  "Protein at every meal protects muscle.",
-  "Water first. The rest of the day feels easier.",
-  "Movement counts, even a short walk.",
-  "Your routine keeps the progress steady.",
-  "Strength grows quietly, day by day.",
-  "Rest is part of training, not a break from it.",
-  "You are not starting over. You are continuing.",
-  "A slow day still counts. One good habit is enough.",
-  "Celebrate what your body can do, not what the scale says.",
-  "One good meal, one good walk, one good sleep. Enough for today.",
-  "Muscle protects your independence. Worth the effort.",
-  "Keep your routine simple enough to repeat.",
-  "Progress needs persistence, not perfection.",
-  "Water, protein, movement. Let the rest follow.",
-  "Today is a new chapter, not a test.",
-  "Good days are built, one choice at a time.",
-  "Your strength is not measured by one weigh-in.",
-  "Take care of the body that carries your life.",
-  "You are doing this for your life, not for a number.",
-  "Strong today, stronger tomorrow."
-];
-
-function renderEncouragement() {
-  const el = document.getElementById("encouragement-text");
-  if (!el) return;
-  /* v052: when food is logged today, the greeting says so, plainly.
-     Borrowed from the macro-screens inspiration ("Keep it up! You
-     have tracked 6 meals for today"), in the app's own words. */
-  const entriesToday = (store.protein || []).filter((e) => e.date === viewedDateStr()).length;
-  if (entriesToday > 0) {
-    el.textContent = "Keep it up. You have logged " + entriesToday + (entriesToday === 1 ? " food" : " foods") + " today.";
-    return;
-  }
-  const now = new Date();
-  const start = new Date(now.getFullYear(), 0, 0);
-  const dayOfYear = Math.round((localMidnight(now) - localMidnight(start)) / 86400000);
-  el.textContent = ENCOURAGEMENTS[dayOfYear % ENCOURAGEMENTS.length];
 }
 
 /* ---------- Tab navigation (v168: five tabs; Effects, Companion and
@@ -1935,6 +2457,8 @@ function showTab(name, opts) {
   if (name === "weight") { renderWeight(); drawWeightChart(); renderMedLevelChart(); renderWeightCalendar(); }
   if (name === "shots") { renderInjectionCalendar(); renderRefillCountdown(); renderPillNextLine(); renderShotNextLine(); renderLeadForm(); }
   if (name === "journal") renderMood();
+  if (name === "side-effects") renderSideEffects(); /* v044: history never stale behind a tab tap */
+  if (name === "weight") v044WeightDetails();
   if (name === "chat") { loadCoachMemory(); renderChat(); recheckPlaySession(); refreshSubscriptionStatus(); }
   /* v029 (deep scan Defect 2): opening Settings re-renders the
      backup snapshots first, so the backup list and its status line
@@ -1947,15 +2471,15 @@ function showTab(name, opts) {
      open one. */
   if (name === "settings") document.querySelectorAll("#tab-settings details.card").forEach((d) => d.removeAttribute("open"));
   if (name === "settings") { renderSnapshots(); renderPlaySubscription(); loadCoachMemory(); renderV025Settings(); }
-  if (name === "today") renderTodayPlanStrip();
   if (name === "recipes") renderRecipes();
   try {
+    if (window.__nctAnalyticsAllowed === false || typeof gtag !== "function") throw new Error("analytics off on this surface");
     gtag("event", "page_view", {
-      page_title: "Tracker - " + name,
+      page_title: "Tracker screen",
       // The URL can carry the companion token in ?key=...; report only
       // the path and tab, never the query string.
-      page_location: location.origin + location.pathname + "#" + name,
-      page_path: "/tracker-app/#" + name
+      page_location: location.origin + location.pathname,
+      page_path: "/tracker-app/"
     });
   } catch (e) { /* analytics unavailable; app keeps working */ }
 }
@@ -2044,73 +2568,10 @@ document.addEventListener("keydown", (e) => {
     if (recipeModalEsc && !recipeModalEsc.classList.contains("hidden")) { e.preventDefault(); closeRecipeModal(); return; }
     const scanModalEsc = document.getElementById("scan-modal");
     if (scanModalEsc && !scanModalEsc.classList.contains("hidden")) { e.preventDefault(); closeScanModal(); return; }
-    const plateModalEsc = document.getElementById("plate-modal");
-    if (plateModalEsc && !plateModalEsc.classList.contains("hidden")) { e.preventDefault(); closePlateModal(); return; }
     const progressPanel = document.getElementById("tab-progress");
     if (progressPanel && progressPanel.classList.contains("active")) { e.preventDefault(); closeDetail("progress"); return; }
   }
 });
-
-/* ---------- Proactive companion insights ---------- */
-
-function streakFor(key, field, goalKey) {
-  const goal = Number(store.settings[goalKey]) || 0;
-  if (!goal) return 0;
-  let streak = 0;
-  let off = sumForDate(store[key], todayStr(0), field) > 0 ? 0 : 1;
-  for (; off < 90; off++) {
-    if (sumForDate(store[key], todayStr(-off), field) >= goal) streak++;
-    else break;
-  }
-  return streak;
-}
-
-function pickCoachInsight() {
-  // Shot day tomorrow gets top priority
-  const shotDay = store.settings.shotDay;
-  if (shotDay) {
-    const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    const diff = (days.indexOf(shotDay) - new Date().getDay() + 7) % 7;
-    if (diff === 1) return "Shot day tomorrow. Everything is ready.";
-    if (diff === 0 && !store.injections.some((e) => e.date === todayStr() && e.form !== "pill" && (e.status || "On time") !== "Missed")) {
-      return null; // the one-tap button covers today
-    }
-  }
-  const pStreak = streakFor("protein", "grams", "proteinGoal");
-  if (pStreak >= 3) return "Protein goal " + pStreak + " days in a row. That's how strength is built.";
-  const wStreak = streakFor("water", "oz", "waterGoal");
-  if (wStreak >= 3) return wStreak + " days on your water goal. Your body feels it.";
-  const mStreak = streakFor("exercise", "minutes", "movementGoal");
-  if (mStreak >= 3) return mStreak + " active days in a row. Movement is medicine.";
-  const goalW = Number(store.settings.goalWeight) || 0;
-  const sorted = [...store.weight].sort(byDate);
-  if (goalW > 0 && sorted.length) {
-    const remaining = Math.abs(Number(sorted[sorted.length - 1].value) - goalW);
-    if (remaining > 0 && remaining <= 5) return "Only " + remaining.toFixed(1) + " lbs to your goal. You're nearly there.";
-  }
-  if (sorted.length) {
-    const lastW = sorted[sorted.length - 1].date;
-    const daysSince = daysBetween(lastW, todayStr());
-    if (daysSince >= 7) return daysSince + " days since you weighed in. No pressure, whenever you're ready.";
-  }
-  if (store.journal.length) {
-    const lastJ = [...store.journal].sort(byDateDesc)[0].date;
-    const daysSince = daysBetween(lastJ, todayStr());
-    if (daysSince >= 7) return "A lot can change in " + daysSince + " days. Two minutes of journaling?";
-  }
-  return null;
-}
-
-function renderCoachInsight() {
-  const card = document.getElementById("coach-insight-card");
-  if (!card) return;
-  const insight = pickCoachInsight();
-  if (!insight) { card.classList.add("hidden"); return; }
-  document.getElementById("coach-insight-text").textContent = insight;
-  card.classList.remove("hidden");
-  // v019 (real-estate audit T2): the insight card stays closed
-  // by default; its summary row is the resting state.
-}
 
 /* ---------- Monthly review story ---------- */
 
@@ -2392,9 +2853,9 @@ function renderProgress() {
 
   const targets = macroTargets();
   const defs = [
-    { key: "protein", label: "Protein", color: tokenColor("--gold"), goal: targets.protein },
-    { key: "carbs", label: "Carbs", color: tokenColor("--sage"), goal: targets.carbs },
-    { key: "fat", label: "Fat", color: tokenColor("--tone-dcc9a3"), goal: targets.fat }
+    { key: "protein", label: "Protein", color: tokenColor("--chart-gold"), goal: targets.protein },
+    { key: "carbs", label: "Carbs", color: tokenColor("--chart-sage"), goal: targets.carbs },
+    { key: "fat", label: "Fat", color: tokenColor("--chart-fat"), goal: targets.fat }
   ];
   defs.forEach((def) => {
     const values = dates.map((d) => {
@@ -2454,7 +2915,7 @@ function renderProgress() {
       if (v !== null) {
         pct = max > 0 ? Math.round(8 + 92 * v / max) : 50;
       }
-      return progressBarCol(v, pct, tokenColor("--sage-dark"), progressDayLetter(dates[i]), v === null ? "" : v.toFixed(1));
+      return progressBarCol(v, pct, tokenColor("--chart-sage"), progressDayLetter(dates[i]), v === null ? "" : v.toFixed(1));
     }).join("");
     boxW.setAttribute("aria-label", "Weight by day: " + wValues.map((v, i) => progressDayLetter(dates[i]) + " " + (v === null ? "no weigh-in" : v.toFixed(1) + " lbs")).join(", "));
   }
@@ -2662,9 +3123,6 @@ function renderToday() {
   renderTodayWeight();
 
   renderGreeting();
-  renderStreak();
-  renderTodayFocus();
-  renderEncouragement();
   renderNextInjection();
   renderNextShotAddCal();
   renderMood();
@@ -2672,14 +3130,12 @@ function renderToday() {
   renderBackupNudge();
   renderTrialReminder();
   renderCorruptNotice();
-  renderDiscoverCard();
   if (saveFailed) showStorageWarning("Your latest change could not be saved on this device. It may be out of space. Try downloading a backup from Settings, then deleting a few old photos.");
-  renderCoachInsight();
   renderMonthlyReview();
   renderWeeklyDigest();
   renderWaterEntries();
-  renderTodayPlanStrip();
   applyTodayLayout();
+  v044RenderTodayExtras();
 }
 
 /* Streak count (v166): consecutive days with at least one logged entry
@@ -2712,64 +3168,6 @@ function shotWeeksThrough(date) {
   });
   return weeks.size;
 }
-function renderStreak() {
-  const el = document.getElementById("streak-line");
-  if (!el) return;
-  const days = loggedDates();
-  let last7 = 0;
-  for (let off = 0; off > -7; off--) if (days.has(todayStr(off))) last7++;
-  const weeks = shotWeeksThrough(new Date());
-  const milestone = SHOT_WEEK_MILESTONES.filter((m) => weeks >= m).pop() || 0;
-  let line = "";
-  if (last7 > 0) line = "Logged " + last7 + " of the last 7 days.";
-  else if (days.size > 0) line = "Your record is here when you are ready.";
-  if (milestone) line = (line ? line + " " : "") + "Milestone: " + milestone + " shot weeks logged.";
-  else if (weeks > 0 && days.size > 0) line = (line ? line + " " : "") + weeks + (weeks === 1 ? " shot week" : " shot weeks") + " logged so far.";
-  el.textContent = line;
-}
-
-/* v052: today's focus, in one line in the welcome card. One thing,
-   from data already on the phone: a shot due today first, then the
-   macro furthest from its target, then water, then movement. When
-   everything for today is done, the focus is rest. Past days show
-   nothing, since the focus is about today. */
-function renderTodayFocus() {
-  const el = document.getElementById("today-focus-line");
-  if (!el) return;
-  if (viewOffset !== 0) { el.textContent = ""; return; }
-  const t = viewedDateStr();
-  /* v032, corrected in v035: after a last dose the focus line
-     never names a shot due, because no next dose is planned.
-     On a continuing maintenance dose the schedule stays alive,
-     like every other shot surface, and the focus line treats
-     the shot normally. */
-  const maintFocus = store.settings.maintenanceMode;
-  const due = maintFocus && maintFocus.trigger === "last" ? null : nextShotDue();
-  if (due && (due.daysUntil === 0 || due.overdueDays > 0)) {
-    el.textContent = due.overdueDays > 0 ? "Today's focus: your shot is overdue." : "Today's focus: your shot is due today.";
-    return;
-  }
-  const targets = macroTargets();
-  const totals = macroTotals(t);
-  if (targets.protein > 0 && totals.protein < targets.protein) {
-    el.textContent = "Today's focus: protein. " + (targets.protein - totals.protein) + "g to go.";
-    return;
-  }
-  const waterGoal = Number(store.settings.waterGoal) || 92;
-  const waterOz = sumForDate(store.water, t, "oz");
-  if (waterOz < waterGoal) {
-    el.textContent = "Today's focus: water. " + (waterGoal - waterOz) + " oz to go.";
-    return;
-  }
-  const moveGoal = Number(store.settings.movementGoal) || 30;
-  const exMin = sumForDate(store.exercise, t, "minutes");
-  if (exMin < moveGoal) {
-    el.textContent = "Today's focus: movement. " + (moveGoal - exMin) + " min to go.";
-    return;
-  }
-  el.textContent = "Today's focus: rest. Everything for today is done.";
-}
-
 /* Greeting (v165, v004): time of day, plus the user's own name when
    they set it in Settings. The name is the buyer's own, never the
    founder's, so a buyer who leaves it blank just sees the time of day. */
@@ -2932,6 +3330,7 @@ function openInlineAdd(key, opener) {
   if (inlineAddKey && inlineAddKey !== key) closeInlineAdd();
   inlineAddKey = key;
   inlineAddOpener = opener || document.getElementById(inlineAddOpenerId(key));
+  const fold = row.closest("details"); if (fold) fold.open = true;
   row.classList.remove("hidden");
   input.value = "";
   refreshInlineAdd();
@@ -2981,8 +3380,6 @@ function submitInlineAdd() {
   const cancelBtn = document.getElementById(key + "-inline-cancel-btn");
   if (cancelBtn) cancelBtn.addEventListener("click", closeInlineAdd);
 });
-const macroCenterBtn = document.getElementById("macro-center-btn");
-if (macroCenterBtn) macroCenterBtn.addEventListener("click", () => openInlineAdd(selectedMacro, macroCenterBtn));
 
 /* ---------- Your Macros (v168) ---------- */
 /* Protein, carbs and fat on the front page, against the user's own
@@ -3043,29 +3440,6 @@ function renderCalories(totals) {
   }
 }
 
-/* Donut segments, from a totals object. Shared by renderMacros. */
-function paintDonut(totals) {
-  // v019 (real-estate audit T5): the donut is now a stacked share
-  // bar. Same ids, same tap-to-select behavior; the segments size
-  // by their share of today's grams and the legend names them.
-  const total = totals.protein + totals.carbs + totals.fat;
-  MACRO_KEYS.forEach((key) => {
-    const seg = document.getElementById("seg-" + key);
-    if (!seg) return;
-    const pct = total > 0 ? Math.round(100 * totals[key] / total) : 0;
-    seg.style.width = total > 0 ? Math.max(8, 100 * totals[key] / total) + "%" : "0%";
-    seg.style.opacity = selectedMacro === key ? "1" : "0.45";
-    seg.textContent = pct >= 14 && totals[key] > 0 ? pct + "%" : "";
-    seg.setAttribute("aria-label", key.charAt(0).toUpperCase() + key.slice(1) + ", " + pct + "% of today's grams. Tap to see it in the center.");
-  });
-  const legend = document.getElementById("macro-share-legend");
-  if (legend) {
-    legend.textContent = total > 0
-      ? MACRO_KEYS.map((key) => key.charAt(0).toUpperCase() + key.slice(1) + " " + Math.round(100 * totals[key] / total) + "%").join(" · ")
-      : "Log food to see today's balance.";
-  }
-}
-
 function selectMacro(key) {
   if (!MACRO_KEYS.includes(key)) return;
   selectedMacro = key;
@@ -3102,23 +3476,20 @@ function syncMacroAddLabels(totals, targets) {
       btn.setAttribute("aria-label", names[key] + " logged today, " + targetPart + ". Tap to add more.");
     }
   });
-  const centerBtn = document.getElementById("macro-center-btn");
-  if (centerBtn) centerBtn.setAttribute("aria-label", totals[selectedMacro] + " grams " + selectedMacro + " logged today. Tap to add more.");
 }
 function renderMacros() {
-  const card = document.getElementById("macros-card");
+  const card = document.getElementById("food-macros-fold"); /* Wave 7: the card is out, the fold keeps the exact figures */
   if (!card) return;
   const t = viewedDateStr();
   const totals = macroTotals(t);
   const targets = macroTargets();
   const total = totals.protein + totals.carbs + totals.fat;
   // v005: no preset targets. Until the user sets their own targets in
-  // Settings, the donut stays empty and the card shows guidance instead
+  // Settings, the fold shows guidance instead
   // of a 0% or a preset split.
   const targetsSet = targets.protein > 0 || targets.carbs > 0 || targets.fat > 0;
   const setupNote = document.getElementById("macro-setup-note");
   if (setupNote) setupNote.classList.toggle("hidden", targetsSet);
-  paintDonut(targetsSet ? totals : { protein: 0, carbs: 0, fat: 0 });
   // Nutrition Balance: the percentage split of the user's gram targets,
   // as % of target calories (protein and carbs 4 cal/g, fat 9 cal/g).
   // Updates whenever targets change, from the same render path.
@@ -3130,8 +3501,6 @@ function renderMacros() {
       ? "Target balance (share of target calories): " + Math.round(100 * pCal / tCal) + "% protein · " + Math.round(100 * cCal / tCal) + "% carbs · " + Math.round(100 * fCal / tCal) + "% fat"
       : "";
   }
-  document.getElementById("macro-center-grams").textContent = totals[selectedMacro];
-  document.getElementById("macro-center-label").textContent = selectedMacro + " logged today";
   MACRO_KEYS.forEach((key) => {
     const loggedEl = document.getElementById("logged-" + key);
     if (loggedEl) loggedEl.textContent = totals[key];
@@ -3149,8 +3518,6 @@ function renderMacros() {
   });
   syncMacroAddLabels(totals, targets);
   renderCalories(totals);
-  const bar = card.querySelector(".macro-sharebar");
-  if (bar) bar.setAttribute("aria-label", "Share bar of today's macros. Protein " + totals.protein + " grams in gold, carbs " + totals.carbs + " grams in sage, fat " + totals.fat + " grams in cream tan.");
   renderFoodList();
 }
 
@@ -3224,6 +3591,7 @@ function renderFoodList() {
   if (!listEl) return;
   const t = viewedDateStr();
   const entries = [...(store.protein || [])].filter((e) => e.date === t);
+  const v044F = fiberTotalsFor(entries); const v044FiberLine = entries.length ? '<p class="v044-fiber-line" id="today-fiber-line">Fiber: ' + (v044F.grams === null ? "not known yet. Some foods carry no fiber figure, so no zero is shown." : "about " + v044F.grams + " g" + (v044F.unknown ? ". Some foods carry no fiber figure, so the true total may be higher." : ".")) + "</p>" : "";
   let html = allListOptions("meals").map((meal) => mealRowHtml(meal, entries.filter((e) => mealOf(e) === meal))).join("");
   const untagged = entries.filter((e) => mealOf(e) === "");
   if (untagged.length) {
@@ -3240,7 +3608,7 @@ function renderFoodList() {
       + "<button type=\"button\" class=\"btn btn-small\" data-meal-edit-done>Done</button></div>"
       + "<p class=\"muted\" style=\"font-size:var(--fs-0_9rem)\">A meal name, like Brunch. Foods go in the Food field when you log.</p></div>";
   }
-  listEl.innerHTML = html;
+  listEl.innerHTML = v044FiberLine + html;
   renderSavedMeals();
 }
 
@@ -3329,9 +3697,6 @@ document.querySelectorAll(".macro-row").forEach((row) => {
     selectMacro(row.dataset.macro);
   });
 });
-document.querySelectorAll(".donut-seg").forEach((seg) => {
-  seg.addEventListener("click", () => selectMacro(seg.dataset.macro));
-});
 
 
 /* adjustMacroBy: change the day's logged grams by a magnitude, used
@@ -3397,10 +3762,6 @@ function bindMacroSlide(key) {
     bar.setAttribute("aria-valuenow", String(liveTotal));
     bar.setAttribute("aria-valuetext", liveTotal + " grams");
     const slideTargetsSet = targets.protein > 0 || targets.carbs > 0 || targets.fat > 0;
-    paintDonut(slideTargetsSet ? totals : { protein: 0, carbs: 0, fat: 0 });
-    if (selectedMacro === key) {
-      document.getElementById("macro-center-grams").textContent = liveTotal;
-    }
     syncMacroAddLabels(totals, targets);
     renderCalories(totals);
   }
@@ -3544,6 +3905,7 @@ function bindStepper(btnId, fn) {
 }
 bindStepper("water-minus-btn", () => nudgeGoal("water", "oz", {}, -4));
 bindStepper("water-plus-btn", () => nudgeGoal("water", "oz", {}, 4));
+document.querySelectorAll("[data-water-oz]").forEach((b) => b.addEventListener("click", () => nudgeGoal("water", "oz", {}, Number(b.dataset.waterOz)))); /* Wave 7 glasses: one tap, honest ounces named */
 bindStepper("exercise-minus-btn", () => nudgeGoal("exercise", "minutes", { label: "Movement" }, -1));
 bindStepper("exercise-plus-btn", () => nudgeGoal("exercise", "minutes", { label: "Movement" }, 1));
 MACRO_KEYS.forEach((key) => {
@@ -3559,7 +3921,8 @@ function openFoodLibraryIfAny() {
   if (!list) return;
   if (Object.keys(foodLibrary()).length > 0) { renderFoodLibrary(); list.classList.remove("hidden"); }
 }
-document.getElementById("macro-log-food").addEventListener("click", () => {
+const v044MacroLogBtn = document.getElementById("macro-log-food");
+if (v044MacroLogBtn) v044MacroLogBtn.addEventListener("click", () => {
   const form = document.getElementById("macro-food-form");
   const wasHidden = form.classList.contains("hidden");
   form.classList.toggle("hidden");
@@ -4221,7 +4584,7 @@ function renderAffirmation() {
 
 /* ---------- Food data layer (v141) ---------- */
 /* One place that turns a database record into the shape the app
-   uses, so search, barcode scans, and plate matches all read foods
+   uses, so search and barcode scans all read foods
    the same way. Open Food Facts (free, no key) is the packaged-food
    source; USDA FoodData Central, reached through the Worker so the
    API key stays on the server, is the verified source for generic
@@ -4278,7 +4641,7 @@ function foodDisplayValues(food) {
   const b = hasServing ? s : h;
   const protein = b.protein || 0, carbs = b.carbs || 0, fat = b.fat || 0;
   const kcal = b.kcal !== null && b.kcal !== undefined ? Math.round(b.kcal) : Math.round(protein * 4 + carbs * 4 + fat * 9);
-  return { protein, carbs, fat, kcal, perServing: hasServing };
+  return { protein, carbs, fat, kcal, perServing: hasServing, missing: ["protein","carbs","fat"].filter((k) => b[k] === null || b[k] === undefined) };
 }
 
 /* Protein per 100 kcal: the protein-first yardstick. The ratio is
@@ -4373,6 +4736,57 @@ function addFoodDetailToggle(rowEl, detailEl) {
   t.addEventListener("click", flip);
   t.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") flip(e); });
   rowEl.appendChild(t);
+}
+
+/* Food search guards (v043, FatSecret audit December 11, 2026):
+   FatSecret leads branded, restaurant, and serving search, USDA
+   stands beside for generic foods, Open Food Facts is the fallback
+   list, and every source passes the same guards. An absurd per-100
+   record never displays. Fiber over carbohydrate is flagged, never
+   silently trusted. Identical duplicates collapse to one row. A
+   meat record carries a raw or cooked check line, because the two
+   states differ enough to move a protein day. */
+function searchRecordGuard(food) {
+  const p = (food && food.per100) || {};
+  const num = (x) => (x === null || x === undefined || x === "" ? null : Number(x));
+  const kcal = num(p.kcal), protein = num(p.protein), carbs = num(p.carbs), fat = num(p.fat), fiber = num(p.fiber);
+  const macros = [protein, carbs, fat].filter((x) => x !== null && Number.isFinite(x));
+  const absurd = (kcal !== null && (kcal < 0 || kcal > 900))
+    || macros.some((x) => x < 0 || x > 100)
+    || (fiber !== null && (fiber < 0 || fiber > 100))
+    || (macros.length === 3 && macros.reduce((a, b) => a + b, 0) > 105);
+  const flags = [];
+  const v = foodDisplayValues(food);
+  const b = v.perServing ? (food.perServing || {}) : p;
+  const bf = num(b.fiber), bc = num(b.carbs);
+  if (bf !== null && bc !== null && bf > bc + 0.5) flags.push("Check this record: the fiber figure stands above the carbohydrate figure, so one of the two is wrong. The package label governs.");
+  const name = String((food && food.name) || "").toLowerCase();
+  if (/\b(chicken|turkey|beef|pork|salmon|tuna|cod|tilapia|shrimp|lamb|duck|steak|ground meat|fish)\b/.test(name)) {
+    const state = /\braw\b/.test(name) ? "raw" : /\b(cooked|roasted|grilled|baked|fried|broiled|poached|steamed|braised|smoked|canned)\b/.test(name) ? "cooked" : "";
+    flags.push(state ? "Meat check: this record reads " + state + ". Raw and cooked weights differ, so log the state you weighed."
+                     : "Meat check: this record does not say raw or cooked. Raw and cooked weights differ, so check the source before you trust the grams.");
+  }
+  return { absurd, flags };
+}
+function appendSearchGuardFlags(rowEl, guard) {
+  (guard.flags || []).forEach((f) => {
+    const s = document.createElement("span");
+    s.style.cssText = "display:block;font-weight:700;color:var(--gold-deep);margin-top:var(--sp-2px)";
+    s.textContent = f;
+    rowEl.appendChild(s);
+  });
+}
+function collapseSearchDuplicates(list, shape) {
+  const seen = new Set(); const out = [];
+  for (const item of list || []) {
+    const food = shape ? shape(item) : item;
+    const v = foodDisplayValues(food);
+    const key = [String(food.name || "").trim().toLowerCase(), String(food.brand || "").trim().toLowerCase(),
+      v.perServing ? "s" : "100", v.kcal, v.protein, v.carbs, v.fat].join("|");
+    if (seen.has(key)) continue;
+    seen.add(key); out.push(item);
+  }
+  return out;
 }
 
 function foodDetailLine(food) {
@@ -4503,6 +4917,8 @@ async function fatSecretSearchFoods(query) {
 function appendUsdaSearchResult(food) {
   const results = document.getElementById("macro-food-search-results");
   if (!results) return;
+  const guard = searchRecordGuard(food);
+  if (guard.absurd) return;
   const v = foodDisplayValues(food);
   const name = food.name || "Food";
   const b = document.createElement("button");
@@ -4518,6 +4934,7 @@ function appendUsdaSearchResult(food) {
   b.appendChild(detail);
   b.insertBefore(makeFoodSourceTag(food), detail);
   appendVerifiedBadge(b, food);
+  appendSearchGuardFlags(b, guard);
   addFoodDetailToggle(b, detail);
   b.addEventListener("click", () => {
     fillFoodForm(name, v.protein, v.carbs, v.fat, "Filled per 100 g from USDA FoodData Central. Scale to your portion before saving.", v.kcal > 0 ? v.kcal : "", "");
@@ -4536,6 +4953,8 @@ function appendUsdaSearchResult(food) {
 function appendFatSecretSearchResult(food) {
   const results = document.getElementById("macro-food-search-results");
   if (!results) return;
+  const guard = searchRecordGuard(food);
+  if (guard.absurd) return;
   const v = foodDisplayValues(food);
   const name = [food.name, food.brand].filter(Boolean).join(" - ") || "Food";
   const b = document.createElement("button");
@@ -4558,6 +4977,7 @@ function appendFatSecretSearchResult(food) {
     w.textContent = "⚠ " + warn;
     b.appendChild(w);
   }
+  appendSearchGuardFlags(b, guard);
   addFoodDetailToggle(b, detail);
   b.addEventListener("click", () => {
     fillFoodForm(name, v.protein, v.carbs, v.fat, v.perServing ? "Filled from FatSecret. Check and edit before saving." : "Filled per 100 g from FatSecret. Scale to your portion before saving.", v.kcal > 0 ? v.kcal : "", food.servingSize);
@@ -4652,49 +5072,9 @@ function renderAllergenSettings() {
   prefListAddRow(wrap, "set-allergen-add-input", "set-allergen-add-btn", "Add an allergen in your own words");
   if (list.length) prefListClearBtn(wrap, "set-allergen-clear-btn");
 }
-/* Settings: the Meal Planner preferences (v021), on the same
-   staging pattern as the allergens: the goals Save writes them
-   through collectSettingsFromForm. v028 finding 8: the list is
-   the person's own, on the same terms as the allergen list. An
-   entry added in the person's own words becomes one of their
-   own filters, excluding ingredient lines that carry the words. */
-function effectivePlannerPrefList() {
-  const mine = store.settings && store.settings.plannerPrefList;
-  if (Array.isArray(mine)) return mine;
-  const out = plannerVisibleFilters().map((f) => ({ key: f.key, label: f.label }));
-  (store.settings.customPlannerFilters || []).forEach((cf) => out.push({ key: "custom:" + cf.id, label: cf.label + " (yours)" }));
-  return out;
-}
-function materializePlannerPrefList() {
-  if (!Array.isArray(store.settings.plannerPrefList)) store.settings.plannerPrefList = effectivePlannerPrefList();
-  return store.settings.plannerPrefList;
-}
-function renderPlannerPrefSettings() {
-  const wrap = document.getElementById("set-planner-prefs");
-  if (!wrap) return;
-  const mine = (store.settings && store.settings.plannerFilters) || [];
-  wrap.innerHTML = "";
-  const list = effectivePlannerPrefList();
-  if (!list.length) {
-    const p = document.createElement("p");
-    p.className = "muted";
-    p.style.cssText = "margin:0 0 var(--sp-8px)";
-    p.textContent = "Your preference list is empty. Add your own below.";
-    wrap.appendChild(p);
-  }
-  list.forEach((entry) => prefEntryRow(wrap, entry, mine, "data-del-planner-pref"));
-  prefListAddRow(wrap, "set-planner-pref-add-input", "set-planner-pref-add-btn", "Add a preference in your own words");
-  if (list.length) prefListClearBtn(wrap, "set-planner-pref-clear-btn");
-  const snack = document.getElementById("set-planner-snack");
-  if (snack) snack.checked = !store.settings || store.settings.plannerSnack !== false;
-}
-/* v028 finding 8: the list controls write at once. Adding,
-   deleting, and clearing change the person's own list and the
-   standing picks together, so a deleted entry can never stay
-   picked and an added entry starts picked. */
 function prefSlug(text) {
   const base = String(text || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "mine";
-  const taken = new Set(effectiveAllergenList().map((e) => e.key).concat(effectivePlannerPrefList().map((e) => e.key)));
+  const taken = new Set(effectiveAllergenList().map((e) => e.key));
   let key = "custom:" + base;
   let n = 2;
   while (taken.has(key)) { key = "custom:" + base + "-" + n; n++; }
@@ -4730,50 +5110,6 @@ function prefSlug(text) {
       store.settings.myAllergens = [];
       saveStore();
       renderAllergenSettings();
-    }
-  });
-  const pWrap = document.getElementById("set-planner-prefs");
-  if (pWrap) pWrap.addEventListener("click", (e) => {
-    const del = e.target.closest("[data-del-planner-pref]");
-    if (del) {
-      const key = del.getAttribute("data-del-planner-pref");
-      materializePlannerPrefList();
-      store.settings.plannerPrefList = store.settings.plannerPrefList.filter((x) => x.key !== key);
-      store.settings.plannerFilters = (store.settings.plannerFilters || []).filter((k) => k !== key);
-      plannerUiFilters = plannerUiFilters.filter((k) => k !== key);
-      if (key.startsWith("custom:")) {
-        const id = key.slice(7);
-        store.settings.customPlannerFilters = (store.settings.customPlannerFilters || []).filter((f) => f.id !== id);
-        if (store.mealPlan && Array.isArray(store.mealPlan.filters)) store.mealPlan.filters = store.mealPlan.filters.filter((k) => k !== key);
-      }
-      saveStore();
-      renderPlannerPrefSettings();
-      return;
-    }
-    if (e.target.id === "set-planner-pref-add-btn") {
-      const input = document.getElementById("set-planner-pref-add-input");
-      const label = input ? input.value.trim().slice(0, 40) : "";
-      if (!label) return;
-      const stop = new Set(["no", "not", "free", "avoid", "without", "my", "the", "a", "an", "of", "or", "and"]);
-      const words = [...new Set(label.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 2 && !stop.has(w)))].slice(0, 24);
-      if (!words.length) return;
-      materializePlannerPrefList();
-      const key = prefSlug(label);
-      const id = key.slice(7);
-      store.settings.customPlannerFilters = (store.settings.customPlannerFilters || []).concat({ id, label, excludeWords: words, sodiumMax: null, sugarMax: null, proteinMin: null });
-      store.settings.plannerPrefList = store.settings.plannerPrefList.concat({ key, label: label + " (yours)" });
-      store.settings.plannerFilters = (store.settings.plannerFilters || []).concat(key);
-      plannerUiFilters = [...store.settings.plannerFilters];
-      saveStore();
-      renderPlannerPrefSettings();
-      return;
-    }
-    if (e.target.id === "set-planner-pref-clear-btn") {
-      store.settings.plannerPrefList = [];
-      store.settings.plannerFilters = [];
-      plannerUiFilters = [];
-      saveStore();
-      renderPlannerPrefSettings();
     }
   });
 })();
@@ -4918,6 +5254,8 @@ function appendFoodSearchResult(p) {
   const results = document.getElementById("macro-food-search-results");
   if (!results) return;
   const food = offFoodFromProduct(p);
+  const guard = searchRecordGuard(food);
+  if (guard.absurd) return;
   const v = foodDisplayValues(food);
   const name = [food.name, food.brand].filter(Boolean).join(" - ") || "Food";
   const b = document.createElement("button");
@@ -4939,6 +5277,7 @@ function appendFoodSearchResult(p) {
     w.textContent = "⚠ " + warn;
     b.appendChild(w);
   }
+  appendSearchGuardFlags(b, guard);
   addFoodDetailToggle(b, detail);
   b.addEventListener("click", () => {
     fillFoodForm(name, v.protein, v.carbs, v.fat, v.perServing ? "Filled from the label. Check and edit before saving." : "Filled per 100 g. Scale to your portion before saving.", v.kcal > 0 ? v.kcal : "", food.servingSize);
@@ -5005,7 +5344,7 @@ function renderFoodSearchAll() {
     head.style.cssText = "margin:var(--sp-6px) 0 var(--sp-6px);font-size:var(--fs-0_85em);font-weight:700";
     head.textContent = "USDA FoodData Central";
     results.appendChild(head);
-    lastUsdaResults.forEach((f) => appendUsdaSearchResult(f));
+    collapseSearchDuplicates(lastUsdaResults).forEach((f) => appendUsdaSearchResult(f));
     shown = true;
   }
   if (lastFatSecretResults.length) {
@@ -5014,10 +5353,10 @@ function renderFoodSearchAll() {
     head.style.cssText = "margin:var(--sp-6px) 0 var(--sp-6px);font-size:var(--fs-0_85em);font-weight:700";
     head.textContent = "FatSecret";
     results.appendChild(head);
-    lastFatSecretResults.forEach((f) => appendFatSecretSearchResult(f));
+    collapseSearchDuplicates(lastFatSecretResults).forEach((f) => appendFatSecretSearchResult(f));
     shown = true;
   }
-  let products = lastFoodSearchResults.slice();
+  let products = collapseSearchDuplicates(lastFoodSearchResults, offFoodFromProduct);
   if (foodSearchSortByDensity) {
     products.sort((a, b2) => (proteinDensity(offFoodFromProduct(b2)) || 0) - (proteinDensity(offFoodFromProduct(a)) || 0));
   }
@@ -5216,7 +5555,7 @@ async function decodeBarcodeCanvas(reader, canvas) {
   } catch (e) {
     if (!isBarcodeNotFoundError(e)) throw e;
   }
-  /* v042 scanner proof (December 10, 2026): the shipped reader read
+  /* v043 scanner proof (December 10, 2026): the shipped reader read
      every test format clean, rotated, dark, blurred, and small, and
      read nothing from a code standing sideways, the way barcodes
      stand on many bottles and boxes. A frame with no upright code is
@@ -5256,7 +5595,7 @@ function scanFrameCanvas(video) {
     const fr = frame.getBoundingClientRect();
     const vr = video.getBoundingClientRect();
     if (!fr.width || !fr.height || !vr.width || !vr.height) return full;
-    /* v042 scanner proof: the video covers its bounded view, so part
+    /* v043 scanner proof: the video covers its bounded view, so part
        of the stream is cropped away on screen. The frame maps through
        the cover transform (one scale, centered offsets), never by
        stretching each axis, so the decoded crop is the region inside
@@ -5360,7 +5699,7 @@ function closeScanModal() {
    Open Food Facts, USDA, and FatSecret paths all return), save the
    food to the library, show any allergen warning, and log the food
    or hold it for review under the usual scan rules. */
-function fillScanFromFood(code, food, status) {
+function fillScanFromFood(code, food, status, hold) {
     const v = foodDisplayValues(food);
     const protein = v.protein;
     const carbs = v.carbs;
@@ -5394,7 +5733,8 @@ function fillScanFromFood(code, food, status) {
     // as if they were the portion. v141: a food carrying one of the
     // user's allergens never logs itself either; the warning shows
     // first and the user taps Log this food.
-    if (hasServing && !scanWarn) { logScanForm(name); return; }
+    if (hold) { status.textContent = hold; return; }
+    if (hasServing && !scanWarn && !(v.missing || []).length) { status.textContent = "Found, and the databases agree. Nothing was logged yet. Check the food and amount against the package label, then tap Log this food."; return; } /* v044 review fix: agreement fills the form, the label check and the tap log the food */
     status.textContent = scanWarn
       ? "Found. Check the allergen warning before logging."
       : "Found, but only per 100 g values were available. Scale them to your portion before logging.";
@@ -5410,6 +5750,69 @@ function fillScanFromFood(code, food, status) {
    such barcode). The string "unavailable" is a failure (the route
    answered 429, 502, or 503, or the request never arrived), and
    the caller must not report a failure as a miss. */
+
+/* v043 barcode accuracy (December 11, 2026 audit): FatSecret first,
+   Open Food Facts cross-check and allergen tags, conflicts never
+   auto-log, missing is never zero, empty is a miss, failures fall
+   through. USDA Branded gtinUpc is deferred: the Worker USDA path is
+   Foundation and SR Legacy search only, and a Branded barcode witness
+   needs its own live terms and key verification before testers. */
+function barcodeCheckDigitOk(code) {
+  const c = String(code || "").replace(/[^0-9]/g, "");
+  if (![8, 12, 13, 14].includes(c.length)) return true; // other lengths: no GS1 check to apply
+  const digits = [...c].map(Number); const check = digits.pop();
+  let sum = 0;
+  digits.reverse().forEach((d, i) => { sum += d * (i % 2 === 0 ? 3 : 1); });
+  return (10 - (sum % 10)) % 10 === check;
+}
+function barcodeBasis(food) {
+  const has = (b) => b && ["protein","carbs","fat","kcal"].some((k) => b[k] !== null && b[k] !== undefined);
+  if (has(food && food.perServing)) return { b: food.perServing, serving: true };
+  if (has(food && food.per100)) return { b: food.per100, serving: false };
+  return null;
+}
+function barcodeMissing(food) {
+  const x = barcodeBasis(food); if (!x) return ["protein","carbs","fat"];
+  return ["protein","carbs","fat"].filter((k) => x.b[k] === null || x.b[k] === undefined);
+}
+function barcodeSanity(food) {
+  const x = barcodeBasis(food); if (!x) return "empty";
+  const b = x.b;
+  if (food.per100 && Number(food.per100.kcal) > 900) return "calories over 900 per 100 g";
+  if (food.per100 && ["protein","carbs","fat"].some((k) => Number(food.per100[k]) > 100)) return "a macro over 100 g per 100 g";
+  if (!barcodeMissing(food).length && b.kcal) {
+    const computed = b.protein * 4 + b.carbs * 4 + b.fat * 9;
+    const tolerance = Math.max(35, computed * 0.25) + (Number(b.fiber) || 0) * 2;
+    if (Math.abs(b.kcal - computed) > tolerance) return "stated calories do not fit the macros";
+  }
+  return "";
+}
+function barcodeCompare(a, b) {
+  if (!a || !b) return null;
+  const pair = (a.per100 && b.per100 && a.per100.kcal && b.per100.kcal) ? [a.per100, b.per100]
+    : (a.perServing && b.perServing && a.perServing.kcal && b.perServing.kcal) ? [a.perServing, b.perServing] : null;
+  if (!pair) return null;
+  const [x, y] = pair;
+  const pct = (u, v) => Math.max(u, v) ? Math.abs(u - v) / Math.max(u, v) : 0;
+  const conflict = pct(x.kcal, y.kcal) > 0.15
+    || (x.protein != null && y.protein != null && (pct(x.protein, y.protein) > 0.15 && Math.abs(x.protein - y.protein) > 1 || Math.abs(x.protein - y.protein) > 3));
+  return { conflict, a: x, b: y };
+}
+function barcodeDecision(fsFood, offFood) {
+  const fs = fsFood && fsFood !== "unavailable" && barcodeBasis(fsFood) ? fsFood : null;
+  const off = offFood && offFood !== "unavailable" && barcodeBasis(offFood) ? offFood : null;
+  if (!fs && !off) return { food: null, unavailable: fsFood === "unavailable" || offFood === "unavailable" };
+  const food = fs || off;
+  if (fs && off && Array.isArray(off.allergens) && off.allergens.length) food.allergens = off.allergens;
+  const cmp = barcodeCompare(fs, off);
+  const sanity = barcodeSanity(food);
+  const missing = barcodeMissing(food);
+  let hold = "";
+  if (cmp && cmp.conflict) hold = "The databases disagree. FatSecret says " + Math.round(cmp.a.kcal) + " calories and " + (cmp.a.protein ?? "?") + " g protein. Open Food Facts says " + Math.round(cmp.b.kcal) + " calories and " + (cmp.b.protein ?? "?") + " g protein. Nothing was logged. Check the package label, fix the values, then tap Log this food. The label governs.";
+  else if (sanity) hold = "This record needs your eye: " + sanity + ". Nothing was logged. Check the package label, fix the values, then tap Log this food.";
+  else if (missing.length) hold = "The record is missing " + missing.join(" and ") + ", and missing never counts as zero. Nothing was logged. Fill the values from the package label, then tap Log this food.";
+  return { food, hold, conflict: !!(cmp && cmp.conflict), sanity, missing };
+}
 async function lookupFatSecretBarcode(code) {
   try {
     const res = await fetchWithTimeout(WORKER_URL + "/api/fatsecret/barcode", {
@@ -5428,6 +5831,7 @@ async function lookupBarcode(code) {
   const status = document.getElementById("scan-status");
   code = (code || "").trim().replace(/[^0-9]/g, "");
   if (!code) { status.textContent = "Enter a barcode number to look it up."; return; }
+  if (!barcodeCheckDigitOk(code)) { status.textContent = "That number looks like a typo: the last digit does not fit the rest. Check the digits under the barcode and try again."; return; }
   // Your foods first: a barcode already scanned fills in instantly,
   // with no network wait.
   const saved = getFoodFromLibrary(code);
@@ -5455,32 +5859,35 @@ async function lookupBarcode(code) {
       nova: saved.nova || null, source: "Your foods",
     });
     if (savedWarn) { status.textContent = "Found in your foods. Check the allergen warning before logging."; return; }
-    status.textContent = "Found in your foods.";
-    // v095: a known food logs itself, so the macros and calories
-    // update at once. All-zero values fall back to the manual form:
-    // logScanForm leaves the form open when there is nothing to log.
-    logScanForm(name);
+    const recheck = await lookupFatSecretBarcode(code);
+    if (recheck && recheck !== "unavailable" && barcodeBasis(recheck)) {
+      const savedFood = { perServing: { kcal: saved.calories || null, protein: saved.protein ?? null, carbs: saved.carbs ?? null, fat: saved.fat ?? null }, per100: {} };
+      const cmp = barcodeCompare(recheck, savedFood);
+      if (cmp && cmp.conflict) { status.textContent = "Your saved record and FatSecret disagree now. Nothing was logged. Check the package label, fix the values, then tap Log this food. The label governs."; return; }
+    }
+    /* v044 review fix: a known food waits like every record. The
+       label check comes before the log, and the person's tap on
+       Log this food is the log. Undo after was never a check before. */
+    status.textContent = "Found in your foods. Nothing was logged yet. Check the food and amount against the package label, then tap Log this food.";
     return;
   }
-  status.textContent = "Looking up barcode, free from Open Food Facts...";
-  try {
-    const data = await fetchFoodJson(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=` + OFF_FIELDS);
-    if (!data) { status.textContent = "The food database is temporarily unavailable. Try again, or enter the grams by hand."; return; }
-    if (data.status !== 1 || !data.product) {
-      // FatSecret fallback (December 2026): a second database gets
-      // a look through the Worker before the not-found message. Any
-      // failure or miss keeps the current behavior exactly.
-      status.textContent = "Not in Open Food Facts. Checking one more database...";
-      const fsFood = await lookupFatSecretBarcode(code);
-      if (fsFood === "unavailable") { status.textContent = "The food database is temporarily unavailable. Try again, or enter the grams by hand."; return; }
-      if (fsFood) { fillScanFromFood(code, fsFood, status); return; }
-      status.textContent = "Barcode not found. Check the number, or enter the grams by hand.";
-      return;
-    }
-    fillScanFromFood(code, offFoodFromProduct(data.product), status);
-  } catch (e) {
-    status.textContent = "The food database is temporarily unavailable. Try again, or enter the grams by hand.";
+  status.textContent = "Looking up the barcode in two food databases...";
+  const offLook = (async () => {
+    try {
+      const data = await fetchFoodJson(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=` + OFF_FIELDS);
+      if (!data) return "unavailable";
+      return data.status === 1 && data.product ? offFoodFromProduct(data.product) : null;
+    } catch { return "unavailable"; }
+  })();
+  const [fsFood, offFood] = await Promise.all([lookupFatSecretBarcode(code), offLook]);
+  const d = barcodeDecision(fsFood, offFood);
+  if (!d.food) {
+    status.textContent = d.unavailable
+      ? "The food databases could not answer just now. Try again, or enter the grams by hand."
+      : "Barcode not found. Check the number, or enter the grams by hand.";
+    return;
   }
+  fillScanFromFood(code, d.food, status, d.hold);
 }
 /* v057: the camera-reader libraries ship as local files (assets/js/),
    precached by the service worker, so the scanner works offline and
@@ -5647,7 +6054,6 @@ async function captureBarcodeFrame() {
   status.textContent = "No barcode found in this photo. Hold it steady and try again, or type the number below.";
 }
 document.getElementById("macro-scan-food").addEventListener("click", openScanModal);
-document.getElementById("macro-plate-food").addEventListener("click", openPlateModal);
 document.getElementById("scan-close-btn").addEventListener("click", closeScanModal);
 // v080: one primary barcode button; its label follows the state of the
 // number field. A typed number means look it up; an empty field means
@@ -5671,7 +6077,7 @@ function renderScanUndo() {
   const banner = document.getElementById("scan-undo");
   if (!banner) return;
   banner.style.display = lastScanLog ? "flex" : "none";
-  if (lastScanLog) document.getElementById("scan-undo-food").textContent = lastScanLog.food;
+  if (lastScanLog) document.getElementById("scan-undo-food").textContent = "One serving logged: " + lastScanLog.food + ". First scan of a food, check the label. Tap the entry to change the amount.";
 }
 document.getElementById("scan-undo-btn").addEventListener("click", () => {
   if (!lastScanLog) return;
@@ -5722,7 +6128,7 @@ function logScanForm(autoFood) {
   const loggedKcal = scanMacrosEdited ? Math.round(proteinG * 4 + carbs * 4 + fat * 9) : statedOrComputedKcal(scanStatedKcal, proteinG, carbs, fat);
   const id = uid();
   store.protein.push({ id, date: viewedDateStr(), grams: proteinG, carbs, fat, food, calories: loggedKcal, ...(scanServing ? { serving: scanServing } : {}) });
-  if (autoFood) lastScanLog = { id, food: autoFood };
+  lastScanLog = { id, food: autoFood || food }; /* v044 review fix: the tapped log carries Undo too; no path logs without a way back */
   // Save the logged values to Your foods, so an edit made here wins
   // over the lookup values saved earlier. Uses the barcode when there
   // is one, otherwise saves by name.
@@ -5754,75 +6160,10 @@ function syncScanCalories() {
   const input = document.getElementById(id);
   if (input) input.addEventListener("input", () => { scanMacrosEdited = true; syncScanCalories(); });
 });
-/* ---------- Plate recognition ---------- */
-/* Take a photo of your plate and the app drafts the foods on the
-   plate (v141). The photo goes to the Worker, whose vision model
-   names the foods and estimates each portion; every named food is
-   then matched to Open Food Facts for real nutrition. The result
-   is a draft: portions are labeled estimates, the user edits them,
-   and nothing is logged until the user taps Log these foods. The
-   photo is sent for the reading and is not stored, here or on the
-   Worker. The manual form below the draft stays as the fallback:
-   name the food and enter the macros by hand. Dec 2, 2026: a
-   failed scan now says plainly that the scan could not read the
-   plate, and the manual form carries its own status line, so the
-   manual form's messages never overwrite the scan's outcome. */
-let platePhotoDataUrl = "";
-let plateDraft = [];
-function openPlateModal() {
-  const m = document.getElementById("plate-modal");
-  if (!m) return;
-  recordDialogOpener("plate-modal");
-  m.classList.remove("hidden");
-  m.style.display = "flex";
-  plateDraft = [];
-  renderPlateDraft();
-  document.getElementById("plate-status").textContent = "";
-  document.getElementById("plate-result").classList.add("hidden");
-  const closeBtn = document.getElementById("plate-close-btn");
-  if (closeBtn) closeBtn.focus();
-}
-function closePlateModal() {
-  const m = document.getElementById("plate-modal");
-  if (m) { m.classList.add("hidden"); m.style.display = "none"; }
-  document.getElementById("plate-photo-preview").classList.add("hidden");
-  document.getElementById("plate-photo-preview").src = "";
-  platePhotoDataUrl = "";
-  plateDraft = [];
-  returnDialogFocus("plate-modal", "macro-plate-food");
-}
-
-/* Shrink the photo before sending: a phone photo is several
-   megabytes, and the vision model reads a 1024 px copy just as
-   well. Falls back to the original bytes when the shrink fails. */
-function downscalePlatePhoto(dataUrl) {
-  return new Promise((resolve) => {
-    // v023 (audit M6): when the shrink fails, the original goes
-    // only when the original fits the Worker's size limit; an
-    // over-limit original resolves empty, and the caller names
-    // the size as the problem instead of sending the photo.
-    const fallback = () => {
-      const orig = String(dataUrl).split(",")[1] || "";
-      resolve(orig.length <= PLATE_PHOTO_MAX_B64 ? orig : "");
-    };
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const maxDim = 1024;
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-        const out = canvas.toDataURL("image/jpeg", 0.82);
-        resolve(out.split(",")[1] || "");
-      } catch { fallback(); }
-    };
-    img.onerror = fallback;
-    img.src = dataUrl;
-  });
-}
-
+/* v043: the plate scanner is out of the app. The guarded food
+   matching below stays because recipe paste and the ingredient
+   builder match ingredient names through the same code. Past
+   logged foods are records and are never touched. */
 /* A database food is usable for the plate draft when its per-100 g
    values carry at least one macro, the test the Open Food Facts
    match has always applied. */
@@ -5867,12 +6208,12 @@ function householdLeadLabel(food) {
   const info = foodServingInfo(food);
   if (!info || !info.label) return "";
   if (/^\s*\d+(?:\.\d+)?\s*(g|grams?|ml)\s*$/i.test(info.label)) return "";
-  if (/\b(bag|package|box|packet|pouch|carton)\b/i.test(info.label)) return ""; // v042: a package is not a household measure
+  if (/\b(bag|package|box|packet|pouch|carton)\b/i.test(info.label)) return ""; // v043: a package is not a household measure
   return info.label;
 }
 function householdCountText(grams, info) {
   if (!info || !info.grams || !(grams > 0)) return "";
-  /* v042, December 10, 2026: the quantity inside the serving label
+  /* v043, December 10, 2026: the quantity inside the serving label
      is part of the math, never dropped. A serving of "1/2 avocado
      (68 g)" at 100 g is about three quarters of an avocado, never
      1.5 avocados, which is what the owner's wrap draft said. A
@@ -5900,7 +6241,7 @@ function householdCountText(grams, info) {
    matcher could not match confidently is flagged in the draft for
    the user to review, never silently accepted. The signals are
    the ones the scan itself carries: no database match at all, a
-   low reading from the vision model, or a match whose name shares
+   low reading from a pasted recipe, or a match whose name shares
    nothing with the food the model named. */
 function plateItemFlag(item) {
   if (item.needsAmount && !(Number(item.grams) > 0)) return "The scan was unsure of the amount. Add the amount from your plate before logging.";
@@ -5909,7 +6250,7 @@ function plateItemFlag(item) {
   if (plateImplausible(item)) return "The matched values do not fit this kind of food. Check the match and the amount before logging.";
   if (plateIsGarnish(item)) return "This looks like a garnish or seasoning, where a photo estimate is least reliable. Check the amount, or remove the line if the food was only styling on the plate.";
   if (item.confidence === "low") return "The scan was unsure about this food. Check the name and portion before logging.";
-  /* v042, December 10, 2026: a single draft food carrying 400
+  /* v043, December 10, 2026: a single draft food carrying 400
      calories or more is named for a check before logging, whatever
      the food. The flag corrects nothing and hides nothing: the
      estimate stands, the grams and the household measure stand
@@ -5971,7 +6312,7 @@ function plateFoodFromLibrary(f) {
    A candidate whose name carries a form word the scan never said
    is a different food from the one on the plate, so the word
    counts against the candidate when a plain entry is present. */
-/* v042, December 10, 2026: topping, candied, jam, jelly, preserve,
+/* v043, December 10, 2026: topping, candied, jam, jelly, preserve,
    filling, candy, glazed, peel, and rind join the list. Half a cup
    of pineapple on the owner's plate matched to "Toppings, pineapple"
    at 253 calories per 100 g against the fresh fruit at 50, because
@@ -5983,7 +6324,7 @@ const PLATE_FORM_WORDS = ["oil", "white", "whites", "yolk", "yolks", "dried", "j
    form (avocado oil at 884 against the fruit at 160), never to
    second-guess a plausible entry. A food with no range on file is
    judged only against its sibling candidates. */
-/* Food categories with hard edges (v042, December 10, 2026), from
+/* Food categories with hard edges (v043, December 10, 2026), from
    the owner's Turkey and Avocado Wrap scan that night. The head
    noun governs: a flaxseed wrap, a spinach wrap, and a tomato wrap
    are wraps, never the seed or the vegetable alone, and the scan
@@ -6046,7 +6387,7 @@ function plateImplausible(item) {
   return false;
 }
 /* Confidence the draft shows is derived, never the model's word
-   alone (v042): the wrap scan arrived at high confidence on every
+   alone (v043): the wrap scan arrived at high confidence on every
    line, salt calories and flaxseed wrap included. No match, a
    sanity flag, an implausible record, or a garnish reads low. A
    held portion, a 400 calorie line, a name the match does not
@@ -6187,8 +6528,8 @@ const PLATE_GUARDED_FOODS = {
   "rice": { name: "Rice, white, cooked", servingSize: "1 cup (158 g)", per100: { kcal: 130, protein: 2.7, carbs: 28, fat: 0.3, fiber: 0.4 } },
   "potato": { name: "Potatoes, baked", servingSize: "1 medium (173 g)", per100: { kcal: 93, protein: 2.5, carbs: 21.2, fat: 0.1, fiber: 2.2 } },
   "salmon": { name: "Salmon, Atlantic, cooked", servingSize: "3 oz (85 g)", per100: { kcal: 206, protein: 22.1, carbs: 0, fat: 12.4, fiber: 0 } },
-  "greek yogurt": { name: "Yogurt, Greek, plain, nonfat", servingSize: "1 container (170 g)", per100: { kcal: 59, protein: 10.2, carbs: 3.6, fat: 0.4, fiber: 0 } },
-  "yogurt": { name: "Yogurt, Greek, plain, nonfat", servingSize: "1 container (170 g)", per100: { kcal: 59, protein: 10.2, carbs: 3.6, fat: 0.4, fiber: 0 } },
+  "greek yogurt": { name: "Yogurt, Greek, unsweetened, nonfat", servingSize: "1 container (170 g)", per100: { kcal: 59, protein: 10.2, carbs: 3.6, fat: 0.4, fiber: 0 } },
+  "yogurt": { name: "Yogurt, Greek, unsweetened, nonfat", servingSize: "1 container (170 g)", per100: { kcal: 59, protein: 10.2, carbs: 3.6, fat: 0.4, fiber: 0 } },
   "banana": { name: "Bananas, raw", servingSize: "1 medium (118 g)", per100: { kcal: 89, protein: 1.1, carbs: 22.8, fat: 0.3, fiber: 2.6 } },
   "apple": { name: "Apples, raw, with skin", servingSize: "1 medium (182 g)", per100: { kcal: 52, protein: 0.3, carbs: 13.8, fat: 0.2, fiber: 2.4 } },
   "broccoli": { name: "Broccoli, cooked", servingSize: "1 cup (156 g)", per100: { kcal: 35, protein: 2.4, carbs: 7.2, fat: 0.4, fiber: 3.3 } },
@@ -6198,7 +6539,7 @@ const PLATE_GUARDED_FOODS = {
   "hummus": { name: "Hummus", servingSize: "1/4 cup (60 g)", per100: { kcal: 166, protein: 7.9, carbs: 14.3, fat: 9.6, fiber: 6 } },
   "ground beef": { name: "Beef, ground, 90% lean, cooked", servingSize: "3 oz (85 g)", per100: { kcal: 217, protein: 26.1, carbs: 0, fat: 11.8, fiber: 0 } },
   "oatmeal": { name: "Oats, dry", servingSize: "1/2 cup (40 g)", per100: { kcal: 389, protein: 16.9, carbs: 66.3, fat: 6.9, fiber: 10.6 } },
-  /* v042, December 10, 2026: the plain fruits, each read live from
+  /* v043, December 10, 2026: the plain fruits, each read live from
      USDA FoodData Central through the app's own route the night half
      a cup of pineapple matched to sweetened topping. A plain fruit
      name now lands on the fresh fruit, with the cup or piece measure
@@ -6212,7 +6553,7 @@ const PLATE_GUARDED_FOODS = {
   "watermelon": { name: "Watermelon, raw", servingSize: "1 cup (152 g)", per100: { kcal: 30, protein: 0.6, carbs: 7.6, fat: 0.2, fiber: 0.4 } },
   "mango": { name: "Mangos, raw", servingSize: "1 cup (165 g)", per100: { kcal: 60, protein: 0.8, carbs: 15, fat: 0.4, fiber: 1.6 } },
   "pear": { name: "Pears, raw", servingSize: "1 medium (178 g)", per100: { kcal: 57, protein: 0.4, carbs: 15.2, fat: 0.1, fiber: 3.1 } },
-  /* v042 wrap case records, USDA FoodData Central, read live
+  /* v043 wrap case records, USDA FoodData Central, read live
      December 10, 2026: salt at zero, the flour tortilla a wrap is
      made of, pita, corn tortilla, sliced deli turkey breast,
      lettuce, and the plain seeds and nuts at their true density. */
@@ -6380,7 +6721,7 @@ async function plateMatchFood(name, contextNames) {
   // FoodData Central, so a plain name lands on the plain food.
   // The user's own saved foods keep their standing place ahead of
   // every database, the guarded table included.
-  /* v042: turkey beside a wrap, a sandwich, or bread, and sliced
+  /* v043: turkey beside a wrap, a sandwich, or bread, and sliced
      or deli turkey by name, is the lean sliced breast record. A
      plain turkey line keeps the databases, inside the lean density
      and protein edges, so a roast turkey dinner stays roast. */
@@ -6431,428 +6772,6 @@ async function plateMatchFood(name, contextNames) {
   return null;
 }
 
-function plateDraftMacros(item) {
-  const g = Math.max(0, Number(item.grams) || 0);
-  const b = item.food ? item.food.per100 : null;
-  if (!b) return { protein: 0, carbs: 0, fat: 0, kcal: 0, fiber: null };
-  const f = g / 100;
-  const protein = (b.protein || 0) * f, carbs = (b.carbs || 0) * f, fat = (b.fat || 0) * f;
-  const kcal = statedOrComputedKcal(b.kcal !== null && b.kcal !== undefined ? b.kcal * f : null, protein, carbs, fat);
-  return { protein, carbs, fat, kcal, fiber: b.fiber !== null && b.fiber !== undefined ? b.fiber * f : null };
-}
-
-function renderPlateDraft() {
-  const wrap = document.getElementById("plate-draft");
-  const list = document.getElementById("plate-draft-list");
-  if (!wrap || !list) return;
-  list.innerHTML = "";
-  plateDraft.forEach((item, idx) => {
-    // v023 (audit L7): the draft rows carry stylesheet classes, at
-    // the 48px control height of the filter standard.
-    const row = document.createElement("div");
-    row.className = "plate-draft-row";
-    const nameInput = document.createElement("input");
-    nameInput.type = "text";
-    nameInput.value = item.name;
-    nameInput.maxLength = 120;
-    nameInput.className = "plate-draft-name";
-    nameInput.setAttribute("aria-label", "Food name");
-    nameInput.addEventListener("input", () => { item.name = nameInput.value; });
-    // v023 (audit M4): a renamed item re-runs the match on change,
-    // so the record under the row is the food now named. A name
-    // edited away from the matched food clears the record until
-    // the new match lands.
-    nameInput.addEventListener("change", async () => {
-      const newName = nameInput.value.trim();
-      if (!newName || newName === (item.matchedName || "")) return;
-      item.name = newName;
-      item.food = null;
-      item.sanityConfirmed = false;
-      item.altResolved = false;
-      item.altChoice = "";
-      renderPlateDraft();
-      const food = await plateMatchFood(newName);
-      if (item.name !== newName) return;
-      item.food = food;
-      item.matchedName = newName;
-      renderPlateDraft();
-    });
-    row.appendChild(nameInput);
-    const line2 = document.createElement("div");
-    line2.className = "plate-draft-line2";
-    const gramsLabel = document.createElement("label");
-    // v010: the portion leads with the household measure when the
-    // record carries serving words; the grams stay beside it as
-    // the editable equivalent. No serving words, the gram lead
-    // stays as it was.
-    const leadLabel = item.food ? householdLeadLabel(item.food) : "";
-    gramsLabel.textContent = leadLabel ? leadLabel + " · grams " : "Portion (g) ";
-    const gramsInput = document.createElement("input");
-    gramsInput.type = "number";
-    gramsInput.min = "0";
-    gramsInput.step = "5";
-    gramsInput.value = item.grams;
-    if (item.needsAmount) gramsInput.placeholder = "How much?";
-    gramsInput.className = "plate-draft-grams";
-    gramsInput.setAttribute("aria-label", "Portion in grams");
-    const est = document.createElement("span");
-    est.className = "muted";
-    est.textContent = "Estimate";
-    const equiv = document.createElement("span");
-    equiv.className = "muted";
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "btn btn-small";
-    removeBtn.textContent = "Remove";
-    removeBtn.addEventListener("click", () => { plateDraft.splice(idx, 1); renderPlateDraft(); });
-    gramsLabel.appendChild(gramsInput);
-    line2.appendChild(gramsLabel);
-    // v023 (item 27e): the household count stands beside the grams
-    // when the record carries a serving weight, and editing either
-    // form updates the other.
-    const info = item.food ? foodServingInfo(item.food) : null;
-    let countInput = null;
-    if (info && info.grams) {
-      const countLabel = document.createElement("label");
-      countLabel.textContent = "Count ";
-      countInput = document.createElement("input");
-      countInput.type = "number";
-      countInput.min = "0";
-      countInput.step = "0.25";
-      countInput.className = "plate-draft-count";
-      countInput.setAttribute("aria-label", "Portion in household measures");
-      countLabel.appendChild(countInput);
-      line2.appendChild(countLabel);
-    }
-    line2.appendChild(est);
-    line2.appendChild(equiv);
-    line2.appendChild(removeBtn);
-    row.appendChild(line2);
-    const macro = document.createElement("p");
-    macro.className = "muted plate-draft-macro";
-    const syncCount = () => {
-      if (countInput && info && info.grams) {
-        const c = Math.round(((Number(item.grams) || 0) / info.grams) * 100) / 100;
-        countInput.value = c || "";
-      }
-    };
-    const updateMacro = () => {
-      const m = plateDraftMacros(item);
-      if (item.needsAmount && !(Number(item.grams) > 0)) {
-        macro.textContent = "Add the amount from your plate, in grams or in household measures.";
-      } else {
-        macro.textContent = item.food
-          ? m.kcal + " cal · P " + Math.round(m.protein) + "g · C " + Math.round(m.carbs) + "g · F " + Math.round(m.fat) + "g · " + (item.food.source || "Open Food Facts")
-          : "No database match. Edit the name, or remove this food and add the food by search instead.";
-      }
-      equiv.textContent = item.food ? householdCountText(Number(item.grams) || 0, foodServingInfo(item.food)) : "";
-      syncCount();
-    };
-    gramsInput.addEventListener("input", () => {
-      // v023 (audit M1): the shared ceiling clamps the draft grams.
-      let g = Number(gramsInput.value) || 0;
-      if (g > PLATE_MAX_GRAMS) { g = PLATE_MAX_GRAMS; gramsInput.value = g; }
-      item.grams = g;
-      updateMacro();
-    });
-    if (countInput) {
-      countInput.addEventListener("input", () => {
-        let g = Math.round((Number(countInput.value) || 0) * info.grams);
-        if (g > PLATE_MAX_GRAMS) g = PLATE_MAX_GRAMS;
-        item.grams = g;
-        gramsInput.value = g || "";
-        updateMacro();
-      });
-    }
-    updateMacro();
-    row.appendChild(macro);
-    if (item.confidence) {
-      // v023 (item 27d): the model's confidence shows on the item.
-      const conf = document.createElement("p");
-      conf.className = "muted plate-draft-meta";
-      conf.textContent = "Scan confidence: " + plateDerivedConfidence(item) + ".";
-      row.appendChild(conf);
-    }
-    if (item.usual) {
-      const usual = document.createElement("p");
-      usual.className = "muted plate-draft-usual";
-      usual.textContent = "Your usual: " + (item.usual.grams ? item.usual.grams + " g" : "the match you picked last time") + (item.usual.matchName ? " · " + item.usual.matchName : "") + ".";
-      row.appendChild(usual);
-    }
-    if (item.boundFlag) {
-      // The approved flag lines (owner, December 5, 2026).
-      const bound = document.createElement("p");
-      bound.className = "plate-draft-bound";
-      bound.textContent = item.boundFlag === "high"
-        ? "This portion came back larger than a usual serving, so the amount was held to the usual range. Check the amount against your plate."
-        : "This portion came back smaller than a usual serving, so the amount was held to the usual range. Check the amount against your plate.";
-      row.appendChild(bound);
-    }
-    if (item.food) {
-      // v010: the dense per-100 g detail folds behind the row's
-      // Details toggle; the row itself carries the one-line shape
-      // (name, portion, portion macros, source) only.
-      const meta = document.createElement("p");
-      meta.className = "muted hidden plate-draft-meta";
-      meta.textContent = foodDetailLine(item.food);
-      row.appendChild(meta);
-      const detailBtn = document.createElement("button");
-      detailBtn.type = "button";
-      detailBtn.className = "food-detail-toggle";
-      detailBtn.textContent = "Details";
-      detailBtn.setAttribute("aria-expanded", "false");
-      detailBtn.addEventListener("click", () => {
-        const open = meta.classList.contains("hidden");
-        meta.classList.toggle("hidden", !open);
-        detailBtn.setAttribute("aria-expanded", open ? "true" : "false");
-        detailBtn.textContent = open ? "Hide details" : "Details";
-      });
-      row.appendChild(detailBtn);
-      const warn = allergenWarningText(item.food);
-      if (warn) {
-        const w = document.createElement("p");
-        w.className = "plate-draft-warn";
-        w.textContent = "⚠ " + warn;
-        row.appendChild(w);
-      }
-    }
-    const flagText = plateItemFlag(item);
-    if (flagText) {
-      const flag = document.createElement("p");
-      flag.className = "plate-draft-flag";
-      flag.textContent = "⚠ Needs a check: " + flagText;
-      row.appendChild(flag);
-    }
-    // v023 (audit H1): a sanity-flagged match logs only after the
-    // user confirms the match on this item, or picks an alternative.
-    if (item.food && item.food.sanityFlag && !item.sanityConfirmed && !item.altResolved) {
-      const confirmBtn = document.createElement("button");
-      confirmBtn.type = "button";
-      confirmBtn.className = "btn btn-small";
-      confirmBtn.textContent = "Use this match anyway";
-      confirmBtn.addEventListener("click", () => { item.sanityConfirmed = true; renderPlateDraft(); });
-      row.appendChild(confirmBtn);
-    }
-    // v023 (item 27f): the alternatives wait for the user's tap.
-    if (plateItemAmbiguous(item) && !item.altResolved) {
-      const alts = plateAlternativesFor(item.name) || [];
-      const altRow = document.createElement("div");
-      altRow.className = "plate-draft-alts";
-      const altLead = document.createElement("span");
-      altLead.className = "muted";
-      altLead.textContent = "Did you mean:";
-      altRow.appendChild(altLead);
-      for (const q of alts) {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "btn btn-small";
-        b.textContent = q;
-        b.addEventListener("click", async () => {
-          const food = await plateMatchFood(q);
-          item.food = food;
-          item.matchedName = q;
-          item.altChoice = q;
-          item.altResolved = true;
-          renderPlateDraft();
-        });
-        altRow.appendChild(b);
-      }
-      const keepBtn = document.createElement("button");
-      keepBtn.type = "button";
-      keepBtn.className = "btn btn-small";
-      keepBtn.textContent = "Keep this match";
-      keepBtn.addEventListener("click", () => { item.altResolved = true; renderPlateDraft(); });
-      altRow.appendChild(keepBtn);
-      row.appendChild(altRow);
-    }
-    list.appendChild(row);
-  });
-  wrap.classList.toggle("hidden", plateDraft.length === 0);
-}
-
-async function recognizePlate(dataUrl) {
-  const status = document.getElementById("plate-status");
-  const token = getAuthToken();
-  if (!token) {
-    status.textContent = "Plate scan needs your Companion connection. Connect your Companion in Settings, or name the food and enter the macros below.";
-    document.getElementById("plate-result").classList.remove("hidden");
-    return;
-  }
-  status.textContent = "Reading your plate...";
-  let data;
-  try {
-    const b64 = await downscalePlatePhoto(dataUrl);
-    if (!b64) {
-      // v023 (audit M6): a photo the shrink could not bring under
-      // the size limit is never sent at full size.
-      status.textContent = "That photo is too large. Try a smaller one.";
-      document.getElementById("plate-result").classList.remove("hidden");
-      return;
-    }
-    const res = await fetchWithTimeout(WORKER_URL + "/api/plate-scan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Auth-Token": token },
-      body: JSON.stringify({ image: b64 }),
-    }, 60000);
-    data = await res.json().catch(() => ({}));
-    if (res.status === 401) {
-      status.textContent = "Your Companion connection did not go through. Check the connection in Settings, or enter the food by hand below.";
-      document.getElementById("plate-result").classList.remove("hidden");
-      return;
-    }
-    if (res.status === 429) {
-      status.textContent = data.message || "You have used today's plate scans. Try again tomorrow, or enter the food by hand below.";
-      document.getElementById("plate-result").classList.remove("hidden");
-      return;
-    }
-    if (!res.ok || !Array.isArray(data.foods) || !data.foods.length) {
-      // v023 (audit M8): a server failure is named as unavailable,
-      // never blamed on the photo.
-      status.textContent = res.status >= 500
-        ? "The plate scan is temporarily unavailable. Try again in a moment, or enter the food by hand below."
-        : "The scan could not read this plate. Try another photo, or enter the food by hand below.";
-      document.getElementById("plate-result").classList.remove("hidden");
-      return;
-    }
-  } catch (e) {
-    status.textContent = "The plate scan is temporarily unavailable. Try again in a moment, or enter the food by hand below.";
-    document.getElementById("plate-result").classList.remove("hidden");
-    return;
-  }
-  status.textContent = "Matching the foods to the database...";
-  // v023 (audit M9): the matches run in parallel, so a full plate
-  // drafts in the time of one match, not the sum of them.
-  const items = await Promise.all(data.foods.map(async (f) => {
-    // v023 (item 27g): correction memory offers the match and the
-    // portion the user settled on last time, as "your usual".
-    const mem = portionMemoryFor(f.name);
-    const query = mem && mem.matchQuery ? mem.matchQuery : f.name;
-    const food = await plateMatchFood(query, data.foods.map((x) => x.name));
-    const item = { name: f.name, matchedName: query, confidence: f.confidence || "", food, sanityConfirmed: false, altResolved: false, altChoice: "" };
-    if (mem && (mem.grams || mem.matchName)) item.usual = { grams: mem.grams || null, matchName: mem.matchName || "" };
-    if (f.confidence === "low") {
-      // v023 (item 27d): an item under the confidence floor arrives
-      // name-only, with a request for the amount.
-      item.needsAmount = true;
-      item.grams = "";
-    } else {
-      const fromMemory = !!(mem && mem.grams);
-      const bounded = applyPortionBounds(f.name, fromMemory ? mem.grams : f.grams, !fromMemory);
-      item.grams = bounded.grams;
-      item.boundFlag = bounded.flag;
-    }
-    return item;
-  }));
-  // v023 (item 27d): the lowest-confidence items come first.
-  const rank = (it) => (it.needsAmount || it.confidence === "low" ? 0 : it.confidence === "medium" ? 1 : 2);
-  plateDraft = items.slice().sort((a, b) => rank(a) - rank(b));
-  renderPlateDraft();
-  const flaggedCount = plateDraft.filter((it) => plateItemFlag(it)).length;
-  status.textContent = flaggedCount
-    ? "Check each food and portion, then tap Log these foods. " + flaggedCount + (flaggedCount === 1 ? " food needs" : " foods need") + " a check. Portions are estimates."
-    : "Check each food and portion, then tap Log these foods. Portions are estimates.";
-}
-document.getElementById("plate-close-btn").addEventListener("click", closePlateModal);
-document.getElementById("plate-take-btn").addEventListener("click", () => document.getElementById("plate-photo-input").click());
-function handlePlatePhotoFile(file) {
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    platePhotoDataUrl = String(reader.result || "");
-    const img = document.getElementById("plate-photo-preview");
-    img.src = platePhotoDataUrl;
-    img.classList.remove("hidden");
-    recognizePlate(platePhotoDataUrl);
-  };
-  reader.readAsDataURL(file);
-}
-document.getElementById("plate-photo-input").addEventListener("change", (e) => {
-  handlePlatePhotoFile(e.target.files && e.target.files[0]);
-  e.target.value = "";
-});
-document.getElementById("plate-upload-btn").addEventListener("click", () => document.getElementById("plate-upload-input").click());
-document.getElementById("plate-upload-input").addEventListener("change", (e) => {
-  handlePlatePhotoFile(e.target.files && e.target.files[0]);
-  e.target.value = "";
-});
-document.getElementById("plate-add-btn").addEventListener("click", async () => {
-  const input = document.getElementById("plate-add-name");
-  const status = document.getElementById("plate-status");
-  const name = (input.value || "").trim();
-  if (!name) return;
-  input.value = "";
-  status.textContent = "Looking up " + name + "...";
-  const mem = portionMemoryFor(name);
-  const food = await plateMatchFood(mem && mem.matchQuery ? mem.matchQuery : name);
-  const bounded = applyPortionBounds(name, mem && mem.grams ? mem.grams : 100, !(mem && mem.grams));
-  plateDraft.push({ name, matchedName: mem && mem.matchQuery ? mem.matchQuery : name, grams: bounded.grams, boundFlag: bounded.flag, confidence: "", food, sanityConfirmed: false, altResolved: false, altChoice: "", usual: mem && (mem.grams || mem.matchName) ? { grams: mem.grams || null, matchName: mem.matchName || "" } : null });
-  renderPlateDraft();
-  status.textContent = "Check each food and portion, then tap Log these foods. Portions are estimates.";
-});
-document.getElementById("plate-log-all-btn").addEventListener("click", () => {
-  const status = document.getElementById("plate-status");
-  let logged = 0;
-  const remaining = [];
-  for (const item of plateDraft) {
-    const name = (item.name || "").trim().slice(0, 120);
-    if (!name) continue;
-    // v023 (audit H1, item 27f): a sanity-flagged match and an
-    // ambiguous match wait for the user's tap on the item; an item
-    // still asking for its amount waits too. The rest log.
-    const waiting = (item.food && item.food.sanityFlag && !item.sanityConfirmed && !item.altResolved)
-      || (plateItemAmbiguous(item) && !item.altResolved && !item.sanityConfirmed)
-      || (item.needsAmount && !(Number(item.grams) > 0));
-    if (waiting) { remaining.push(item); continue; }
-    const m = plateDraftMacros(item);
-    const protein = Math.round(m.protein), carbs = Math.round(m.carbs), fat = Math.round(m.fat);
-    if (!protein && !carbs && !fat && !m.kcal) { remaining.push(item); continue; }
-    // Naming (audit L6): the entry's grams field is protein grams;
-    // the portion weight is item.grams.
-    const entry = { id: uid(), date: viewedDateStr(), grams: protein, carbs, fat, food: name, calories: m.kcal };
-    if (m.fiber !== null && m.fiber !== undefined) entry.fiber = Math.round(m.fiber * 10) / 10;
-    store.protein.push(entry);
-    // Auto-save to Your foods by name, so this food can be picked again.
-    saveFoodToLibrary("", { name, brand: "", protein, carbs, fat, calories: m.kcal, allergens: item.food ? item.food.allergens : [], nova: item.food ? item.food.nova : null }, { basis: "portion", servingGrams: Math.round(Number(item.grams) || 0) || null });
-    // v006 + v023 (item 27g): remember the portion and the match
-    // chosen, so both are offered as "your usual" next time.
-    rememberPortion(name, "", { grams: Math.max(0, Number(item.grams) || 0), protein, carbs, fat, calories: m.kcal },
-      item.food ? { query: item.altChoice || item.matchedName || name, foodName: item.food.name } : null);
-    logged++;
-  }
-  if (!logged && !remaining.length) {
-    status.textContent = "Add at least one food with a portion above zero first.";
-    return;
-  }
-  plateDraft = remaining;
-  if (logged) { saveStore(); renderToday(); }
-  renderPlateDraft();
-  if (!remaining.length) { closePlateModal(); return; }
-  status.textContent = logged
-    ? "Logged " + logged + (logged === 1 ? " food" : " foods") + ". " + remaining.length + (remaining.length === 1 ? " food still needs" : " foods still need") + " a check above before the food can log."
-    : "These foods need a check above before they can log.";
-});
-document.getElementById("plate-log-btn").addEventListener("click", () => {
-  const food = document.getElementById("plate-food").value.trim() || "Food from plate";
-  const grams = Math.max(0, Math.round(Number(document.getElementById("plate-protein").value) || 0));
-  const carbs = Math.max(0, Math.round(Number(document.getElementById("plate-carbs").value) || 0));
-  const fat = Math.max(0, Math.round(Number(document.getElementById("plate-fat").value) || 0));
-  if (!grams && !carbs && !fat) {
-    document.getElementById("plate-manual-status").textContent = "Add at least one macro above zero first.";
-    return;
-  }
-  store.protein.push({ id: uid(), date: viewedDateStr(), grams, carbs, fat, food, calories: Math.round(grams * 4 + carbs * 4 + fat * 9) });
-  // Auto-save to Your foods by name, so this plate can be picked again.
-  saveFoodToLibrary("", { name: food, brand: "", protein: grams, carbs, fat, calories: Math.round(grams * 4 + carbs * 4 + fat * 9) }, { basis: "portion" });
-  saveStore();
-  renderToday();
-  closePlateModal();
-  document.getElementById("plate-result").classList.add("hidden");
-  document.getElementById("plate-manual-status").textContent = "";
-  document.getElementById("plate-food").value = "";
-  document.getElementById("plate-protein").value = "";
-  document.getElementById("plate-carbs").value = "";
-  document.getElementById("plate-fat").value = "";
-});
 
 /* Speak a food name with the phone's built-in speech recognition; the
    words fill the name field as you speak, and when you stop, the food
@@ -6935,26 +6854,48 @@ const EXERCISE_LIBRARY = [
   /* v100: cardio machines and activities people use most. */
   // v110: the core menu first, then the vigorous moves, then balance.
   // Every cardio entry carries its intensity, shown as a chip.
-  { name: "Brisk walk", detail: "10 minutes", pattern: "Other", intensity: "Moderate" },
-  { name: "Outdoor walk", detail: "10 minutes", pattern: "Other", intensity: "Moderate" },
-  { name: "Treadmill walk", detail: "10 minutes", pattern: "Other", intensity: "Moderate" },
-  { name: "Stationary bike", detail: "10 minutes", pattern: "Other", intensity: "Moderate" },
-  { name: "Recumbent bike", detail: "10 minutes", pattern: "Other", intensity: "Moderate" },
-  { name: "Elliptical", detail: "10 minutes", pattern: "Other", intensity: "Moderate" },
-  { name: "Rowing machine", detail: "10 minutes", pattern: "Other", intensity: "Moderate" },
-  { name: "Swimming", detail: "10 minutes", pattern: "Other", intensity: "Moderate" },
-  { name: "Water aerobics", detail: "10 minutes", pattern: "Other", intensity: "Moderate" },
-  { name: "Outdoor cycling, flat", detail: "10 minutes", pattern: "Other", intensity: "Moderate" },
-  { name: "Hiking", detail: "10 minutes", pattern: "Other", intensity: "Moderate" },
-  { name: "Dance", detail: "10 minutes", pattern: "Other", intensity: "Moderate" },
-  { name: "Aerobics class", detail: "10 minutes", pattern: "Other", intensity: "Moderate" },
-  { name: "Stair climber", detail: "10 minutes", pattern: "Other", intensity: "Moderate" },
-  { name: "Treadmill run", detail: "10 minutes", pattern: "Other", intensity: "Vigorous" },
-  { name: "Outdoor run", detail: "10 minutes", pattern: "Other", intensity: "Vigorous" },
-  { name: "Spin bike", detail: "10 minutes", pattern: "Other", intensity: "Vigorous" },
-  { name: "Jump rope", detail: "5 minutes", pattern: "Other", intensity: "Vigorous" },
-  { name: "Yoga", detail: "10 minutes", pattern: "Other", intensity: "Balance" },
-  { name: "Tai chi", detail: "10 minutes", pattern: "Other", intensity: "Balance" },
+  { name: "Brisk walk", detail: "10 minutes", pattern: "Walk", intensity: "Moderate" },
+  { name: "Outdoor walk", detail: "10 minutes", pattern: "Walk", intensity: "Moderate" },
+  { name: "Treadmill walk", detail: "10 minutes", pattern: "Walk", intensity: "Moderate" },
+  { name: "Stationary bike", detail: "10 minutes", pattern: "Cardio and machines", intensity: "Moderate" },
+  { name: "Recumbent bike", detail: "10 minutes", pattern: "Cardio and machines", intensity: "Moderate" },
+  { name: "Elliptical", detail: "10 minutes", pattern: "Cardio and machines", intensity: "Moderate" },
+  { name: "Rowing machine", detail: "10 minutes", pattern: "Cardio and machines", intensity: "Moderate" },
+  { name: "Swimming", detail: "10 minutes", pattern: "Water", intensity: "Moderate" },
+  { name: "Water aerobics", detail: "10 minutes", pattern: "Water", intensity: "Moderate" },
+  { name: "Outdoor cycling, flat", detail: "10 minutes", pattern: "Fun and everyday", intensity: "Moderate" },
+  { name: "Hiking", detail: "10 minutes", pattern: "Fun and everyday", intensity: "Moderate" },
+  { name: "Dance", detail: "10 minutes", pattern: "Fun and everyday", intensity: "Moderate" },
+  { name: "Aerobics class", detail: "10 minutes", pattern: "Cardio and machines", intensity: "Moderate" },
+  { name: "Stair climber", detail: "10 minutes", pattern: "Cardio and machines", intensity: "Moderate" },
+  { name: "Treadmill run", detail: "10 minutes", pattern: "Cardio and machines", intensity: "Vigorous" },
+  { name: "Outdoor run", detail: "10 minutes", pattern: "Cardio and machines", intensity: "Vigorous" },
+  { name: "Spin bike", detail: "10 minutes", pattern: "Cardio and machines", intensity: "Vigorous" },
+  { name: "Jump rope", detail: "5 minutes", pattern: "Cardio and machines", intensity: "Vigorous" },
+  { name: "Yoga", detail: "10 minutes", pattern: "Yoga", intensity: "Balance" },
+  { name: "Tai chi", detail: "10 minutes", pattern: "Tai chi", intensity: "Balance" },
+  { name: "Balance practice", detail: "5 minutes", pattern: "Core and balance" },
+  { name: "Bird dog", detail: "6 reps each side", pattern: "Core and balance" },
+  { name: "Chair yoga", detail: "10 minutes", pattern: "Yoga" },
+  { name: "Gentle yoga", detail: "10 minutes", pattern: "Yoga" },
+  { name: "Pilates mat", detail: "15 minutes", pattern: "Pilates" },
+  { name: "Pilates reformer", detail: "30 minutes", pattern: "Pilates" },
+  { name: "Pilates wall", detail: "15 minutes", pattern: "Pilates" },
+  { name: "Bowling", detail: "30 minutes", pattern: "Fun and everyday" },
+  { name: "Chair dance", detail: "10 minutes", pattern: "Fun and everyday" },
+  { name: "Dancing", detail: "10 minutes", pattern: "Fun and everyday" },
+  { name: "Dog walking", detail: "15 minutes", pattern: "Walk" },
+  { name: "Gardening", detail: "20 minutes", pattern: "Fun and everyday" },
+  { name: "House and yard work", detail: "20 minutes", pattern: "Fun and everyday" },
+  { name: "Kayaking", detail: "30 minutes", pattern: "Water" },
+  { name: "Pickleball", detail: "30 minutes", pattern: "Fun and everyday" },
+  { name: "Playing outside", detail: "20 minutes", pattern: "Fun and everyday" },
+  { name: "Cycling", detail: "20 minutes", pattern: "Fun and everyday" },
+  { name: "Bicep curl", detail: "10 reps", pattern: "Pull" },
+  { name: "Dumbbell deadlift", detail: "10 reps", pattern: "Hinge" },
+  { name: "Free weight carry", detail: "1 minute", pattern: "Carry" },
+  { name: "Seated leg lifts", detail: "8 reps each side", pattern: "Core and balance" },
+  { name: "Standing balance, chair nearby", detail: "1 minute", pattern: "Core and balance" },
 ];
 const MOVEMENT_BONUS_LABEL = "Daily movement routine";
 const MOVEMENT_BONUS_MINUTES = 5;
@@ -7033,7 +6974,7 @@ function renderMovementPresets() {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "btn btn-small preset-chip";
-    b.textContent = name + " " + p.minutes + " min";
+    b.textContent = name + ", " + v044MinutesWords(p.minutes);
     b.setAttribute("aria-label", "Log " + name + ", " + p.minutes + " minutes");
     b.addEventListener("click", () => logMovementPreset(name, p.minutes));
     row.appendChild(b);
@@ -7284,7 +7225,7 @@ function renderMovementEntries() {
     } else {
       const text = document.createElement("span");
       text.className = "row-label";
-      text.textContent = (e.label || "Movement") + " · " + e.minutes + " min";
+      text.textContent = (e.label || "Movement") + " · " + v044MinutesWords(e.minutes);
       const editBtn = document.createElement("button");
       editBtn.type = "button";
       editBtn.className = "btn btn-small";
@@ -7498,6 +7439,15 @@ function renderMovement() {
    unchanged. */
 let movementSectionOpen = true;
 let strengthFormOpen = false;
+/* v043: one summary segment. The last two words hold together and
+   a hyphen between letters never breaks, so no orphan day and no
+   Full-body split at any text size. */
+function sumSeg(x) {
+  let s = escapeHtml(String(x)).replace(/([A-Za-z])-([A-Za-z])/g, "$1\u2011$2");
+  const i = s.lastIndexOf(" ");
+  if (i > 0) s = s.slice(0, i) + "\u00A0" + s.slice(i + 1);
+  return '<span class="sum-seg">' + s + "</span>";
+}
 function renderMovementSummary() {
   const el = document.getElementById("movement-summary");
   if (!el) return;
@@ -7512,7 +7462,7 @@ function renderMovementSummary() {
      never inside one: at phone widths "Rest day" used to split and
      leave "day" alone on the second line. */
   const daySeg = planDesignatesRestDay(date) ? "Rest day" : (eff ? eff.name + " today" : "");
-  el.innerHTML = '<span class="sum-seg">Movement ' + mins + " of " + goal + " min</span>" + (daySeg ? ' &middot; <span class="sum-seg">' + escapeHtml(daySeg) + "</span>" : "");
+  el.innerHTML = sumSeg("Movement " + v044MinutesWords(mins) + " of " + v044MinutesWords(goal)) + (daySeg ? "\u00A0&middot; " + sumSeg(daySeg) : "");
   renderFitnessRows();
 }
 function setMovementSectionOpen(open) {
@@ -7597,7 +7547,7 @@ function updateFitnessRowStatus() {
          so the line wraps only between segments. */
       const statusSegs = [eff.name, eff.exercises.length + " exercises"];
       if (logged > 0) statusSegs.push(logged + " logged");
-      sEl.innerHTML = statusSegs.map((x) => '<span class="sum-seg">' + escapeHtml(x) + "</span>").join(" &middot; ");
+      sEl.innerHTML = statusSegs.map(sumSeg).join("\u00A0&middot; ");
     }
   }
   const wEl = document.getElementById("strength-week-row-status");
@@ -7608,7 +7558,7 @@ function updateFitnessRowStatus() {
     const wkSegs = getStrengthPlan() === "4day"
       ? ["4 workouts", "Mon, Tue, Thu, Fri"]
       : ["3 workouts", "Mon, Wed, Fri"];
-    wEl.innerHTML = '<span class="sum-seg">' + wkSegs[0] + '</span> &middot; <span class="sum-seg">' + wkSegs[1] + "</span>";
+    wEl.innerHTML = wkSegs.map(sumSeg).join("\u00A0&middot; ");
   }
   renderStepsRow();
 }
@@ -10266,9 +10216,9 @@ function toggleMove(name) {
 /* One row in the movement plan picker: checkbox, name and pattern,
    reps/time input. Custom exercises (v169) also get a remove button. */
 function movementPlanRowHtml(item, checked, detail, isCustom) {
-  return `<label class="plan-row"${isCustom ? ` data-custom="true" data-pattern="${escapeHtml(item.pattern || "Other")}"` : ""}>
+  return `<label class="plan-row"${isCustom ? ` data-custom="true" data-pattern="${escapeHtml(item.pattern || "Your moves")}"` : ""}>
       <input type="checkbox" data-plan-name="${escapeHtml(item.name)}"${checked ? " checked" : ""}>
-      <span class="plan-name">${escapeHtml(item.name)}<span class="plan-pattern">${escapeHtml(item.pattern || "")}</span>${item.intensity ? `<span class="plan-pattern">${escapeHtml(item.intensity)}</span>` : ""}</span>
+      <span class="plan-name">${escapeHtml(item.name)}<span class="plan-pattern">${escapeHtml(item.pattern || "")}</span></span>
       <input type="text" class="plan-detail" data-plan-detail="${escapeHtml(item.name)}" value="${escapeHtml(detail)}" maxlength="40" aria-label="Reps/time for ${escapeHtml(item.name)}">
       ${isCustom ? `<button type="button" class="plan-remove" data-remove-custom="${escapeHtml(item.name)}" aria-label="Remove ${escapeHtml(item.name)} from your exercises">×</button>` : ""}
     </label>`;
@@ -10280,16 +10230,7 @@ function openMovementPlanEditor() {
   const plan = getMovementPlan();
   const inPlan = {};
   plan.forEach((m) => { inPlan[m.name] = m.detail || ""; });
-  const customs = Array.isArray(store.settings.customExercises) ? store.settings.customExercises : [];
-  list.innerHTML = EXERCISE_LIBRARY.map((ex) => {
-    const checked = ex.name in inPlan;
-    const detail = checked ? inPlan[ex.name] : ex.detail;
-    return movementPlanRowHtml(ex, checked, detail, false);
-  }).join("") + customs.map((ex) => {
-    const checked = ex.name in inPlan;
-    const detail = checked ? inPlan[ex.name] : ex.detail;
-    return movementPlanRowHtml(ex, checked, detail, true);
-  }).join("");
+  v044EnsureMoveControls(); v044RenderPlanList();
   document.getElementById("movement-plan-msg").textContent = "";
   const customMsg = document.getElementById("custom-ex-msg");
   if (customMsg) { customMsg.textContent = ""; customMsg.classList.remove("error"); }
@@ -10344,7 +10285,7 @@ document.getElementById("custom-ex-add").addEventListener("click", () => {
   });
   if (duplicate) { setFormStatus(msg, "You already have an exercise with that name.", true); nameInput.focus(); return; }
   const detail = detailInput.value.trim();
-  const pattern = "Other";
+  const pattern = "Your moves";
   const tmp = document.createElement("div");
   tmp.innerHTML = movementPlanRowHtml({ name, pattern, detail }, true, detail, true);
   list.appendChild(tmp.firstElementChild);
@@ -10377,7 +10318,7 @@ document.getElementById("movement-plan-save").addEventListener("click", () => {
     if (!cb) return;
     customs.push({
       name: cb.dataset.planName,
-      pattern: row.dataset.pattern || "Other",
+      pattern: row.dataset.pattern || "Your moves",
       detail: (detailInput && detailInput.value.trim()) || ""
     });
   });
@@ -10859,6 +10800,33 @@ function toggleForm(form, showBtn, show) {
   if (showBtn) showBtn.classList.toggle("hidden", show);
 }
 
+/* v043 Shots blocker (Jessica's phone, December 11, 2026): Log shot
+   hid itself through toggleForm, Shot reminder slid into the exact
+   slot, and the form opened below the viewport with no scroll and
+   no focus, so the reminder was the thing that came up. A dose form
+   never hides the trigger. Opening scrolls the form to the top of
+   the screen and focuses the heading, so no keyboard opens and the
+   person stands on the form in the same gesture, from the Shots
+   tab, the Today door, Edit, and Use this site alike. Cancel and
+   Save return focus to the trigger; the saved message stands
+   beside the actions, inside the viewport. */
+function openDoseForm(form, trigger) {
+  form.classList.remove("hidden");
+  if (trigger) { trigger.classList.remove("hidden"); trigger.setAttribute("aria-expanded", "true"); }
+  form.scrollIntoView({ block: "start" });
+  const heading = form.querySelector("h3");
+  if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
+}
+function closeDoseForm(form, trigger) {
+  form.classList.add("hidden");
+  if (trigger) { trigger.classList.remove("hidden"); trigger.setAttribute("aria-expanded", "false"); }
+}
+function returnDoseFocus(trigger) {
+  if (!trigger) return;
+  trigger.scrollIntoView({ block: "center" });
+  trigger.focus({ preventScroll: true });
+}
+
 /* ---------- Shot reminder (calendar) ---------- */
 /* Shot reminder (v049, R-05): a weekly calendar file for the shot
    day. The reminder lives in the phone's calendar: change or remove
@@ -11033,9 +11001,9 @@ document.getElementById("show-injection-form").addEventListener("click", () => {
   }
   document.getElementById("inj-status").value = defaultStatus;
   document.getElementById("inj-status-note").classList.toggle("hidden", defaultStatus !== "Missed" && defaultStatus !== "Delayed");
-  toggleForm(injForm, document.getElementById("show-injection-form"), true);
   showSiteMapView("front");
   renderSiteMap();
+  openDoseForm(injForm, document.getElementById("show-injection-form"));
 });
 
 /* Show the clinician wording when a dose is marked Missed or Delayed. */
@@ -11125,7 +11093,10 @@ document.getElementById("site-map-flip").addEventListener("click", () => {
 });
 
 document.getElementById("cancel-injection").addEventListener("click", () => {
-  toggleForm(injForm, document.getElementById("show-injection-form"), false);
+  editingInjectionId = null; // v043: a cancelled edit never rides the next open
+  injForm.querySelector("h3").textContent = "Log injection";
+  closeDoseForm(injForm, document.getElementById("show-injection-form"));
+  returnDoseFocus(document.getElementById("show-injection-form"));
 });
 
 injForm.addEventListener("submit", (e) => {
@@ -11174,11 +11145,12 @@ injForm.addEventListener("submit", (e) => {
   renderInjectionCalendar();
   renderSiteMap();
   renderToday();
-  toggleForm(injForm, document.getElementById("show-injection-form"), false);
+  closeDoseForm(injForm, document.getElementById("show-injection-form"));
   // v066: after logging a shot, take the user to the Shots section so
   // they see the logged shot.
   showTab("shots");
   setFormStatus(document.getElementById("inj-saved-msg"), maintStarted ? "Injection saved. Maintenance mode is on." : "Injection saved.", false);
+  document.getElementById("show-injection-form").focus({ preventScroll: true });
   if (reviewTrigger) maybePromptReview(reviewTrigger);
 });
 
@@ -11226,26 +11198,7 @@ function leadMedForm() {
   if (hasPill && !hasShot) return "pill";
   return "shot";
 }
-function renderLeadForm() {
-  const lead = leadMedForm();
-  const actions = document.querySelector(".shots-actions");
-  const shotBtn = document.getElementById("show-injection-form");
-  const pillBtn = document.getElementById("show-pill-form");
-  const shotRem = document.getElementById("add-shot-reminder");
-  const pillRem = document.getElementById("add-pill-reminder");
-  if (actions && shotBtn && pillBtn && shotRem && pillRem) {
-    const order = lead === "pill" ? [pillBtn, pillRem, shotBtn, shotRem] : [shotBtn, shotRem, pillBtn, pillRem];
-    order.forEach((el) => actions.appendChild(el));
-    shotBtn.classList.toggle("btn-primary", lead === "shot");
-    pillBtn.classList.toggle("btn-primary", lead === "pill");
-  }
-  const shotLine = document.getElementById("shot-next-line");
-  const pillLine = document.getElementById("pill-next-line");
-  if (shotLine && pillLine && shotLine.parentElement && shotLine.parentElement === pillLine.parentElement) {
-    if (lead === "pill") shotLine.parentElement.insertBefore(pillLine, shotLine);
-    else shotLine.parentElement.insertBefore(shotLine, pillLine);
-  }
-}
+function renderLeadForm() { v044ShotsHierarchy(); }
 /* The shot's next-dose line, the pill line's counterpart,
    standing on the Shots surface from the same due-date working
    the Today card uses. The line pauses after a last dose, as
@@ -11258,7 +11211,7 @@ function renderShotNextLine() {
   if (!last) { el.classList.add("hidden"); el.textContent = ""; return; }
   const due = nextShotDue();
   if (!due) { el.classList.add("hidden"); el.textContent = ""; return; }
-  const med = last.medication || "your shot";
+  const med = (last.medication || "your shot") + (last.dose ? " " + last.dose + " mg" : "") + (due.daysUntil > 0 ? ", in " + due.daysUntil + (due.daysUntil === 1 ? " day" : " days") : "");
   let text;
   if (due.overdueDays > 0) text = "Next shot: " + med + " was due " + formatDate(due.dateStr) + ".";
   else if (due.daysUntil === 0) text = "Next shot: " + med + ", due today, " + formatDate(due.dateStr) + ".";
@@ -11294,7 +11247,7 @@ document.getElementById("show-pill-form").addEventListener("click", () => {
   document.getElementById("pill-dose").value = last && last.dose ? last.dose : (store.settings.dose || "");
   document.getElementById("pill-status").value = "On time";
   document.getElementById("pill-status-note").classList.add("hidden");
-  toggleForm(pillForm, document.getElementById("show-pill-form"), true);
+  openDoseForm(pillForm, document.getElementById("show-pill-form"));
 });
 
 document.getElementById("pill-status").addEventListener("change", (e) => {
@@ -11303,7 +11256,10 @@ document.getElementById("pill-status").addEventListener("change", (e) => {
 });
 
 document.getElementById("cancel-pill").addEventListener("click", () => {
-  toggleForm(pillForm, document.getElementById("show-pill-form"), false);
+  editingInjectionId = null;
+  pillForm.querySelector("h3").textContent = "Log pill";
+  closeDoseForm(pillForm, document.getElementById("show-pill-form"));
+  returnDoseFocus(document.getElementById("show-pill-form"));
 });
 
 pillForm.addEventListener("submit", (e) => {
@@ -11339,12 +11295,13 @@ pillForm.addEventListener("submit", (e) => {
   const maintStarted = maybeStartMaintenance(entry);
   saveStore();
   editingInjectionId = null;
-  toggleForm(pillForm, document.getElementById("show-pill-form"), false);
+  closeDoseForm(pillForm, document.getElementById("show-pill-form"));
   setFormStatus(pillMsg, maintStarted ? "Pill saved. Maintenance mode is on." : "Pill saved.");
   renderInjections();
   renderInjectionCalendar();
   renderMedLevelChart();
   showTab("shots");
+  document.getElementById("show-pill-form").focus({ preventScroll: true });
 });
 
 /* The daily pill reminder: a calendar file with a daily rule, the
@@ -11444,8 +11401,7 @@ function renderRotationGuide() {
     btn.onclick = () => {
       document.getElementById("inj-site").value = next;
       renderSiteMap();
-      toggleForm(document.getElementById("injection-form"), document.getElementById("show-injection-form"), true);
-      document.getElementById("inj-site").focus();
+      openDoseForm(document.getElementById("injection-form"), document.getElementById("show-injection-form"));
     };
   }
 }
@@ -11512,8 +11468,7 @@ function renderInjections() {
       document.getElementById("pill-notes").value = inj.notes || "";
       document.getElementById("pill-status-note").classList.toggle("hidden", inj.status !== "Missed" && inj.status !== "Delayed");
       document.getElementById("pill-dose-mark").value = inj.doseMark || "";
-      toggleForm(pillForm, document.getElementById("show-pill-form"), true);
-      window.scrollTo(0, 0);
+      openDoseForm(pillForm, document.getElementById("show-pill-form"));
       return;
     }
     injForm.querySelector("h3").textContent = "Edit Injection";
@@ -11526,9 +11481,8 @@ function renderInjections() {
     document.getElementById("inj-status-note").classList.toggle("hidden", !missedOrDelayed);
     document.getElementById("inj-dose-mark").value = inj.doseMark || "";
     document.getElementById("inj-notes").value = inj.notes || "";
-    toggleForm(injForm, document.getElementById("show-injection-form"), true);
     renderSiteMap();
-    window.scrollTo(0, 0);
+    openDoseForm(injForm, document.getElementById("show-injection-form"));
   }));
 
   list.querySelectorAll("[data-del-inj]").forEach((b) => b.addEventListener("click", () => {
@@ -11922,17 +11876,7 @@ function buildDoctorSummary(fromDate, toDate) {
     lines.push("No shots logged yet.");
   }
   lines.push("");
-  // Side effects
-  const sortedE = [...(store.sideEffects || [])].sort(byDateDesc);
-  const recentE = sortedE.filter((s) => inRange(s.date));
-  lines.push("Side effects (" + rangeLabel + ")");
-  if (recentE.length) {
-    recentE.forEach((s) => {
-      lines.push("- " + formatDate(s.date) + ": " + s.symptom + " (" + s.severity + ")" + (s.notes ? ": " + s.notes : ""));
-    });
-  } else {
-    lines.push("None logged from " + rangeLabel + ".");
-  }
+  v044DoctorSeLines(inRange, rangeLabel).forEach((l) => lines.push(l));
   lines.push("");
   // Exercise
   const recentEx = (store.exercise || []).filter((e) => inRange(e.date));
@@ -12141,18 +12085,9 @@ function downloadDoctorPdf() {
       line("No shots logged yet.");
     }
     line("", { size: 11 });
-    const sortedE = [...(store.sideEffects || [])].sort(byDateDesc);
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    const recentE = sortedE.filter((s) => s.date >= localDateStr(thirtyDaysAgo));
-    line("Side effects (last 30 days)", { size: 12, bold: true });
-    if (recentE.length) {
-      recentE.forEach((s) => {
-        line("- " + formatDate(s.date) + ": " + s.symptom + " (" + s.severity + ")" + (s.notes ? ": " + s.notes : ""));
-      });
-    } else {
-      line("None logged in the last 30 days.");
-    }
+    { const d30 = new Date(); d30.setDate(d30.getDate() - 30); const from30 = localDateStr(d30);
+      const seLines = v044DoctorSeLines((d) => d >= from30, "last 30 days");
+      seLines.forEach((l, ix) => line(l, ix === 0 ? { size: 12, bold: true } : undefined)); }
     line("", { size: 11 });
     line("This summary is from your own log. The summary is not medical advice.", { size: 10 });
     line("Your tracked data stays on this device. When you message the Companion, your message goes to Cloudflare for a reply. A summary goes along only where you turned that choice on in Settings, under Companion memory, and the summary holds your medication, dose, and shot day; today's protein logged against your target, movement minutes, and water; your latest weight and change since starting; and recent side effects from the last 30 days, up to five, each symptom and severity, the choice starts off, and your name and allergens never go. Chat messages are not stored on our servers.", { size: 10 });
@@ -12308,7 +12243,7 @@ function renderWeightVisuals() {
     ? "Gaining about " + absWeek + " lbs per week."
     : "Holding steady, 0 lbs per week.";
   if (store.settings.maintenanceMode) {
-    /* v042: the lifetime loss pace steps aside in maintenance, with
+    /* v043: the lifetime loss pace steps aside in maintenance, with
        the goal date. The band and the seven day average carry the
        reading; a Losing about line beside the band reads against
        holding steady. */
@@ -12335,6 +12270,8 @@ function drawWeightChart() {
 
   const chartText = document.getElementById("weight-chart-text");
   if (sorted.length < 2) {
+    canvas.style.display = "none"; /* v044 Wave 6 void audit: an empty canvas stood 458 pixels tall over nothing */
+    const shareBtn = document.getElementById("share-chart-btn"); if (shareBtn) shareBtn.style.display = "none";
     emptyMsg.style.display = "";
     const msEl = document.getElementById("weight-milestones");
     if (msEl) { msEl.textContent = ""; msEl.style.display = "none"; }
@@ -12344,7 +12281,8 @@ function drawWeightChart() {
       : "";
     return;
   }
-  emptyMsg.style.display = "none";
+  emptyMsg.style.display = "none"; canvas.style.display = "";
+  const shareBtnOn = document.getElementById("share-chart-btn"); if (shareBtnOn) shareBtnOn.style.display = "";
 
   const W = canvas.width, H = canvas.height;
   const padL = 52, padR = 16, padT = 16, padB = 40;
@@ -12375,8 +12313,8 @@ function drawWeightChart() {
   const x = (i) => padL + (i / (sorted.length - 1)) * (W - padL - padR);
   const y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
 
-  ctx.strokeStyle = tokenColor("--tone-e5e0d5");
-  ctx.fillStyle = tokenColor("--tone-6e6a5e");
+  ctx.strokeStyle = tokenColor("--chart-grid");
+  ctx.fillStyle = tokenColor("--chart-axis");
   ctx.font = "20px sans-serif";
   ctx.textAlign = "right";
   for (let g = 0; g <= 4; g++) {
@@ -12430,7 +12368,7 @@ function drawWeightChart() {
     ctx.save();
     ctx.fillStyle = tokenColor("--alpha-sage-15");
     ctx.fillRect(padL, bandTop, W - padL - padR, bandBottom - bandTop);
-    ctx.strokeStyle = tokenColor("--sage");
+    ctx.strokeStyle = tokenColor("--chart-sage");
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(padL, bandTop);
@@ -12443,7 +12381,7 @@ function drawWeightChart() {
 
   ctx.beginPath();
   sorted.forEach((w, i) => (i === 0 ? ctx.moveTo(x(i), y(w.value)) : ctx.lineTo(x(i), y(w.value))));
-  ctx.strokeStyle = tokenColor("--gold");
+  ctx.strokeStyle = tokenColor("--chart-gold");
   ctx.lineWidth = 4;
   ctx.stroke();
   ctx.lineTo(x(sorted.length - 1), H - padB);
@@ -12452,7 +12390,7 @@ function drawWeightChart() {
   ctx.fillStyle = tokenColor("--alpha-gold-16"); // v052: flat soft gold fill, no gradient and no retired gold.
   ctx.fill();
 
-  ctx.fillStyle = tokenColor("--gold");
+  ctx.fillStyle = tokenColor("--chart-gold");
   sorted.forEach((w, i) => {
     ctx.beginPath();
     ctx.arc(x(i), y(w.value), 7, 0, Math.PI * 2);
@@ -12479,7 +12417,7 @@ function drawWeightChart() {
   milestones.forEach((ms) => {
     const dx = x(ms.idx), dy = y(Number(sorted[ms.idx].value));
     ctx.save();
-    ctx.fillStyle = tokenColor("--gold");
+    ctx.fillStyle = tokenColor("--chart-gold");
     ctx.strokeStyle = "#fff";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -12503,7 +12441,7 @@ function drawWeightChart() {
   if (goalW > 0) {
     const gy = y(goalW);
     ctx.save();
-    ctx.strokeStyle = tokenColor("--sage");
+    ctx.strokeStyle = tokenColor("--chart-sage");
     ctx.lineWidth = 3;
     ctx.setLineDash([10, 8]);
     ctx.beginPath();
@@ -12511,7 +12449,7 @@ function drawWeightChart() {
     ctx.lineTo(W - padR, gy);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = tokenColor("--sage");
+    ctx.fillStyle = tokenColor("--chart-sage");
     ctx.font = "bold 18px sans-serif";
     ctx.textAlign = "left";
     const labelY = gy - 34 < padT ? gy + 28 : gy - 12;
@@ -12652,7 +12590,7 @@ function buildShareChart() {
     ctx.fillText(gv.toFixed(0), padL - 14, Y(gv) + 10);
   }
   if (goalW > 0) {
-    ctx.strokeStyle = tokenColor("--gold"); ctx.setLineDash([12, 10]); ctx.lineWidth = 3;
+    ctx.strokeStyle = tokenColor("--gold-deep"); ctx.setLineDash([12, 10]); /* v044 Wave 6: gold on cream is 1.82 to 1, decoration only; the goal line is data */ ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(padL, Y(goalW)); ctx.lineTo(1200 - padR, Y(goalW)); ctx.stroke();
     ctx.setLineDash([]); ctx.lineWidth = 1;
     ctx.fillStyle = tokenColor("--gold-deep"); ctx.textAlign = "right";
@@ -12825,7 +12763,7 @@ function renderPhotos() {
   // Snapshots keep photo dates only, not the pictures; skip those here.
   const sorted = [...store.photos].filter((p) => p.dataUrl).sort(byDateDesc);
   if (!sorted.length) {
-    grid.innerHTML = '<div class="card"><p class="empty-state" style="margin:0">No progress photos yet.</p></div>';
+    grid.innerHTML = '<p class="empty-state v044-empty-slim">No progress photos yet. Add one whenever you wish, or never. The record is complete without one.</p>';
     return;
   }
   grid.innerHTML = sorted.map((p) => `
@@ -13722,6 +13660,204 @@ seForm.addEventListener("submit", (e) => {
 
 let seLimit = 10; // entries shown; "show more" loads older ones in batches
 
+/* v044 Wave 3 symptoms history search. Copyright (c) 2026 Jessica A. Miller.
+   Session-only question over the person's own records: no store field,
+   no network, exact counts, compact entry rows. */
+let v044SeState = { q: "", symptom: "", severity: "", when: "all", shown: false };
+let v044DoctorSeFilter = null;
+function v044SeNorm(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
+function v044SeKey(s) { return String((s && s.symptom) || "").trim().toLowerCase(); }
+function v044SeSort(a, b) { return b.date.localeCompare(a.date) || String(a.symptom).localeCompare(String(b.symptom)) || String(a.id).localeCompare(String(b.id)); }
+function v044SeWhenOk(d, when) {
+  const t = todayStr();
+  if (when === "month") return d.slice(0, 7) === t.slice(0, 7) && d <= t;
+  if (when === "90") return d >= todayStr(-89) && d <= t;
+  return true;
+}
+function v044SeMatches(s, st, skip) {
+  if (skip !== "symptom" && st.symptom && v044SeKey(s) !== st.symptom) return false;
+  if (skip !== "severity" && st.severity && s.severity !== st.severity) return false;
+  if (skip !== "when" && !v044SeWhenOk(s.date, st.when)) return false;
+  if (skip !== "q" && st.q.trim()) {
+    const hay = v044SeNorm(s.symptom) + " " + v044SeNorm(s.notes);
+    if (!v044SeNorm(st.q).split(" ").filter(Boolean).every((w) => hay.includes(w))) return false;
+  }
+  return true;
+}
+function v044SeFiltered(st, skip) { return [...(store.sideEffects || [])].filter((s) => v044SeMatches(s, st || v044SeState, skip)).sort(v044SeSort); }
+function v044SeActive(st) { st = st || v044SeState; return !!(st.q.trim() || st.symptom || st.severity || st.when !== "all"); }
+function v044SeGroups() {
+  const g = new Map();
+  (store.sideEffects || []).forEach((s) => { const k = v044SeKey(s); if (!k) return;
+    if (!g.has(k)) g.set(k, { key: k, name: String(s.symptom).trim(), count: 0, last: "" });
+    const x = g.get(k); x.count++; if (s.date >= x.last) { x.last = s.date; x.name = String(s.symptom).trim(); } });
+  return [...g.values()].sort((a, b) => b.count - a.count || b.last.localeCompare(a.last) || a.name.localeCompare(b.name));
+}
+function v044SeDoseLine(s) {
+  const doses = [...(store.injections || [])].filter((e) => e && e.date && e.date <= s.date && (e.status || "On time") !== "Missed").sort(byDate);
+  if (!doses.length) return "";
+  const lastDate = doses[doses.length - 1].date;
+  const same = doses.filter((e) => e.date === lastDate);
+  const forms = [...new Map(same.map((e) => [(e.form || "shot"), e])).values()];
+  return forms.map((e) => {
+    const prior = doses.filter((x) => x.date < e.date && (x.form || "shot") === (e.form || "shot"));
+    const changed = e.dose && prior.length && String(prior[prior.length - 1].dose || "") !== String(e.dose);
+    const head = (e.medication || "Medication") + (e.dose ? " " + e.dose + " mg" : "") + " logged " + formatDate(e.date)
+      + (changed ? ", the first dose at " + e.dose + " mg" : "");
+    const n = daysBetween(e.date, s.date);
+    return head + (n === 0 ? ", the same day as this entry." : ". This entry is " + n + (n === 1 ? " day" : " days") + " after that dose.");
+  }).join(" ");
+}
+function v044SeRowHtml(s) {
+  const badge = { Mild: "badge-mild", Moderate: "badge-moderate", Severe: "badge-severe" }[s.severity] || "";
+  const q = v044SeState.q.trim();
+  const noteReason = q && s.notes && !v044SeNorm(stripSeQ(q)).split(" ").filter(Boolean).every((w) => v044SeNorm(s.symptom).includes(w));
+  const dose = v044SeDoseLine(s);
+  return `<div class="entry entry-row v044-se-row" data-se-row="${escapeHtml(s.id)}">
+    <button type="button" class="entry-row-head v044-se-head" data-se-expand="${escapeHtml(s.id)}" aria-expanded="false" aria-label="${escapeHtml(s.symptom)}, ${escapeHtml(s.severity)}, ${escapeHtml(formatDate(s.date))}. Tap to show notes and actions.">
+      <span class="entry-row-main v044-se-main">${escapeHtml(s.symptom)}</span>
+      <span class="badge ${badge}">${escapeHtml(s.severity)}</span>
+      <span class="entry-row-sub">${escapeHtml(formatDate(s.date))}</span>
+      <span class="entry-row-chev" aria-hidden="true">▸</span>
+    </button>
+    ${noteReason ? `<p class="entry-notes v044-se-match">${escapeHtml(s.notes)}</p>` : ""}
+    <div class="v044-se-body" hidden>
+      ${s.notes ? `<p class="entry-notes">${escapeHtml(s.notes)}</p>` : ""}
+      ${dose ? `<p class="entry-notes muted">${escapeHtml(dose)}</p>` : ""}
+      <div class="entry-actions">
+        <button type="button" class="btn btn-small" data-se-edit="${escapeHtml(s.id)}" aria-label="Edit symptom: ${escapeHtml(s.symptom)} on ${escapeHtml(formatDate(s.date))}">Edit</button>
+        <button type="button" class="btn btn-small btn-danger" data-se-del="${escapeHtml(s.id)}" aria-label="Delete symptom: ${escapeHtml(s.symptom)} on ${escapeHtml(formatDate(s.date))}">Delete</button>
+      </div>
+    </div>
+  </div>`;
+}
+function stripSeQ(q) { return q; }
+function v044SeFilterLabel(st) {
+  st = st || v044SeState; const parts = [];
+  if (st.symptom) { const g = v044SeGroups().find((x) => x.key === st.symptom); parts.push(g ? g.name : st.symptom); }
+  if (st.severity) parts.push(st.severity);
+  parts.push(st.when === "month" ? "this month" : st.when === "90" ? "last 90 days" : "all time");
+  if (st.q.trim()) parts.push("the word " + st.q.trim() + " in symptoms or notes");
+  return parts.join(", ");
+}
+function v044DoctorSeLines(inRange, rangeLabel) {
+  if (v044DoctorSeFilter) {
+    const rows = (store.sideEffects || []).filter((s) => v044DoctorSeFilter.ids.includes(s.id)).sort(v044SeSort);
+    const out = ["Symptoms, filtered view you chose: " + v044DoctorSeFilter.label + ". " + rows.length + " of " + v044DoctorSeFilter.total + " entries in the full record."];
+    rows.forEach((s) => { out.push("- " + formatDate(s.date) + ": " + s.symptom + " (" + s.severity + ")" + (s.notes ? ": " + s.notes : ""));
+      const d = v044SeDoseLine(s); if (d) out.push("  " + d); });
+    return out;
+  }
+  const recent = [...(store.sideEffects || [])].sort(byDateDesc).filter((s) => inRange(s.date));
+  const out = ["Side effects (" + rangeLabel + ")"];
+  if (recent.length) recent.forEach((s) => out.push("- " + formatDate(s.date) + ": " + s.symptom + " (" + s.severity + ")" + (s.notes ? ": " + s.notes : "")));
+  else out.push("None logged from " + rangeLabel + ".");
+  return out;
+}
+function v044SeResetPage() { seLimit = 10; }
+function v044RenderSeResults() {
+  const box = document.getElementById("se-results"); if (!box) return;
+  const all = store.sideEffects || [], rows = v044SeFiltered(), active = v044SeActive();
+  const count = document.getElementById("se-count");
+  const shown = rows.slice(0, seLimit);
+  if (count) count.textContent = !active ? all.length + (all.length === 1 ? " entry" : " entries") + ", newest first."
+    : shown.length < rows.length ? "Showing " + shown.length + " of " + rows.length + " matching entries, " + all.length + " in all."
+    : rows.length + " of " + all.length + (all.length === 1 ? " entry." : " entries.");
+  const clear = document.getElementById("se-clear-all"); if (clear) clear.hidden = !active;
+  const severe = document.getElementById("se-severe-line"); if (severe) severe.hidden = v044SeState.severity !== "Severe";
+  if (!rows.length) {
+    const choices = [];
+    if (v044SeState.q.trim()) choices.push(["q", "Remove the word " + v044SeState.q.trim()]);
+    if (v044SeState.symptom) choices.push(["symptom", "Remove " + v044SeFilterLabel({ q: "", symptom: v044SeState.symptom, severity: "", when: "all" }).replace(/, all time$/, "")]);
+    if (v044SeState.severity) choices.push(["severity", "Remove " + v044SeState.severity]);
+    if (v044SeState.when !== "all") choices.push(["when", "Remove " + (v044SeState.when === "month" ? "This month" : "Last 90 days")]);
+    box.innerHTML = `<div class="empty-state"><p>${v044SeState.q.trim() ? "No symptom or note holds the word " + escapeHtml(v044SeState.q.trim()) + ". Check the spelling, or pick a symptom above." : "No entries match " + escapeHtml(v044SeFilterLabel()) + " together."} Your ${all.length} entries are unchanged.</p>
+      <div class="v044-se-chips">${choices.map(([k, label]) => { const n = v044SeFiltered(v044SeState, k).length; return `<button type="button" class="btn btn-small" data-se-remove="${k}">${escapeHtml(label)}, ${n} ${n === 1 ? "entry" : "entries"}</button>`; }).join("")}
+      <button type="button" class="btn btn-small" data-se-remove="all">Clear all</button></div></div>`;
+  } else {
+    const rem = rows.length - shown.length;
+    box.innerHTML = shown.map(v044SeRowHtml).join("")
+      + (rem > 0 ? `<button type="button" class="btn v044-se-more" id="more-se">Show older (${rem} more)</button>`
+        : rows.length > 10 ? `<p class="muted">All ${rows.length} shown.</p>` : "")
+      + (active ? `<button type="button" class="btn v044-se-more" id="se-prepare-summary">Prepare a summary with these ${rows.length} ${rows.length === 1 ? "entry" : "entries"}</button>` : "");
+  }
+  box.querySelectorAll("[data-se-expand]").forEach((h) => h.addEventListener("click", () => {
+    const body = h.parentElement.querySelector(".v044-se-body"); const open = body.hidden;
+    body.hidden = !open; h.setAttribute("aria-expanded", open ? "true" : "false");
+  }));
+  box.querySelectorAll("[data-se-remove]").forEach((b) => b.addEventListener("click", () => {
+    const k = b.dataset.seRemove;
+    if (k === "all") v044SeState = { q: "", symptom: "", severity: "", when: "all", shown: true };
+    else if (k === "when") v044SeState.when = "all"; else v044SeState[k] = "";
+    v044SeResetPage(); v044RenderSeList();
+  }));
+  box.querySelectorAll("[data-se-edit]").forEach((b) => b.addEventListener("click", () => {
+    const s = store.sideEffects.find((x) => x.id === b.dataset.seEdit); if (!s) return;
+    showTab("side-effects"); editingSeId = s.id;
+    seForm.querySelector("h3").textContent = "Edit Side Effect";
+    document.getElementById("se-date").value = s.date; document.getElementById("se-symptom").value = s.symptom;
+    document.getElementById("se-severity").value = s.severity; document.getElementById("se-notes").value = s.notes || "";
+    toggleForm(seForm, document.getElementById("show-sideeffect-form"), true);
+    seForm.scrollIntoView({ block: "start" });
+  }));
+  box.querySelectorAll("[data-se-del]").forEach((b) => b.addEventListener("click", () => {
+    const s = store.sideEffects.find((x) => x.id === b.dataset.seDel); if (!s) return;
+    const before = v044SeFiltered().map((x) => x.id), at = before.indexOf(s.id);
+    if (!confirm("Delete " + s.symptom + ", " + s.severity + ", " + formatDate(s.date) + "?")) return;
+    markDeliberateShrink(); store.sideEffects = store.sideEffects.filter((x) => x.id !== s.id); saveStore();
+    v044RenderSeList(); renderFeelCheckin(); if (typeof v044SyncCards === "function") v044SyncCards(); /* seLimit holds: the page never collapses */
+    const after = v044SeFiltered(); const target = after[Math.min(at, after.length - 1)];
+    const el = target ? document.querySelector('[data-se-expand="' + target.id + '"]') : document.getElementById("se-count");
+    if (el) el.focus();
+  }));
+  const more = document.getElementById("more-se");
+  if (more) more.addEventListener("click", () => { const first = rows[seLimit]; seLimit += 10; v044RenderSeResults();
+    const el = first && document.querySelector('[data-se-expand="' + first.id + '"]'); if (el) el.focus(); });
+  const prep = document.getElementById("se-prepare-summary");
+  if (prep) prep.addEventListener("click", () => {
+    v044DoctorSeFilter = { ids: rows.map((s) => s.id), label: v044SeFilterLabel(), total: all.length };
+    const from = document.getElementById("doctor-from"), to = document.getElementById("doctor-to");
+    if (from) from.value = rows[rows.length - 1].date; if (to) to.value = todayStr();
+    openDoctorModal(); v044SyncDoctorFilterBtn();
+  });
+}
+function v044SyncDoctorFilterBtn() { const b = document.getElementById("doctor-se-all"); if (b) b.hidden = !v044DoctorSeFilter; }
+function v044RenderSeList() {
+  const list = document.getElementById("sideeffect-list"); if (!list) return;
+  const all = store.sideEffects || [];
+  if (!all.length) { list.innerHTML = '<p class="empty-state">No side effects logged yet.</p>'; return; }
+  if (all.length > 10) v044SeState.shown = true;
+  if (!v044SeState.shown) { list.innerHTML = '<div id="se-results"></div>'; v044RenderSeResults(); return; }
+  const st = v044SeState;
+  const base = [...all].filter((s) => (!st.severity || s.severity === st.severity) && v044SeWhenOk(s.date, st.when));
+  const chips = [{ key: "", name: "All", n: base.length }].concat(v044SeGroups().map((g) => ({ key: g.key, name: g.name, n: base.filter((s) => v044SeKey(s) === g.key).length }))
+    .filter((c) => c.n > 0 || c.key === st.symptom));
+  const choice = (kind, val, label, on) => `<button type="button" class="btn btn-small history-filter-chip" data-se-${kind}="${escapeHtml(val)}" aria-pressed="${on}">${escapeHtml(label)}</button>`;
+  list.innerHTML = `<div class="history-filter">
+    <label for="se-search">Search your symptoms</label>
+    <input type="search" id="se-search" enterkeyhint="search" placeholder="A word in a symptom or your notes" value="${escapeHtml(st.q)}">
+    <div class="v044-se-chips" role="group" aria-label="Symptom">${chips.map((c) => choice("chip", c.key, c.name + " · " + c.n, st.symptom === c.key)).join("")}</div>
+    <div class="v044-se-choice"><span id="se-sev-label">Severity</span><div class="v044-se-chips" role="group" aria-labelledby="se-sev-label">${[["", "All"], ["Mild", "Mild"], ["Moderate", "Moderate"], ["Severe", "Severe"]].map(([v, l]) => choice("severity", v, l, st.severity === v)).join("")}</div></div>
+    <div class="v044-se-choice"><span id="se-when-label">When</span><div class="v044-se-chips" role="group" aria-labelledby="se-when-label">${[["month", "This month"], ["90", "Last 90 days"], ["all", "All time"]].map(([v, l]) => choice("when", v, l, st.when === v)).join("")}</div></div>
+    <div class="v044-se-countrow"><p id="se-count" class="muted" aria-live="polite" tabindex="-1"></p><button type="button" class="btn btn-small" id="se-clear-all" hidden>Clear all</button></div>
+    <p id="se-severe-line" class="muted" hidden>Severe symptoms are a reason to contact your prescriber. <button type="button" class="btn btn-small" id="se-care-door">When to get care now</button></p>
+    </div><div id="se-results"></div>`;
+  const input = document.getElementById("se-search");
+  input.addEventListener("input", () => { v044SeState.q = input.value; v044SeResetPage(); v044RenderSeResults(); });
+  const wire = (sel, fn) => list.querySelectorAll(sel).forEach((b) => b.addEventListener("click", () => { fn(b); v044SeResetPage(); v044RenderSeList();
+    const again = [...document.querySelectorAll(sel)].find((x) => x.dataset[Object.keys(b.dataset)[0]] === b.dataset[Object.keys(b.dataset)[0]]); if (again) again.focus(); }));
+  wire("[data-se-chip]", (b) => { v044SeState.symptom = v044SeState.symptom === b.dataset.seChip ? "" : b.dataset.seChip; });
+  wire("[data-se-severity]", (b) => { v044SeState.severity = b.dataset.seSeverity; });
+  wire("[data-se-when]", (b) => { v044SeState.when = b.dataset.seWhen; });
+  document.getElementById("se-clear-all").addEventListener("click", () => { v044SeState = { q: "", symptom: "", severity: "", when: "all", shown: true }; v044SeResetPage(); v044RenderSeList();
+    const c = document.getElementById("se-count"); if (c) { c.textContent = "All " + all.length + " entries shown."; c.focus(); } });
+  const door = document.getElementById("se-care-door");
+  if (door) door.addEventListener("click", () => { showTab("help"); });
+  v044RenderSeResults();
+}
+document.addEventListener("click", (e) => { if (e.target && e.target.id === "doctor-se-all") { v044DoctorSeFilter = null; v044SyncDoctorFilterBtn(); rebuildDoctorText(); } });
+
+
 /* One side effect entry in the gentle timeline, shared by the Effects
    tab and the Side effects section on the Journal tab (v169). */
 function seItemHtml(s) {
@@ -13837,8 +13973,18 @@ const FEEL_LEVELS = ["", "Mild", "Moderate", "Severe"];
 const FEEL_DISPLAY_LABELS = { "Injection site reaction": "Site reaction" };
 
 function feelEntryFor(date, symptom) {
-  const key = symptom.toLowerCase();
-  return (store.sideEffects || []).find((e) => e && e.date === date && (e.symptom || "").trim().toLowerCase() === key) || null;
+  const key = String(symptom || "").trim().toLowerCase();
+  /* v044 Wave 6: the last written same-day entry speaks on the card,
+     so a form entry after a check-in is never masked by the first.
+     History still shows every record; nothing is merged or deleted. */
+  const hits = (store.sideEffects || []).filter((e) => e && e.date === date && (e.symptom || "").trim().toLowerCase() === key);
+  return hits.length ? hits[hits.length - 1] : null;
+}
+function v044FeelLevel(e) {
+  /* A severity spelled in another case is the same word history
+     shows; the card reads the word, never Not logged over a record. */
+  const w = String((e && e.severity) || "").trim().toLowerCase();
+  return FEEL_LEVELS.find((l) => l && l.toLowerCase() === w) || "";
 }
 
 function renderFeelCheckin() {
@@ -13847,36 +13993,19 @@ function renderFeelCheckin() {
   const t = viewedDateStr();
   const watchFirst = (store.settings.watchSymptoms || []);
   const orderedSymptoms = [...allListOptions("symptoms")].sort((a, b) => (watchFirst.includes(b) ? 1 : 0) - (watchFirst.includes(a) ? 1 : 0));
+  (store.sideEffects || []).forEach((e) => { /* v044 Wave 6: a record never hides for want of a tile */
+    const name = String((e && e.symptom) || "").trim();
+    if (e && e.date === t && name && !orderedSymptoms.some((n) => n.toLowerCase() === name.toLowerCase())) orderedSymptoms.push(name);
+  });
   grid.innerHTML = orderedSymptoms.map((name) => {
     const e = feelEntryFor(t, name);
-    const level = e && FEEL_LEVELS.indexOf(e.severity) > 0 ? e.severity : "";
+    const level = v044FeelLevel(e);
     const li = FEEL_LEVELS.indexOf(level);
-    return `<button type="button" class="feel-btn" data-feel="${escapeHtml(name)}" aria-label="${escapeHtml(name)}: ${level || "not logged"}. Tap to change."><span class="feel-name">${escapeHtml(FEEL_DISPLAY_LABELS[name] || name)}</span><span class="feel-level feel-level-${li}">${level || "None"}</span></button>`;
+    return `<button type="button" class="feel-btn" data-feel="${escapeHtml(name)}" aria-label="${escapeHtml(name)}: ${level || "not logged"}. Tap to change."><span class="feel-name">${escapeHtml(FEEL_DISPLAY_LABELS[name] || name)}</span><span class="feel-level feel-level-${li}">${level || "Not logged"}</span></button>`;
   }).join("");
-  grid.querySelectorAll("[data-feel]").forEach((b) => b.addEventListener("click", () => cycleFeel(b.dataset.feel)));
-  const flag = document.getElementById("feel-flag");
-  if (flag) {
-    const anySevere = allListOptions("symptoms").some((name) => { const e = feelEntryFor(t, name); return !!e && e.severity === "Severe"; });
-    flag.classList.toggle("hidden", !anySevere);
-  }
+  grid.querySelectorAll("[data-feel]").forEach((b) => b.addEventListener("click", () => v044OpenFeelChooser(b.dataset.feel, b)));
 }
 
-function cycleFeel(symptom) {
-  if (guardLocked()) return;
-  const t = viewedDateStr();
-  const e = feelEntryFor(t, symptom);
-  const cur = e ? FEEL_LEVELS.indexOf(e.severity) : 0;
-  const next = ((cur < 0 ? 0 : cur) + 1) % FEEL_LEVELS.length;
-  if (next === 0) {
-    if (e) { markDeliberateShrink(); store.sideEffects = store.sideEffects.filter((x) => x.id !== e.id); }
-  } else if (e) {
-    e.severity = FEEL_LEVELS[next];
-  } else {
-    store.sideEffects.push({ id: uid(), date: t, symptom: symptom, severity: FEEL_LEVELS[next], notes: "" });
-  }
-  saveStore();
-  renderFeelCheckin();
-}
 
 /* ---------- v170: side-effect pattern, last 14 days ---------- */
 /* One line per day on the Effects tab, under the 30-day trends: the
@@ -13930,17 +14059,23 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 20, "carbs": 18, "fat": 7, "saturatedFat": 2, "calories": 215, "sodium": 70,
+    "protein": 29,
+    "carbs": 21,
+    "fat": 9,
+    "saturatedFat": 1,
+    "calories": 285,
+    "sodium": 70,
     "tags": [
       "breakfast",
       "high-protein",
       "easy-prep",
       "gluten-free",
       "vegetarian",
-      "low-sodium"
+      "low-sodium",
+      "cool-and-gentle"
     ],
     "ingredients": [
-      "1 cup plain Greek yogurt",
+      "1 cup unsweetened Greek yogurt",
       "1/2 cup mixed berries",
       "1 tbsp chia seeds",
       "1 tbsp chopped pistachios",
@@ -13950,7 +14085,12 @@ const KITCHEN_RECIPES = [
       "Scoop yogurt into a bowl.",
       "Top with berries, chia seeds and pistachios.",
       "Finish with lemon zest."
-    ]
+    ],
+    "fiber": 6.9,
+    "fiberConfidence": "medium",
+    "visualFamily": "berry-bowl",
+    "proteinGroup": "dairy",
+    "displayPosition": 1
   },
   {
     "id": "mediterranean-egg-muffins",
@@ -13961,10 +14101,14 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 6,
-    "protein": 21, "carbs": 8, "fat": 11, "saturatedFat": 4, "calories": 215, "sodium": 230,
+    "protein": 8,
+    "carbs": 3,
+    "fat": 7,
+    "saturatedFat": 2,
+    "calories": 105,
+    "sodium": 230,
     "tags": [
       "breakfast",
-      "high-protein",
       "easy-prep",
       "gluten-free",
       "vegetarian"
@@ -13982,7 +14126,12 @@ const KITCHEN_RECIPES = [
       "Whisk the eggs with the oregano, lemon zest, garlic and turmeric.",
       "Mix in the kale, peppers, onion and broccoli.",
       "Pour into a muffin tin and bake at 350°F for 18–20 min, until set."
-    ]
+    ],
+    "fiber": 0.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "omelet-scramble",
+    "proteinGroup": "egg",
+    "displayPosition": 0
   },
   {
     "id": "overnight-oats-with-berries",
@@ -13993,12 +14142,18 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 22, "carbs": 21, "fat": 12, "saturatedFat": 1, "calories": 269, "sodium": 120,
+    "protein": 16,
+    "carbs": 47,
+    "fat": 9,
+    "saturatedFat": 1,
+    "calories": 330,
+    "sodium": 120,
     "tags": [
       "breakfast",
       "easy-prep",
       "vegetarian",
-      "low-sodium"
+      "low-sodium",
+      "cool-and-gentle"
     ],
     "ingredients": [
       "1/2 cup rolled oats",
@@ -14013,7 +14168,12 @@ const KITCHEN_RECIPES = [
     "steps": [
       "Mix the oats, oat milk, yogurt, flaxseed, cinnamon, vanilla and lemon zest in a jar.",
       "Stir in the blueberries and refrigerate overnight."
-    ]
+    ],
+    "fiber": 8.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "jar",
+    "proteinGroup": "other-overnight-oats-with-berries",
+    "displayPosition": 2
   },
   {
     "id": "avocado-toast-with-egg",
@@ -14024,10 +14184,14 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 22, "carbs": 16, "fat": 14, "saturatedFat": 5, "calories": 270, "sodium": 150,
+    "protein": 13,
+    "carbs": 21,
+    "fat": 16,
+    "saturatedFat": 3,
+    "calories": 275,
+    "sodium": 150,
     "tags": [
       "breakfast",
-      "high-protein",
       "easy-prep",
       "vegetarian"
     ],
@@ -14044,9 +14208,14 @@ const KITCHEN_RECIPES = [
       "Mash the avocado with lemon juice and the ground flaxseed and spread it on the toast.",
       "Cook the egg as you like and place it on top.",
       "Season with salt and pepper."
-    ]
+    ],
+    "fiber": 7.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-avocado-toast-with-egg",
+    "proteinGroup": "egg",
+    "displayPosition": 14
   },
-{
+  {
     "id": "costa-rican-breakfast-bowl",
     "image": "kitchen/costa-rican-breakfast-bowl.jpg",
     "credit": "",
@@ -14055,7 +14224,12 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 22, "carbs": 20, "fat": 13, "saturatedFat": 4, "calories": 285, "sodium": 560,
+    "protein": 23,
+    "carbs": 28,
+    "fat": 16,
+    "saturatedFat": 4,
+    "calories": 340,
+    "sodium": 560,
     "tags": [
       "breakfast",
       "high-protein",
@@ -14072,7 +14246,12 @@ const KITCHEN_RECIPES = [
     "steps": [
       "Cook eggs, assemble bowl.",
       "Top with avocado and salsa."
-    ]
+    ],
+    "fiber": 11.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "bowl",
+    "proteinGroup": "other-costa-rican-breakfast-bowl",
+    "displayPosition": 8
   },
   {
     "id": "greek-omelet-with-veggies",
@@ -14083,10 +14262,14 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 21, "carbs": 9, "fat": 13, "saturatedFat": 4, "calories": 235, "sodium": 300,
+    "protein": 17,
+    "carbs": 11,
+    "fat": 17,
+    "saturatedFat": 4,
+    "calories": 270,
+    "sodium": 300,
     "tags": [
       "breakfast",
-      "high-protein",
       "easy-prep",
       "gluten-free",
       "vegetarian"
@@ -14106,7 +14289,12 @@ const KITCHEN_RECIPES = [
       "Whisk the eggs with the lemon zest and turmeric.",
       "Cook the kale, broccoli and tomatoes in olive oil for 2 minutes, until the kale wilts.",
       "Pour in the eggs and cook until set, then top with feta and dill and serve."
-    ]
+    ],
+    "fiber": 3.7,
+    "fiberConfidence": "medium",
+    "visualFamily": "omelet-scramble",
+    "proteinGroup": "egg",
+    "displayPosition": 3
   },
   {
     "id": "smoothie-bowl-with-hemp-seeds",
@@ -14117,18 +14305,24 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 25, "carbs": 16, "fat": 9, "saturatedFat": 1, "calories": 235, "sodium": 70,
+    "protein": 32,
+    "carbs": 27,
+    "fat": 11,
+    "saturatedFat": 1,
+    "calories": 340,
+    "sodium": 70,
     "tags": [
       "breakfast",
-      "snacks-smoothies",
       "high-protein",
+      "snacks-smoothies",
       "easy-prep",
       "vegetarian",
       "gluten-free",
-      "low-sodium"
+      "low-sodium",
+      "cool-and-gentle"
     ],
     "ingredients": [
-      "1 cup plain Greek yogurt",
+      "1 cup unsweetened Greek yogurt",
       "1/2 cup frozen berries",
       "1/2 cup blueberries",
       "1 tbsp hemp seeds",
@@ -14138,7 +14332,12 @@ const KITCHEN_RECIPES = [
       "Blend the yogurt, berries and blueberries until smooth.",
       "Pour into a bowl.",
       "Top with hemp seeds and chia seeds."
-    ]
+    ],
+    "fiber": 8.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "berry-bowl",
+    "proteinGroup": "other-smoothie-bowl-with-hemp-seeds",
+    "displayPosition": 4
   },
   {
     "id": "cottage-cheese-with-fruit-nuts",
@@ -14149,13 +14348,19 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 25, "carbs": 8, "fat": 12, "saturatedFat": 3, "calories": 229, "sodium": 380,
+    "protein": 30,
+    "carbs": 15,
+    "fat": 10,
+    "saturatedFat": 2,
+    "calories": 285,
+    "sodium": 380,
     "tags": [
       "breakfast",
       "high-protein",
       "easy-prep",
       "gluten-free",
-      "vegetarian"
+      "vegetarian",
+      "cool-and-gentle"
     ],
     "ingredients": [
       "1 cup cottage cheese",
@@ -14169,7 +14374,12 @@ const KITCHEN_RECIPES = [
       "Spoon the cottage cheese into a bowl.",
       "Top with berries, walnuts and flaxseed.",
       "Finish with cinnamon and lime zest."
-    ]
+    ],
+    "fiber": 4.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "berry-bowl",
+    "proteinGroup": "dairy",
+    "displayPosition": 7
   },
   {
     "id": "chia-pudding-with-coconut",
@@ -14180,19 +14390,24 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 21, "carbs": 20, "fat": 11, "saturatedFat": 2, "calories": 262, "sodium": 70,
+    "protein": 24,
+    "carbs": 30,
+    "fat": 26,
+    "saturatedFat": 8,
+    "calories": 460,
+    "sodium": 70,
     "tags": [
       "breakfast",
+      "high-protein",
       "easy-prep",
       "vegetarian",
       "gluten-free",
-      "dairy-free",
       "low-sodium"
     ],
     "ingredients": [
       "1/4 cup chia seeds",
       "1/2 cup light coconut milk",
-      "1/2 cup plain Greek yogurt",
+      "1/2 cup unsweetened Greek yogurt",
       "1 tbsp shredded coconut",
       "1/2 cup berries",
       "1 tbsp ground flaxseed",
@@ -14203,7 +14418,12 @@ const KITCHEN_RECIPES = [
       "Stir the chia seeds and flaxseed into the light coconut milk, yogurt, vanilla and cinnamon.",
       "Refrigerate overnight.",
       "Top with shredded coconut and berries."
-    ]
+    ],
+    "fiber": 19.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "berry-bowl",
+    "proteinGroup": "other-chia-pudding-with-coconut",
+    "displayPosition": 10
   },
   {
     "id": "spinach-feta-breakfast-wrap",
@@ -14214,7 +14434,12 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 24, "carbs": 17, "fat": 13, "saturatedFat": 5, "calories": 281, "sodium": 320,
+    "protein": 23,
+    "carbs": 30,
+    "fat": 18,
+    "saturatedFat": 5,
+    "calories": 390,
+    "sodium": 320,
     "tags": [
       "breakfast",
       "high-protein",
@@ -14232,9 +14457,14 @@ const KITCHEN_RECIPES = [
       "Whisk the eggs.",
       "Cook the kale in olive oil until wilted, add the eggs and scramble.",
       "Spoon into the wrap with feta and roll up."
-    ]
+    ],
+    "fiber": 4.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-spinach-feta-breakfast-wrap",
+    "proteinGroup": "other-spinach-feta-breakfast-wrap",
+    "displayPosition": 16
   },
-{
+  {
     "id": "mediterranean-chickpea-salad",
     "image": "kitchen/mediterranean-chickpea-salad.jpg",
     "credit": "",
@@ -14243,10 +14473,14 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 24, "carbs": 19, "fat": 14, "saturatedFat": 4, "calories": 298, "sodium": 550,
+    "protein": 15,
+    "carbs": 38,
+    "fat": 20,
+    "saturatedFat": 4,
+    "calories": 400,
+    "sodium": 550,
     "tags": [
       "lunch",
-      "high-protein",
       "vegetarian",
       "gluten-free",
       "easy-prep"
@@ -14264,7 +14498,12 @@ const KITCHEN_RECIPES = [
       "Combine chickpeas, tomatoes, cucumber, onion, and feta in a bowl.",
       "Drizzle with olive oil and lemon juice.",
       "Toss and serve."
-    ]
+    ],
+    "fiber": 11.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "legume",
+    "displayPosition": 0
   },
   {
     "id": "tuna-white-bean-salad",
@@ -14275,7 +14514,12 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 35, "carbs": 20, "fat": 14, "saturatedFat": 3, "calories": 335, "sodium": 250,
+    "protein": 27,
+    "carbs": 28,
+    "fat": 10,
+    "saturatedFat": 2,
+    "calories": 310,
+    "sodium": 250,
     "tags": [
       "lunch",
       "high-protein",
@@ -14296,7 +14540,12 @@ const KITCHEN_RECIPES = [
       "Combine tuna, white beans, and onion in a bowl.",
       "Whisk the olive oil, lemon juice and flaxseed and drizzle over the salad.",
       "Serve over arugula."
-    ]
+    ],
+    "fiber": 11.7,
+    "fiberConfidence": "medium",
+    "visualFamily": "tuna-bean",
+    "proteinGroup": "seafood",
+    "displayPosition": 8
   },
   {
     "id": "greek-quinoa-bowl",
@@ -14307,10 +14556,14 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 25, "carbs": 22, "fat": 10, "saturatedFat": 4, "calories": 277, "sodium": 280,
+    "protein": 9,
+    "carbs": 30,
+    "fat": 20,
+    "saturatedFat": 4,
+    "calories": 340,
+    "sodium": 280,
     "tags": [
       "lunch",
-      "high-protein",
       "vegetarian",
       "gluten-free",
       "easy-prep"
@@ -14329,7 +14582,12 @@ const KITCHEN_RECIPES = [
       "Cook the quinoa and let it cool.",
       "Combine with tomatoes, cucumber, broccoli, feta, and olives.",
       "Drizzle with olive oil and lemon juice."
-    ]
+    ],
+    "fiber": 4.9,
+    "fiberConfidence": "medium",
+    "visualFamily": "bowl",
+    "proteinGroup": "other-greek-quinoa-bowl",
+    "displayPosition": 1
   },
   {
     "id": "lentil-salad-with-herbs",
@@ -14340,12 +14598,15 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 17, "carbs": 22, "fat": 14, "saturatedFat": 3, "calories": 290, "sodium": 200,
+    "protein": 17,
+    "carbs": 25,
+    "fat": 19,
+    "saturatedFat": 3,
+    "calories": 340,
+    "sodium": 200,
     "tags": [
       "lunch",
-      "high-protein",
       "vegetarian",
-      "vegan",
       "gluten-free",
       "dairy-free",
       "easy-prep"
@@ -14364,7 +14625,12 @@ const KITCHEN_RECIPES = [
       "Toss the lentils, greens, tomatoes, cucumber and herbs together.",
       "Top with the egg halves.",
       "Drizzle with olive oil and lemon juice and serve."
-    ]
+    ],
+    "fiber": 8.9,
+    "fiberConfidence": "medium",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "legume",
+    "displayPosition": 3
   },
   {
     "id": "turkey-avocado-wrap",
@@ -14375,7 +14641,12 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 28, "carbs": 20, "fat": 14, "saturatedFat": 4, "calories": 318, "sodium": 250,
+    "protein": 39,
+    "carbs": 35,
+    "fat": 20,
+    "saturatedFat": 3,
+    "calories": 475,
+    "sodium": 250,
     "tags": [
       "lunch",
       "high-protein",
@@ -14392,7 +14663,12 @@ const KITCHEN_RECIPES = [
       "Spread hummus on the wrap.",
       "Layer turkey, avocado, and lettuce.",
       "Roll up and slice in half."
-    ]
+    ],
+    "fiber": 9.9,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-turkey-avocado-wrap",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 19
   },
   {
     "id": "caprese-salad-with-beans",
@@ -14403,7 +14679,12 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 22, "carbs": 21, "fat": 14, "saturatedFat": 3, "calories": 295, "sodium": 280,
+    "protein": 17,
+    "carbs": 30,
+    "fat": 22,
+    "saturatedFat": 6,
+    "calories": 390,
+    "sodium": 280,
     "tags": [
       "lunch",
       "vegetarian",
@@ -14424,7 +14705,12 @@ const KITCHEN_RECIPES = [
       "Arrange tomato and mozzarella slices on a plate.",
       "Add white beans and basil.",
       "Drizzle with olive oil and balsamic vinegar, finish with lemon zest and pumpkin seeds."
-    ]
+    ],
+    "fiber": 11.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "legume",
+    "displayPosition": 6
   },
   {
     "id": "vegetable-farro-bowl",
@@ -14435,7 +14721,12 @@ const KITCHEN_RECIPES = [
     "time": 30,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 22, "carbs": 24, "fat": 9, "saturatedFat": 4, "calories": 268, "sodium": 280,
+    "protein": 10,
+    "carbs": 38,
+    "fat": 17,
+    "saturatedFat": 3,
+    "calories": 345,
+    "sodium": 280,
     "tags": [
       "lunch",
       "vegetarian",
@@ -14458,7 +14749,12 @@ const KITCHEN_RECIPES = [
       "Toss the vegetables and Brussels sprouts with half the olive oil, oregano and garlic, and roast at 400°F until golden at the edges.",
       "Combine farro, vegetables, and chickpeas.",
       "Top with feta, remaining olive oil, lemon juice and lemon zest."
-    ]
+    ],
+    "fiber": 9.2,
+    "fiberConfidence": "medium",
+    "visualFamily": "bowl",
+    "proteinGroup": "other-vegetable-farro-bowl",
+    "displayPosition": 4
   },
   {
     "id": "chicken-roasted-veggies",
@@ -14469,7 +14765,12 @@ const KITCHEN_RECIPES = [
     "time": 30,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 28, "carbs": 23, "fat": 12, "saturatedFat": 3, "calories": 312, "sodium": 250,
+    "protein": 36,
+    "carbs": 11,
+    "fat": 11,
+    "saturatedFat": 1.9,
+    "calories": 290,
+    "sodium": 250,
     "tags": [
       "lunch",
       "high-protein",
@@ -14478,8 +14779,8 @@ const KITCHEN_RECIPES = [
       "easy-prep"
     ],
     "ingredients": [
-      "2 chicken breasts",
-      "2 cups mixed vegetables",
+      "2 chicken breasts (150 g each, raw)",
+      "260 g vegetables: 100 g carrots, 80 g zucchini, 80 g red bell pepper",
       "1/2 cup Brussels sprouts, halved",
       "1 tbsp olive oil",
       "1 tsp herbs",
@@ -14491,7 +14792,12 @@ const KITCHEN_RECIPES = [
       "Pat the chicken dry, season with olive oil, herbs, turmeric, salt and pepper.",
       "Roast chicken, vegetables and Brussels sprouts at 400°F for 20 to 25 minutes until the chicken is cooked through and golden.",
       "Slice, squeeze lemon juice over the top and finish with lemon zest."
-    ]
+    ],
+    "fiber": 3.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 2
   },
   {
     "id": "mason-jar-salad",
@@ -14502,10 +14808,14 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 23, "carbs": 20, "fat": 13, "saturatedFat": 4, "calories": 285, "sodium": 300,
+    "protein": 12,
+    "carbs": 28,
+    "fat": 19,
+    "saturatedFat": 3,
+    "calories": 345,
+    "sodium": 300,
     "tags": [
       "lunch",
-      "high-protein",
       "easy-prep",
       "gluten-free",
       "vegetarian"
@@ -14523,7 +14833,12 @@ const KITCHEN_RECIPES = [
       "Layer chickpeas, tomatoes, cucumber, feta, and greens on top.",
       "Seal and refrigerate.",
       "Shake before eating."
-    ]
+    ],
+    "fiber": 8.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "other-mason-jar-salad",
+    "displayPosition": 9
   },
   {
     "id": "zucchini-noodle-greek-salad",
@@ -14534,7 +14849,12 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 26, "carbs": 22, "fat": 14, "saturatedFat": 4, "calories": 328, "sodium": 280,
+    "protein": 9,
+    "carbs": 18,
+    "fat": 20,
+    "saturatedFat": 4,
+    "calories": 300,
+    "sodium": 280,
     "tags": [
       "lunch",
       "vegetarian",
@@ -14556,7 +14876,12 @@ const KITCHEN_RECIPES = [
       "Spiralize the zucchini into noodles.",
       "Combine with tomatoes, cucumber, chickpeas, feta, and olives.",
       "Drizzle with olive oil and lemon juice."
-    ]
+    ],
+    "fiber": 6.8,
+    "fiberConfidence": "medium",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "other-zucchini-noodle-greek-salad",
+    "displayPosition": 12
   },
   {
     "id": "lemon-herb-salmon",
@@ -14567,7 +14892,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 36, "carbs": 26, "fat": 13, "saturatedFat": 4, "calories": 360, "sodium": 200,
+    "protein": 25,
+    "carbs": 7,
+    "fat": 22,
+    "saturatedFat": 4,
+    "calories": 325,
+    "sodium": 200,
     "tags": [
       "dinner",
       "high-protein",
@@ -14589,7 +14919,12 @@ const KITCHEN_RECIPES = [
       "Season the salmon with lemon juice, lemon zest, garlic, herbs, salt, and pepper.",
       "Heat olive oil in a pan.",
       "Cook the salmon 4 to 5 minutes per side until flaky, rest 3 minutes, then serve with pan juices spooned over and the broccoli on the side."
-    ]
+    ],
+    "fiber": 1.2,
+    "fiberConfidence": "medium",
+    "visualFamily": "salmon",
+    "proteinGroup": "seafood",
+    "displayPosition": 1
   },
   {
     "id": "mediterranean-chicken",
@@ -14600,7 +14935,12 @@ const KITCHEN_RECIPES = [
     "time": 30,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 34, "carbs": 18, "fat": 12, "saturatedFat": 2, "calories": 290, "sodium": 300,
+    "protein": 34,
+    "carbs": 18,
+    "fat": 12,
+    "saturatedFat": 2,
+    "calories": 290,
+    "sodium": 300,
     "tags": [
       "dinner",
       "high-protein",
@@ -14622,7 +14962,12 @@ const KITCHEN_RECIPES = [
       "Sear in olive oil until golden.",
       "Add tomatoes, broccoli and olives and cook 5 minutes more, until the broccoli is just tender.",
       "Squeeze lemon over the top and serve."
-    ]
+    ],
+    "fiber": 3.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 0
   },
   {
     "id": "turkey-bean-chili",
@@ -14633,7 +14978,12 @@ const KITCHEN_RECIPES = [
     "time": 40,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 26, "carbs": 18, "fat": 14, "saturatedFat": 2, "calories": 300, "sodium": 350,
+    "protein": 26,
+    "carbs": 18,
+    "fat": 14,
+    "saturatedFat": 2,
+    "calories": 300,
+    "sodium": 350,
     "tags": [
       "dinner",
       "high-protein",
@@ -14656,7 +15006,12 @@ const KITCHEN_RECIPES = [
       "Brown the turkey with the onion.",
       "Add beans, tomatoes, chili powder, and cumin.",
       "Simmer 25 minutes, stir in the kale and lime juice and cook 5 minutes more, then serve."
-    ]
+    ],
+    "fiber": 9.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-bean",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 2
   },
   {
     "id": "baked-cod-with-veggies",
@@ -14667,7 +15022,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 33, "carbs": 18, "fat": 16, "saturatedFat": 3, "calories": 337, "sodium": 250,
+    "protein": 29,
+    "carbs": 11,
+    "fat": 10,
+    "saturatedFat": 1.3,
+    "calories": 245,
+    "sodium": 250,
     "tags": [
       "dinner",
       "high-protein",
@@ -14677,8 +15037,8 @@ const KITCHEN_RECIPES = [
       "low-carb"
     ],
     "ingredients": [
-      "2 cod fillets",
-      "2 cups mixed vegetables",
+      "2 cod fillets (150 g each, raw)",
+      "260 g vegetables: 100 g green beans, 80 g carrots, 80 g zucchini",
       "1 tbsp ground flaxseed",
       "1 tbsp olive oil",
       "1 lemon",
@@ -14689,7 +15049,12 @@ const KITCHEN_RECIPES = [
       "Place cod and vegetables on a baking sheet.",
       "Sprinkle the flaxseed over the vegetables, drizzle with olive oil and lemon.",
       "Bake at 400°F for 15 to 18 minutes."
-    ]
+    ],
+    "fiber": 4.2,
+    "fiberConfidence": "medium",
+    "visualFamily": "white-fish",
+    "proteinGroup": "seafood",
+    "displayPosition": 4
   },
   {
     "id": "veggie-stir-fry-with-tofu",
@@ -14700,9 +15065,15 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 28, "carbs": 26, "fat": 12, "saturatedFat": 2, "calories": 322, "sodium": 300,
+    "protein": 33,
+    "carbs": 18,
+    "fat": 25,
+    "saturatedFat": 3.6,
+    "calories": 395,
+    "sodium": 370,
     "tags": [
       "dinner",
+      "high-protein",
       "vegetarian",
       "vegan",
       "dairy-free",
@@ -14710,11 +15081,11 @@ const KITCHEN_RECIPES = [
       "easy-prep"
     ],
     "ingredients": [
-      "1 block firm tofu, cubed",
-      "2 cups mixed vegetables",
+      "350 g firm tofu, cubed",
+      "260 g vegetables: 100 g cabbage, 80 g carrots, 80 g red bell pepper",
       "1 cup broccoli florets",
       "1 tbsp olive oil",
-      "1 tbsp low-sodium soy sauce",
+      "1 tbsp gluten-free low-sodium tamari",
       "1 tsp sesame oil",
       "1/2 tsp turmeric"
     ],
@@ -14723,7 +15094,12 @@ const KITCHEN_RECIPES = [
       "Stir-fry tofu, vegetables and broccoli in olive oil with the turmeric.",
       "Add soy sauce and sesame oil.",
       "Serve warm."
-    ]
+    ],
+    "fiber": 8.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "stir-fry",
+    "proteinGroup": "soy",
+    "displayPosition": 17
   },
   {
     "id": "hearty-lentil-stew",
@@ -14734,7 +15110,12 @@ const KITCHEN_RECIPES = [
     "time": 40,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 25, "carbs": 20, "fat": 12, "saturatedFat": 1, "calories": 284, "sodium": 250,
+    "protein": 13,
+    "carbs": 36,
+    "fat": 4,
+    "saturatedFat": 1,
+    "calories": 235,
+    "sodium": 250,
     "tags": [
       "dinner",
       "vegetarian",
@@ -14758,7 +15139,12 @@ const KITCHEN_RECIPES = [
       "Heat olive oil and cook the onion and carrots.",
       "Add lentils, kale, turmeric and broth.",
       "Simmer 30 minutes until lentils are tender."
-    ]
+    ],
+    "fiber": 5.9,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-bean",
+    "proteinGroup": "legume",
+    "displayPosition": 5
   },
   {
     "id": "greek-chicken-skewers",
@@ -14769,16 +15155,20 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 32, "carbs": 19, "fat": 14, "saturatedFat": 2, "calories": 330, "sodium": 200,
+    "protein": 39,
+    "carbs": 10,
+    "fat": 5,
+    "saturatedFat": 1,
+    "calories": 250,
+    "sodium": 200,
     "tags": [
       "dinner",
       "high-protein",
       "gluten-free",
-      "dairy-free",
       "easy-prep"
     ],
     "ingredients": [
-      "2 chicken breasts, cut into cubes",
+      "2 chicken breasts, cut into cubes (150 g each, raw)",
       "1/2 cup yogurt",
       "1 tbsp lemon juice",
       "1 tsp oregano",
@@ -14791,7 +15181,12 @@ const KITCHEN_RECIPES = [
       "Marinate the chicken in yogurt, lemon juice, oregano, turmeric and ginger for 15 minutes.",
       "Thread chicken, pepper, and onion onto skewers.",
       "Grill 10 to 12 minutes, turning once."
-    ]
+    ],
+    "fiber": 2.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 3
   },
   {
     "id": "stuffed-peppers-with-quinoa",
@@ -14802,7 +15197,12 @@ const KITCHEN_RECIPES = [
     "time": 40,
     "difficulty": "Medium",
     "servings": 4,
-    "protein": 23, "carbs": 20, "fat": 13, "saturatedFat": 3, "calories": 290, "sodium": 300,
+    "protein": 11,
+    "carbs": 33,
+    "fat": 4,
+    "saturatedFat": 2,
+    "calories": 210,
+    "sodium": 300,
     "tags": [
       "dinner",
       "vegetarian",
@@ -14825,7 +15225,12 @@ const KITCHEN_RECIPES = [
       "Mix quinoa, beans, tomatoes, cheese, cumin, garlic, oregano and lemon zest.",
       "Fill the peppers.",
       "Bake at 375°F for 25 minutes."
-    ]
+    ],
+    "fiber": 10.6,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-stuffed-peppers-with-quinoa",
+    "proteinGroup": "other-stuffed-peppers-with-quinoa",
+    "displayPosition": 56
   },
   {
     "id": "white-bean-tomato-stew",
@@ -14836,7 +15241,12 @@ const KITCHEN_RECIPES = [
     "time": 30,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 23, "carbs": 15, "fat": 10, "saturatedFat": 2, "calories": 242, "sodium": 250,
+    "protein": 11,
+    "carbs": 30,
+    "fat": 8,
+    "saturatedFat": 1,
+    "calories": 235,
+    "sodium": 250,
     "tags": [
       "dinner",
       "vegetarian",
@@ -14861,7 +15271,12 @@ const KITCHEN_RECIPES = [
       "Heat olive oil and cook the onion and garlic, then stir in the tomato paste and cook 2 minutes until brick red.",
       "Add beans and tomatoes.",
       "Simmer 20 minutes, stir in lemon juice and basil, and serve."
-    ]
+    ],
+    "fiber": 11.9,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-bean",
+    "proteinGroup": "legume",
+    "displayPosition": 10
   },
   {
     "id": "thai-coconut-veggie-curry",
@@ -14872,7 +15287,12 @@ const KITCHEN_RECIPES = [
     "time": 30,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 24, "carbs": 15, "fat": 9, "saturatedFat": 2, "calories": 250, "sodium": 300,
+    "protein": 5,
+    "carbs": 18,
+    "fat": 5,
+    "saturatedFat": 3,
+    "calories": 135,
+    "sodium": 300,
     "tags": [
       "dinner",
       "vegetarian",
@@ -14895,7 +15315,12 @@ const KITCHEN_RECIPES = [
       "Add vegetables and chickpeas.",
       "Simmer 20 minutes.",
       "Stir in lime juice and lime zest."
-    ]
+    ],
+    "fiber": 4.9,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-thai-coconut-veggie-curry",
+    "proteinGroup": "other-thai-coconut-veggie-curry",
+    "displayPosition": 57
   },
   {
     "id": "spanish-chickpea-stew",
@@ -14906,7 +15331,12 @@ const KITCHEN_RECIPES = [
     "time": 35,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 21, "carbs": 13, "fat": 14, "saturatedFat": 2, "calories": 262, "sodium": 280,
+    "protein": 12,
+    "carbs": 38,
+    "fat": 9,
+    "saturatedFat": 1,
+    "calories": 280,
+    "sodium": 280,
     "tags": [
       "dinner",
       "vegetarian",
@@ -14930,7 +15360,12 @@ const KITCHEN_RECIPES = [
       "Heat olive oil and cook the onion and garlic.",
       "Add chickpeas, tomatoes, and paprika.",
       "Simmer 25 minutes, stir in sherry vinegar and lemon zest, and serve."
-    ]
+    ],
+    "fiber": 11.8,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-bean",
+    "proteinGroup": "legume",
+    "displayPosition": 19
   },
   {
     "id": "grilled-shrimp-with-veggies",
@@ -14941,7 +15376,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 29, "carbs": 18, "fat": 16, "saturatedFat": 2, "calories": 321, "sodium": 250,
+    "protein": 29,
+    "carbs": 30,
+    "fat": 11,
+    "saturatedFat": 1.4,
+    "calories": 320,
+    "sodium": 150,
     "tags": [
       "dinner",
       "high-protein",
@@ -14951,7 +15391,7 @@ const KITCHEN_RECIPES = [
     ],
     "ingredients": [
       "1/2 lb shrimp",
-      "2 cups mixed vegetables",
+      "260 g vegetables: 100 g zucchini, 80 g red bell pepper, 80 g green beans",
       "1 cup cooked quinoa",
       "1 tbsp ground flaxseed",
       "1 tbsp olive oil",
@@ -14963,43 +15403,12 @@ const KITCHEN_RECIPES = [
       "Sprinkle the flaxseed over the vegetables.",
       "Grill shrimp and vegetables 3 to 4 minutes per side.",
       "Serve over quinoa with lemon."
-    ]
-  },
-  {
-    "id": "vegetable-minestrone",
-    "image": "kitchen/vegetable-minestrone.jpg",
-    "credit": "",
-    "name": "Vegetable Minestrone",
-    "category": "Dinner",
-    "time": 40,
-    "difficulty": "Easy",
-    "servings": 4,
-    "protein": 10, "carbs": 24, "fat": 7, "saturatedFat": 1, "calories": 205, "sodium": 300,
-    "tags": [
-      "dinner",
-      "vegetarian",
-      "vegan",
-      "dairy-free",
-      "easy-prep",
-      "budget-friendly"
     ],
-    "ingredients": [
-      "1 can white beans, drained",
-      "2 carrots, diced",
-      "1 zucchini, diced",
-      "1 can diced tomatoes",
-      "4 cups low-sodium broth",
-      "1/2 cup whole-grain small pasta",
-      "1 tbsp olive oil",
-      "1 tbsp lemon juice",
-      "1/4 cup fresh basil leaves"
-    ],
-    "steps": [
-      "Heat olive oil and cook the carrots and zucchini.",
-      "Add beans, tomatoes, and broth.",
-      "Simmer 20 minutes.",
-      "Add pasta and cook 10 minutes more, then stir in lemon juice and basil."
-    ]
+    "fiber": 6.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "shrimp",
+    "proteinGroup": "seafood",
+    "displayPosition": 11
   },
   {
     "id": "herb-roasted-chicken",
@@ -15010,7 +15419,12 @@ const KITCHEN_RECIPES = [
     "time": 40,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 28, "carbs": 16, "fat": 12, "saturatedFat": 2, "calories": 285, "sodium": 280,
+    "protein": 28,
+    "carbs": 16,
+    "fat": 12,
+    "saturatedFat": 2,
+    "calories": 285,
+    "sodium": 280,
     "tags": [
       "dinner",
       "high-protein",
@@ -15031,41 +15445,12 @@ const KITCHEN_RECIPES = [
       "Rub the chicken with olive oil, herbs, and garlic.",
       "Roast at 400°F for 30 to 35 minutes with the lemon slices until cooked through and golden.",
       "Rest 5 minutes, squeeze lemon over the top and serve."
-    ]
-  },
-  {
-    "id": "tuna-nicoise-bowl",
-    "image": "kitchen/tuna-nicoise-bowl.jpg",
-    "credit": "",
-    "name": "Tuna Nicoise Bowl",
-    "category": "Dinner",
-    "time": 20,
-    "difficulty": "Easy",
-    "servings": 2,
-    "protein": 29, "carbs": 18, "fat": 12, "saturatedFat": 3.5, "calories": 295, "sodium": 300,
-    "tags": [
-      "dinner",
-      "high-protein",
-      "gluten-free",
-      "dairy-free",
-      "easy-prep"
     ],
-    "ingredients": [
-      "2 tuna steaks",
-      "2 cups greens",
-      "1 cup chopped kale",
-      "1/2 cup green beans",
-      "1 egg, hard-boiled",
-      "1/4 cup olives",
-      "1 tbsp olive oil",
-      "1 tbsp lemon juice"
-    ],
-    "steps": [
-      "Sear the tuna 2 to 3 minutes per side.",
-      "Arrange greens, kale, green beans, egg, and olives in a bowl.",
-      "Top with sliced tuna.",
-      "Drizzle with olive oil and lemon juice."
-    ]
+    "fiber": 0.04,
+    "fiberConfidence": "medium",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 6
   },
   {
     "id": "sheet-pan-salmon-asparagus",
@@ -15076,7 +15461,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 36, "carbs": 19, "fat": 12, "saturatedFat": 4, "calories": 328, "sodium": 200,
+    "protein": 35,
+    "carbs": 10,
+    "fat": 27,
+    "saturatedFat": 5,
+    "calories": 425,
+    "sodium": 200,
     "tags": [
       "dinner",
       "high-protein",
@@ -15086,7 +15476,7 @@ const KITCHEN_RECIPES = [
       "low-carb"
     ],
     "ingredients": [
-      "2 salmon fillets",
+      "2 salmon fillets (150 g each, raw)",
       "1 bunch asparagus",
       "1/2 cup Brussels sprouts, halved",
       "1 tbsp olive oil",
@@ -15098,7 +15488,12 @@ const KITCHEN_RECIPES = [
       "Place salmon, asparagus and Brussels sprouts on a sheet pan.",
       "Drizzle with olive oil and lemon.",
       "Bake at 400°F for 12 to 15 minutes."
-    ]
+    ],
+    "fiber": 1.0,
+    "fiberConfidence": "medium",
+    "visualFamily": "salmon",
+    "proteinGroup": "seafood",
+    "displayPosition": 7
   },
   {
     "id": "eggplant-parmesan",
@@ -15109,7 +15504,12 @@ const KITCHEN_RECIPES = [
     "time": 45,
     "difficulty": "Medium",
     "servings": 4,
-    "protein": 20, "carbs": 16, "fat": 8, "saturatedFat": 3, "calories": 220, "sodium": 380,
+    "protein": 7,
+    "carbs": 14,
+    "fat": 8,
+    "saturatedFat": 3,
+    "calories": 160,
+    "sodium": 380,
     "tags": [
       "dinner",
       "vegetarian",
@@ -15129,9 +15529,14 @@ const KITCHEN_RECIPES = [
       "Brush eggplant slices with olive oil and bake at 400°F for 15 minutes.",
       "Layer eggplant, marinara, and cheese in a baking dish.",
       "Bake 20 minutes until bubbly, then top with basil and lemon zest."
-    ]
+    ],
+    "fiber": 3.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-eggplant-parmesan",
+    "proteinGroup": "egg",
+    "displayPosition": 58
   },
-{
+  {
     "id": "mediterranean-lentil-bowl",
     "image": "kitchen/mediterranean-lentil-bowl.jpg",
     "credit": "",
@@ -15140,7 +15545,12 @@ const KITCHEN_RECIPES = [
     "time": 30,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 24, "carbs": 18, "fat": 15, "saturatedFat": 3, "calories": 303, "sodium": 30,
+    "protein": 13,
+    "carbs": 28,
+    "fat": 10,
+    "saturatedFat": 1,
+    "calories": 250,
+    "sodium": 30,
     "tags": [
       "dinner",
       "vegetarian",
@@ -15163,7 +15573,12 @@ const KITCHEN_RECIPES = [
       "Roast the vegetables.",
       "Combine in a bowl with tomatoes.",
       "Drizzle with tahini and lemon juice."
-    ]
+    ],
+    "fiber": 10.6,
+    "fiberConfidence": "medium",
+    "visualFamily": "bowl",
+    "proteinGroup": "legume",
+    "displayPosition": 36
   },
   {
     "id": "chicken-quinoa-stir-fry",
@@ -15174,7 +15589,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 26, "carbs": 21, "fat": 14, "saturatedFat": 2, "calories": 312, "sodium": 300,
+    "protein": 40,
+    "carbs": 30,
+    "fat": 13,
+    "saturatedFat": 2.1,
+    "calories": 400,
+    "sodium": 455,
     "tags": [
       "dinner",
       "high-protein",
@@ -15183,12 +15603,12 @@ const KITCHEN_RECIPES = [
       "easy-prep"
     ],
     "ingredients": [
-      "2 chicken breasts, sliced",
+      "2 chicken breasts, sliced (150 g each, raw)",
       "1 cup cooked quinoa",
-      "2 cups mixed vegetables",
+      "260 g vegetables: 100 g cabbage, 80 g carrots, 80 g zucchini",
       "1/2 cup broccoli florets",
       "1 tbsp olive oil",
-      "1 tbsp low-sodium soy sauce",
+      "1 tbsp gluten-free low-sodium tamari",
       "1/2 tsp turmeric"
     ],
     "steps": [
@@ -15196,7 +15616,12 @@ const KITCHEN_RECIPES = [
       "Add vegetables and broccoli and stir-fry.",
       "Stir in quinoa and soy sauce.",
       "Serve warm."
-    ]
+    ],
+    "fiber": 6.0,
+    "fiberConfidence": "medium",
+    "visualFamily": "stir-fry",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 26
   },
   {
     "id": "broiled-tilapia-with-tomato-salsa",
@@ -15207,7 +15632,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 30, "carbs": 21, "fat": 16, "saturatedFat": 2, "calories": 345, "sodium": 200,
+    "protein": 32,
+    "carbs": 8,
+    "fat": 10,
+    "saturatedFat": 2,
+    "calories": 255,
+    "sodium": 200,
     "tags": [
       "dinner",
       "high-protein",
@@ -15217,7 +15647,7 @@ const KITCHEN_RECIPES = [
       "low-carb"
     ],
     "ingredients": [
-      "2 tilapia fillets",
+      "2 tilapia fillets (150 g each, raw)",
       "1 cup diced tomatoes",
       "1/4 red onion, diced",
       "1 tbsp lime juice",
@@ -15229,7 +15659,12 @@ const KITCHEN_RECIPES = [
       "Mix tomatoes, onion, lime juice and pumpkin seeds for the salsa.",
       "Broil the tilapia 4 to 5 minutes per side.",
       "Top with salsa."
-    ]
+    ],
+    "fiber": 2.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "white-fish",
+    "proteinGroup": "seafood",
+    "displayPosition": 13
   },
   {
     "id": "mixed-nuts-seeds",
@@ -15240,7 +15675,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 15, "carbs": 13, "fat": 14, "saturatedFat": 2, "calories": 239, "sodium": 5,
+    "protein": 10,
+    "carbs": 16,
+    "fat": 26,
+    "saturatedFat": 3,
+    "calories": 335,
+    "sodium": 5,
     "tags": [
       "snacks-smoothies",
       "easy-prep",
@@ -15260,40 +15700,14 @@ const KITCHEN_RECIPES = [
     "steps": [
       "Combine all nuts and seeds in a small bowl.",
       "Scatter the blueberries over the top and serve."
-    ]
+    ],
+    "fiber": 4.8,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-mixed-nuts-seeds",
+    "proteinGroup": "other-mixed-nuts-seeds",
+    "displayPosition": 2
   },
   {
-    "id": "greek-yogurt-with-honey",
-    "image": "kitchen/greek-yogurt-with-honey.jpg",
-    "credit": "",
-    "name": "Greek Yogurt with Honey",
-    "category": "Snacks",
-    "time": 5,
-    "difficulty": "Easy",
-    "servings": 1,
-    "protein": 13, "carbs": 16, "fat": 6, "saturatedFat": 0, "calories": 159, "sodium": 60,
-    "tags": [
-      "snacks-smoothies",
-      "high-protein",
-      "easy-prep",
-      "gluten-free",
-      "vegetarian",
-      "low-sodium"
-    ],
-    "ingredients": [
-      "3/4 cup plain Greek yogurt",
-      "1 tsp honey",
-      "1/2 cup berries",
-      "1 tbsp ground flaxseed"
-    ],
-    "steps": [
-      "Spoon yogurt into a bowl.",
-      "Stir in the flaxseed.",
-      "Top with berries.",
-      "Drizzle with honey."
-    ]
-  },
-{
     "id": "veggie-sticks-with-hummus",
     "image": "kitchen/veggie-sticks-with-hummus.jpg",
     "credit": "",
@@ -15302,14 +15716,20 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 12, "carbs": 15, "fat": 14, "saturatedFat": 2, "calories": 234, "sodium": 180,
+    "protein": 7,
+    "carbs": 18,
+    "fat": 8,
+    "saturatedFat": 1,
+    "calories": 175,
+    "sodium": 180,
     "tags": [
       "snacks-smoothies",
       "easy-prep",
       "vegan",
       "vegetarian",
       "gluten-free",
-      "dairy-free"
+      "dairy-free",
+      "cool-and-gentle"
     ],
     "ingredients": [
       "1/2 cup carrot sticks",
@@ -15320,7 +15740,12 @@ const KITCHEN_RECIPES = [
     "steps": [
       "Cut the vegetables into sticks.",
       "Serve with hummus for dipping."
-    ]
+    ],
+    "fiber": 7.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-veggie-sticks-with-hummus",
+    "proteinGroup": "legume",
+    "displayPosition": 3
   },
   {
     "id": "apple-with-almond-butter",
@@ -15331,7 +15756,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 11, "carbs": 12, "fat": 8, "saturatedFat": 1, "calories": 170, "sodium": 40,
+    "protein": 7,
+    "carbs": 32,
+    "fat": 16,
+    "saturatedFat": 2,
+    "calories": 290,
+    "sodium": 40,
     "tags": [
       "snacks-smoothies",
       "easy-prep",
@@ -15348,7 +15778,12 @@ const KITCHEN_RECIPES = [
     "steps": [
       "Slice the apple.",
       "Serve with sunflower-seed butter for dipping."
-    ]
+    ],
+    "fiber": 5.9,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-apple-with-almond-butter",
+    "proteinGroup": "other-apple-with-almond-butter",
+    "displayPosition": 4
   },
   {
     "id": "edamame-with-sea-salt",
@@ -15359,10 +15794,14 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 14, "carbs": 12, "fat": 8, "saturatedFat": 1, "calories": 176, "sodium": 300,
+    "protein": 10,
+    "carbs": 7,
+    "fat": 4,
+    "saturatedFat": 0.5,
+    "calories": 95,
+    "sodium": 295,
     "tags": [
       "snacks-smoothies",
-      "high-protein",
       "easy-prep",
       "vegan",
       "vegetarian",
@@ -15370,14 +15809,19 @@ const KITCHEN_RECIPES = [
       "dairy-free"
     ],
     "ingredients": [
-      "1 cup edamame in pods",
+      "Edamame in pods, enough for 80 g beans eaten (about 1/2 cup shelled)",
       "1/8 tsp sea salt",
       "1 tsp lemon zest"
     ],
     "steps": [
       "Boil or steam the edamame for 5 minutes.",
       "Drain, sprinkle with sea salt and lemon zest, and toss."
-    ]
+    ],
+    "fiber": 4.2,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-edamame-with-sea-salt",
+    "proteinGroup": "soy",
+    "displayPosition": 5
   },
   {
     "id": "clear-vegetable-soup",
@@ -15388,7 +15832,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 18, "carbs": 20, "fat": 6, "saturatedFat": 2, "calories": 210, "sodium": 300,
+    "protein": 7,
+    "carbs": 20,
+    "fat": 4,
+    "saturatedFat": 1,
+    "calories": 145,
+    "sodium": 300,
     "tags": [
       "small-portions",
       "easy-prep",
@@ -15412,7 +15861,12 @@ const KITCHEN_RECIPES = [
       "Warm the olive oil and cook the onion, carrots and celery for 5 minutes until softened.",
       "Add the beans and broth and simmer 20 minutes until vegetables are tender.",
       "Stir in lemon juice and herbs and serve."
-    ]
+    ],
+    "fiber": 6.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-clear",
+    "proteinGroup": "other-clear-vegetable-soup",
+    "displayPosition": 0
   },
   {
     "id": "miso-tofu-soup",
@@ -15423,9 +15877,15 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 14, "carbs": 15, "fat": 5, "saturatedFat": 1, "calories": 160, "sodium": 300,
+    "protein": 14,
+    "carbs": 15,
+    "fat": 5,
+    "saturatedFat": 1,
+    "calories": 160,
+    "sodium": 300,
     "tags": [
       "small-portions",
+      "high-protein",
       "easy-prep",
       "vegan",
       "dairy-free"
@@ -15443,7 +15903,12 @@ const KITCHEN_RECIPES = [
     "steps": [
       "Heat broth, add tofu, greens, carrots, ginger and turmeric, and simmer 3 minutes.",
       "Stir in miso and lemon juice before serving."
-    ]
+    ],
+    "fiber": 4.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-clear",
+    "proteinGroup": "soy",
+    "displayPosition": 3
   },
   {
     "id": "gazpacho-soup",
@@ -15454,14 +15919,17 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 17, "carbs": 15, "fat": 5, "saturatedFat": 1, "calories": 165, "sodium": 200,
+    "protein": 6,
+    "carbs": 12,
+    "fat": 4,
+    "saturatedFat": 1,
+    "calories": 110,
+    "sodium": 200,
     "tags": [
       "small-portions",
       "easy-prep",
-      "vegan",
       "vegetarian",
-      "gluten-free",
-      "dairy-free"
+      "gluten-free"
     ],
     "ingredients": [
       "4 tomatoes",
@@ -15470,7 +15938,7 @@ const KITCHEN_RECIPES = [
       "1 tsp olive oil",
       "1 tbsp lemon juice",
       "1 tbsp sherry vinegar",
-      "1/2 cup plain Greek yogurt, for serving",
+      "1/2 cup unsweetened Greek yogurt, for serving",
       "2 tbsp pumpkin seeds",
       "Salt to taste"
     ],
@@ -15478,7 +15946,12 @@ const KITCHEN_RECIPES = [
       "Blend tomatoes, cucumber, and bell pepper until smooth.",
       "Stir in olive oil, lemon juice and sherry vinegar.",
       "Chill and serve topped with a dollop of yogurt and pumpkin seeds."
-    ]
+    ],
+    "fiber": 2.6,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-blended",
+    "proteinGroup": "other-gazpacho-soup",
+    "displayPosition": 2
   },
   {
     "id": "cucumber-salad",
@@ -15489,20 +15962,23 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 17, "carbs": 13, "fat": 7, "saturatedFat": 1, "calories": 175, "sodium": 200,
+    "protein": 9,
+    "carbs": 9,
+    "fat": 3,
+    "saturatedFat": 1,
+    "calories": 100,
+    "sodium": 200,
     "tags": [
       "small-portions",
       "easy-prep",
-      "vegan",
       "vegetarian",
       "gluten-free",
-      "dairy-free",
       "low-carb"
     ],
     "ingredients": [
       "2 cucumbers, sliced",
       "1/2 cup cherry tomatoes, halved",
-      "1/2 cup plain Greek yogurt",
+      "1/2 cup unsweetened Greek yogurt",
       "1 tbsp rice vinegar",
       "1 tbsp chopped fresh dill",
       "1 tbsp lemon juice",
@@ -15513,37 +15989,12 @@ const KITCHEN_RECIPES = [
       "Slice the cucumbers and halve the tomatoes.",
       "Whisk the yogurt, vinegar, dill and lemon juice with salt.",
       "Toss with the cucumbers and tomatoes, sprinkle with pumpkin seeds and serve chilled."
-    ]
-  },
-  {
-    "id": "fruit-cottage-cheese-bowl",
-    "image": "kitchen/fruit-cottage-cheese-bowl.jpg",
-    "credit": "",
-    "name": "Fruit & Cottage Cheese Bowl",
-    "category": "Light Meals",
-    "time": 5,
-    "difficulty": "Easy",
-    "servings": 1,
-    "protein": 14, "carbs": 14, "fat": 2, "saturatedFat": 1, "calories": 130, "sodium": 350,
-    "tags": [
-      "small-portions",
-      "high-protein",
-      "easy-prep",
-      "gluten-free",
-      "vegetarian"
     ],
-    "ingredients": [
-      "3/4 cup cottage cheese",
-      "1/2 cup mixed berries",
-      "1/2 peach, sliced",
-      "1/2 tsp cinnamon",
-      "1 tsp lime zest"
-    ],
-    "steps": [
-      "Spoon cottage cheese into a bowl.",
-      "Top with berries and peach slices.",
-      "Finish with cinnamon and lime zest."
-    ]
+    "fiber": 1.8,
+    "fiberConfidence": "medium",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "other-cucumber-salad",
+    "displayPosition": 5
   },
   {
     "id": "tamagoyaki-with-spinach",
@@ -15554,7 +16005,12 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 25, "carbs": 5, "fat": 12, "saturatedFat": 5, "calories": 228, "sodium": 250,
+    "protein": 28,
+    "carbs": 6,
+    "fat": 15,
+    "saturatedFat": 5,
+    "calories": 275,
+    "sodium": 250,
     "tags": [
       "breakfast",
       "high-protein",
@@ -15576,7 +16032,12 @@ const KITCHEN_RECIPES = [
       "Whisk the eggs and egg whites with the soy sauce, turmeric, ginger and salt.",
       "Cook the kale in a pan with the oil until wilted, then set aside.",
       "Pour a thin layer of egg into the pan, add some kale, and roll it up as it sets. Repeat with the rest of the egg and kale, then slice."
-    ]
+    ],
+    "fiber": 2.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "omelet-scramble",
+    "proteinGroup": "other-tamagoyaki-with-spinach",
+    "displayPosition": 6
   },
   {
     "id": "chicken-congee-with-egg",
@@ -15587,7 +16048,12 @@ const KITCHEN_RECIPES = [
     "time": 30,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 28, "carbs": 20, "fat": 8, "saturatedFat": 3.4, "calories": 265, "sodium": 300,
+    "protein": 31,
+    "carbs": 28,
+    "fat": 8,
+    "saturatedFat": 2,
+    "calories": 330,
+    "sodium": 300,
     "tags": [
       "breakfast",
       "high-protein",
@@ -15598,7 +16064,7 @@ const KITCHEN_RECIPES = [
     "ingredients": [
       "1/4 cup brown rice",
       "4 cups low-sodium chicken broth",
-      "1 chicken breast, diced",
+      "1 chicken breast, diced (150 g, raw)",
       "3 eggs",
       "1 cup sliced mushrooms",
       "1 cup chopped kale",
@@ -15611,7 +16077,12 @@ const KITCHEN_RECIPES = [
       "Simmer the brown rice and broth in a pot for 35 minutes, stirring often, until thick and creamy.",
       "Add the chicken, mushrooms, kale and ginger and cook 8 minutes more, until the chicken is done.",
       "Stir in the eggs off the heat, then top with green onions, turmeric and lemon juice and serve."
-    ]
+    ],
+    "fiber": 2.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-clear",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 17
   },
   {
     "id": "kimchi-egg-scramble",
@@ -15622,7 +16093,12 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 23, "carbs": 8, "fat": 12, "saturatedFat": 3.8, "calories": 232, "sodium": 340,
+    "protein": 23,
+    "carbs": 8,
+    "fat": 12,
+    "saturatedFat": 3.8,
+    "calories": 232,
+    "sodium": 340,
     "tags": [
       "breakfast",
       "high-protein",
@@ -15643,7 +16119,12 @@ const KITCHEN_RECIPES = [
       "Heat the sesame oil in a pan and cook the kimchi for 2 minutes.",
       "Whisk the eggs and egg whites with the turmeric and ginger and pour them into the pan.",
       "Stir gently until the eggs are just set, then top with green onion."
-    ]
+    ],
+    "fiber": 2.7,
+    "fiberConfidence": "medium",
+    "visualFamily": "omelet-scramble",
+    "proteinGroup": "egg",
+    "displayPosition": 9
   },
   {
     "id": "thai-coconut-chia-pudding",
@@ -15654,7 +16135,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 24, "carbs": 12, "fat": 8, "saturatedFat": 2.7, "calories": 205, "sodium": 60,
+    "protein": 32,
+    "carbs": 30,
+    "fat": 15,
+    "saturatedFat": 5,
+    "calories": 405,
+    "sodium": 60,
     "tags": [
       "breakfast",
       "high-protein",
@@ -15666,7 +16152,7 @@ const KITCHEN_RECIPES = [
     "ingredients": [
       "3 tbsp chia seeds",
       "6 tbsp light coconut milk",
-      "1 cup plain Greek yogurt",
+      "1 cup unsweetened Greek yogurt",
       "1/2 cup blueberries, diced",
       "2 tbsp water"
     ],
@@ -15674,7 +16160,12 @@ const KITCHEN_RECIPES = [
       "Stir the chia seeds, coconut milk, water and yogurt together in a jar.",
       "Chill in the fridge for at least 4 hours or overnight.",
       "Top with blueberries and serve."
-    ]
+    ],
+    "fiber": 14.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "jar",
+    "proteinGroup": "other-thai-coconut-chia-pudding",
+    "displayPosition": 5
   },
   {
     "id": "vietnamese-chicken-and-herb-omelet",
@@ -15685,7 +16176,12 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 25, "carbs": 7, "fat": 12, "saturatedFat": 4.5, "calories": 235, "sodium": 300,
+    "protein": 37,
+    "carbs": 8,
+    "fat": 17,
+    "saturatedFat": 4,
+    "calories": 335,
+    "sodium": 300,
     "tags": [
       "breakfast",
       "high-protein",
@@ -15705,7 +16201,12 @@ const KITCHEN_RECIPES = [
       "Whisk the eggs with the fish sauce.",
       "Cook the chicken, broccoli and herbs in a pan with the oil for 2 minutes.",
       "Pour in the eggs and cook until set, then fold in half and serve."
-    ]
+    ],
+    "fiber": 1.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "omelet-scramble",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 12
   },
   {
     "id": "miso-salmon-rice-bowl",
@@ -15716,7 +16217,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 32, "carbs": 20, "fat": 12, "saturatedFat": 2.5, "calories": 315, "sodium": 450,
+    "protein": 47,
+    "carbs": 40,
+    "fat": 24,
+    "saturatedFat": 5,
+    "calories": 570,
+    "sodium": 450,
     "tags": [
       "lunch",
       "high-protein",
@@ -15725,7 +16231,7 @@ const KITCHEN_RECIPES = [
       "balanced-macros"
     ],
     "ingredients": [
-      "1 salmon fillet",
+      "1 salmon fillet (150 g, raw)",
       "1/2 tbsp white miso paste",
       "1 tbsp lemon juice",
       "1/2 cup cooked brown rice",
@@ -15738,7 +16244,12 @@ const KITCHEN_RECIPES = [
       "Mix the miso with half the lemon juice, spread over the salmon and bake at 400°F for 12 minutes.",
       "Spoon the brown rice into a bowl and top with the edamame and broccoli.",
       "Flake the salmon over the bowl and finish with green onion, sesame seeds and remaining lemon juice."
-    ]
+    ],
+    "fiber": 10.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "salmon",
+    "proteinGroup": "seafood",
+    "displayPosition": 5
   },
   {
     "id": "chicken-and-cucumber-salad",
@@ -15749,7 +16260,12 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 30, "carbs": 11, "fat": 12, "saturatedFat": 2.5, "calories": 275, "sodium": 250,
+    "protein": 45,
+    "carbs": 8,
+    "fat": 13,
+    "saturatedFat": 2,
+    "calories": 330,
+    "sodium": 250,
     "tags": [
       "lunch",
       "high-protein",
@@ -15770,7 +16286,12 @@ const KITCHEN_RECIPES = [
       "Toss the chicken, cucumber and carrot together in a bowl.",
       "Whisk the vinegar, sesame oil and soy sauce, then pour over the salad.",
       "Sprinkle with sesame seeds and serve chilled."
-    ]
+    ],
+    "fiber": 2.0,
+    "fiberConfidence": "medium",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 15
   },
   {
     "id": "green-papaya-chicken-salad",
@@ -15781,7 +16302,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 28, "carbs": 14, "fat": 10, "saturatedFat": 1.5, "calories": 261, "sodium": 350,
+    "protein": 47,
+    "carbs": 15,
+    "fat": 6,
+    "saturatedFat": 1,
+    "calories": 305,
+    "sodium": 350,
     "tags": [
       "lunch",
       "high-protein",
@@ -15802,7 +16328,12 @@ const KITCHEN_RECIPES = [
       "Toss the papaya, chicken, carrot and tomatoes in a large bowl.",
       "Whisk the lime juice and fish sauce and pour over the salad.",
       "Top with cilantro and serve."
-    ]
+    ],
+    "fiber": null,
+    "fiberConfidence": "unknown",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 18
   },
   {
     "id": "chicken-pho",
@@ -15813,7 +16344,12 @@ const KITCHEN_RECIPES = [
     "time": 30,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 31, "carbs": 21, "fat": 6, "saturatedFat": 1, "calories": 265, "sodium": 520,
+    "protein": 41,
+    "carbs": 32,
+    "fat": 5,
+    "saturatedFat": 1,
+    "calories": 355,
+    "sodium": 520,
     "tags": [
       "lunch",
       "high-protein",
@@ -15822,7 +16358,7 @@ const KITCHEN_RECIPES = [
       "nut-free"
     ],
     "ingredients": [
-      "2 chicken breasts",
+      "2 chicken breasts (150 g each, raw)",
       "4 cups low-sodium chicken broth",
       "2 cups water",
       "2 oz brown-rice noodles",
@@ -15837,7 +16373,12 @@ const KITCHEN_RECIPES = [
       "Simmer the broth and water with the onion and chicken for 20 minutes, then lift out the chicken and slice it.",
       "Cook the noodles in the broth as directed, then return the chicken to the pot with the fish sauce and carrots.",
       "Ladle into bowls and top with bean sprouts, herbs and lime."
-    ]
+    ],
+    "fiber": 4.8,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-clear",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 20
   },
   {
     "id": "chicken-bibimbap-bowl",
@@ -15848,7 +16389,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Medium",
     "servings": 2,
-    "protein": 30, "carbs": 18, "fat": 12, "saturatedFat": 3, "calories": 300, "sodium": 400,
+    "protein": 46,
+    "carbs": 35,
+    "fat": 11,
+    "saturatedFat": 3,
+    "calories": 440,
+    "sodium": 400,
     "tags": [
       "lunch",
       "high-protein",
@@ -15857,7 +16403,7 @@ const KITCHEN_RECIPES = [
       "dairy-free"
     ],
     "ingredients": [
-      "2 chicken breasts, sliced thin",
+      "2 chicken breasts, sliced thin (150 g each, raw)",
       "1 cup cooked brown rice",
       "2 eggs",
       "1 cup shredded carrots",
@@ -15872,7 +16418,12 @@ const KITCHEN_RECIPES = [
       "Cook the chicken in a pan with the soy sauce, sesame oil and smoked paprika until done, about 8 minutes.",
       "Wilt the kale, cook the carrots and zucchini for 2 minutes, and fry the eggs.",
       "Build each bowl with brown rice, chicken, vegetables and a fried egg, and serve with gochujang on the side."
-    ]
+    ],
+    "fiber": 5.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 11
   },
   {
     "id": "teriyaki-salmon",
@@ -15883,7 +16434,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 32, "carbs": 12, "fat": 14, "saturatedFat": 2, "calories": 300, "sodium": 350,
+    "protein": 36,
+    "carbs": 18,
+    "fat": 21,
+    "saturatedFat": 5,
+    "calories": 410,
+    "sodium": 350,
     "tags": [
       "dinner",
       "high-protein",
@@ -15892,7 +16448,7 @@ const KITCHEN_RECIPES = [
       "balanced-macros"
     ],
     "ingredients": [
-      "2 salmon fillets",
+      "2 salmon fillets (150 g each, raw)",
       "1 tbsp gluten-free low-sodium soy sauce (low-sodium tamari)",
       "1 tsp grated ginger",
       "2 cloves garlic, minced",
@@ -15904,7 +16460,12 @@ const KITCHEN_RECIPES = [
       "Mix the soy sauce, ginger, garlic and lime juice, and brush it over the salmon.",
       "Pan-sear the salmon 4 minutes per side, brushing with more sauce as it cooks.",
       "Serve with brown rice and broccoli."
-    ]
+    ],
+    "fiber": 3.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "salmon",
+    "proteinGroup": "seafood",
+    "displayPosition": 14
   },
   {
     "id": "chicken-yakitori-skewers",
@@ -15915,7 +16476,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Medium",
     "servings": 2,
-    "protein": 32, "carbs": 7, "fat": 10, "saturatedFat": 2, "calories": 244, "sodium": 300,
+    "protein": 53,
+    "carbs": 6,
+    "fat": 7,
+    "saturatedFat": 2,
+    "calories": 300,
+    "sodium": 300,
     "tags": [
       "dinner",
       "high-protein",
@@ -15937,7 +16503,12 @@ const KITCHEN_RECIPES = [
       "Mix the soy sauce, ginger, garlic and lime juice, and marinate the chicken for 15 minutes.",
       "Thread the chicken and green onion pieces onto the skewers.",
       "Grill or broil 10 to 12 minutes, turning and brushing with the marinade, until cooked through. Grill the broccoli alongside for the last 6 minutes."
-    ]
+    ],
+    "fiber": 2.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 9
   },
   {
     "id": "garlic-shrimp-stir-fry",
@@ -15948,7 +16519,12 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 30, "carbs": 16, "fat": 10, "saturatedFat": 1.3, "calories": 272, "sodium": 300,
+    "protein": 50,
+    "carbs": 14,
+    "fat": 8,
+    "saturatedFat": 1,
+    "calories": 335,
+    "sodium": 300,
     "tags": [
       "dinner",
       "high-protein",
@@ -15969,7 +16545,12 @@ const KITCHEN_RECIPES = [
       "Heat the sesame oil in a large pan and cook the garlic and ginger for 1 minute.",
       "Add the shrimp, snap peas and broccoli and cook 4 minutes, until the shrimp turn pink.",
       "Stir in the soy sauce and serve."
-    ]
+    ],
+    "fiber": 10.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "stir-fry",
+    "proteinGroup": "seafood",
+    "displayPosition": 37
   },
   {
     "id": "beef-and-broccoli",
@@ -15980,7 +16561,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 30, "carbs": 13, "fat": 12, "saturatedFat": 4.1, "calories": 275, "sodium": 480,
+    "protein": 41,
+    "carbs": 14,
+    "fat": 16,
+    "saturatedFat": 5,
+    "calories": 370,
+    "sodium": 480,
     "tags": [
       "dinner",
       "high-protein",
@@ -16002,7 +16588,12 @@ const KITCHEN_RECIPES = [
       "Sear the beef in a hot pan with the sesame oil for 3 minutes, then set aside.",
       "Cook the mushrooms until golden, then the broccoli and garlic in the same pan for 4 minutes.",
       "Return the beef to the pan, add the soy sauce, lime juice and ginger, and toss for 1 minute."
-    ]
+    ],
+    "fiber": 4.0,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-beef-and-broccoli",
+    "proteinGroup": "meat",
+    "displayPosition": 59
   },
   {
     "id": "thai-basil-chicken-with-peppers",
@@ -16013,7 +16604,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 31, "carbs": 15, "fat": 12, "saturatedFat": 2, "calories": 296, "sodium": 350,
+    "protein": 54,
+    "carbs": 12,
+    "fat": 12,
+    "saturatedFat": 2,
+    "calories": 380,
+    "sodium": 350,
     "tags": [
       "dinner",
       "high-protein",
@@ -16035,7 +16631,12 @@ const KITCHEN_RECIPES = [
       "Heat the oil in a pan and cook the garlic for 1 minute.",
       "Add the chicken, peppers and broccoli and cook 8 minutes, until the chicken is done.",
       "Stir in the soy sauce, fish sauce and basil until the basil wilts, then serve."
-    ]
+    ],
+    "fiber": 3.2,
+    "fiberConfidence": "medium",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 12
   },
   {
     "id": "thai-red-curry-with-tofu",
@@ -16046,7 +16647,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 28, "carbs": 21, "fat": 11, "saturatedFat": 2.5, "calories": 280, "sodium": 380,
+    "protein": 28,
+    "carbs": 21,
+    "fat": 11,
+    "saturatedFat": 2.5,
+    "calories": 280,
+    "sodium": 380,
     "tags": [
       "dinner",
       "high-protein",
@@ -16062,7 +16668,7 @@ const KITCHEN_RECIPES = [
       "1 tbsp red curry paste",
       "2 cups mixed vegetables (bell pepper, zucchini, green beans)",
       "1 cup cauliflower florets",
-      "1 tbsp fish sauce or gluten-free low-sodium soy sauce (low-sodium tamari)",
+      "",
       "1/4 cup fresh basil",
       "1 tbsp lime juice"
     ],
@@ -16070,7 +16676,12 @@ const KITCHEN_RECIPES = [
       "Simmer the coconut milk, broth and curry paste in a pot for 2 minutes.",
       "Add the tofu, vegetables and cauliflower and cook 10 minutes, until tender.",
       "Stir in the sauce, lime juice and basil, then serve."
-    ]
+    ],
+    "fiber": 9.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "tofu-tempeh",
+    "proteinGroup": "soy",
+    "displayPosition": 28
   },
   {
     "id": "vietnamese-lemongrass-chicken",
@@ -16081,11 +16692,15 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Medium",
     "servings": 2,
-    "protein": 32, "carbs": 14, "fat": 12, "saturatedFat": 3, "calories": 285, "sodium": 400,
+    "protein": 56,
+    "carbs": 28,
+    "fat": 12,
+    "saturatedFat": 2,
+    "calories": 450,
+    "sodium": 400,
     "tags": [
       "dinner",
       "high-protein",
-      "low-carb",
       "gluten-free",
       "dairy-free"
     ],
@@ -16102,7 +16717,12 @@ const KITCHEN_RECIPES = [
       "Mix the lemongrass, fish sauce and garlic, and marinate the chicken for 15 minutes.",
       "Cook the chicken in a pan with the oil for 10 minutes, until browned and cooked through.",
       "Serve over brown rice with the broccoli on the side."
-    ]
+    ],
+    "fiber": 3.0,
+    "fiberConfidence": "medium",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 15
   },
   {
     "id": "vietnamese-shrimp-and-vegetable-stir-fry",
@@ -16113,7 +16733,12 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 27, "carbs": 14, "fat": 14, "saturatedFat": 1.3, "calories": 279, "sodium": 520,
+    "protein": 50,
+    "carbs": 14,
+    "fat": 9,
+    "saturatedFat": 1,
+    "calories": 340,
+    "sodium": 520,
     "tags": [
       "dinner",
       "high-protein",
@@ -16134,7 +16759,12 @@ const KITCHEN_RECIPES = [
       "Heat the sesame oil in a large pan and cook the vegetables for 3 minutes.",
       "Add the shrimp and cook 4 minutes, until pink.",
       "Stir in the fish sauce, soy sauce, lime juice and flaxseed, then serve."
-    ]
+    ],
+    "fiber": 9.8,
+    "fiberConfidence": "medium",
+    "visualFamily": "stir-fry",
+    "proteinGroup": "seafood",
+    "displayPosition": 46
   },
   {
     "id": "korean-bulgogi-beef",
@@ -16145,7 +16775,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Medium",
     "servings": 2,
-    "protein": 32, "carbs": 18, "fat": 9, "saturatedFat": 4, "calories": 280, "sodium": 350,
+    "protein": 39,
+    "carbs": 28,
+    "fat": 16,
+    "saturatedFat": 5,
+    "calories": 415,
+    "sodium": 350,
     "tags": [
       "dinner",
       "high-protein",
@@ -16169,7 +16804,12 @@ const KITCHEN_RECIPES = [
       "Mix the soy sauce, sesame oil, garlic, ginger and lime juice, and marinate the beef and onion for 15 minutes.",
       "Cook in a hot pan for 5 minutes, until browned.",
       "Sprinkle with sesame seeds and serve over brown rice with the broccoli on the side."
-    ]
+    ],
+    "fiber": 3.7,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-korean-bulgogi-beef",
+    "proteinGroup": "meat",
+    "displayPosition": 60
   },
   {
     "id": "sundubu-tofu-stew",
@@ -16180,7 +16820,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 21, "carbs": 12, "fat": 12, "saturatedFat": 3.2, "calories": 238, "sodium": 400,
+    "protein": 21,
+    "carbs": 12,
+    "fat": 12,
+    "saturatedFat": 3.2,
+    "calories": 238,
+    "sodium": 400,
     "tags": [
       "dinner",
       "high-protein",
@@ -16203,7 +16848,12 @@ const KITCHEN_RECIPES = [
       "Simmer the broth, kimchi, gochujang and smoked paprika in a pot for 5 minutes.",
       "Gently add the tofu in large spoonfuls and the kale and cook 5 minutes more.",
       "Crack the eggs into the stew, cover for 2 minutes, then top with sesame oil and green onion."
-    ]
+    ],
+    "fiber": 5.2,
+    "fiberConfidence": "medium",
+    "visualFamily": "stew",
+    "proteinGroup": "soy",
+    "displayPosition": 29
   },
   {
     "id": "cucumber-sesame-salad",
@@ -16214,7 +16864,12 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 16, "carbs": 19, "fat": 12, "saturatedFat": 0.8, "calories": 235, "sodium": 200,
+    "protein": 12,
+    "carbs": 13,
+    "fat": 8,
+    "saturatedFat": 1,
+    "calories": 175,
+    "sodium": 200,
     "tags": [
       "snacks-smoothies",
       "high-protein",
@@ -16237,9 +16892,14 @@ const KITCHEN_RECIPES = [
       "Toss the cucumber, edamame and tomatoes in a bowl.",
       "Whisk the vinegar, carrot, sesame oil and salt, and pour over the salad.",
       "Chill 10 minutes, then sprinkle with sesame seeds and pumpkin seeds."
-    ]
+    ],
+    "fiber": 5.9,
+    "fiberConfidence": "medium",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "other-cucumber-sesame-salad",
+    "displayPosition": 0
   },
-{
+  {
     "id": "kimchi-tofu-bites",
     "image": "kitchen/kimchi-tofu-bites.jpg",
     "credit": "",
@@ -16272,7 +16932,12 @@ const KITCHEN_RECIPES = [
       "Pan-fry the tofu cubes in the sesame oil for 6 minutes, turning until golden on all sides.",
       "Add the kimchi and soy sauce and cook 2 minutes more.",
       "Serve warm, sprinkled with sesame seeds."
-    ]
+    ],
+    "fiber": 3.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "tofu-tempeh",
+    "proteinGroup": "soy",
+    "displayPosition": 1
   },
   {
     "id": "mushroom-and-tofu-soup",
@@ -16283,7 +16948,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 13, "carbs": 10, "fat": 6, "saturatedFat": 0.6, "calories": 144, "sodium": 440,
+    "protein": 13,
+    "carbs": 10,
+    "fat": 6,
+    "saturatedFat": 0.6,
+    "calories": 144,
+    "sodium": 440,
     "tags": [
       "small-portions",
       "high-protein",
@@ -16306,7 +16976,12 @@ const KITCHEN_RECIPES = [
       "Simmer the mushrooms, kale and ginger in the broth and water for 10 minutes.",
       "Add the tofu and cook 3 minutes more.",
       "Stir in the miso and lemon juice until dissolved, then top with green onion."
-    ]
+    ],
+    "fiber": 4.2,
+    "fiberConfidence": "medium",
+    "visualFamily": "stew",
+    "proteinGroup": "soy",
+    "displayPosition": 7
   },
   {
     "id": "egg-drop-soup",
@@ -16317,7 +16992,12 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 17, "carbs": 9, "fat": 7, "saturatedFat": 2, "calories": 165, "sodium": 450,
+    "protein": 17,
+    "carbs": 9,
+    "fat": 7,
+    "saturatedFat": 2,
+    "calories": 165,
+    "sodium": 450,
     "tags": [
       "small-portions",
       "high-protein",
@@ -16342,7 +17022,12 @@ const KITCHEN_RECIPES = [
       "Bring the broth and water to a gentle simmer and stir in the soy sauce, tofu, carrots, ginger, turmeric and cornstarch mixture.",
       "Slowly pour in the beaten eggs while stirring, so they form thin ribbons.",
       "Finish with sesame oil and green onion."
-    ]
+    ],
+    "fiber": 3.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-clear",
+    "proteinGroup": "egg",
+    "displayPosition": 6
   },
   {
     "id": "chicken-coconut-soup",
@@ -16353,7 +17038,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 23, "carbs": 13, "fat": 7, "saturatedFat": 3.5, "calories": 208, "sodium": 480,
+    "protein": 37,
+    "carbs": 10,
+    "fat": 10,
+    "saturatedFat": 5,
+    "calories": 280,
+    "sodium": 480,
     "tags": [
       "small-portions",
       "high-protein",
@@ -16362,7 +17052,7 @@ const KITCHEN_RECIPES = [
       "nut-free"
     ],
     "ingredients": [
-      "2 chicken breasts, sliced thin",
+      "2 chicken breasts, sliced thin (150 g each, raw)",
       "1/2 can light coconut milk",
       "2 cups low-sodium chicken broth",
       "1 cup water",
@@ -16376,7 +17066,12 @@ const KITCHEN_RECIPES = [
       "Simmer the coconut milk, broth and water in a pot for 5 minutes.",
       "Add the chicken, mushrooms and cauliflower and cook 8 minutes, until the chicken is done.",
       "Stir in the lime juice and fish sauce, then top with cilantro."
-    ]
+    ],
+    "fiber": 1.6,
+    "fiberConfidence": "medium",
+    "visualFamily": "stew",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 13
   },
   {
     "id": "provencal-herb-omelet",
@@ -16387,10 +17082,14 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 22, "carbs": 7, "fat": 10, "saturatedFat": 4.6, "calories": 205, "sodium": 200,
+    "protein": 17,
+    "carbs": 7,
+    "fat": 13,
+    "saturatedFat": 4,
+    "calories": 215,
+    "sodium": 200,
     "tags": [
       "breakfast",
-      "high-protein",
       "low-carb",
       "easy-prep",
       "gluten-free",
@@ -16410,7 +17109,12 @@ const KITCHEN_RECIPES = [
       "Pour in the eggs and cook gently, lifting the edges as they set.",
       "Sprinkle the goat cheese over the top and fold the omelet in half.",
       "Slide onto a plate and serve right away."
-    ]
+    ],
+    "fiber": 1.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "omelet-scramble",
+    "proteinGroup": "egg",
+    "displayPosition": 15
   },
   {
     "id": "riviera-yogurt-bowl-lavender-honey",
@@ -16418,32 +17122,43 @@ const KITCHEN_RECIPES = [
     "credit": "",
     "name": "Riviera Yogurt Bowl with Lavender",
     "category": "Breakfast",
-    "time": 5,
+    "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 21, "carbs": 20, "fat": 10, "saturatedFat": 1.5, "calories": 242, "sodium": 70,
+    "protein": 29,
+    "carbs": 22,
+    "fat": 10,
+    "saturatedFat": 1,
+    "calories": 295,
+    "sodium": 70,
     "tags": [
       "breakfast",
       "high-protein",
-      "low-carb",
       "easy-prep",
       "gluten-free",
       "vegetarian",
-      "low-sodium"
+      "low-sodium",
+      "cool-and-gentle"
     ],
     "ingredients": [
-      "1 cup plain Greek yogurt",
+      "1 cup unsweetened Greek yogurt",
       "1/2 cup mixed berries",
       "1 tbsp sliced pistachios",
       "1 tbsp ground flaxseed",
       "1 tsp honey",
-      "1 pinch dried culinary lavender"
+      "A small pinch of dried culinary lavender buds, about 1/16 teaspoon and no more than 1/8 teaspoon, optional (culinary grade only, never ornamental or fragrance lavender, and never lavender essential oil)"
     ],
     "steps": [
       "Scoop the yogurt into a bowl.",
       "Top with the berries.",
-      "Drizzle with honey, sprinkle the pistachios, flaxseed and lavender over the top."
-    ]
+      "If you are using the lavender, crush the buds between your fingers into the honey and let the honey sit for a few minutes. A little lavender goes a long way, and too much tastes soapy, so start with the small pinch and leave the lavender out entirely if you prefer.",
+      "Drizzle the honey over the bowl and sprinkle the pistachios and flaxseed over the top."
+    ],
+    "fiber": 4.7,
+    "fiberConfidence": "medium",
+    "visualFamily": "berry-bowl",
+    "proteinGroup": "dairy",
+    "displayPosition": 19
   },
   {
     "id": "nicoise-breakfast-toast",
@@ -16454,10 +17169,14 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 25, "carbs": 19, "fat": 17, "saturatedFat": 3.9, "calories": 320, "sodium": 300,
+    "protein": 18,
+    "carbs": 16,
+    "fat": 19,
+    "saturatedFat": 4,
+    "calories": 310,
+    "sodium": 300,
     "tags": [
       "breakfast",
-      "high-protein",
       "low-carb",
       "easy-prep",
       "vegetarian"
@@ -16475,7 +17194,12 @@ const KITCHEN_RECIPES = [
       "Spread the tapenade over the toast.",
       "Lay the egg slices and tomato on top.",
       "Sprinkle the flaxseed over the eggs, tear the basil over the top and serve."
-    ]
+    ],
+    "fiber": 6.6,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-nicoise-breakfast-toast",
+    "proteinGroup": "other-nicoise-breakfast-toast",
+    "displayPosition": 20
   },
   {
     "id": "pistou-breakfast-scramble",
@@ -16486,10 +17210,14 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 22, "carbs": 9, "fat": 11, "saturatedFat": 4.2, "calories": 222, "sodium": 200,
+    "protein": 15,
+    "carbs": 9,
+    "fat": 19,
+    "saturatedFat": 4,
+    "calories": 270,
+    "sodium": 200,
     "tags": [
       "breakfast",
-      "high-protein",
       "low-carb",
       "easy-prep",
       "gluten-free",
@@ -16508,7 +17236,12 @@ const KITCHEN_RECIPES = [
       "Warm the olive oil in a pan over medium heat and soften the tomatoes and broccoli for 2 minutes.",
       "Pour in the eggs and scramble gently until just set.",
       "Serve right away."
-    ]
+    ],
+    "fiber": 2.2,
+    "fiberConfidence": "medium",
+    "visualFamily": "omelet-scramble",
+    "proteinGroup": "egg",
+    "displayPosition": 18
   },
   {
     "id": "fig-almond-overnight-oats",
@@ -16519,11 +17252,15 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 24, "carbs": 16, "fat": 14, "saturatedFat": 1.5, "calories": 275, "sodium": 90,
+    "protein": 25,
+    "carbs": 36,
+    "fat": 14,
+    "saturatedFat": 2,
+    "calories": 365,
+    "sodium": 90,
     "tags": [
       "breakfast",
       "high-protein",
-      "low-carb",
       "easy-prep",
       "vegetarian",
       "budget-friendly",
@@ -16533,7 +17270,7 @@ const KITCHEN_RECIPES = [
       "1/3 cup rolled oats",
       "1/2 cup milk or oat milk",
       "1 dried fig, chopped",
-      "1/2 cup plain Greek yogurt",
+      "1/2 cup unsweetened Greek yogurt",
       "1 tbsp sliced pistachios",
       "1 tsp pumpkin seeds",
       "1 tbsp ground flaxseed"
@@ -16542,7 +17279,12 @@ const KITCHEN_RECIPES = [
       "Stir the oats, milk, yogurt and flaxseed together in a jar or bowl.",
       "Stir in the fig, pistachios and pumpkin seeds.",
       "Cover and refrigerate overnight."
-    ]
+    ],
+    "fiber": 9.7,
+    "fiberConfidence": "medium",
+    "visualFamily": "jar",
+    "proteinGroup": "other-fig-almond-overnight-oats",
+    "displayPosition": 11
   },
   {
     "id": "salade-nicoise-grilled-tuna",
@@ -16553,13 +17295,17 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 33, "carbs": 20, "fat": 14, "saturatedFat": 4.6, "calories": 335, "sodium": 300,
+    "protein": 38,
+    "carbs": 24,
+    "fat": 20,
+    "saturatedFat": 4,
+    "calories": 455,
+    "sodium": 300,
     "tags": [
       "lunch",
       "high-protein",
       "gluten-free",
-      "dairy-free",
-      "low-carb"
+      "dairy-free"
     ],
     "ingredients": [
       "4 oz tuna steak",
@@ -16577,7 +17323,12 @@ const KITCHEN_RECIPES = [
       "Arrange the lettuce and kale on a plate.",
       "Top with the tuna, egg, green beans, potato, and olives.",
       "Drizzle with olive oil and lemon juice."
-    ]
+    ],
+    "fiber": 10.2,
+    "fiberConfidence": "medium",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "seafood",
+    "displayPosition": 21
   },
   {
     "id": "ratatouille-white-bean-bowl",
@@ -16588,11 +17339,15 @@ const KITCHEN_RECIPES = [
     "time": 30,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 23, "carbs": 22, "fat": 17, "saturatedFat": 3.1, "calories": 322, "sodium": 250,
+    "protein": 22,
+    "carbs": 35,
+    "fat": 14,
+    "saturatedFat": 2,
+    "calories": 360,
+    "sodium": 250,
     "tags": [
       "lunch",
       "high-protein",
-      "low-carb",
       "vegetarian",
       "gluten-free",
       "budget-friendly"
@@ -16607,7 +17362,7 @@ const KITCHEN_RECIPES = [
       "1 tbsp olive oil",
       "1 tsp herbes de Provence",
       "2 hard-boiled eggs, halved",
-      "1/2 cup plain Greek yogurt",
+      "1/2 cup unsweetened Greek yogurt",
       "1 tbsp ground flaxseed"
     ],
     "steps": [
@@ -16616,9 +17371,14 @@ const KITCHEN_RECIPES = [
       "Stir in the garlic, tomatoes, beans, and herbs.",
       "Simmer for 15 minutes until the vegetables are soft.",
       "Serve warm in bowls, topped with a halved egg, a dollop of yogurt and the flaxseed."
-    ]
+    ],
+    "fiber": 16.6,
+    "fiberConfidence": "medium",
+    "visualFamily": "bowl",
+    "proteinGroup": "legume",
+    "displayPosition": 7
   },
-{
+  {
     "id": "provencal-chicken-olive-salad",
     "image": "kitchen/provencal-chicken-olive-salad.jpg",
     "credit": "",
@@ -16627,11 +17387,11 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 30,
+    "protein": 37,
     "carbs": 8,
-    "fat": 12,
-    "saturatedFat": 3.5,
-    "calories": 260,
+    "fat": 18,
+    "saturatedFat": 3,
+    "calories": 345,
     "sodium": 340,
     "tags": [
       "lunch",
@@ -16654,9 +17414,14 @@ const KITCHEN_RECIPES = [
       "Top with the chicken, olives, and tomatoes.",
       "Drizzle with olive oil and lemon juice.",
       "Sprinkle the basil over the top."
-    ]
+    ],
+    "fiber": 2.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 24
   },
-{
+  {
     "id": "grilled-vegetable-goat-cheese-tartine",
     "image": "kitchen/grilled-vegetable-goat-cheese-tartine.jpg",
     "credit": "",
@@ -16665,15 +17430,14 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 22,
-    "carbs": 19,
-    "fat": 12,
-    "saturatedFat": 4.8,
-    "calories": 272,
+    "protein": 17,
+    "carbs": 17,
+    "fat": 11,
+    "saturatedFat": 4,
+    "calories": 240,
     "sodium": 240,
     "tags": [
       "lunch",
-      "high-protein",
       "low-carb",
       "vegetarian",
       "easy-prep"
@@ -16692,51 +17456,12 @@ const KITCHEN_RECIPES = [
       "Crumble the goat cheese over the top.",
       "Lay the egg slices on top.",
       "Drizzle with olive oil and add the basil."
-    ]
-  },
-{
-    "id": "lentil-herb-salad-provencal",
-    "image": "kitchen/lentil-herb-salad-provencal.jpg",
-    "credit": "",
-    "name": "Lentil and Herb Salad Provençal",
-    "category": "Lunch",
-    "time": 25,
-    "difficulty": "Easy",
-    "servings": 2,
-    "protein": 21,
-    "carbs": 20,
-    "fat": 12,
-    "saturatedFat": 2.9,
-    "calories": 272,
-    "sodium": 240,
-    "tags": [
-      "lunch",
-      "high-protein",
-      "low-carb",
-      "vegetarian",
-      "gluten-free",
-      "budget-friendly"
     ],
-    "ingredients": [
-      "1/3 cup green lentils",
-      "1 cup cherry tomatoes, halved",
-      "1 cucumber, diced",
-      "1/4 red onion, finely diced",
-      "1/4 cup chopped parsley and basil",
-      "2 hard-boiled eggs, halved",
-      "2 hard-boiled egg whites, halved",
-      "1/2 cup plain Greek yogurt",
-      "1 tbsp olive oil",
-      "1 tbsp lemon juice",
-      "Salt and black pepper"
-    ],
-    "steps": [
-      "Simmer the lentils in water for 20 minutes until tender, then drain and cool.",
-      "Toss the lentils with the tomatoes, cucumber, onion, and herbs.",
-      "Top with the egg halves and egg whites.",
-      "Whisk the yogurt with the olive oil and lemon juice and spoon over the top.",
-      "Season with salt and pepper and serve."
-    ]
+    "fiber": 1.7,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-grilled-vegetable-goat-cheese-tartine",
+    "proteinGroup": "other-grilled-vegetable-goat-cheese-tartine",
+    "displayPosition": 22
   },
   {
     "id": "bouillabaisse-light",
@@ -16747,7 +17472,12 @@ const KITCHEN_RECIPES = [
     "time": 35,
     "difficulty": "Medium",
     "servings": 4,
-    "protein": 32, "carbs": 12, "fat": 9, "saturatedFat": 0.5, "calories": 257, "sodium": 350,
+    "protein": 33,
+    "carbs": 10,
+    "fat": 2,
+    "saturatedFat": 1,
+    "calories": 195,
+    "sodium": 350,
     "tags": [
       "dinner",
       "high-protein",
@@ -16771,9 +17501,14 @@ const KITCHEN_RECIPES = [
       "Stir in the tomatoes and simmer for 5 minutes.",
       "Add the fish and shrimp and cook gently for 8 minutes.",
       "Ladle into bowls, stir in lemon juice and serve."
-    ]
+    ],
+    "fiber": 4.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-clear",
+    "proteinGroup": "seafood",
+    "displayPosition": 61
   },
-{
+  {
     "id": "herb-roasted-chicken-provencal",
     "image": "kitchen/herb-roasted-chicken-provencal.jpg",
     "credit": "",
@@ -16809,7 +17544,12 @@ const KITCHEN_RECIPES = [
       "Rub the chicken with olive oil, herbs, garlic, salt, and pepper.",
       "Place in a baking dish with the lemon slices and olives.",
       "Roast for 30 to 35 minutes until cooked through."
-    ]
+    ],
+    "fiber": 0.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 18
   },
   {
     "id": "grilled-sea-bass-lemon-herbs",
@@ -16820,7 +17560,12 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 36, "carbs": 10, "fat": 14, "saturatedFat": 1.5, "calories": 300, "sodium": 200,
+    "protein": 30,
+    "carbs": 9,
+    "fat": 12,
+    "saturatedFat": 2,
+    "calories": 270,
+    "sodium": 200,
     "tags": [
       "dinner",
       "high-protein",
@@ -16829,7 +17574,7 @@ const KITCHEN_RECIPES = [
       "low-carb"
     ],
     "ingredients": [
-      "2 sea bass fillets",
+      "2 sea bass fillets (150 g each, raw)",
       "1 lemon, half juiced and half sliced",
       "1 tbsp chopped fresh herbs (parsley, thyme)",
       "1 tbsp olive oil",
@@ -16842,9 +17587,14 @@ const KITCHEN_RECIPES = [
       "Grill for 3 to 4 minutes per side until the fish flakes.",
       "Squeeze the lemon juice over the top.",
       "Sprinkle with herbs and serve with lemon slices and the broccoli, with the flaxseed over the broccoli."
-    ]
+    ],
+    "fiber": 2.2,
+    "fiberConfidence": "medium",
+    "visualFamily": "white-fish",
+    "proteinGroup": "seafood",
+    "displayPosition": 20
   },
-{
+  {
     "id": "baked-cod-with-ratatouille",
     "image": "kitchen/baked-cod-with-ratatouille.jpg",
     "credit": "",
@@ -16878,7 +17628,12 @@ const KITCHEN_RECIPES = [
       "Place the cod in a baking dish and season with salt, pepper, and herbs.",
       "Spoon the ratatouille around the fish and drizzle with olive oil.",
       "Bake for 18 to 20 minutes until the fish flakes."
-    ]
+    ],
+    "fiber": 2.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "white-fish",
+    "proteinGroup": "seafood",
+    "displayPosition": 30
   },
   {
     "id": "provencal-beef-daube-light",
@@ -16889,7 +17644,12 @@ const KITCHEN_RECIPES = [
     "time": 120,
     "difficulty": "Medium",
     "servings": 4,
-    "protein": 32, "carbs": 14, "fat": 11, "saturatedFat": 4.5, "calories": 283, "sodium": 450,
+    "protein": 24,
+    "carbs": 9,
+    "fat": 13,
+    "saturatedFat": 4,
+    "calories": 255,
+    "sodium": 450,
     "tags": [
       "dinner",
       "high-protein",
@@ -16911,9 +17671,14 @@ const KITCHEN_RECIPES = [
       "Add the garlic, tomatoes, olives, herbs, and stock.",
       "Cover and braise on low heat for 1 hour 30 minutes until tender.",
       "Serve in bowls with the sauce."
-    ]
+    ],
+    "fiber": 1.8,
+    "fiberConfidence": "medium",
+    "visualFamily": "stew",
+    "proteinGroup": "meat",
+    "displayPosition": 38
   },
-{
+  {
     "id": "grilled-shrimp-garlic-herbs",
     "image": "kitchen/grilled-shrimp-garlic-herbs.jpg",
     "credit": "",
@@ -16922,11 +17687,11 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 28,
-    "carbs": 5,
-    "fat": 9,
-    "saturatedFat": 1.3,
-    "calories": 213,
+    "protein": 23,
+    "carbs": 2,
+    "fat": 7,
+    "saturatedFat": 1,
+    "calories": 165,
     "sodium": 300,
     "tags": [
       "dinner",
@@ -16948,9 +17713,14 @@ const KITCHEN_RECIPES = [
       "Toss the shrimp with garlic, parsley, olive oil, salt, and pepper.",
       "Grill for 2 minutes per side until pink.",
       "Squeeze the lemon juice over the top and serve."
-    ]
+    ],
+    "fiber": 0.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "shrimp",
+    "proteinGroup": "seafood",
+    "displayPosition": 22
   },
-{
+  {
     "id": "baked-salmon-olive-tapenade",
     "image": "kitchen/baked-salmon-olive-tapenade.jpg",
     "credit": "",
@@ -16959,11 +17729,11 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 32,
-    "carbs": 4,
-    "fat": 14,
-    "saturatedFat": 2.3,
-    "calories": 270,
+    "protein": 31,
+    "carbs": 3,
+    "fat": 27,
+    "saturatedFat": 5,
+    "calories": 380,
     "sodium": 370,
     "tags": [
       "dinner",
@@ -16973,7 +17743,7 @@ const KITCHEN_RECIPES = [
       "low-carb"
     ],
     "ingredients": [
-      "2 salmon fillets",
+      "2 salmon fillets (150 g each, raw)",
       "2 tbsp olive tapenade",
       "1 lemon, sliced",
       "1 tbsp chopped parsley",
@@ -16984,45 +17754,12 @@ const KITCHEN_RECIPES = [
       "Season the salmon with salt and pepper and place in a baking dish.",
       "Spread the tapenade over each fillet and add the lemon slices.",
       "Bake for 12 to 14 minutes until the salmon flakes."
-    ]
-  },
-{
-    "id": "chicken-olives-lemon-provencal",
-    "image": "kitchen/chicken-olives-lemon-provencal.jpg",
-    "credit": "",
-    "name": "Chicken with Olives and Lemon",
-    "category": "Dinner",
-    "time": 30,
-    "difficulty": "Easy",
-    "servings": 2,
-    "protein": 33,
-    "carbs": 7,
-    "fat": 12,
-    "saturatedFat": 2.5,
-    "calories": 268,
-    "sodium": 420,
-    "tags": [
-      "dinner",
-      "high-protein",
-      "gluten-free",
-      "dairy-free",
-      "low-carb"
     ],
-    "ingredients": [
-      "2 chicken breasts",
-      "12 green olives",
-      "1 lemon, sliced",
-      "2 cloves garlic, minced",
-      "1 tsp herbes de Provence",
-      "1 tbsp olive oil",
-      "Salt and black pepper"
-    ],
-    "steps": [
-      "Season the chicken with salt, pepper, and herbs.",
-      "Sear in olive oil over medium-high heat for 4 minutes per side.",
-      "Add the garlic, olives, and lemon slices.",
-      "Cover and cook on low for 12 minutes until cooked through."
-    ]
+    "fiber": 0.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "salmon",
+    "proteinGroup": "seafood",
+    "displayPosition": 23
   },
   {
     "id": "vegetable-tian-provencal",
@@ -17033,10 +17770,14 @@ const KITCHEN_RECIPES = [
     "time": 45,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 19, "carbs": 20, "fat": 12, "saturatedFat": 3, "calories": 260, "sodium": 300,
+    "protein": 10,
+    "carbs": 12,
+    "fat": 10,
+    "saturatedFat": 3,
+    "calories": 180,
+    "sodium": 300,
     "tags": [
       "dinner",
-      "high-protein",
       "low-carb",
       "vegetarian",
       "gluten-free"
@@ -17058,9 +17799,14 @@ const KITCHEN_RECIPES = [
       "Sprinkle with cheese, herbs, lemon zest, and olive oil.",
       "Bake for 35 minutes until tender and golden.",
       "Top each serving with a poached egg."
-    ]
+    ],
+    "fiber": 3.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-vegetable-tian-provencal",
+    "proteinGroup": "other-vegetable-tian-provencal",
+    "displayPosition": 62
   },
-{
+  {
     "id": "turkey-white-bean-cassoulet-light",
     "image": "kitchen/turkey-white-bean-cassoulet-light.jpg",
     "credit": "",
@@ -17069,16 +17815,15 @@ const KITCHEN_RECIPES = [
     "time": 40,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 26,
-    "carbs": 16,
-    "fat": 8,
-    "saturatedFat": 2.5,
-    "calories": 240,
+    "protein": 28,
+    "carbs": 22,
+    "fat": 14,
+    "saturatedFat": 3,
+    "calories": 330,
     "sodium": 350,
     "tags": [
       "dinner",
       "high-protein",
-      "low-carb",
       "gluten-free",
       "dairy-free",
       "budget-friendly"
@@ -17099,7 +17844,12 @@ const KITCHEN_RECIPES = [
       "Stir in the garlic, tomatoes, beans, zucchini, and bell pepper.",
       "Season with salt and pepper.",
       "Simmer for 20 minutes and serve."
-    ]
+    ],
+    "fiber": 7.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-bean",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 31
   },
   {
     "id": "olive-tapenade-cucumber-slices",
@@ -17110,7 +17860,12 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 13, "carbs": 10, "fat": 9, "saturatedFat": 1.8, "calories": 170, "sodium": 420,
+    "protein": 13,
+    "carbs": 10,
+    "fat": 19,
+    "saturatedFat": 3,
+    "calories": 265,
+    "sodium": 420,
     "tags": [
       "snacks-smoothies",
       "high-protein",
@@ -17127,15 +17882,20 @@ const KITCHEN_RECIPES = [
       "1 tsp lemon juice",
       "1 tbsp olive oil",
       "1 cucumber, sliced into rounds",
-      "1 cup plain Greek yogurt, for serving"
+      "1 cup unsweetened Greek yogurt, for serving"
     ],
     "steps": [
       "Blend the olives, roasted red peppers, capers, garlic, lemon juice, and olive oil until chunky.",
       "Spoon the tapenade into a small bowl.",
       "Serve with the cucumber slices for scooping and the yogurt for dipping."
-    ]
+    ],
+    "fiber": 1.7,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-olive-tapenade-cucumber-slices",
+    "proteinGroup": "other-olive-tapenade-cucumber-slices",
+    "displayPosition": 6
   },
-{
+  {
     "id": "herbed-goat-cheese-tomato-bites",
     "image": "kitchen/herbed-goat-cheese-tomato-bites.jpg",
     "credit": "",
@@ -17144,11 +17904,11 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 12,
-    "carbs": 9,
-    "fat": 7,
-    "saturatedFat": 4.3,
-    "calories": 147,
+    "protein": 18,
+    "carbs": 10,
+    "fat": 9,
+    "saturatedFat": 4,
+    "calories": 195,
     "sodium": 140,
     "tags": [
       "snacks-smoothies",
@@ -17157,7 +17917,8 @@ const KITCHEN_RECIPES = [
       "gluten-free",
       "low-carb",
       "easy-prep",
-      "low-sodium"
+      "low-sodium",
+      "cool-and-gentle"
     ],
     "ingredients": [
       "1 1/2 oz goat cheese",
@@ -17165,7 +17926,7 @@ const KITCHEN_RECIPES = [
       "1 tbsp chopped fresh herbs (basil, chives)",
       "1 tsp olive oil",
       "Black pepper",
-      "1 cup plain Greek yogurt, for serving",
+      "1 cup unsweetened Greek yogurt, for serving",
       "1 cucumber, sliced"
     ],
     "steps": [
@@ -17173,7 +17934,12 @@ const KITCHEN_RECIPES = [
       "Place a cheese ball on each tomato half.",
       "Drizzle with olive oil and black pepper.",
       "Serve with the cucumber slices and a spoonful of yogurt."
-    ]
+    ],
+    "fiber": 1.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-herbed-goat-cheese-tomato-bites",
+    "proteinGroup": "other-herbed-goat-cheese-tomato-bites",
+    "displayPosition": 7
   },
   {
     "id": "chilled-cucumber-yogurt-soup",
@@ -17184,16 +17950,23 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 14, "carbs": 13, "fat": 8, "saturatedFat": 0.5, "calories": 175, "sodium": 150,
+    "protein": 20,
+    "carbs": 14,
+    "fat": 7,
+    "saturatedFat": 1,
+    "calories": 200,
+    "sodium": 150,
     "tags": [
       "vegetarian",
+      "high-protein",
       "gluten-free",
       "low-carb",
-      "easy-prep"
+      "easy-prep",
+      "cool-and-gentle"
     ],
     "ingredients": [
       "2 cucumbers, peeled and chopped",
-      "1 1/4 cups plain Greek yogurt",
+      "1 1/4 cups unsweetened Greek yogurt",
       "1/2 cup diced tomatoes, for topping",
       "2 tbsp hemp seeds",
       "1 tbsp chopped dill",
@@ -17205,9 +17978,14 @@ const KITCHEN_RECIPES = [
       "Blend the cucumber, yogurt, dill, garlic, and lemon juice until smooth.",
       "Season with salt and pepper.",
       "Chill for 30 minutes, top with hemp seeds and the diced tomatoes and serve cold."
-    ]
+    ],
+    "fiber": 2.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-blended",
+    "proteinGroup": "dairy",
+    "displayPosition": 8
   },
-{
+  {
     "id": "simple-green-salad-lemon-herbs",
     "image": "kitchen/simple-green-salad-lemon-herbs.jpg",
     "credit": "",
@@ -17216,11 +17994,11 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 12,
-    "carbs": 14,
-    "fat": 8,
-    "saturatedFat": 2.0,
-    "calories": 176,
+    "protein": 9,
+    "carbs": 20,
+    "fat": 15,
+    "saturatedFat": 2,
+    "calories": 275,
     "sodium": 590,
     "tags": [
       "vegetarian",
@@ -17244,9 +18022,14 @@ const KITCHEN_RECIPES = [
       "Whisk the olive oil and lemon juice with salt and pepper.",
       "Pour the dressing over the salad and toss.",
       "Sprinkle the herbs over the top."
-    ]
+    ],
+    "fiber": 7.7,
+    "fiberConfidence": "medium",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "other-simple-green-salad-lemon-herbs",
+    "displayPosition": 14
   },
-{
+  {
     "id": "provencal-fish-soup-light",
     "image": "kitchen/provencal-fish-soup-light.jpg",
     "credit": "",
@@ -17255,17 +18038,17 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 26,
+    "protein": 22,
     "carbs": 12,
-    "fat": 8,
-    "saturatedFat": 1.5,
-    "calories": 224,
+    "fat": 4,
+    "saturatedFat": 1,
+    "calories": 175,
     "sodium": 390,
     "tags": [
       "gluten-free",
+      "high-protein",
       "dairy-free",
       "low-carb",
-      "high-protein",
       "easy-prep"
     ],
     "ingredients": [
@@ -17285,7 +18068,12 @@ const KITCHEN_RECIPES = [
       "Add the tomatoes, stock, and herbes de Provence. Simmer for 10 minutes.",
       "Add the fish chunks and cook gently for 8 minutes, until the fish flakes.",
       "Stir in the lemon juice and season with salt and pepper."
-    ]
+    ],
+    "fiber": 3.8,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-clear",
+    "proteinGroup": "seafood",
+    "displayPosition": 9
   },
   {
     "id": "chicken-strawberry-salsa",
@@ -17296,7 +18084,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 46, "carbs": 8, "fat": 10, "saturatedFat": 3, "calories": 306, "sodium": 160,
+    "protein": 35,
+    "carbs": 8,
+    "fat": 7,
+    "saturatedFat": 1,
+    "calories": 240,
+    "sodium": 160,
     "tags": [
       "dinner",
       "high-protein",
@@ -17321,7 +18114,12 @@ const KITCHEN_RECIPES = [
       "Season the chicken with salt and pepper.",
       "Cook in a pan with the olive oil until the center reaches 165°F, about 6 minutes a side.",
       "Rest the chicken a few minutes, slice, and spoon the salsa over the top."
-    ]
+    ],
+    "fiber": 2.7,
+    "fiberConfidence": "high",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 21
   },
   {
     "id": "tuscan-chicken-skewers",
@@ -17332,7 +18130,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 48, "carbs": 10, "fat": 10, "saturatedFat": 3, "calories": 322, "sodium": 170,
+    "protein": 37,
+    "carbs": 14,
+    "fat": 7,
+    "saturatedFat": 1,
+    "calories": 275,
+    "sodium": 170,
     "tags": [
       "dinner",
       "high-protein",
@@ -17359,7 +18162,12 @@ const KITCHEN_RECIPES = [
       "Thread the chicken and vegetables onto skewers, alternating as you go.",
       "Grill or cook in a pan, turning now and then, until the chicken reaches 165°F, about 10 to 12 minutes.",
       "Squeeze a little extra lemon over the top and serve."
-    ]
+    ],
+    "fiber": 4.0,
+    "fiberConfidence": "medium",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 24
   },
   {
     "id": "chicken-strips-green-beans",
@@ -17370,7 +18178,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 54, "carbs": 26, "fat": 13, "saturatedFat": 3.5, "calories": 439, "sodium": 210,
+    "protein": 44,
+    "carbs": 24,
+    "fat": 9,
+    "saturatedFat": 2,
+    "calories": 380,
+    "sodium": 210,
     "tags": [
       "dinner",
       "high-protein",
@@ -17393,43 +18206,12 @@ const KITCHEN_RECIPES = [
       "Dip each chicken strip in the egg, then in the oat crumbs mixed with paprika, salt, and pepper.",
       "Lay the strips on the tray, drizzle with the olive oil, and bake until the center reaches 165°F, about 18 minutes. Squeeze the remaining lemon half over the strips before serving.",
       "Steam the green beans until tender, about 5 minutes. Serve the chicken strips with the green beans and the cherry tomatoes alongside."
-    ]
-  },
-  {
-    "id": "oat-chicken-fingers",
-    "image": "kitchen/oat-crusted-chicken-fingers.jpg",
-    "credit": "\"Baked Chicken Tenders with Sweet and Sour Sauce\" by TheCulinaryGeek, licensed under CC BY 2.0",
-    "name": "Oat-Crusted Chicken Fingers",
-    "category": "Dinner",
-    "time": 25,
-    "difficulty": "Easy",
-    "servings": 2,
-    "protein": 53, "carbs": 25, "fat": 14, "saturatedFat": 3.5, "calories": 439, "sodium": 210,
-    "tags": [
-      "dinner",
-      "high-protein",
-      "budget-friendly",
-      "dairy-free",
-      "nut-free"
     ],
-    "ingredients": [
-      "2 chicken breasts (about 300 g total), cut into fingers",
-      "60 g rolled oats (about 2/3 cup), blitzed into coarse crumbs",
-      "1 egg, beaten",
-      "1 teaspoon garlic powder",
-      "1 teaspoon paprika",
-      "2 teaspoons olive oil",
-      "A pinch of salt (optional) and pepper",
-      "150 g cherry tomatoes, halved (about 1 cup)",
-      "1/2 cucumber, sliced"
-    ],
-    "steps": [
-      "Heat the oven to 400°F and line a baking tray.",
-      "Mix the oat crumbs with garlic powder, paprika, salt, and pepper.",
-      "Dip each chicken finger in the egg, then press into the oat crumbs.",
-      "Lay on the tray, drizzle with olive oil, and bake until the center reaches 165°F, about 18 minutes.",
-      "Serve the chicken fingers with the cherry tomatoes and cucumber slices alongside."
-    ]
+    "fiber": 8.4,
+    "fiberConfidence": "high",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 27
   },
   {
     "id": "ranchero-eggs-tortilla",
@@ -17440,7 +18222,12 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 24, "carbs": 33, "fat": 13, "saturatedFat": 4.3, "calories": 340, "sodium": 450,
+    "protein": 24,
+    "carbs": 33,
+    "fat": 13,
+    "saturatedFat": 4.3,
+    "calories": 340,
+    "sodium": 450,
     "tags": [
       "breakfast",
       "high-protein",
@@ -17465,7 +18252,12 @@ const KITCHEN_RECIPES = [
       "Warm the tortilla in a dry pan until soft.",
       "Fry the egg and egg whites in the olive oil the way you like them.",
       "Lay the tortilla on a plate, spoon the beans over it, top with the eggs, pico de gallo, and feta."
-    ]
+    ],
+    "fiber": 10.4,
+    "fiberConfidence": "high",
+    "visualFamily": "plate-ranchero-eggs-tortilla",
+    "proteinGroup": "egg",
+    "displayPosition": 22
   },
   {
     "id": "southwest-quinoa-egg-bowl",
@@ -17476,7 +18268,12 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 19, "carbs": 48, "fat": 11, "saturatedFat": 2, "calories": 369, "sodium": 450,
+    "protein": 19,
+    "carbs": 48,
+    "fat": 11,
+    "saturatedFat": 2,
+    "calories": 369,
+    "sodium": 450,
     "tags": [
       "breakfast",
       "balanced-macros",
@@ -17501,7 +18298,12 @@ const KITCHEN_RECIPES = [
       "Fry the egg the way you like it.",
       "Spoon the quinoa mix into a bowl, top with the egg and salsa.",
       "Squeeze lime over the top and eat."
-    ]
+    ],
+    "fiber": 14.6,
+    "fiberConfidence": "high",
+    "visualFamily": "bowl",
+    "proteinGroup": "egg",
+    "displayPosition": 23
   },
   {
     "id": "microwave-veggie-egg-bowl",
@@ -17512,10 +18314,14 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 16, "carbs": 8, "fat": 12, "saturatedFat": 3.1, "calories": 210, "sodium": 160,
+    "protein": 19,
+    "carbs": 10,
+    "fat": 15,
+    "saturatedFat": 3,
+    "calories": 255,
+    "sodium": 160,
     "tags": [
       "breakfast",
-      "high-protein",
       "low-carb",
       "easy-prep",
       "small-portions",
@@ -17535,7 +18341,12 @@ const KITCHEN_RECIPES = [
       "Stir in the kale, tomatoes, and pepper.",
       "Microwave for 90 seconds, stir, then microwave 60 seconds more, until the kale is tender.",
       "Sprinkle with the pumpkin seeds, let it sit a moment, then eat from the bowl."
-    ]
+    ],
+    "fiber": 2.5,
+    "fiberConfidence": "high",
+    "visualFamily": "omelet-scramble",
+    "proteinGroup": "egg",
+    "displayPosition": 21
   },
   {
     "id": "western-omelet-mug",
@@ -17546,7 +18357,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 27, "carbs": 7, "fat": 7, "saturatedFat": 3.0, "calories": 200, "sodium": 240,
+    "protein": 27,
+    "carbs": 7,
+    "fat": 7,
+    "saturatedFat": 3.0,
+    "calories": 200,
+    "sodium": 240,
     "tags": [
       "breakfast",
       "high-protein",
@@ -17570,7 +18386,12 @@ const KITCHEN_RECIPES = [
       "Stir in the chicken, pepper, onion, kale, and mozzarella.",
       "Microwave for 90 seconds, stir, then microwave 30 seconds more.",
       "Let it sit a moment, then eat from the mug."
-    ]
+    ],
+    "fiber": 1.0,
+    "fiberConfidence": "high",
+    "visualFamily": "omelet-scramble",
+    "proteinGroup": "egg",
+    "displayPosition": 24
   },
   {
     "id": "salmon-foil-packet-lemon",
@@ -17581,7 +18402,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 35, "carbs": 7, "fat": 20, "saturatedFat": 3.5, "calories": 348, "sodium": 150,
+    "protein": 35,
+    "carbs": 7,
+    "fat": 20,
+    "saturatedFat": 3.5,
+    "calories": 348,
+    "sodium": 150,
     "tags": [
       "dinner",
       "high-protein",
@@ -17604,7 +18430,12 @@ const KITCHEN_RECIPES = [
       "Place a salmon fillet and half the green beans on each sheet.",
       "Drizzle with lemon juice and olive oil, scatter the garlic, and lay lemon slices on top.",
       "Fold the foil into sealed packets and bake for 15 minutes, until the salmon flakes."
-    ]
+    ],
+    "fiber": 3.5,
+    "fiberConfidence": "high",
+    "visualFamily": "salmon",
+    "proteinGroup": "seafood",
+    "displayPosition": 32
   },
   {
     "id": "tea-citrus-tilapia",
@@ -17615,7 +18446,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 41, "carbs": 13, "fat": 4, "saturatedFat": 1, "calories": 254, "sodium": 170,
+    "protein": 33,
+    "carbs": 12,
+    "fat": 3,
+    "saturatedFat": 1,
+    "calories": 210,
+    "sodium": 170,
     "tags": [
       "dinner",
       "high-protein",
@@ -17639,7 +18475,12 @@ const KITCHEN_RECIPES = [
       "Lay the tilapia in the tea mix for 10 minutes, turning once.",
       "Lift the fish out and cook in a pan until it flakes, about 3 minutes a side.",
       "Steam the green beans and cherry tomatoes until tender and serve them alongside."
-    ]
+    ],
+    "fiber": 4.3,
+    "fiberConfidence": "high",
+    "visualFamily": "white-fish",
+    "proteinGroup": "seafood",
+    "displayPosition": 39
   },
   {
     "id": "chicken-mole-sauce",
@@ -17650,7 +18491,12 @@ const KITCHEN_RECIPES = [
     "time": 30,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 50, "carbs": 8, "fat": 13, "saturatedFat": 3.5, "calories": 349, "sodium": 280,
+    "protein": 40,
+    "carbs": 10,
+    "fat": 13,
+    "saturatedFat": 2,
+    "calories": 325,
+    "sodium": 280,
     "tags": [
       "dinner",
       "high-protein",
@@ -17677,7 +18523,12 @@ const KITCHEN_RECIPES = [
       "In the same pan, warm the tomato sauce, peanut butter, cocoa, chili powder, cumin, cinnamon, and garlic.",
       "Stir until the sauce is smooth, about 3 minutes.",
       "Slice the chicken, spoon the sauce over it, and scatter the cilantro and red onion on top."
-    ]
+    ],
+    "fiber": 3.9,
+    "fiberConfidence": "medium",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 33
   },
   {
     "id": "salmon-cucumber-dill",
@@ -17688,7 +18539,12 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 37, "carbs": 5, "fat": 18, "saturatedFat": 2.5, "calories": 330, "sodium": 150,
+    "protein": 37,
+    "carbs": 5,
+    "fat": 18,
+    "saturatedFat": 2.5,
+    "calories": 330,
+    "sodium": 150,
     "tags": [
       "dinner",
       "high-protein",
@@ -17700,7 +18556,7 @@ const KITCHEN_RECIPES = [
     "ingredients": [
       "2 salmon fillets (about 300 g total)",
       "200 g cucumber, thinly sliced (about 1 cup)",
-      "60 g plain nonfat Greek yogurt (about 1/4 cup)",
+      "60 g unsweetened nonfat Greek yogurt (about 1/4 cup)",
       "1 tablespoon fresh dill, chopped",
       "1 lemon, juiced",
       "1 teaspoon olive oil",
@@ -17711,7 +18567,12 @@ const KITCHEN_RECIPES = [
       "Cook in a pan with the olive oil until it flakes, about 4 minutes a side.",
       "Toss the cucumber with the yogurt, dill, and lemon juice.",
       "Serve the salmon with the cucumber salad on the side."
-    ]
+    ],
+    "fiber": 0.6,
+    "fiberConfidence": "high",
+    "visualFamily": "salmon",
+    "proteinGroup": "seafood",
+    "displayPosition": 40
   },
   {
     "id": "salmon-salad-stuffed-tomato",
@@ -17722,10 +18583,14 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 19, "carbs": 6, "fat": 5, "saturatedFat": 1, "calories": 145, "sodium": 340,
+    "protein": 19,
+    "carbs": 6,
+    "fat": 5,
+    "saturatedFat": 1,
+    "calories": 145,
+    "sodium": 340,
     "tags": [
       "lunch",
-      "high-protein",
       "low-carb",
       "small-portions",
       "easy-prep",
@@ -17736,7 +18601,7 @@ const KITCHEN_RECIPES = [
     "ingredients": [
       "2 large tomatoes",
       "150 g canned salmon, drained (about 2/3 cup)",
-      "60 g plain nonfat Greek yogurt (about 1/4 cup)",
+      "60 g unsweetened nonfat Greek yogurt (about 1/4 cup)",
       "40 g celery, finely diced",
       "20 g red onion, finely diced",
       "1 tablespoon fresh dill, chopped",
@@ -17748,7 +18613,12 @@ const KITCHEN_RECIPES = [
       "Mix the salmon with the yogurt, celery, onion, dill, and lemon juice.",
       "Season lightly and spoon the salad into the tomatoes.",
       "Serve cold, straight from the fridge if you like."
-    ]
+    ],
+    "fiber": 2.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "salmon",
+    "proteinGroup": "seafood",
+    "displayPosition": 14
   },
   {
     "id": "broccoli-cheese-scramble",
@@ -17759,10 +18629,14 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 17, "carbs": 7, "fat": 13, "saturatedFat": 3.9, "calories": 213, "sodium": 290,
+    "protein": 17,
+    "carbs": 7,
+    "fat": 13,
+    "saturatedFat": 3.9,
+    "calories": 213,
+    "sodium": 290,
     "tags": [
       "breakfast",
-      "high-protein",
       "low-carb",
       "easy-prep",
       "small-portions",
@@ -17784,7 +18658,12 @@ const KITCHEN_RECIPES = [
       "Whisk the egg and egg white and pour them over the broccoli.",
       "Stir gently until the eggs are just set, then fold in the cheddar.",
       "Serve right away, while the cheese is still soft."
-    ]
+    ],
+    "fiber": 2.6,
+    "fiberConfidence": "high",
+    "visualFamily": "omelet-scramble",
+    "proteinGroup": "egg",
+    "displayPosition": 27
   },
   {
     "id": "salmon-honey-balsamic",
@@ -17795,7 +18674,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 35, "carbs": 10, "fat": 18, "saturatedFat": 2.5, "calories": 342, "sodium": 210,
+    "protein": 35,
+    "carbs": 10,
+    "fat": 18,
+    "saturatedFat": 2.5,
+    "calories": 342,
+    "sodium": 210,
     "tags": [
       "dinner",
       "high-protein",
@@ -17818,7 +18702,12 @@ const KITCHEN_RECIPES = [
       "Season the salmon with salt and pepper and brush half the glaze over it.",
       "Cook in a pan with the olive oil, brushing with the rest of the glaze as it cooks, until the salmon flakes, about 4 minutes a side.",
       "Steam the green beans until tender and serve them alongside."
-    ]
+    ],
+    "fiber": 3.4,
+    "fiberConfidence": "high",
+    "visualFamily": "salmon",
+    "proteinGroup": "seafood",
+    "displayPosition": 47
   },
   {
     "id": "jess-tuscan-lentil-chicken-soup",
@@ -17829,7 +18718,12 @@ const KITCHEN_RECIPES = [
     "time": 50,
     "difficulty": "Easy",
     "servings": 9,
-    "protein": 23, "carbs": 34, "fat": 4, "saturatedFat": 1, "calories": 262, "sodium": 150,
+    "protein": 23,
+    "carbs": 34,
+    "fat": 4,
+    "saturatedFat": 1,
+    "calories": 262,
+    "sodium": 150,
     "tags": [
       "dinner",
       "high-protein",
@@ -17853,7 +18747,7 @@ const KITCHEN_RECIPES = [
       "12 oz cooked chicken breast, diced (about 340 g)",
       "2 cups chopped kale, stems removed",
       "Parmesan (optional)",
-      "Whole-grain seeded bread, for serving (optional)",
+      "Whole-grain seeded bread, for serving (optional) (optional, and not gluten-free)",
       "Juice of 1 lemon"
     ],
     "steps": [
@@ -17863,7 +18757,12 @@ const KITCHEN_RECIPES = [
       "Add the lentils, tomatoes, bouillon, herbs, pepper, water, and protein.",
       "Boil, then simmer 35-40 minutes until the lentils are tender.",
       "Stir in the kale and cook 5 minutes more, until tender, then stir in the lemon juice and serve with Parmesan and whole-grain seeded bread."
-    ]
+    ],
+    "fiber": 5.7,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-bean",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 41
   },
   {
     "id": "mississippi-pot-roast",
@@ -17874,7 +18773,12 @@ const KITCHEN_RECIPES = [
     "time": 480,
     "difficulty": "Easy",
     "servings": 6,
-    "protein": 40, "carbs": 5, "fat": 6, "saturatedFat": 2.1, "calories": 234, "sodium": 240,
+    "protein": 48,
+    "carbs": 5,
+    "fat": 9,
+    "saturatedFat": 3,
+    "calories": 300,
+    "sodium": 240,
     "tags": [
       "dinner",
       "high-protein",
@@ -17901,7 +18805,12 @@ const KITCHEN_RECIPES = [
       "Cover and cook on low for 8 hours, until the roast pulls apart easily.",
       "Shred the meat with two forks and stir it through the juices. Skim any fat from the juices before serving.",
       "Serve with steamed green beans or roasted cauliflower."
-    ]
+    ],
+    "fiber": 0.7,
+    "fiberConfidence": "medium",
+    "visualFamily": "brown-slow-cooker",
+    "proteinGroup": "meat",
+    "displayPosition": 8
   },
   {
     "id": "slow-cooker-chicken-posole",
@@ -17912,7 +18821,12 @@ const KITCHEN_RECIPES = [
     "time": 360,
     "difficulty": "Easy",
     "servings": 6,
-    "protein": 30, "carbs": 21, "fat": 7, "saturatedFat": 1.5, "calories": 256, "sodium": 340,
+    "protein": 30,
+    "carbs": 21,
+    "fat": 7,
+    "saturatedFat": 1.5,
+    "calories": 256,
+    "sodium": 340,
     "tags": [
       "dinner",
       "high-protein",
@@ -17933,7 +18847,7 @@ const KITCHEN_RECIPES = [
       "1 teaspoon ground cumin",
       "1 teaspoon dried oregano",
       "A pinch of salt (optional) and pepper",
-      "Lime wedges, chopped cilantro, and sliced avocado, to serve"
+      "Lime wedges and chopped cilantro, to serve; sliced avocado optional and not counted in the nutrition"
     ],
     "steps": [
       "Put the chicken, hominy, tomatoes, onion, garlic, and broth in the slow cooker.",
@@ -17942,7 +18856,12 @@ const KITCHEN_RECIPES = [
       "Lift the chicken out and shred it with two forks.",
       "Stir the shredded chicken back into the pot.",
       "Serve with lime, cilantro, and avocado."
-    ]
+    ],
+    "fiber": 4.0,
+    "fiberConfidence": "medium",
+    "visualFamily": "stew",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 48
   },
   {
     "id": "slow-cooker-bbq-brisket",
@@ -17953,7 +18872,12 @@ const KITCHEN_RECIPES = [
     "time": 480,
     "difficulty": "Easy",
     "servings": 6,
-    "protein": 32, "carbs": 6, "fat": 6, "saturatedFat": 2.5, "calories": 208, "sodium": 360,
+    "protein": 43,
+    "carbs": 6,
+    "fat": 18,
+    "saturatedFat": 6,
+    "calories": 360,
+    "sodium": 360,
     "tags": [
       "dinner",
       "high-protein",
@@ -17981,7 +18905,12 @@ const KITCHEN_RECIPES = [
       "Lay the brisket on the onions and pepper, and pour the BBQ sauce, broth, and vinegar over it.",
       "Cover and cook on low for 8 hours, until the brisket slices easily.",
       "Slice against the grain and spoon the cooking juices over the top. Skim any fat from the juices before serving."
-    ]
+    ],
+    "fiber": 1.0,
+    "fiberConfidence": "medium",
+    "visualFamily": "brown-slow-cooker",
+    "proteinGroup": "meat",
+    "displayPosition": 16
   },
   {
     "id": "creamy-tuscan-garlic-chicken",
@@ -17992,7 +18921,12 @@ const KITCHEN_RECIPES = [
     "time": 360,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 58, "carbs": 10, "fat": 8, "saturatedFat": 3, "calories": 344, "sodium": 370,
+    "protein": 48,
+    "carbs": 10,
+    "fat": 7,
+    "saturatedFat": 2,
+    "calories": 300,
+    "sodium": 370,
     "tags": [
       "dinner",
       "high-protein",
@@ -18020,7 +18954,12 @@ const KITCHEN_RECIPES = [
       "Cover and cook on low for 6 hours, until the chicken is cooked through.",
       "Stir in the kale and Parmesan and cook 5 minutes more, until the kale is tender and the sauce comes together.",
       "Serve over whole-grain pasta or brown rice, or on its own."
-    ]
+    ],
+    "fiber": 0.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "brown-slow-cooker",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 25
   },
   {
     "id": "slow-cooker-beef-stew",
@@ -18031,7 +18970,12 @@ const KITCHEN_RECIPES = [
     "time": 480,
     "difficulty": "Easy",
     "servings": 6,
-    "protein": 41, "carbs": 14, "fat": 18, "saturatedFat": 3.5, "calories": 370, "sodium": 250,
+    "protein": 32,
+    "carbs": 20,
+    "fat": 14,
+    "saturatedFat": 4,
+    "calories": 340,
+    "sodium": 250,
     "tags": [
       "dinner",
       "high-protein",
@@ -18062,7 +19006,12 @@ const KITCHEN_RECIPES = [
       "Cover and cook on low for 8 hours, until the beef and vegetables are tender.",
       "Stir in the lemon juice, taste, and adjust the salt.",
       "Serve with whole-grain bread, or on its own."
-    ]
+    ],
+    "fiber": 3.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "stew",
+    "proteinGroup": "meat",
+    "displayPosition": 63
   },
   {
     "id": "slow-cooker-bbq-pulled-pork",
@@ -18073,7 +19022,12 @@ const KITCHEN_RECIPES = [
     "time": 480,
     "difficulty": "Easy",
     "servings": 8,
-    "protein": 29, "carbs": 13, "fat": 13, "saturatedFat": 5, "calories": 286, "sodium": 260,
+    "protein": 29,
+    "carbs": 13,
+    "fat": 13,
+    "saturatedFat": 5,
+    "calories": 286,
+    "sodium": 260,
     "tags": [
       "dinner",
       "high-protein",
@@ -18100,7 +19054,12 @@ const KITCHEN_RECIPES = [
       "Lift the pork out, shred it with two forks, and return it to the pot.",
       "Stir the shredded pork through the sauce.",
       "Serve on whole-grain buns with extra sauce, or over roasted cauliflower."
-    ]
+    ],
+    "fiber": 0.6,
+    "fiberConfidence": "medium",
+    "visualFamily": "brown-slow-cooker",
+    "proteinGroup": "meat",
+    "displayPosition": 34
   },
   {
     "id": "bbq-chicken-drumsticks",
@@ -18111,7 +19070,12 @@ const KITCHEN_RECIPES = [
     "time": 360,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 33, "carbs": 18, "fat": 11, "saturatedFat": 2.5, "calories": 304, "sodium": 380,
+    "protein": 33,
+    "carbs": 18,
+    "fat": 11,
+    "saturatedFat": 2.5,
+    "calories": 304,
+    "sodium": 380,
     "tags": [
       "dinner",
       "high-protein",
@@ -18136,7 +19100,12 @@ const KITCHEN_RECIPES = [
       "Move the drumsticks to the slow cooker, tuck the pepper slices around them, and pour the BBQ sauce over them.",
       "Cover and cook on low for 6 hours, until the chicken is tender and cooked through.",
       "Serve with extra sauce on the side."
-    ]
+    ],
+    "fiber": 0.7,
+    "fiberConfidence": "medium",
+    "visualFamily": "brown-slow-cooker",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 42
   },
   {
     "id": "bbq-meatballs",
@@ -18147,7 +19116,12 @@ const KITCHEN_RECIPES = [
     "time": 300,
     "difficulty": "Easy",
     "servings": 6,
-    "protein": 32, "carbs": 9, "fat": 5, "saturatedFat": 1.4, "calories": 206, "sodium": 390,
+    "protein": 32,
+    "carbs": 9,
+    "fat": 5,
+    "saturatedFat": 1.4,
+    "calories": 206,
+    "sodium": 390,
     "tags": [
       "dinner",
       "high-protein",
@@ -18173,7 +19147,12 @@ const KITCHEN_RECIPES = [
       "Set the meatballs in the slow cooker and pour the BBQ sauce over them.",
       "Cover and cook on low for 5 hours, stirring once or twice.",
       "Serve with toothpicks as a snack, or on a whole-grain roll. Scatter the extra parsley over the top before serving."
-    ]
+    ],
+    "fiber": 1.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "brown-slow-cooker",
+    "proteinGroup": "meat",
+    "displayPosition": 49
   },
   {
     "id": "slow-cooker-bbq-ribs",
@@ -18184,7 +19163,12 @@ const KITCHEN_RECIPES = [
     "time": 420,
     "difficulty": "Easy",
     "servings": 6,
-    "protein": 19, "carbs": 4, "fat": 11, "saturatedFat": 4.5, "calories": 193, "sodium": 420,
+    "protein": 24,
+    "carbs": 6,
+    "fat": 9,
+    "saturatedFat": 3,
+    "calories": 205,
+    "sodium": 420,
     "tags": [
       "dinner",
       "high-protein",
@@ -18211,18 +19195,28 @@ const KITCHEN_RECIPES = [
       "Set the ribs in the slow cooker, tuck the pepper slices around them, and pour the BBQ sauce over the top.",
       "Cover and cook on low for 7 hours, until the ribs are tender.",
       "Serve with extra sauce on the side."
-    ]
+    ],
+    "fiber": 0.7,
+    "fiberConfidence": "medium",
+    "visualFamily": "brown-slow-cooker",
+    "proteinGroup": "meat",
+    "displayPosition": 64
   },
   {
     "id": "greek-salad",
     "image": "kitchen/greek-salad.jpg",
     "credit": "",
-    "name": "Greek Salad",
+    "name": "Greek Chicken Salad",
     "category": "Dinner",
     "time": 25,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 38, "carbs": 10, "fat": 12, "saturatedFat": 3.2, "calories": 295, "sodium": 320,
+    "protein": 29,
+    "carbs": 12,
+    "fat": 13,
+    "saturatedFat": 3,
+    "calories": 285,
+    "sodium": 320,
     "tags": [
       "dinner",
       "high-protein",
@@ -18252,48 +19246,12 @@ const KITCHEN_RECIPES = [
       "Whisk the olive oil, lemon juice, oregano, salt, and pepper in a small cup.",
       "Pour the dressing over the salad and toss gently.",
       "Let it sit for 5 minutes so the flavors come together, then top each serving with sliced grilled chicken and serve."
-    ]
-  },
-  {
-    "id": "chickpea-salad",
-    "image": "kitchen/chickpea-salad.jpg",
-    "credit": "",
-    "name": "Chickpea Salad",
-    "category": "Dinner",
-    "time": 10,
-    "difficulty": "Easy",
-    "servings": 4,
-    "protein": 16, "carbs": 38, "fat": 11, "saturatedFat": 2.5, "calories": 315, "sodium": 430,
-    "tags": [
-      "dinner",
-      "high-protein",
-      "easy-prep",
-      "budget-friendly",
-      "vegetarian",
-      "gluten-free",
-      "nut-free",
-      "egg-free"
     ],
-    "ingredients": [
-      "2 cans chickpeas, drained and rinsed (about 480 g total)",
-      "200 g cucumber (about 1 medium), diced",
-      "200 g cherry tomatoes, halved",
-      "1/2 red onion, finely diced",
-      "60 g feta cheese, crumbled",
-      "1 tablespoon olive oil",
-      "60 g plain nonfat Greek yogurt (about 1/4 cup)",
-      "1 tablespoon lemon juice",
-      "1/2 teaspoon ground cumin",
-      "A small handful of fresh parsley, chopped",
-      "A pinch of salt (optional) and pepper"
-    ],
-    "steps": [
-      "Drain and rinse the chickpeas, then tip them into a large bowl.",
-      "Add the cucumber, tomatoes, onion, and feta.",
-      "Whisk the olive oil, yogurt, lemon juice, and cumin in a small cup.",
-      "Pour the dressing over the salad and toss until everything is coated.",
-      "Stir in the parsley, season lightly, and serve. It keeps well in the fridge for a day."
-    ]
+    "fiber": 2.8,
+    "fiberConfidence": "high",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "other-greek-salad",
+    "displayPosition": 65
   },
   {
     "id": "shrimp-scampi-vegetables",
@@ -18304,7 +19262,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 32, "carbs": 36, "fat": 13, "saturatedFat": 3.5, "calories": 385, "sodium": 310,
+    "protein": 32,
+    "carbs": 36,
+    "fat": 13,
+    "saturatedFat": 3.5,
+    "calories": 385,
+    "sodium": 310,
     "tags": [
       "dinner",
       "high-protein",
@@ -18337,7 +19300,12 @@ const KITCHEN_RECIPES = [
       "Add the kale, tomatoes, zucchini, and ginger and cook 3 minutes, until just soft and the kale is tender.",
       "Stir in the lemon juice and toss until everything is coated, about 1 minute.",
       "Toss in the pasta and the zucchini ribbons with a splash of the saved pasta water. Top with Parmesan and parsley and serve."
-    ]
+    ],
+    "fiber": 2.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "shrimp",
+    "proteinGroup": "seafood",
+    "displayPosition": 35
   },
   {
     "id": "stuffed-artichokes",
@@ -18348,9 +19316,15 @@ const KITCHEN_RECIPES = [
     "time": 60,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 12, "carbs": 35, "fat": 15, "saturatedFat": 2.5, "calories": 329, "sodium": 320,
+    "protein": 12,
+    "carbs": 35,
+    "fat": 15,
+    "saturatedFat": 2.5,
+    "calories": 329,
+    "sodium": 320,
     "tags": [
       "snacks-smoothies",
+      "high-protein",
       "vegetarian",
       "egg-free",
       "nut-free",
@@ -18378,7 +19352,12 @@ const KITCHEN_RECIPES = [
       "Spoon the filling between the leaves and into the center of each artichoke. Drizzle with olive oil.",
       "Stand the artichokes upright in a pot with about 2 inches of water and the lemon half. Cover and steam 40-45 minutes, until a leaf pulls away easily.",
       "Serve warm with the lemon squeezed over the top."
-    ]
+    ],
+    "fiber": 9.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-stuffed-artichokes",
+    "proteinGroup": "other-stuffed-artichokes",
+    "displayPosition": 8
   },
   {
     "id": "italian-minestrone",
@@ -18389,7 +19368,12 @@ const KITCHEN_RECIPES = [
     "time": 40,
     "difficulty": "Easy",
     "servings": 6,
-    "protein": 12, "carbs": 40, "fat": 7, "saturatedFat": 0.5, "calories": 271, "sodium": 450,
+    "protein": 12,
+    "carbs": 40,
+    "fat": 7,
+    "saturatedFat": 0.5,
+    "calories": 271,
+    "sodium": 450,
     "tags": [
       "dinner",
       "vegetarian",
@@ -18426,7 +19410,12 @@ const KITCHEN_RECIPES = [
       "Stir in the pasta. Cook 10 minutes until the pasta is tender.",
       "Taste and add more salt or pepper if you like.",
       "Serve with grated Parmesan on top."
-    ]
+    ],
+    "fiber": 11.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "soup-bean",
+    "proteinGroup": "other-italian-minestrone",
+    "displayPosition": 50
   },
   {
     "id": "roasted-cauliflower-white-bean-tacos",
@@ -18437,7 +19426,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 11, "carbs": 37, "fat": 9, "saturatedFat": 0.5, "calories": 268, "sodium": 460,
+    "protein": 11,
+    "carbs": 37,
+    "fat": 9,
+    "saturatedFat": 0.5,
+    "calories": 268,
+    "sodium": 460,
     "tags": [
       "dinner",
       "vegetarian",
@@ -18467,7 +19461,12 @@ const KITCHEN_RECIPES = [
       "Warm the tortillas in a dry pan for 30 seconds on each side, or wrap them in a clean towel and microwave for 30 seconds.",
       "Fill each tortilla with cauliflower, white beans, and shredded cabbage.",
       "Top with salsa, cilantro, and pumpkin seeds. Serve with lime wedges."
-    ]
+    ],
+    "fiber": 15.5,
+    "fiberConfidence": "high",
+    "visualFamily": "plate-roasted-cauliflower-white-bean-tacos",
+    "proteinGroup": "legume",
+    "displayPosition": 66
   },
   {
     "id": "white-bean-greens-soup",
@@ -18478,7 +19477,12 @@ const KITCHEN_RECIPES = [
     "time": 30,
     "difficulty": "Easy",
     "servings": 6,
-    "protein": 11, "carbs": 28, "fat": 6, "saturatedFat": 0.5, "calories": 206, "sodium": 360,
+    "protein": 9,
+    "carbs": 24,
+    "fat": 5,
+    "saturatedFat": 1,
+    "calories": 175,
+    "sodium": 360,
     "tags": [
       "small-portions",
       "vegan",
@@ -18508,7 +19512,12 @@ const KITCHEN_RECIPES = [
       "Stir in the kale a handful at a time. Simmer for 5 more minutes until the greens are wilted and tender.",
       "Stir in the ground flaxseed and the lemon juice. Taste and add salt and pepper.",
       "Ladle into bowls and serve hot."
-    ]
+    ],
+    "fiber": 6.9,
+    "fiberConfidence": "high",
+    "visualFamily": "soup-bean",
+    "proteinGroup": "legume",
+    "displayPosition": 1
   },
   {
     "id": "lentil-barley-bowl",
@@ -18519,11 +19528,16 @@ const KITCHEN_RECIPES = [
     "time": 35,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 14, "carbs": 40, "fat": 11, "saturatedFat": 1, "calories": 313, "sodium": 180,
+    "protein": 21,
+    "carbs": 62,
+    "fat": 11,
+    "saturatedFat": 1,
+    "calories": 450,
+    "sodium": 180,
     "tags": [
       "dinner",
-      "vegan",
       "high-protein",
+      "vegan",
       "budget-friendly",
       "easy-prep"
     ],
@@ -18550,7 +19564,12 @@ const KITCHEN_RECIPES = [
       "Stir the roasted vegetables and cherry tomatoes into the lentils and barley.",
       "Add the remaining olive oil, lemon juice, parsley, and ground flaxseed. Toss gently.",
       "Taste and add salt and pepper. Serve warm or at room temperature."
-    ]
+    ],
+    "fiber": 15.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "bowl",
+    "proteinGroup": "legume",
+    "displayPosition": 51
   },
   {
     "id": "chickpea-kale-roasted-cauliflower-skillet",
@@ -18561,14 +19580,18 @@ const KITCHEN_RECIPES = [
     "time": 30,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 12, "carbs": 36, "fat": 9, "saturatedFat": 0.5, "calories": 275, "sodium": 270,
+    "protein": 10,
+    "carbs": 23,
+    "fat": 10,
+    "saturatedFat": 1,
+    "calories": 225,
+    "sodium": 270,
     "tags": [
       "dinner",
       "vegan",
       "vegetarian",
       "gluten-free",
       "dairy-free",
-      "high-protein",
       "easy-prep",
       "budget-friendly"
     ],
@@ -18594,43 +19617,12 @@ const KITCHEN_RECIPES = [
       "Add the kale a handful at a time, stirring until each handful wilts, then add the cherry tomatoes.",
       "Stir in the roasted cauliflower and the lemon juice. Taste and add salt and pepper, then sprinkle with the pumpkin seeds.",
       "Serve hot, straight from the pan."
-    ]
-  },
-  {
-    "id": "overnight-oats-berries",
-    "image": "kitchen/overnight-oats-berries.jpg",
-    "credit": "",
-    "name": "Overnight Oats with Berries",
-    "category": "Breakfast",
-    "time": 10,
-    "difficulty": "Easy",
-    "servings": 2,
-    "protein": 16, "carbs": 46, "fat": 4, "saturatedFat": 1.1, "calories": 290, "sodium": 70,
-    "tags": [
-      "breakfast",
-      "vegetarian",
-      "easy-prep",
-      "high-protein",
-      "balanced-macros",
-      "low-sodium",
-      "nut-free"
     ],
-    "ingredients": [
-      "1 cup rolled oats",
-      "1 cup milk",
-      "1/2 cup plain Greek yogurt",
-      "1 tablespoon chia seeds",
-      "1/4 teaspoon pure stevia (or monk fruit extract)",
-      "1/2 teaspoon ground cinnamon",
-      "1 cup mixed berries, including blueberries"
-    ],
-    "steps": [
-      "Stir the oats, milk, yogurt, chia seeds, stevia, and cinnamon together in a bowl or jar.",
-      "Cover and put in the fridge overnight, or for at least 4 hours.",
-      "In the morning, stir the oats. Add a splash of milk if they are thicker than you like.",
-      "Divide between two bowls.",
-      "Top each bowl with half the berries. Serve cold."
-    ]
+    "fiber": 10.2,
+    "fiberConfidence": "high",
+    "visualFamily": "plate-chickpea-kale-roasted-cauliflower-skillet",
+    "proteinGroup": "legume",
+    "displayPosition": 67
   },
   {
     "id": "garlic-butter-cod-broccoli",
@@ -18641,7 +19633,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 31, "carbs": 14, "fat": 13, "saturatedFat": 2.0, "calories": 299, "sodium": 170,
+    "protein": 31,
+    "carbs": 14,
+    "fat": 13,
+    "saturatedFat": 2.0,
+    "calories": 299,
+    "sodium": 170,
     "tags": [
       "dinner",
       "high-protein",
@@ -18670,7 +19667,12 @@ const KITCHEN_RECIPES = [
       "Warm the olive oil with the garlic in a small pan and spoon it over the cod.",
       "Roast 10 minutes more, until the cod flakes easily with a fork.",
       "Squeeze the lemon juice over the top and serve."
-    ]
+    ],
+    "fiber": 5.9,
+    "fiberConfidence": "high",
+    "visualFamily": "white-fish",
+    "proteinGroup": "seafood",
+    "displayPosition": 52
   },
   {
     "id": "turkey-meatballs-tomato-sauce",
@@ -18681,7 +19683,12 @@ const KITCHEN_RECIPES = [
     "time": 35,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 46, "carbs": 16, "fat": 4, "saturatedFat": 1.2, "calories": 284, "sodium": 420,
+    "protein": 46,
+    "carbs": 16,
+    "fat": 4,
+    "saturatedFat": 1.2,
+    "calories": 284,
+    "sodium": 420,
     "tags": [
       "dinner",
       "high-protein",
@@ -18708,7 +19715,12 @@ const KITCHEN_RECIPES = [
       "Pour the tomato sauce over the meatballs and bring it to a gentle simmer.",
       "Cover and cook for 15 minutes, until the meatballs are cooked through.",
       "Serve over whole-grain pasta or with whole-grain bread, or on their own. Scatter the basil over the top before serving."
-    ]
+    ],
+    "fiber": 2.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-turkey-meatballs-tomato-sauce",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 68
   },
   {
     "id": "tuna-steak-green-beans",
@@ -18719,7 +19731,12 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 38, "carbs": 11, "fat": 6, "saturatedFat": 1, "calories": 250, "sodium": 120,
+    "protein": 38,
+    "carbs": 11,
+    "fat": 6,
+    "saturatedFat": 1,
+    "calories": 250,
+    "sodium": 120,
     "tags": [
       "dinner",
       "high-protein",
@@ -18747,7 +19764,12 @@ const KITCHEN_RECIPES = [
       "Set the tuna aside to rest a few minutes.",
       "In the same pan, cook the green beans and tomatoes with the garlic for 3 to 4 minutes, until the beans are just tender.",
       "Squeeze the lemon juice over the vegetables, slice the tuna, and serve."
-    ]
+    ],
+    "fiber": 4.4,
+    "fiberConfidence": "high",
+    "visualFamily": "plate-tuna-steak-green-beans",
+    "proteinGroup": "seafood",
+    "displayPosition": 69
   },
   {
     "id": "pork-chops-apple-onion",
@@ -18758,7 +19780,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 31, "carbs": 22, "fat": 10, "saturatedFat": 3.0, "calories": 304, "sodium": 210,
+    "protein": 31,
+    "carbs": 22,
+    "fat": 10,
+    "saturatedFat": 3.0,
+    "calories": 304,
+    "sodium": 210,
     "tags": [
       "dinner",
       "high-protein",
@@ -18784,7 +19811,12 @@ const KITCHEN_RECIPES = [
       "In the same pan, cook the apple, onion, and pepper for 4 minutes, until softened.",
       "Stir in the mustard and a splash of water, scraping up the browned bits.",
       "Spoon the apple and onion over the pork chops and serve."
-    ]
+    ],
+    "fiber": 4.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-pork-chops-apple-onion",
+    "proteinGroup": "meat",
+    "displayPosition": 70
   },
   {
     "id": "chicken-vegetable-stir-fry",
@@ -18795,7 +19827,12 @@ const KITCHEN_RECIPES = [
     "time": 25,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 36, "carbs": 30, "fat": 8, "saturatedFat": 1.5, "calories": 340, "sodium": 360,
+    "protein": 21,
+    "carbs": 28,
+    "fat": 6,
+    "saturatedFat": 1,
+    "calories": 255,
+    "sodium": 360,
     "tags": [
       "dinner",
       "high-protein",
@@ -18826,7 +19863,12 @@ const KITCHEN_RECIPES = [
       "Add the garlic and ginger and cook 1 minute more.",
       "Return the chicken to the pan with the rest of the soy sauce and toss everything together.",
       "Serve over the brown rice."
-    ]
+    ],
+    "fiber": 3.6,
+    "fiberConfidence": "medium",
+    "visualFamily": "stir-fry",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 71
   },
   {
     "id": "baked-ziti-kale-ricotta",
@@ -18837,7 +19879,12 @@ const KITCHEN_RECIPES = [
     "time": 40,
     "difficulty": "Medium",
     "servings": 6,
-    "protein": 17, "carbs": 36, "fat": 5, "saturatedFat": 2.5, "calories": 258, "sodium": 410,
+    "protein": 17,
+    "carbs": 36,
+    "fat": 5,
+    "saturatedFat": 2.5,
+    "calories": 258,
+    "sodium": 410,
     "tags": [
       "dinner",
       "balanced-macros",
@@ -18864,52 +19911,12 @@ const KITCHEN_RECIPES = [
       "Tip everything into the baking dish and scatter the rest of the mozzarella on top.",
       "Bake for 20 minutes, until the cheese is melted and bubbling.",
       "Let it sit for 5 minutes before serving."
-    ]
-  },
-  {
-    "id": "beef-vegetable-soup",
-    "image": "kitchen/beef-vegetable-soup.jpg",
-    "credit": "",
-    "name": "Beef and Vegetable Soup",
-    "category": "Dinner",
-    "time": 50,
-    "difficulty": "Easy",
-    "servings": 6,
-    "protein": 29, "carbs": 21, "fat": 9, "saturatedFat": 2.5, "calories": 278, "sodium": 250,
-    "tags": [
-      "dinner",
-      "high-protein",
-      "gluten-free",
-      "dairy-free",
-      "egg-free",
-      "nut-free",
-      "budget-friendly",
-      "easy-prep"
     ],
-    "ingredients": [
-      "1 1/2 lb beef stew meat, cut into small cubes",
-      "6 cups low-sodium beef broth",
-      "2 potatoes, peeled and diced",
-      "3 carrots, sliced",
-      "2 celery stalks, diced",
-      "1 onion, chopped",
-      "3 garlic cloves, minced",
-      "1 tablespoon tomato paste",
-      "2 cups chopped kale, stems removed",
-      "1 teaspoon dried thyme",
-      "1 tablespoon olive oil",
-      "A pinch of salt (optional) and pepper",
-      "Juice of 1/2 lemon"
-    ],
-    "steps": [
-      "Warm the olive oil in a large pot over medium-high heat.",
-      "Brown the beef on all sides, about 5 minutes. Set aside.",
-      "In the same pot, cook the onion, carrots, and celery for 4 minutes, until softened.",
-      "Stir in the garlic and tomato paste and cook 1 minute more.",
-      "Return the beef to the pot with the potatoes, broth, thyme, salt, and pepper.",
-      "Bring to a boil, then lower the heat and simmer for 30 minutes, until the beef is tender. Stir in the kale and simmer 5 minutes more, until tender.",
-      "Stir in the lemon juice, taste, and add more salt or pepper if you like. Serve hot."
-    ]
+    "fiber": 2.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-baked-ziti-kale-ricotta",
+    "proteinGroup": "dairy",
+    "displayPosition": 72
   },
   {
     "id": "veggie-fried-rice-egg",
@@ -18920,7 +19927,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 13, "carbs": 40, "fat": 11, "saturatedFat": 1.5, "calories": 320, "sodium": 380,
+    "protein": 13,
+    "carbs": 40,
+    "fat": 11,
+    "saturatedFat": 1.5,
+    "calories": 320,
+    "sodium": 380,
     "tags": [
       "dinner",
       "vegetarian",
@@ -18947,7 +19959,12 @@ const KITCHEN_RECIPES = [
       "Add the frozen vegetables and cauliflower rice and cook for 3 minutes, until heated through.",
       "Add the rice and soy sauce and stir-fry for 3 minutes, until the rice is hot and lightly browned.",
       "Stir in the scrambled egg and green onions. Serve right away."
-    ]
+    ],
+    "fiber": 5.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-veggie-fried-rice-egg",
+    "proteinGroup": "egg",
+    "displayPosition": 73
   },
   {
     "id": "cottage-cheese-toast-tomato",
@@ -18958,10 +19975,14 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 17, "carbs": 29, "fat": 8, "saturatedFat": 3.5, "calories": 256, "sodium": 300,
+    "protein": 17,
+    "carbs": 29,
+    "fat": 8,
+    "saturatedFat": 3.5,
+    "calories": 256,
+    "sodium": 300,
     "tags": [
       "breakfast",
-      "high-protein",
       "easy-prep",
       "vegetarian",
       "small-portions",
@@ -18981,7 +20002,12 @@ const KITCHEN_RECIPES = [
       "Lay the tomato slices on top.",
       "Tear the basil over the top and drizzle with the olive oil.",
       "Season with pepper and eat right away."
-    ]
+    ],
+    "fiber": 3.6,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-cottage-cheese-toast-tomato",
+    "proteinGroup": "dairy",
+    "displayPosition": 25
   },
   {
     "id": "banana-peanut-butter-smoothie",
@@ -18992,29 +20018,39 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 17, "carbs": 35, "fat": 10, "saturatedFat": 2.5, "calories": 295, "sodium": 70,
+    "protein": 17,
+    "carbs": 35,
+    "fat": 10,
+    "saturatedFat": 2.5,
+    "calories": 295,
+    "sodium": 70,
     "tags": [
       "breakfast",
-      "high-protein",
       "easy-prep",
       "vegetarian",
       "gluten-free",
       "egg-free",
-      "low-sodium"
+      "low-sodium",
+      "cool-and-gentle"
     ],
     "ingredients": [
       "1/2 banana, peeled",
       "1/2 cup blueberries",
       "1 tablespoon peanut butter",
       "1/2 cup milk",
-      "1/4 cup plain Greek yogurt",
+      "1/4 cup unsweetened Greek yogurt",
       "4 ice cubes"
     ],
     "steps": [
       "Put the banana, blueberries, peanut butter, milk, yogurt, and ice in a blender.",
       "Blend until smooth, about 30 seconds.",
       "Pour into a glass and drink right away."
-    ]
+    ],
+    "fiber": 4.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-banana-peanut-butter-smoothie",
+    "proteinGroup": "other-banana-peanut-butter-smoothie",
+    "displayPosition": 26
   },
   {
     "id": "savory-oatmeal-egg-kale",
@@ -19025,10 +20061,14 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 15, "carbs": 33, "fat": 12, "saturatedFat": 3.5, "calories": 300, "sodium": 280,
+    "protein": 15,
+    "carbs": 33,
+    "fat": 12,
+    "saturatedFat": 3.5,
+    "calories": 300,
+    "sodium": 280,
     "tags": [
       "breakfast",
-      "high-protein",
       "easy-prep",
       "vegetarian",
       "small-portions",
@@ -19050,7 +20090,12 @@ const KITCHEN_RECIPES = [
       "Fry the egg in a small pan the way you like it.",
       "Stir the ground flaxseed into the oatmeal, spoon into a bowl, and top with the egg and Parmesan.",
       "Season lightly and eat right away."
-    ]
+    ],
+    "fiber": 5.7,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-savory-oatmeal-egg-kale",
+    "proteinGroup": "egg",
+    "displayPosition": 28
   },
   {
     "id": "egg-salad-lettuce-cups",
@@ -19061,20 +20106,25 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 15, "carbs": 4, "fat": 12, "saturatedFat": 3.2, "calories": 186, "sodium": 270,
+    "protein": 15,
+    "carbs": 4,
+    "fat": 12,
+    "saturatedFat": 3.2,
+    "calories": 186,
+    "sodium": 270,
     "tags": [
       "lunch",
-      "high-protein",
       "low-carb",
       "small-portions",
       "easy-prep",
       "gluten-free",
       "nut-free",
-      "vegetarian"
+      "vegetarian",
+      "cool-and-gentle"
     ],
     "ingredients": [
       "4 eggs, hard-boiled and peeled",
-      "3 tablespoons plain Greek yogurt",
+      "3 tablespoons unsweetened Greek yogurt",
       "1 teaspoon Dijon mustard",
       "2 green onions, sliced",
       "1 tablespoon fresh dill, chopped",
@@ -19088,7 +20138,12 @@ const KITCHEN_RECIPES = [
       "Stir in the yogurt, mustard, lemon juice, green onions, dill, red pepper, salt, and pepper.",
       "Spoon the egg salad into the lettuce leaves.",
       "Eat like a wrap, straight away."
-    ]
+    ],
+    "fiber": 1.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "egg",
+    "displayPosition": 27
   },
   {
     "id": "tomato-mozzarella-salad",
@@ -19099,7 +20154,12 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 9, "carbs": 7, "fat": 9, "saturatedFat": 3.5, "calories": 145, "sodium": 230,
+    "protein": 9,
+    "carbs": 7,
+    "fat": 9,
+    "saturatedFat": 3.5,
+    "calories": 145,
+    "sodium": 230,
     "tags": [
       "snacks-smoothies",
       "vegetarian",
@@ -19107,7 +20167,8 @@ const KITCHEN_RECIPES = [
       "easy-prep",
       "gluten-free",
       "egg-free",
-      "nut-free"
+      "nut-free",
+      "cool-and-gentle"
     ],
     "ingredients": [
       "2 large tomatoes, sliced",
@@ -19122,7 +20183,12 @@ const KITCHEN_RECIPES = [
       "Tuck the basil leaves between the slices.",
       "Drizzle with the olive oil and balsamic vinegar.",
       "Season lightly and serve right away."
-    ]
+    ],
+    "fiber": 1.5,
+    "fiberConfidence": "medium",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "other-tomato-mozzarella-salad",
+    "displayPosition": 9
   },
   {
     "id": "yogurt-herb-dip-veggies",
@@ -19133,9 +20199,15 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 14, "carbs": 17, "fat": 5, "saturatedFat": 0.5, "calories": 175, "sodium": 90,
+    "protein": 14,
+    "carbs": 17,
+    "fat": 5,
+    "saturatedFat": 0.5,
+    "calories": 175,
+    "sodium": 90,
     "tags": [
       "snacks-smoothies",
+      "high-protein",
       "vegetarian",
       "small-portions",
       "easy-prep",
@@ -19145,7 +20217,7 @@ const KITCHEN_RECIPES = [
       "low-sodium"
     ],
     "ingredients": [
-      "1 cup plain Greek yogurt",
+      "1 cup unsweetened Greek yogurt",
       "2 carrots, peeled and cut into sticks",
       "1 cucumber, cut into sticks",
       "1 tablespoon fresh dill, chopped",
@@ -19160,7 +20232,12 @@ const KITCHEN_RECIPES = [
       "Season lightly with salt and pepper.",
       "Cut the carrots and cucumber into sticks.",
       "Serve the vegetables with the dip."
-    ]
+    ],
+    "fiber": 3.3,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-yogurt-herb-dip-veggies",
+    "proteinGroup": "dairy",
+    "displayPosition": 10
   },
   {
     "id": "citrus-mint-sparkling-refresher",
@@ -19172,7 +20249,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 1, "carbs": 17, "fat": 0, "saturatedFat": 0, "calories": 68, "sodium": 2,
+    "protein": 2,
+    "carbs": 30,
+    "fat": 0,
+    "saturatedFat": 0,
+    "calories": 125,
+    "sodium": 2,
     "tags": [
       "mocktails",
       "greek",
@@ -19197,7 +20279,12 @@ const KITCHEN_RECIPES = [
       "Gently muddle the mint leaves at the bottom of the glass.",
       "Add ice, pour the sparkling water on top, and stir gently.",
       "Garnish with orange slices and mint sprigs and serve at once."
-    ]
+    ],
+    "fiber": 3.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "mocktail-pale",
+    "proteinGroup": "other-citrus-mint-sparkling-refresher",
+    "displayPosition": 0
   },
   {
     "id": "limoncello-mocktail",
@@ -19209,7 +20296,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 0, "carbs": 5, "fat": 0, "saturatedFat": 0, "calories": 20, "sodium": 1,
+    "protein": 0,
+    "carbs": 5,
+    "fat": 0,
+    "saturatedFat": 0,
+    "calories": 20,
+    "sodium": 1,
     "tags": [
       "mocktails",
       "italian",
@@ -19232,7 +20324,12 @@ const KITCHEN_RECIPES = [
       "Stir the stevia or monk fruit into the lemon juice until dissolved.",
       "Slowly pour in the sparkling water and stir gently.",
       "Pour over ice and garnish with a lemon wheel and mint or basil."
-    ]
+    ],
+    "fiber": 0.2,
+    "fiberConfidence": "medium",
+    "visualFamily": "mocktail-pale",
+    "proteinGroup": "other-limoncello-mocktail",
+    "displayPosition": 2
   },
   {
     "id": "lavender-lemon-sparkler",
@@ -19244,7 +20341,12 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 8,
-    "protein": 0, "carbs": 3, "fat": 0, "saturatedFat": 0, "calories": 12, "sodium": 1,
+    "protein": 0,
+    "carbs": 3,
+    "fat": 0,
+    "saturatedFat": 0,
+    "calories": 12,
+    "sodium": 1,
     "tags": [
       "mocktails",
       "french",
@@ -19268,7 +20370,12 @@ const KITCHEN_RECIPES = [
       "Put the lavender, stevia or monk fruit, and boiling water in a small saucepan. Bring to a gentle boil, then turn to very low and simmer 7-10 minutes until the colour fades from the lavender. Strain and cool. This is the lavender syrup.",
       "Per glass: add 2 tbsp lavender syrup and 2 tbsp lemon juice.",
       "Top with sparkling water, add ice, and garnish."
-    ]
+    ],
+    "fiber": 0.011,
+    "fiberConfidence": "medium",
+    "visualFamily": "mocktail-pale",
+    "proteinGroup": "other-lavender-lemon-sparkler",
+    "displayPosition": 4
   },
   {
     "id": "pomegranate-thyme-cooler",
@@ -19280,7 +20387,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 0, "carbs": 6, "fat": 0, "saturatedFat": 0, "calories": 22, "sodium": 1,
+    "protein": 0,
+    "carbs": 6,
+    "fat": 0,
+    "saturatedFat": 0,
+    "calories": 22,
+    "sodium": 1,
     "tags": [
       "mocktails",
       "sardinian",
@@ -19292,7 +20404,7 @@ const KITCHEN_RECIPES = [
       "low-calorie"
     ],
     "ingredients": [
-      "2 x 12 oz cans sparkling berry water, chilled (or plain sparkling water)",
+      "2 x 12 oz cans sparkling berry water, chilled (or unflavored sparkling water)",
       "4 oz (1/2 cup) 100% pomegranate juice, no added sugar",
       "A few fresh cranberries, to garnish",
       "Fresh thyme sprigs"
@@ -19301,7 +20413,12 @@ const KITCHEN_RECIPES = [
       "Per glass: add 1/2 can sparkling water and 1 oz pomegranate juice.",
       "Add 2-3 cranberries and top with 1-2 thyme sprigs.",
       "Serve at once."
-    ]
+    ],
+    "fiber": null,
+    "fiberConfidence": "unknown",
+    "visualFamily": "mocktail-red",
+    "proteinGroup": "other-pomegranate-thyme-cooler",
+    "displayPosition": 1
   },
   {
     "id": "shikuwasa-mint-sparkler",
@@ -19313,7 +20430,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 1,
-    "protein": 0, "carbs": 3, "fat": 0, "saturatedFat": 0, "calories": 12, "sodium": 0,
+    "protein": 0,
+    "carbs": 3,
+    "fat": 0,
+    "saturatedFat": 0,
+    "calories": 12,
+    "sodium": 0,
     "tags": [
       "mocktails",
       "okinawan",
@@ -19337,7 +20459,12 @@ const KITCHEN_RECIPES = [
       "Add the shikuwasa juice and stir gently.",
       "Add ice and mint, torn or slapped to release the oils. Serve at once.",
       "Do not drink the juice neat. It is very acidic."
-    ]
+    ],
+    "fiber": null,
+    "fiberConfidence": "unknown",
+    "visualFamily": "mocktail-pale",
+    "proteinGroup": "other-shikuwasa-mint-sparkler",
+    "displayPosition": 6
   },
   {
     "id": "cranberry-rosemary-sparkler",
@@ -19349,7 +20476,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 0, "carbs": 8, "fat": 0, "saturatedFat": 0, "calories": 32, "sodium": 2,
+    "protein": 0,
+    "carbs": 8,
+    "fat": 0,
+    "saturatedFat": 0,
+    "calories": 32,
+    "sodium": 2,
     "tags": [
       "mocktails",
       "american",
@@ -19374,7 +20506,12 @@ const KITCHEN_RECIPES = [
       "Add ice and pour the sparkling water in slowly, so the bubbles stay.",
       "Pour into glasses and garnish each with a rosemary sprig and a few cranberries. Serve at once.",
       "If sparkling water bothers your stomach, swap half of it for still water."
-    ]
+    ],
+    "fiber": 1.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "mocktail-red",
+    "proteinGroup": "other-cranberry-rosemary-sparkler",
+    "displayPosition": 3
   },
   {
     "id": "spiced-apple-cider-cooler",
@@ -19386,7 +20523,12 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 0, "carbs": 14, "fat": 0, "saturatedFat": 0, "calories": 57, "sodium": 5,
+    "protein": 0,
+    "carbs": 14,
+    "fat": 0,
+    "saturatedFat": 0,
+    "calories": 57,
+    "sodium": 5,
     "tags": [
       "mocktails",
       "american",
@@ -19411,7 +20553,12 @@ const KITCHEN_RECIPES = [
       "Remove the cinnamon and cloves, pour the cider over ice, and stir in stevia or monk fruit if you want it sweeter.",
       "Top each glass with sparkling water and garnish with orange slices. Serve at once.",
       "If sparkling water bothers your stomach, swap half of it for still water."
-    ]
+    ],
+    "fiber": 0.8,
+    "fiberConfidence": "medium",
+    "visualFamily": "mocktail-pale",
+    "proteinGroup": "other-spiced-apple-cider-cooler",
+    "displayPosition": 8
   },
   {
     "id": "pomegranate-ginger-fizz",
@@ -19423,7 +20570,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 0, "carbs": 12, "fat": 0, "saturatedFat": 0, "calories": 47, "sodium": 6,
+    "protein": 0,
+    "carbs": 12,
+    "fat": 0,
+    "saturatedFat": 0,
+    "calories": 47,
+    "sodium": 6,
     "tags": [
       "mocktails",
       "persian",
@@ -19447,7 +20599,12 @@ const KITCHEN_RECIPES = [
       "Stir the pomegranate juice, lemon juice, and grated ginger together in a small pitcher. Let it sit for 2 minutes so the ginger infuses.",
       "Strain into glasses over ice, top with sparkling water, and stir gently.",
       "Garnish with pomegranate seeds and mint and serve at once."
-    ]
+    ],
+    "fiber": 0.035,
+    "fiberConfidence": "medium",
+    "visualFamily": "mocktail-red",
+    "proteinGroup": "other-pomegranate-ginger-fizz",
+    "displayPosition": 5
   },
   {
     "id": "hot-mulled-cranberry-apple",
@@ -19459,7 +20616,12 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 8,
-    "protein": 0, "carbs": 28, "fat": 0, "saturatedFat": 0, "calories": 110, "sodium": 7,
+    "protein": 0,
+    "carbs": 28,
+    "fat": 0,
+    "saturatedFat": 0,
+    "calories": 110,
+    "sodium": 7,
     "tags": [
       "mocktails",
       "american",
@@ -19482,7 +20644,12 @@ const KITCHEN_RECIPES = [
       "Pour the cranberry juice and cider into a large saucepan. Add the cinnamon sticks, star anise, cloves, and orange peel.",
       "Warm over low heat for 15 minutes until hot and fragrant. Do not boil.",
       "Stir in stevia or monk fruit to taste, remove the spices, and ladle into mugs. Serve hot."
-    ]
+    ],
+    "fiber": 2.7,
+    "fiberConfidence": "medium",
+    "visualFamily": "mocktail-red",
+    "proteinGroup": "other-hot-mulled-cranberry-apple",
+    "displayPosition": 7
   },
   {
     "id": "pear-sage-sparkler",
@@ -19494,7 +20661,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 0, "carbs": 14, "fat": 0, "saturatedFat": 0, "calories": 53, "sodium": 1,
+    "protein": 0,
+    "carbs": 14,
+    "fat": 0,
+    "saturatedFat": 0,
+    "calories": 53,
+    "sodium": 1,
     "tags": [
       "mocktails",
       "italian",
@@ -19519,7 +20691,12 @@ const KITCHEN_RECIPES = [
       "Stir in the lemon juice and stevia or monk fruit, then strain into glasses over ice.",
       "Top with sparkling water, stir gently, and garnish with pear slices and sage. Serve at once.",
       "If sparkling water bothers your stomach, swap half of it for still water."
-    ]
+    ],
+    "fiber": 2.8,
+    "fiberConfidence": "medium",
+    "visualFamily": "mocktail-pale",
+    "proteinGroup": "other-pear-sage-sparkler",
+    "displayPosition": 9
   },
   {
     "id": "lemon-herb-greek-seasoning",
@@ -19531,7 +20708,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 9,
-    "protein": 0, "carbs": 0, "fat": 0, "saturatedFat": 0, "calories": 0, "sodium": 0,
+    "protein": 0,
+    "carbs": 0,
+    "fat": 0,
+    "saturatedFat": 0,
+    "calories": 0,
+    "sodium": 0,
     "tags": [
       "spices",
       "greek",
@@ -19556,7 +20738,12 @@ const KITCHEN_RECIPES = [
       "Whisk everything together in a small bowl, breaking up any clumps.",
       "Use 1-2 tsp per 500 g chicken, fish, or vegetables.",
       "Store the base blend airtight, cool and dry, up to 2 months. Use dried lemon peel (not fresh zest) if storing in the pantry; with fresh zest, refrigerate and use within 2-3 days."
-    ]
+    ],
+    "fiber": 0.2,
+    "fiberConfidence": "medium",
+    "visualFamily": "spice-bowl",
+    "proteinGroup": "other-lemon-herb-greek-seasoning",
+    "displayPosition": 0
   },
   {
     "id": "homemade-italian-seasoning",
@@ -19568,7 +20755,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 36,
-    "protein": 0, "carbs": 0, "fat": 0, "saturatedFat": 0, "calories": 0, "sodium": 0,
+    "protein": 0,
+    "carbs": 0,
+    "fat": 0,
+    "saturatedFat": 0,
+    "calories": 0,
+    "sodium": 0,
     "tags": [
       "spices",
       "italian",
@@ -19590,7 +20782,12 @@ const KITCHEN_RECIPES = [
       "Measure all six dried herbs into a clean, dry bowl or mason jar.",
       "Stir or shake until combined.",
       "Store airtight, cool, dark and dry, and use within 6 months to 1 year. Start with 1 tsp per dish and adjust."
-    ]
+    ],
+    "fiber": 0.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "spice-bowl",
+    "proteinGroup": "other-homemade-italian-seasoning",
+    "displayPosition": 1
   },
   {
     "id": "herbes-de-provence",
@@ -19602,7 +20799,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 8,
-    "protein": 0, "carbs": 0, "fat": 0, "saturatedFat": 0, "calories": 0, "sodium": 0,
+    "protein": 0,
+    "carbs": 0,
+    "fat": 0,
+    "saturatedFat": 0,
+    "calories": 0,
+    "sodium": 0,
     "tags": [
       "spices",
       "french",
@@ -19625,7 +20827,12 @@ const KITCHEN_RECIPES = [
       "Combine all ingredients in a bowl.",
       "Store airtight at room temperature up to 2 months.",
       "Use 1-2 tsp per dish on roast chicken, grilled fish, roast vegetables, ratatouille, and soups."
-    ]
+    ],
+    "fiber": 0.009,
+    "fiberConfidence": "medium",
+    "visualFamily": "spice-bowl",
+    "proteinGroup": "other-herbes-de-provence",
+    "displayPosition": 2
   },
   {
     "id": "fennel-saffron-myrtle-seasoning",
@@ -19637,7 +20844,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 6,
-    "protein": 0, "carbs": 1, "fat": 0, "saturatedFat": 0, "calories": 4, "sodium": 0,
+    "protein": 0,
+    "carbs": 1,
+    "fat": 0,
+    "saturatedFat": 0,
+    "calories": 4,
+    "sodium": 0,
     "tags": [
       "spices",
       "sardinian",
@@ -19658,7 +20870,12 @@ const KITCHEN_RECIPES = [
       "Mix everything in a small jar and shake before use.",
       "Use 1-2 tsp per 500 g fish, chicken, or vegetables, rubbed with a little olive oil and lemon.",
       "Good on grilled fish, chicken, roast fennel or cauliflower, and in bean and barley minestrone."
-    ]
+    ],
+    "fiber": null,
+    "fiberConfidence": "unknown",
+    "visualFamily": "spice-bowl",
+    "proteinGroup": "other-fennel-saffron-myrtle-seasoning",
+    "displayPosition": 3
   },
   {
     "id": "ginger-turmeric-seasoning",
@@ -19670,7 +20887,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 15,
-    "protein": 0, "carbs": 1, "fat": 0, "saturatedFat": 0, "calories": 4, "sodium": 0,
+    "protein": 0,
+    "carbs": 1,
+    "fat": 0,
+    "saturatedFat": 0,
+    "calories": 4,
+    "sodium": 0,
     "tags": [
       "spices",
       "okinawan",
@@ -19690,7 +20912,12 @@ const KITCHEN_RECIPES = [
     "steps": [
       "Combine all ingredients and store sealed at room temperature.",
       "Use 1-2 tsp per dish, mixed with a little olive oil or citrus juice as a rub, or stirred into soups and stir-fries."
-    ]
+    ],
+    "fiber": 0.031,
+    "fiberConfidence": "medium",
+    "visualFamily": "spice-bowl",
+    "proteinGroup": "other-ginger-turmeric-seasoning",
+    "displayPosition": 4
   },
   {
     "id": "greek-yogurt-chicken-marinade",
@@ -19702,17 +20929,21 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 3,
-    "protein": 55, "carbs": 2, "fat": 16, "saturatedFat": 3, "calories": 387, "sodium": 328,
+    "protein": 55,
+    "carbs": 2,
+    "fat": 16,
+    "saturatedFat": 3,
+    "calories": 387,
+    "sodium": 328,
     "tags": [
       "marinades",
       "greek",
-      "high-protein",
       "gluten-free",
       "easy-prep"
     ],
     "ingredients": [
       "1 1/2 lb boneless, skinless chicken breasts or thighs",
-      "1/2 cup plain Greek yogurt (low-fat or 2%, unsweetened)",
+      "1/2 cup unsweetened Greek yogurt (low-fat or 2%)",
       "4 cloves garlic, minced",
       "2 tbsp extra-virgin olive oil",
       "Juice of 1 small lemon (plus zest if liked)",
@@ -19727,7 +20958,12 @@ const KITCHEN_RECIPES = [
       "Whisk the yogurt, garlic, oil, lemon juice and zest, oregano, thyme, salt, paprika, and cumin.",
       "Add the chicken, turn to coat, cover, and refrigerate at least 2 hours, up to 24 hours.",
       "Rest 20 minutes out of the fridge, then grill 8-12 minutes, bake at 425 F for 14-20 minutes, or air-fry at 375 F for 10-14 minutes, to 165 F inside."
-    ]
+    ],
+    "fiber": null,
+    "fiberConfidence": "unknown",
+    "visualFamily": "marinade",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 0
   },
   {
     "id": "tuscan-lemon-garlic-herb-marinade",
@@ -19739,11 +20975,15 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 53, "carbs": 4, "fat": 16, "saturatedFat": 3, "calories": 387, "sodium": 414,
+    "protein": 51,
+    "carbs": 4,
+    "fat": 22,
+    "saturatedFat": 3,
+    "calories": 425,
+    "sodium": 414,
     "tags": [
       "marinades",
       "italian",
-      "high-protein",
       "gluten-free",
       "easy-prep"
     ],
@@ -19763,7 +21003,12 @@ const KITCHEN_RECIPES = [
       "Add the chicken, fish, or vegetables and coat.",
       "Marinate: fish or seafood 20 minutes to 1 hour; chicken 4-6 hours; vegetables 20 minutes to 24 hours. Do not over-marinate in the lemon juice or the texture turns mushy.",
       "Grill or roast as usual. The marinade alone keeps in the fridge up to 5 days."
-    ]
+    ],
+    "fiber": null,
+    "fiberConfidence": "unknown",
+    "visualFamily": "marinade",
+    "proteinGroup": "other-tuscan-lemon-garlic-herb-marinade",
+    "displayPosition": 1
   },
   {
     "id": "herbes-de-provence-lemon-marinade",
@@ -19775,11 +21020,15 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 3,
-    "protein": 53, "carbs": 2, "fat": 21, "saturatedFat": 4, "calories": 427, "sodium": 126,
+    "protein": 43,
+    "carbs": 2,
+    "fat": 30,
+    "saturatedFat": 4,
+    "calories": 455,
+    "sodium": 126,
     "tags": [
       "marinades",
       "french",
-      "high-protein",
       "low-sodium",
       "gluten-free",
       "easy-prep"
@@ -19797,7 +21046,12 @@ const KITCHEN_RECIPES = [
       "Mix the oil, lemon juice, Herbes de Provence, garlic, and pepper.",
       "Coat the chicken, fish, or vegetables and grill, roast, or barbecue.",
       "For stronger flavour, refrigerate chicken in the marinade before cooking (30 minutes for fish, 2-4 hours for chicken; do not leave fish in citrus for hours)."
-    ]
+    ],
+    "fiber": null,
+    "fiberConfidence": "unknown",
+    "visualFamily": "marinade",
+    "proteinGroup": "other-herbes-de-provence-lemon-marinade",
+    "displayPosition": 2
   },
   {
     "id": "myrtle-lemon-grilled-fish",
@@ -19809,11 +21063,15 @@ const KITCHEN_RECIPES = [
     "time": 20,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 35, "carbs": 1, "fat": 19, "saturatedFat": 4, "calories": 320, "sodium": 244,
+    "protein": 35,
+    "carbs": 1,
+    "fat": 19,
+    "saturatedFat": 4,
+    "calories": 320,
+    "sodium": 244,
     "tags": [
       "marinades",
       "sardinian",
-      "high-protein",
       "gluten-free",
       "easy-prep"
     ],
@@ -19834,7 +21092,12 @@ const KITCHEN_RECIPES = [
       "Put 2 myrtle sprigs, 2 lemon slices, 1/2 crushed garlic clove, and 2 parsley stems in each cavity (for fillets, lay them on top). Brush the skin with oil.",
       "Grill over hot coals, turn once, 7-9 minutes per side for a 1 lb fish, to 131-135 F in the thickest part. Rest 3 minutes.",
       "Dress at the table only with a spiral of olive oil and a squeeze of lemon. Do not wet-marinate fish before grilling; a marinade wets the surface and prevents browning."
-    ]
+    ],
+    "fiber": null,
+    "fiberConfidence": "unknown",
+    "visualFamily": "marinade",
+    "proteinGroup": "seafood",
+    "displayPosition": 3
   },
   {
     "id": "citrus-soy-sesame-marinade",
@@ -19846,17 +21109,21 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 36, "carbs": 2, "fat": 2, "saturatedFat": 0, "calories": 170, "sodium": 438,
+    "protein": 36,
+    "carbs": 2,
+    "fat": 2,
+    "saturatedFat": 0,
+    "calories": 170,
+    "sodium": 438,
     "tags": [
       "marinades",
       "okinawan",
-      "high-protein",
       "gluten-free",
       "easy-prep"
     ],
     "ingredients": [
       "1-1 1/2 lb mahi mahi or other thick fish, extra-firm tofu, or boneless skinless chicken",
-      "2 tbsp low-sodium soy sauce",
+      "2 tbsp gluten-free low-sodium tamari",
       "2 tbsp water",
       "1 tbsp rice vinegar",
       "Juice of 1 orange (about 2 tbsp)",
@@ -19870,7 +21137,12 @@ const KITCHEN_RECIPES = [
       "Whisk the soy sauce, water, vinegar, orange and lime juice, sesame oil, and scallions (and sriracha if using); pour over and flip to coat.",
       "Marinate 10-30 minutes for fish or tofu, up to 2 hours for chicken.",
       "Bake at 400 F for about 20 minutes until the fish flakes easily, or grill or pan-fry chicken or tofu to 165 F or heated through. Discard the used marinade."
-    ]
+    ],
+    "fiber": null,
+    "fiberConfidence": "unknown",
+    "visualFamily": "marinade",
+    "proteinGroup": "other-citrus-soy-sesame-marinade",
+    "displayPosition": 4
   },
   {
     "id": "mediterranean-salad-dressing",
@@ -19882,7 +21154,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 16,
-    "protein": 0, "carbs": 1, "fat": 14, "saturatedFat": 2, "calories": 130, "sodium": 0,
+    "protein": 0,
+    "carbs": 1,
+    "fat": 14,
+    "saturatedFat": 2,
+    "calories": 130,
+    "sodium": 0,
     "tags": [
       "salad-dressings",
       "greek",
@@ -19901,7 +21178,12 @@ const KITCHEN_RECIPES = [
     "steps": [
       "Mix all ingredients with a whisk or immersion blender.",
       "Use 1 tbsp per serving. Olive oil is calorie-dense, so measure the portion rather than pouring freely."
-    ]
+    ],
+    "fiber": 0.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "dressing-jar",
+    "proteinGroup": "other-mediterranean-salad-dressing",
+    "displayPosition": 0
   },
   {
     "id": "low-sodium-italian-dressing",
@@ -19913,7 +21195,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 8,
-    "protein": 0, "carbs": 1, "fat": 14, "saturatedFat": 2, "calories": 125, "sodium": 6,
+    "protein": 0,
+    "carbs": 1,
+    "fat": 14,
+    "saturatedFat": 2,
+    "calories": 125,
+    "sodium": 6,
     "tags": [
       "salad-dressings",
       "italian",
@@ -19942,7 +21229,12 @@ const KITCHEN_RECIPES = [
       "Taste and adjust the vinegar and pepper.",
       "Store sealed in the fridge 2-3 weeks and shake before each use. Separation is normal.",
       "Doubles as a marinade: use 1/2 cup per lb chicken, 2-4 hours."
-    ]
+    ],
+    "fiber": 0.017,
+    "fiberConfidence": "medium",
+    "visualFamily": "dressing-jar",
+    "proteinGroup": "other-low-sodium-italian-dressing",
+    "displayPosition": 1
   },
   {
     "id": "nicoise-lemon-dijon-vinaigrette",
@@ -19954,7 +21246,12 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 12,
-    "protein": 0, "carbs": 2, "fat": 14, "saturatedFat": 2, "calories": 128, "sodium": 10,
+    "protein": 0,
+    "carbs": 2,
+    "fat": 14,
+    "saturatedFat": 2,
+    "calories": 128,
+    "sodium": 10,
     "tags": [
       "salad-dressings",
       "french",
@@ -19980,7 +21277,12 @@ const KITCHEN_RECIPES = [
       "Season with pepper only.",
       "Use 2-3 tbsp per composed salad of lettuce, green beans, tomatoes, potatoes in small portions, egg, and a palm-sized portion of olive-oil-packed tuna, drained.",
       "Use the dressing on the salad without anchovies, and with olives and capers rinsed and in small amounts."
-    ]
+    ],
+    "fiber": 0.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "dressing-jar",
+    "proteinGroup": "other-nicoise-lemon-dijon-vinaigrette",
+    "displayPosition": 2
   },
   {
     "id": "citrus-basil-vinaigrette",
@@ -19992,7 +21294,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 4,
-    "protein": 0, "carbs": 3, "fat": 14, "saturatedFat": 2, "calories": 130, "sodium": 0,
+    "protein": 0,
+    "carbs": 3,
+    "fat": 14,
+    "saturatedFat": 2,
+    "calories": 130,
+    "sodium": 0,
     "tags": [
       "salad-dressings",
       "sardinian",
@@ -20016,7 +21323,12 @@ const KITCHEN_RECIPES = [
       "Toss over warm fregola with roast cauliflower, rinsed green olives in small amounts, and arugula.",
       "Serve warm or at room temperature.",
       "Add a palm-sized portion of grilled fish or chicken, or a serving of chickpeas or beans, for GLP-1 protein. Pecorino only as 1 tbsp shaved, if wanted at all."
-    ]
+    ],
+    "fiber": 0.1,
+    "fiberConfidence": "medium",
+    "visualFamily": "dressing-jar",
+    "proteinGroup": "other-citrus-basil-vinaigrette",
+    "displayPosition": 3
   },
   {
     "id": "sesame-ginger-dressing",
@@ -20028,7 +21340,12 @@ const KITCHEN_RECIPES = [
     "time": 5,
     "difficulty": "Easy",
     "servings": 8,
-    "protein": 1, "carbs": 1, "fat": 9, "saturatedFat": 1, "calories": 83, "sodium": 288,
+    "protein": 1,
+    "carbs": 1,
+    "fat": 9,
+    "saturatedFat": 1,
+    "calories": 83,
+    "sodium": 288,
     "tags": [
       "salad-dressings",
       "okinawan",
@@ -20038,7 +21355,7 @@ const KITCHEN_RECIPES = [
       "easy-prep"
     ],
     "ingredients": [
-      "1/4 cup low-sodium soy sauce or tamari",
+      "1/4 cup gluten-free low-sodium tamari",
       "1/4 cup rice vinegar, unseasoned (seasoned vinegar has added sugar and salt)",
       "3 tbsp toasted sesame oil",
       "2 tbsp neutral oil (avocado, canola, or light olive oil)",
@@ -20053,7 +21370,12 @@ const KITCHEN_RECIPES = [
       "While whisking vigorously, slowly drizzle in the sesame oil, then the neutral oil, to emulsify.",
       "Stir in the sesame seeds just before serving, if using.",
       "Use only 1-2 tbsp per serving. Store airtight in the fridge up to 2 weeks; let it sit 10-15 minutes at room temperature and shake before use."
-    ]
+    ],
+    "fiber": 0.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "dressing-jar",
+    "proteinGroup": "other-sesame-ginger-dressing",
+    "displayPosition": 4
   },
   {
     "id": "pistou-basil-garlic-sauce",
@@ -20065,7 +21387,12 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 8,
-    "protein": 0, "carbs": 0, "fat": 5, "saturatedFat": 1, "calories": 46, "sodium": 0,
+    "protein": 0,
+    "carbs": 0,
+    "fat": 5,
+    "saturatedFat": 1,
+    "calories": 46,
+    "sodium": 0,
     "tags": [
       "salad-dressings",
       "french",
@@ -20085,7 +21412,12 @@ const KITCHEN_RECIPES = [
     "steps": [
       "Pound the garlic, then add the basil a handful at a time, then work in the olive oil until it forms a paste.",
       "Stir a spoonful into each bowl of vegetable or bean soup at the table. Do not boil it."
-    ]
+    ],
+    "fiber": 0.011,
+    "fiberConfidence": "medium",
+    "visualFamily": "dressing-jar",
+    "proteinGroup": "other-pistou-basil-garlic-sauce",
+    "displayPosition": 5
   },
   {
     "id": "olive-tapenade-condiment",
@@ -20097,7 +21429,12 @@ const KITCHEN_RECIPES = [
     "time": 10,
     "difficulty": "Easy",
     "servings": 16,
-    "protein": 0, "carbs": 1, "fat": 5, "saturatedFat": 1, "calories": 49, "sodium": 200,
+    "protein": 0,
+    "carbs": 1,
+    "fat": 5,
+    "saturatedFat": 1,
+    "calories": 49,
+    "sodium": 200,
     "tags": [
       "salad-dressings",
       "french",
@@ -20118,7 +21455,12 @@ const KITCHEN_RECIPES = [
       "Pulse the olives, parsley, olive oil, and red pepper flakes until coarsely chopped, not smooth.",
       "Use no more than 1 tbsp per person as a flavour condiment on grilled fish or vegetables, not as a spread in quantity.",
       "Do not make it a daily item for high blood pressure or kidney disease."
-    ]
+    ],
+    "fiber": 0.4,
+    "fiberConfidence": "medium",
+    "visualFamily": "dressing-jar",
+    "proteinGroup": "other-olive-tapenade-condiment",
+    "displayPosition": 6
   },
   {
     "id": "sicilian-sardines-chickpeas-lemon",
@@ -20129,7 +21471,12 @@ const KITCHEN_RECIPES = [
     "time": 15,
     "difficulty": "Easy",
     "servings": 2,
-    "protein": 32, "carbs": 33, "fat": 21, "saturatedFat": 3, "calories": 445, "sodium": 570,
+    "protein": 32,
+    "carbs": 33,
+    "fat": 21,
+    "saturatedFat": 3,
+    "calories": 445,
+    "sodium": 570,
     "tags": [
       "dinner",
       "high-protein",
@@ -20154,7 +21501,3023 @@ const KITCHEN_RECIPES = [
       "Take the pan off the heat. Stir in the lemon juice and half the parsley.",
       "Spoon the chickpeas onto two plates. Lay the sardines on top.",
       "Scatter the rest of the parsley and the pepper flakes over each plate."
-    ]
+    ],
+    "fiber": 10.8,
+    "fiberConfidence": "medium",
+    "visualFamily": "plate-sicilian-sardines-chickpeas-lemon",
+    "proteinGroup": "seafood",
+    "displayPosition": 74
+  },
+  {
+    "id": "tofu-spinach-turmeric-scramble",
+    "image": "kitchen/tofu-spinach-turmeric-scramble.jpg",
+    "credit": "",
+    "name": "Tofu and Spinach Turmeric Scramble",
+    "category": "Breakfast",
+    "time": 15,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 33,
+    "carbs": 18,
+    "fat": 22,
+    "saturatedFat": 3,
+    "calories": 370,
+    "sodium": 65,
+    "tags": [
+      "breakfast",
+      "high-protein",
+      "easy-prep",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "budget-friendly",
+      "low-carb",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "12 oz (340 g) firm tofu, drained and pressed 10 minutes",
+      "1 tablespoon (14 g) olive oil",
+      "1 small onion (80 g), finely diced",
+      "1 red bell pepper (100 g), finely diced",
+      "2 garlic cloves (6 g), minced",
+      "3 cups (90 g) baby spinach",
+      "1 large tomato (150 g), diced",
+      "1 tablespoon (15 g) lemon juice",
+      "1 teaspoon turmeric, 1 teaspoon smoked paprika, 1/2 teaspoon ground cumin, black pepper"
+    ],
+    "steps": [
+      "Warm the olive oil in a wide skillet over medium heat and cook the onion and pepper for 5 minutes, until soft.",
+      "Add the garlic, turmeric, paprika and cumin and cook for 30 seconds, until the spices smell warm.",
+      "Crumble the tofu into the pan in bite size pieces. Cook for 6 to 8 minutes, stirring now and then, until the pan looks dry and a few edges turn golden.",
+      "Stir in the tomato and cook 2 minutes. Add the spinach a handful at a time and cook just until wilted.",
+      "Finish with the lemon juice and black pepper. The lemon does the brightening work, so the scramble needs no salt to taste finished."
+    ],
+    "fiber": 7.6,
+    "fiberConfidence": "high",
+    "visualFamily": "omelet-scramble",
+    "proteinGroup": "egg",
+    "displayPosition": 30
+  },
+  {
+    "id": "savory-chickpea-spinach-pancakes",
+    "image": "kitchen/savory-chickpea-spinach-pancakes.jpg",
+    "credit": "",
+    "name": "Savory Chickpea and Spinach Pancakes",
+    "category": "Breakfast",
+    "time": 20,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 18,
+    "carbs": 50,
+    "fat": 16,
+    "saturatedFat": 2,
+    "calories": 405,
+    "sodium": 75,
+    "tags": [
+      "breakfast",
+      "easy-prep",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "budget-friendly",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "1 1/2 cups (140 g) chickpea flour",
+      "1 1/4 cups (300 ml) water",
+      "1 1/2 tablespoons (21 g) olive oil, divided",
+      "2 cups (60 g) baby spinach, roughly chopped",
+      "1/2 small onion (60 g), very finely diced",
+      "2 garlic cloves (6 g), grated",
+      "1 tablespoon (15 g) lemon juice",
+      "2 tomatoes (200 g), sliced, to serve",
+      "1 teaspoon ground cumin, 1/2 teaspoon turmeric, 1/2 teaspoon baking powder, black pepper"
+    ],
+    "steps": [
+      "Whisk the chickpea flour, cumin, turmeric, baking powder and black pepper with the water, lemon juice and 1 tablespoon of the olive oil. Rest the batter 10 minutes; the flour hydrates and the pancakes hold together.",
+      "Fold in the spinach, onion and garlic. The batter should pour like thick cream. Add water a tablespoon at a time if the batter stands in peaks.",
+      "Warm a nonstick skillet over medium heat with a little of the remaining oil. Pour in 1/3 cup of batter for each pancake and spread gently to about 5 inches.",
+      "Cook 3 to 4 minutes, until the surface looks set and the edges lift. Flip once and cook 2 minutes more.",
+      "Serve two pancakes a person with the sliced tomatoes. Eat the pancakes first while appetite is strongest."
+    ],
+    "fiber": 10.0,
+    "fiberConfidence": "high",
+    "visualFamily": "plate-savory-chickpea-spinach-pancakes",
+    "proteinGroup": "legume",
+    "displayPosition": 29
+  },
+  {
+    "id": "blueberry-baked-oatmeal-cups",
+    "image": "kitchen/blueberry-baked-oatmeal-cups.jpg",
+    "credit": "",
+    "name": "Blueberry Baked Oatmeal Cups with Pumpkin Seeds",
+    "category": "Breakfast",
+    "time": 35,
+    "difficulty": "Easy",
+    "servings": 4,
+    "protein": 17,
+    "carbs": 54,
+    "fat": 15,
+    "saturatedFat": 2,
+    "calories": 400,
+    "sodium": 30,
+    "tags": [
+      "breakfast",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "budget-friendly",
+      "small-portions",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "1 3/4 cups (160 g) certified gluten-free rolled oats",
+      "2 ripe bananas (240 g peeled), mashed",
+      "1 1/4 cups (300 g) unsweetened soy milk",
+      "4 tablespoons (40 g) chia seeds",
+      "1 1/3 cups (200 g) blueberries, fresh or frozen",
+      "1/2 cup (60 g) pumpkin seed kernels",
+      "1 1/2 teaspoons cinnamon, 1 teaspoon vanilla extract, 1 teaspoon baking powder"
+    ],
+    "steps": [
+      "Heat the oven to 375°F and line 8 cups of a muffin tin.",
+      "Stir the mashed bananas, soy milk, chia seeds, cinnamon, vanilla and baking powder together and rest the mixture 5 minutes, until the chia thickens the liquid.",
+      "Fold in the oats, then the blueberries and half the pumpkin seeds.",
+      "Divide the mixture among the 8 cups and press the remaining pumpkin seeds on top. Bake 25 to 28 minutes, until the centers feel set.",
+      "Cool 10 minutes before lifting the cups out. A serving is 2 cups; one cup is a small, steady start on a low appetite morning, and the second keeps for later."
+    ],
+    "fiber": 11.3,
+    "fiberConfidence": "high",
+    "visualFamily": "plate-blueberry-baked-oatmeal-cups",
+    "proteinGroup": "other-blueberry-baked-oatmeal-cups",
+    "displayPosition": 31
+  },
+  {
+    "id": "soft-cottage-cheese-scrambled-eggs",
+    "image": "kitchen/soft-cottage-cheese-scrambled-eggs.jpg",
+    "credit": "",
+    "name": "Soft Cottage Cheese Scrambled Eggs",
+    "category": "Breakfast",
+    "time": 10,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 27,
+    "carbs": 5,
+    "fat": 16,
+    "saturatedFat": 4,
+    "calories": 275,
+    "sodium": 610,
+    "tags": [
+      "breakfast",
+      "high-protein",
+      "easy-prep",
+      "vegetarian",
+      "gluten-free",
+      "nut-free",
+      "small-portions",
+      "low-carb"
+    ],
+    "ingredients": [
+      "2 large eggs (100 g)",
+      "1/2 cup (110 g) lowfat cottage cheese",
+      "1 cup (30 g) baby spinach, chopped",
+      "1 teaspoon (5 g) olive oil",
+      "1 tablespoon snipped chives or dill, and black pepper"
+    ],
+    "steps": [
+      "Whisk the eggs and cottage cheese together until the curds break down a little. Add no salt; the cottage cheese carries plenty.",
+      "Warm the olive oil in a small nonstick pan over low heat. Low heat is the whole recipe.",
+      "Pour in the eggs and stir slowly with a spatula, sweeping the bottom of the pan, for 3 to 4 minutes.",
+      "Fold in the spinach when the eggs still look glossy and loose. Take the pan off the heat while the eggs look slightly underdone; the pan finishes the cooking.",
+      "Eat slowly, protein first. The soft curd is easier going than a firm omelet on a tender morning."
+    ],
+    "fiber": 0.7,
+    "fiberConfidence": "high",
+    "visualFamily": "omelet-scramble",
+    "proteinGroup": "egg",
+    "displayPosition": 33
+  },
+  {
+    "id": "chicken-sweet-potato-breakfast-hash",
+    "image": "kitchen/chicken-sweet-potato-breakfast-hash.jpg",
+    "credit": "",
+    "name": "Chicken and Sweet Potato Breakfast Hash",
+    "category": "Breakfast",
+    "time": 25,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 27,
+    "carbs": 32,
+    "fat": 10,
+    "saturatedFat": 2,
+    "calories": 325,
+    "sodium": 135,
+    "tags": [
+      "breakfast",
+      "high-protein",
+      "easy-prep",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "7 oz (200 g) chicken breast with no added solution, cut in 1/2 inch pieces",
+      "1 medium sweet potato (220 g), cooked and cubed, or leftover roasted sweet potato",
+      "1 tablespoon (14 g) olive oil",
+      "1 red bell pepper (120 g), diced",
+      "1 small onion (80 g), diced",
+      "1 1/3 cups (40 g) baby spinach",
+      "2 garlic cloves (6 g), minced",
+      "1 teaspoon smoked paprika, 1/2 teaspoon dried thyme, black pepper"
+    ],
+    "steps": [
+      "Warm the olive oil in a wide skillet over medium high heat. Cook the chicken in one layer for 5 to 6 minutes, turning once, until cooked through to 165°F. Set the chicken aside.",
+      "Cook the onion and pepper in the same pan for 4 minutes. Add the garlic, paprika and thyme.",
+      "Add the sweet potato cubes and leave the pan alone for 3 minutes so the edges brown, then turn the cubes once.",
+      "Return the chicken, fold in the spinach until wilted, and finish with black pepper.",
+      "Serve the chicken on top, where the protein gets eaten first. Leftover roasted chicken makes the hash a 12 minute breakfast."
+    ],
+    "fiber": 6.1,
+    "fiberConfidence": "high",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 32
+  },
+  {
+    "id": "tempeh-edamame-cucumber-bowl",
+    "image": "kitchen/tempeh-edamame-cucumber-bowl.jpg",
+    "credit": "",
+    "name": "Tempeh, Edamame and Cucumber Bowl with Ginger and Lime",
+    "category": "Lunch",
+    "time": 20,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 31,
+    "carbs": 25,
+    "fat": 26,
+    "saturatedFat": 4,
+    "calories": 425,
+    "sodium": 50,
+    "tags": [
+      "lunch",
+      "high-protein",
+      "easy-prep",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "7 oz (200 g) tempeh, cut in 1/2 inch cubes",
+      "1 cup (160 g) shelled edamame, thawed",
+      "1 cucumber (200 g), cut in half moons",
+      "1 large carrot (100 g), shredded",
+      "1 1/2 tablespoons (21 g) olive oil, divided",
+      "2 tablespoons (30 g) lime juice",
+      "2 garlic cloves (6 g), grated",
+      "1 tablespoon grated fresh ginger, 1/2 teaspoon ground coriander, fresh mint or cilantro leaves, black pepper"
+    ],
+    "steps": [
+      "Steam the tempeh cubes for 8 minutes. Steaming takes away the bitter edge and helps the cubes take on flavor.",
+      "Warm 1 tablespoon of the olive oil in a skillet over medium high heat and brown the tempeh for 6 to 8 minutes, turning until most sides are golden.",
+      "Whisk the remaining oil with the lime juice, ginger, garlic, coriander and black pepper.",
+      "Warm the edamame in the skillet for 1 minute, then fold the tempeh, edamame, cucumber and carrot together with the dressing.",
+      "Rest the bowl 5 minutes so the tempeh drinks in the lime and ginger. Scatter the herbs on top."
+    ],
+    "fiber": 6.2,
+    "fiberConfidence": "medium",
+    "visualFamily": "tofu-tempeh",
+    "proteinGroup": "soy",
+    "displayPosition": 16
+  },
+  {
+    "id": "black-bean-corn-avocado-salad",
+    "image": "kitchen/black-bean-corn-avocado-salad.jpg",
+    "credit": "",
+    "name": "Black Bean, Corn and Avocado Salad",
+    "category": "Lunch",
+    "time": 15,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 22,
+    "carbs": 59,
+    "fat": 26,
+    "saturatedFat": 4,
+    "calories": 520,
+    "sodium": 25,
+    "tags": [
+      "lunch",
+      "high-protein",
+      "easy-prep",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "budget-friendly",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "1 1/3 cups (240 g) cooked black beans with no salt added, drained and rinsed",
+      "3/4 cup (120 g) corn kernels, fresh or frozen and thawed",
+      "1 small avocado (100 g flesh), cubed",
+      "2 tomatoes (200 g), diced",
+      "1 red bell pepper (100 g), diced",
+      "1/2 small red onion (50 g), finely diced",
+      "1/3 cup (40 g) pumpkin seed kernels",
+      "3 tablespoons (45 g) lime juice",
+      "1 tablespoon (14 g) olive oil",
+      "1 teaspoon ground cumin, 1/2 teaspoon smoked paprika, fresh cilantro, black pepper"
+    ],
+    "steps": [
+      "Soak the diced onion in cold water for 10 minutes, then drain. The soak takes the raw bite away.",
+      "Whisk the lime juice, olive oil, cumin, paprika and black pepper in a large bowl.",
+      "Fold in the beans, corn, tomatoes, pepper and onion. Rest the salad 10 minutes if time allows; the beans take on the lime.",
+      "Fold in the avocado last, gently, and scatter the pumpkin seeds and cilantro on top.",
+      "Eat the beans and seeds first. The fiber in the bowl is substantial, so a smaller first portion with the rest saved is a sound plan on a slow stomach day."
+    ],
+    "fiber": 19.2,
+    "fiberConfidence": "high",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "legume",
+    "displayPosition": 30
+  },
+  {
+    "id": "poached-chicken-white-bean-herb-salad",
+    "image": "kitchen/poached-chicken-white-bean-herb-salad.jpg",
+    "credit": "",
+    "name": "Poached Chicken, White Bean and Herb Salad",
+    "category": "Lunch",
+    "time": 25,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 39,
+    "carbs": 36,
+    "fat": 15,
+    "saturatedFat": 2,
+    "calories": 425,
+    "sodium": 100,
+    "tags": [
+      "lunch",
+      "high-protein",
+      "easy-prep",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "8 1/2 oz (240 g) chicken breast with no added solution",
+      "1 1/3 cups (240 g) cooked white beans with no salt added, drained and rinsed",
+      "1 cucumber (180 g), diced",
+      "2 tomatoes (200 g), diced",
+      "1/2 small red onion (40 g), sliced thin",
+      "1 1/2 tablespoons (21 g) olive oil",
+      "3 tablespoons (45 g) lemon juice, plus the zest of the lemon",
+      "1 garlic clove (3 g), grated",
+      "1/2 cup chopped parsley and dill, 1 teaspoon dried oregano, black pepper"
+    ],
+    "steps": [
+      "Cover the chicken with cold water in a saucepan, bring the water to a bare simmer, then hold the simmer for 12 to 15 minutes, until the chicken reaches 165°F. A boil toughens breast meat; a simmer keeps the meat soft.",
+      "Rest the chicken in the warm liquid 5 minutes, then lift the chicken out and shred the meat in large pieces.",
+      "Whisk the olive oil, lemon juice and zest, garlic, oregano and black pepper.",
+      "Fold the warm chicken with the beans, cucumber, tomatoes, onion and herbs, then pour the dressing over.",
+      "Serve warm or at room temperature. The lemon and herbs season the salad, so no salt and no bottled dressing enter the bowl."
+    ],
+    "fiber": 11.1,
+    "fiberConfidence": "high",
+    "visualFamily": "chopped-salad",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 32
+  },
+  {
+    "id": "salmon-lentil-cucumber-lunch-box",
+    "image": "kitchen/salmon-lentil-cucumber-lunch-box.jpg",
+    "credit": "",
+    "name": "Salmon, Lentil and Cucumber Lunch Box",
+    "category": "Lunch",
+    "time": 25,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 36,
+    "carbs": 32,
+    "fat": 24,
+    "saturatedFat": 5,
+    "calories": 485,
+    "sodium": 105,
+    "tags": [
+      "lunch",
+      "high-protein",
+      "easy-prep",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "8 1/2 oz (240 g) salmon fillet, skin removed",
+      "1 1/4 cups (240 g) cooked lentils with no salt added",
+      "1 cucumber (180 g), diced",
+      "1 carrot (80 g), shredded",
+      "1 tablespoon (14 g) olive oil, divided",
+      "2 tablespoons (30 g) lemon juice, plus the zest of the lemon",
+      "1 tablespoon (15 g) red wine vinegar",
+      "2 tablespoons chopped dill, 1 teaspoon ground coriander, black pepper"
+    ],
+    "steps": [
+      "Heat the oven to 400°F. Rub the salmon with a little of the olive oil, the coriander and black pepper, and roast 10 to 12 minutes, until the fish flakes and reaches 145°F.",
+      "Whisk the remaining olive oil with the lemon juice and zest, vinegar and dill.",
+      "Fold the lentils, cucumber and carrot with two thirds of the dressing while the salmon rests.",
+      "Flake the salmon in large pieces over the lentils and spoon the rest of the dressing on top.",
+      "Pack the box with the salmon on top, so lunch starts with protein. The box keeps 2 days in the refrigerator."
+    ],
+    "fiber": 11.1,
+    "fiberConfidence": "high",
+    "visualFamily": "salmon",
+    "proteinGroup": "seafood",
+    "displayPosition": 23
+  },
+  {
+    "id": "egg-edamame-quinoa-lunch-bowl",
+    "image": "kitchen/egg-edamame-quinoa-lunch-bowl.jpg",
+    "credit": "",
+    "name": "Egg, Edamame and Quinoa Lunch Bowl",
+    "category": "Lunch",
+    "time": 20,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 31,
+    "carbs": 40,
+    "fat": 28,
+    "saturatedFat": 5,
+    "calories": 515,
+    "sodium": 195,
+    "tags": [
+      "lunch",
+      "high-protein",
+      "easy-prep",
+      "vegetarian",
+      "gluten-free",
+      "dairy-free",
+      "nut-free",
+      "budget-friendly"
+    ],
+    "ingredients": [
+      "4 large eggs (200 g)",
+      "1 1/8 cups (180 g) shelled edamame, thawed",
+      "1 cup (180 g) cooked quinoa",
+      "1 large carrot (100 g), shredded",
+      "1/2 cucumber (150 g), diced",
+      "1/2 tablespoon (7 g) olive oil",
+      "2 tablespoons (30 g) lime juice",
+      "2 tablespoons (30 g) tahini",
+      "1 teaspoon grated fresh ginger, fresh cilantro or mint, black pepper, water to thin the dressing"
+    ],
+    "steps": [
+      "Cover the eggs with cold water, bring the pan to a boil, take the pan off the heat and cover for 9 minutes. Cool the eggs in cold water, then peel and halve.",
+      "Whisk the tahini, lime juice, olive oil, ginger and black pepper, then whisk in water a tablespoon at a time until the dressing pours.",
+      "Fold the quinoa, edamame, carrot and cucumber with half the dressing.",
+      "Set the egg halves on top, yolks up, and spoon the rest of the dressing over.",
+      "The eggs and edamame together carry the protein, so the bowl satisfies in a portion smaller than a grain bowl usually asks."
+    ],
+    "fiber": 10.4,
+    "fiberConfidence": "high",
+    "visualFamily": "bowl",
+    "proteinGroup": "egg",
+    "displayPosition": 10
+  },
+  {
+    "id": "ginger-chicken-rice-soup",
+    "image": "kitchen/ginger-chicken-rice-soup.jpg",
+    "credit": "",
+    "name": "Ginger Chicken and Rice Soup",
+    "category": "Light Meals",
+    "time": 35,
+    "difficulty": "Easy",
+    "servings": 4,
+    "protein": 24,
+    "carbs": 30,
+    "fat": 6,
+    "saturatedFat": 1,
+    "calories": 275,
+    "sodium": 100,
+    "tags": [
+      "gluten-free",
+      "high-protein",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "small-portions",
+      "budget-friendly",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "12 1/2 oz (360 g) chicken breast with no added solution",
+      "2 cups (320 g) cooked white rice",
+      "2 carrots (160 g), diced small",
+      "1 zucchini (200 g), diced small",
+      "1 small onion (80 g), finely diced",
+      "1 tablespoon (14 g) olive oil",
+      "2 tablespoons (30 g) lemon juice",
+      "6 cups (1.4 liters) water, 2 tablespoons grated fresh ginger, 2 bay leaves, parsley, black pepper"
+    ],
+    "steps": [
+      "Warm the olive oil in a soup pot over medium heat and cook the onion and carrots for 5 minutes, until the onion turns soft and sweet.",
+      "Add the ginger, water and bay leaves. Lower the chicken in whole and hold the pot at a gentle simmer, never a boil, for 15 minutes, until the chicken reaches 165°F.",
+      "Lift the chicken out, shred the meat fine, and return the meat to the pot with the zucchini. Simmer 5 minutes, until the zucchini is very soft.",
+      "Stir in the cooked rice and warm the soup through. Remove the bay leaves.",
+      "Finish with the lemon juice, parsley and black pepper. Water, ginger and lemon build the broth, so the soup carries none of the sodium a carton of broth brings. A small mug is a fair portion on a tender day, and the chicken is in every spoonful."
+    ],
+    "fiber": 2.3,
+    "fiberConfidence": "high",
+    "visualFamily": "soup-clear",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 12
+  },
+  {
+    "id": "soft-tofu-ginger-vegetable-soup",
+    "image": "kitchen/soft-tofu-ginger-vegetable-soup.jpg",
+    "credit": "",
+    "name": "Soft Tofu and Ginger Vegetable Soup",
+    "category": "Light Meals",
+    "time": 25,
+    "difficulty": "Easy",
+    "servings": 4,
+    "protein": 23,
+    "carbs": 14,
+    "fat": 13,
+    "saturatedFat": 2,
+    "calories": 245,
+    "sodium": 65,
+    "tags": [
+      "easy-prep",
+      "high-protein",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "small-portions",
+      "budget-friendly",
+      "low-carb",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "12 oz (340 g) firm tofu, cut in small cubes",
+      "7 oz (200 g) white mushrooms, sliced",
+      "2 carrots (160 g), sliced thin",
+      "1 zucchini (200 g), diced",
+      "3 cups (90 g) baby spinach",
+      "1 cup (160 g) shelled edamame",
+      "1 tablespoon (14 g) olive oil",
+      "2 tablespoons (30 g) lime juice",
+      "6 cups (1.4 liters) water, 2 tablespoons grated fresh ginger, 3 garlic cloves sliced, cilantro or mint, black pepper"
+    ],
+    "steps": [
+      "Warm the olive oil in a soup pot over medium heat and cook the mushrooms for 6 minutes, until the mushrooms give up their water and start to brown. The browning is the broth flavor.",
+      "Add the ginger and garlic for 30 seconds, then the water and carrots. Simmer 8 minutes.",
+      "Add the tofu, zucchini and edamame and simmer 5 minutes, until the zucchini is soft and the tofu is hot through.",
+      "Stir in the spinach off the heat, until just wilted.",
+      "Finish with the lime juice, herbs and black pepper. Serve in small bowls, with the tofu and edamame spooned up first."
+    ],
+    "fiber": 6.7,
+    "fiberConfidence": "high",
+    "visualFamily": "soup-clear",
+    "proteinGroup": "soy",
+    "displayPosition": 15
+  },
+  {
+    "id": "white-bean-cauliflower-rosemary-soup",
+    "image": "kitchen/white-bean-cauliflower-rosemary-soup.jpg",
+    "credit": "",
+    "name": "Blended White Bean, Cauliflower and Rosemary Soup",
+    "category": "Light Meals",
+    "time": 30,
+    "difficulty": "Easy",
+    "servings": 4,
+    "protein": 15,
+    "carbs": 40,
+    "fat": 8,
+    "saturatedFat": 1,
+    "calories": 275,
+    "sodium": 40,
+    "tags": [
+      "easy-prep",
+      "high-protein",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "small-portions",
+      "budget-friendly",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "3 cups (560 g) cooked white beans with no salt added, drained and rinsed",
+      "1 small cauliflower (500 g), cut in florets",
+      "1 onion (120 g), diced",
+      "4 garlic cloves (12 g), sliced",
+      "2 tablespoons (28 g) olive oil, divided",
+      "2 tablespoons (30 g) lemon juice",
+      "4 cups (950 ml) water, 1 tablespoon chopped fresh rosemary or 1 teaspoon dried, black pepper"
+    ],
+    "steps": [
+      "Warm half the olive oil in a soup pot over medium heat and cook the onion for 6 minutes, until soft and sweet. Add the garlic and rosemary for 1 minute.",
+      "Add the cauliflower and water and simmer 12 to 15 minutes, until a floret crushes easily against the side of the pot.",
+      "Add the beans and simmer 5 minutes more.",
+      "Blend the soup until completely smooth, in the pot with a hand blender or in batches. The beans make the soup creamy with no cream in the pot.",
+      "Stir in the lemon juice and black pepper and serve with the remaining olive oil spooned over each bowl. A smooth soup asks very little chewing and still carries protein and fiber."
+    ],
+    "fiber": 13.6,
+    "fiberConfidence": "high",
+    "visualFamily": "soup-bean",
+    "proteinGroup": "legume",
+    "displayPosition": 4
+  },
+  {
+    "id": "poached-cod-mashed-potato-carrots",
+    "image": "kitchen/poached-cod-mashed-potato-carrots.jpg",
+    "credit": "",
+    "name": "Poached Cod with Mashed Potato and Carrots",
+    "category": "Light Meals",
+    "time": 30,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 29,
+    "carbs": 39,
+    "fat": 12,
+    "saturatedFat": 2,
+    "calories": 375,
+    "sodium": 130,
+    "tags": [
+      "easy-prep",
+      "high-protein",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "small-portions",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "10 oz (280 g) cod fillet, in 2 pieces",
+      "2 medium potatoes (300 g), peeled and cubed",
+      "2 small carrots (120 g), cut in coins",
+      "1 1/2 tablespoons (21 g) olive oil, divided",
+      "2 tablespoons (30 g) lemon juice, plus the zest of the lemon",
+      "2 bay leaves, parsley or dill, black pepper, water for poaching"
+    ],
+    "steps": [
+      "Cover the potatoes and carrots with cold water in separate pans, or start the potatoes first and add the carrots 5 minutes later. Cook until both are very tender, about 15 minutes for the potatoes.",
+      "Drain the potatoes, saving a cup of the hot cooking water. Mash the potatoes with 1 tablespoon of the olive oil and enough hot water to make a soft mash.",
+      "Bring a wide pan of water with the bay leaves and lemon zest to a bare simmer. Lower the cod in and poach 6 to 8 minutes, until the fish flakes and reaches 145°F.",
+      "Lift the cod out with a wide spatula and let the water drain away.",
+      "Serve the cod over the mash with the carrots alongside, the remaining olive oil and the lemon juice spooned over, and herbs on top. Every part of the plate is soft, and the fish leads."
+    ],
+    "fiber": 5.0,
+    "fiberConfidence": "high",
+    "visualFamily": "white-fish",
+    "proteinGroup": "seafood",
+    "displayPosition": 10
+  },
+  {
+    "id": "butternut-red-lentil-soup",
+    "image": "kitchen/butternut-red-lentil-soup.jpg",
+    "credit": "",
+    "name": "Butternut Squash and Red Lentil Soup",
+    "category": "Light Meals",
+    "time": 35,
+    "difficulty": "Easy",
+    "servings": 4,
+    "protein": 16,
+    "carbs": 51,
+    "fat": 13,
+    "saturatedFat": 2,
+    "calories": 360,
+    "sodium": 40,
+    "tags": [
+      "vegetarian",
+      "high-protein",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "small-portions",
+      "budget-friendly",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "1 small butternut squash (600 g peeled flesh), cubed",
+      "2 1/2 cups (480 g) cooked red lentils with no salt added, or 1 1/4 cups dry red lentils simmered in the pot",
+      "1 onion (120 g), diced",
+      "2 carrots (160 g), diced",
+      "2 tablespoons (28 g) olive oil",
+      "3 garlic cloves (9 g), minced",
+      "2 tablespoons (30 g) lime juice",
+      "1/3 cup (40 g) pumpkin seed kernels, to serve",
+      "5 cups (1.2 liters) water, 1 tablespoon grated fresh ginger, 1 teaspoon ground cumin, 1/2 teaspoon turmeric, black pepper"
+    ],
+    "steps": [
+      "Warm the olive oil in a soup pot over medium heat and cook the onion and carrots for 6 minutes, until soft.",
+      "Add the garlic, ginger, cumin and turmeric and cook 30 seconds.",
+      "Add the squash and water and simmer 18 to 20 minutes, until the squash collapses when pressed. Dry red lentils, if used, go in with the squash and cook in the same time.",
+      "Stir in the cooked lentils, if using cooked, and warm through. Blend half the soup and stir the smooth half back in, or blend the whole pot on a day when smooth is the point.",
+      "Finish with the lime juice and black pepper and scatter the pumpkin seeds over each bowl. The seeds add protein and a little bite; leave the seeds off a very tender day and the soup still stands."
+    ],
+    "fiber": 14.8,
+    "fiberConfidence": "high",
+    "visualFamily": "soup-bean",
+    "proteinGroup": "legume",
+    "displayPosition": 11
+  },
+  {
+    "id": "roasted-chickpeas-smoked-paprika",
+    "image": "kitchen/roasted-chickpeas-smoked-paprika.jpg",
+    "credit": "",
+    "name": "Roasted Chickpeas with Smoked Paprika",
+    "category": "Snacks",
+    "time": 40,
+    "difficulty": "Easy",
+    "servings": 6,
+    "protein": 7,
+    "carbs": 22,
+    "fat": 6,
+    "saturatedFat": 1,
+    "calories": 160,
+    "sodium": 5,
+    "tags": [
+      "snacks-smoothies",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "budget-friendly",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "3 cups (480 g) cooked chickpeas with no salt added, drained and rinsed",
+      "1 1/2 tablespoons (21 g) olive oil",
+      "2 teaspoons smoked paprika",
+      "1 teaspoon garlic powder, 1/2 teaspoon ground cumin, black pepper"
+    ],
+    "steps": [
+      "Heat the oven to 400°F. Spread the chickpeas on a clean towel and roll gently until the surface is dry. Dry chickpeas crisp; wet chickpeas steam.",
+      "Toss the chickpeas with the olive oil and spread the chickpeas in one layer on a rimmed baking sheet.",
+      "Roast 25 to 30 minutes, shaking the pan twice, until the chickpeas are golden and crisp at the edges.",
+      "Toss the hot chickpeas with the paprika, garlic powder, cumin and black pepper. Spices added at the end keep their flavor and never scorch.",
+      "Cool on the pan; the chickpeas crisp further as the chickpeas cool. A serving is about 1/2 cup, eaten slowly. The crunch answers the chip craving with protein and fiber in the bowl."
+    ],
+    "fiber": 6.1,
+    "fiberConfidence": "high",
+    "visualFamily": "plate-roasted-chickpeas-smoked-paprika",
+    "proteinGroup": "legume",
+    "displayPosition": 11
+  },
+  {
+    "id": "whipped-white-bean-lemon-dip",
+    "image": "kitchen/whipped-white-bean-lemon-dip.jpg",
+    "credit": "",
+    "name": "Whipped White Bean and Lemon Dip with Cucumber",
+    "category": "Snacks",
+    "time": 10,
+    "difficulty": "Easy",
+    "servings": 4,
+    "protein": 10,
+    "carbs": 29,
+    "fat": 10,
+    "saturatedFat": 1,
+    "calories": 235,
+    "sodium": 35,
+    "tags": [
+      "snacks-smoothies",
+      "easy-prep",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "budget-friendly",
+      "small-portions",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "2 cups (360 g) cooked white beans with no salt added, drained and rinsed",
+      "3 tablespoons (45 g) tahini",
+      "1/4 cup (60 g) lemon juice, plus the zest of the lemon",
+      "1 tablespoon (14 g) olive oil",
+      "2 garlic cloves (6 g)",
+      "1 large cucumber (300 g), cut in thick spears",
+      "2 carrots (160 g), cut in sticks",
+      "1/2 teaspoon ground cumin, parsley, black pepper, ice water"
+    ],
+    "steps": [
+      "Blend the beans, tahini, lemon juice and zest, garlic, cumin and black pepper for a full 2 minutes, scraping the bowl once. The long blend is what makes the dip whipped instead of grainy.",
+      "Blend in ice water a tablespoon at a time until the dip falls off a spoon in soft ribbons.",
+      "Spoon the dip into a shallow bowl, swirl the top with the back of a spoon, and pour the olive oil into the swirl.",
+      "Scatter parsley over the dip and serve with the cucumber spears and carrot sticks.",
+      "A serving is about 1/3 cup of dip with vegetables, a small plate that still carries protein. The dip keeps 4 days in the refrigerator."
+    ],
+    "fiber": 9.4,
+    "fiberConfidence": "high",
+    "visualFamily": "plate-whipped-white-bean-lemon-dip",
+    "proteinGroup": "legume",
+    "displayPosition": 12
+  },
+  {
+    "id": "greek-yogurt-peanut-butter-apple",
+    "image": "kitchen/greek-yogurt-peanut-butter-apple.jpg",
+    "credit": "",
+    "name": "Greek Yogurt and Peanut Butter Apple Slices",
+    "category": "Snacks",
+    "time": 10,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 22,
+    "carbs": 34,
+    "fat": 12,
+    "saturatedFat": 2,
+    "calories": 310,
+    "sodium": 60,
+    "tags": [
+      "snacks-smoothies",
+      "high-protein",
+      "easy-prep",
+      "vegetarian",
+      "gluten-free",
+      "egg-free",
+      "small-portions",
+      "low-sodium",
+      "cool-and-gentle"
+    ],
+    "ingredients": [
+      "2/3 cup (150 g) unsweetened nonfat Greek yogurt",
+      "1 tablespoon (16 g) peanut butter with no salt added",
+      "1 medium apple (150 g), sliced",
+      "1 tablespoon (10 g) chia seeds",
+      "1/2 teaspoon cinnamon, 1/2 teaspoon vanilla extract"
+    ],
+    "steps": [
+      "Stir the yogurt, peanut butter, cinnamon and vanilla together until the peanut butter ribbons through the yogurt. A few streaks are welcome.",
+      "Slice the apple and fan the slices on a small plate.",
+      "Spoon the yogurt mixture into a small bowl and scatter the chia seeds on top.",
+      "Dip the apple slices and eat the yogurt first if appetite is short. The yogurt carries the protein; the apple carries the crunch and the fiber."
+    ],
+    "fiber": 8.0,
+    "fiberConfidence": "high",
+    "visualFamily": "plate-greek-yogurt-peanut-butter-apple",
+    "proteinGroup": "dairy",
+    "displayPosition": 13
+  },
+  {
+    "id": "chicken-avocado-lettuce-cups",
+    "image": "kitchen/chicken-avocado-lettuce-cups.jpg",
+    "credit": "",
+    "name": "Chicken and Avocado Lettuce Cups",
+    "category": "Snacks",
+    "time": 15,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 25,
+    "carbs": 11,
+    "fat": 17,
+    "saturatedFat": 3,
+    "calories": 290,
+    "sodium": 85,
+    "tags": [
+      "snacks-smoothies",
+      "high-protein",
+      "easy-prep",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "small-portions",
+      "low-carb",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "7 oz (200 g) chicken breast with no added solution, poached or leftover roasted, shredded",
+      "1 avocado (150 g flesh), diced",
+      "8 small romaine leaves (80 g)",
+      "1/2 cucumber (120 g), diced small",
+      "2 tablespoons (30 g) lime juice",
+      "1/2 tablespoon (7 g) olive oil",
+      "1/2 teaspoon ground cumin, fresh cilantro, black pepper"
+    ],
+    "steps": [
+      "Whisk the lime juice, olive oil, cumin and black pepper in a bowl.",
+      "Fold in the shredded chicken and cucumber and rest the mixture 5 minutes.",
+      "Fold in the avocado and cilantro gently, last, so the avocado keeps its shape.",
+      "Spoon the mixture into the romaine leaves, four cups a person.",
+      "Eat the cups with your hands, slowly. The portion is small and the protein is not, which is the trade a GLP-1 appetite asks for."
+    ],
+    "fiber": 6.2,
+    "fiberConfidence": "high",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 14
+  },
+  {
+    "id": "silken-tofu-berry-smoothie",
+    "image": "kitchen/silken-tofu-berry-smoothie.jpg",
+    "credit": "",
+    "name": "Silken Tofu and Berry Smoothie",
+    "category": "Snacks",
+    "time": 10,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 20,
+    "carbs": 34,
+    "fat": 13,
+    "saturatedFat": 2,
+    "calories": 310,
+    "sodium": 75,
+    "tags": [
+      "snacks-smoothies",
+      "high-protein",
+      "easy-prep",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "small-portions",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "5 1/2 oz (150 g) silken or soft tofu",
+      "3/4 cup (180 g) unsweetened soy milk",
+      "1 cup (150 g) strawberries, fresh or frozen",
+      "1/2 small banana (60 g peeled)",
+      "1 tablespoon (10 g) chia seeds",
+      "1/2 teaspoon vanilla extract, a handful of ice if the fruit is fresh"
+    ],
+    "steps": [
+      "Blend the tofu, soy milk, strawberries, banana, chia seeds and vanilla for a full minute, until the smoothie pours completely smooth.",
+      "Rest the smoothie 3 minutes if time allows; the chia thickens the glass a little.",
+      "Pour into a small glass and drink slowly, over 15 to 20 minutes rather than all at once.",
+      "A drinkable portion earns its place on the day chewing a meal feels like too much. The protein is real food protein, tofu and soy milk, with no powder and no added sugar."
+    ],
+    "fiber": 8.4,
+    "fiberConfidence": "high",
+    "visualFamily": "tofu-tempeh",
+    "proteinGroup": "soy",
+    "displayPosition": 15
+  },
+  {
+    "id": "tempeh-broccoli-sweet-potato-sheet-pan",
+    "image": "kitchen/tempeh-broccoli-sweet-potato-sheet-pan.jpg",
+    "credit": "",
+    "name": "Tempeh, Broccoli and Sweet Potato Sheet Pan",
+    "category": "Dinner",
+    "time": 40,
+    "difficulty": "Easy",
+    "servings": 4,
+    "protein": 23,
+    "carbs": 42,
+    "fat": 24,
+    "saturatedFat": 4,
+    "calories": 440,
+    "sodium": 85,
+    "tags": [
+      "dinner",
+      "high-protein",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "low-sodium"
+    ],
+    "ingredients": [
+      "10 1/2 oz (300 g) tempeh, cut in 3/4 inch cubes",
+      "2 sweet potatoes (450 g), cut in 3/4 inch cubes",
+      "1 large head broccoli (400 g), in florets",
+      "1 red onion (120 g), in wedges",
+      "2 1/2 tablespoons (35 g) olive oil",
+      "3 tablespoons (45 g) tahini",
+      "3 tablespoons (45 g) lemon juice",
+      "2 garlic cloves (6 g), grated",
+      "2 teaspoons smoked paprika, 1 teaspoon ground cumin, parsley, black pepper, water to thin the sauce"
+    ],
+    "steps": [
+      "Heat the oven to 425°F. Steam the tempeh cubes for 8 minutes while the oven heats; steaming removes the bitter edge.",
+      "Toss the sweet potato and onion with half the olive oil, the paprika, cumin and black pepper on a large rimmed baking sheet. Roast 15 minutes.",
+      "Toss the tempeh and broccoli with the remaining oil and add both to the pan in one layer. Roast 15 to 18 minutes more, until the sweet potato is tender, the broccoli edges brown and the tempeh is golden.",
+      "Whisk the tahini, lemon juice and garlic, then whisk in water a tablespoon at a time until the sauce pours.",
+      "Serve the tempeh on top with the lemon tahini spooned over and parsley scattered across the pan. One pan, real protein, and no soy sauce sodium."
+    ],
+    "fiber": 7.9,
+    "fiberConfidence": "medium",
+    "visualFamily": "tofu-tempeh",
+    "proteinGroup": "soy",
+    "displayPosition": 43
+  },
+  {
+    "id": "chicken-zucchini-herb-meatballs",
+    "image": "kitchen/chicken-zucchini-herb-meatballs.jpg",
+    "credit": "",
+    "name": "Chicken, Zucchini and Herb Meatballs with Cauliflower Mash",
+    "category": "Dinner",
+    "time": 40,
+    "difficulty": "Medium",
+    "servings": 4,
+    "protein": 42,
+    "carbs": 27,
+    "fat": 12,
+    "saturatedFat": 2,
+    "calories": 375,
+    "sodium": 180,
+    "tags": [
+      "dinner",
+      "high-protein",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "1 lb 5 oz (600 g) ground chicken breast with no added solution, or chicken breast ground at home",
+      "1 zucchini (200 g), grated and squeezed dry",
+      "1/2 cup (40 g) certified gluten-free rolled oats, pulsed to a coarse flour",
+      "1 small onion (80 g), grated",
+      "3 garlic cloves (9 g), minced",
+      "1 large cauliflower (800 g), in florets",
+      "2 tablespoons (28 g) olive oil, divided",
+      "2 tablespoons (30 g) lemon juice, plus the zest of the lemon",
+      "10 1/2 oz (300 g) green beans, trimmed",
+      "1/2 cup chopped parsley and dill, 1 teaspoon dried oregano, black pepper"
+    ],
+    "steps": [
+      "Heat the oven to 400°F and line a rimmed baking sheet.",
+      "Mix the ground chicken, squeezed zucchini, oat flour, grated onion, garlic, herbs, oregano, lemon zest and black pepper with a light hand. The zucchini and oats keep lean chicken soft with no egg and no breadcrumbs in the bowl.",
+      "Rest the mixture 10 minutes, then roll 20 meatballs with damp hands. Brush the meatballs with half the olive oil.",
+      "Bake 18 to 20 minutes, until the meatballs are golden and reach 165°F in the center.",
+      "Steam the cauliflower 10 to 12 minutes, until very soft, then mash with the remaining olive oil and the lemon juice. Steam the green beans until tender.",
+      "Serve five meatballs a person over the cauliflower mash with the green beans alongside. The meatballs freeze well, cooked, for a small protein portion any night."
+    ],
+    "fiber": 8.5,
+    "fiberConfidence": "high",
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 44
+  },
+  {
+    "id": "shrimp-edamame-cauliflower-skillet",
+    "image": "kitchen/shrimp-edamame-cauliflower-skillet.jpg",
+    "credit": "",
+    "name": "Shrimp, Edamame and Cauliflower Skillet",
+    "category": "Dinner",
+    "time": 20,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 37,
+    "carbs": 22,
+    "fat": 16,
+    "saturatedFat": 2,
+    "calories": 350,
+    "sodium": 195,
+    "tags": [
+      "dinner",
+      "high-protein",
+      "easy-prep",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "8 1/2 oz (240 g) raw shrimp, peeled, with no sodium additives on the label",
+      "1 cup (150 g) shelled edamame, thawed",
+      "1/2 medium cauliflower (300 g), cut in small florets or riced coarse",
+      "1 red bell pepper (120 g), diced",
+      "3 garlic cloves (9 g), sliced",
+      "1 1/2 tablespoons (21 g) olive oil, divided",
+      "2 tablespoons (30 g) lime juice, plus the zest of the lime",
+      "1 tablespoon grated fresh ginger, 1/2 teaspoon smoked paprika, cilantro, black pepper"
+    ],
+    "steps": [
+      "Warm 1 tablespoon of the olive oil in a wide skillet over medium high heat. Cook the cauliflower in one layer for 6 to 8 minutes, stirring twice, until tender with browned edges.",
+      "Add the pepper, garlic and ginger and cook 2 minutes. Move the vegetables to the edges of the pan.",
+      "Add the remaining oil to the center and lay the shrimp in one layer with the paprika and black pepper. Cook 2 minutes, turn the shrimp, and cook 1 to 2 minutes more, until pink and opaque. Shrimp turn rubbery fast; the pan comes off the heat the moment the shrimp curl into loose C shapes.",
+      "Fold in the edamame off the heat; the hot pan warms the edamame through.",
+      "Finish with the lime juice and zest and the cilantro. Read the shrimp label before buying: shrimp treated with sodium additives can carry several times the sodium of untreated shrimp, and the figure here stands for untreated shrimp."
+    ],
+    "fiber": 8.3,
+    "fiberConfidence": "high",
+    "visualFamily": "shrimp",
+    "proteinGroup": "seafood",
+    "displayPosition": 45
+  },
+  {
+    "id": "pork-tenderloin-butternut-green-beans",
+    "image": "kitchen/pork-tenderloin-butternut-green-beans.jpg",
+    "credit": "",
+    "name": "Pork Tenderloin with Butternut and Green Beans",
+    "category": "Dinner",
+    "time": 30,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 36,
+    "carbs": 31,
+    "fat": 9,
+    "saturatedFat": 1.9,
+    "calories": 335,
+    "sodium": 90,
+    "fiber": 7.8,
+    "sugar": 9.0,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 468,
+    "tags": [
+      "dinner",
+      "high-protein",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "300 g pork tenderloin, raw",
+      "300 g butternut squash, cubed",
+      "240 g green beans",
+      "80 g onion, sliced",
+      "10 g olive oil",
+      "6 g garlic, minced",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Roast the squash and onion in half the oil at 425°F for 15 minutes.",
+      "Sear the pork in the rest of the oil, then roast the pork to 145°F and rest the pork 5 minutes.",
+      "Steam the green beans until tender. Slice the pork and plate the pork over the squash with the beans beside."
+    ],
+    "visualFamily": "plate-pork-tenderloin-butternut-green-beans",
+    "proteinGroup": "legume",
+    "displayPosition": 75
+  },
+  {
+    "id": "shrimp-white-bean-spinach-skillet",
+    "image": "kitchen/shrimp-white-bean-spinach-skillet.jpg",
+    "credit": "",
+    "name": "Shrimp, White Bean and Spinach Skillet",
+    "category": "Dinner",
+    "time": 15,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 41,
+    "carbs": 34,
+    "fat": 7,
+    "saturatedFat": 1.0,
+    "calories": 340,
+    "sodium": 215,
+    "fiber": 11.4,
+    "sugar": 3.6,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 433,
+    "tags": [
+      "dinner",
+      "high-protein",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "easy-prep"
+    ],
+    "ingredients": [
+      "280 g shrimp, peeled, no sodium additives",
+      "240 g cooked white beans, no salt added, drained",
+      "100 g baby spinach",
+      "200 g tomatoes, chopped",
+      "10 g olive oil",
+      "6 g garlic, minced",
+      "30 g lemon juice",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Warm the garlic and tomatoes in the oil for 3 minutes.",
+      "Add the beans, then the shrimp, and cook until the shrimp are pink and opaque, 3 to 4 minutes.",
+      "Fold in the spinach off the heat and finish with the lemon juice."
+    ],
+    "visualFamily": "shrimp",
+    "proteinGroup": "seafood",
+    "displayPosition": 53
+  },
+  {
+    "id": "tofu-mushroom-peas-brown-rice",
+    "image": "kitchen/tofu-mushroom-peas-brown-rice.jpg",
+    "credit": "",
+    "name": "Tofu, Mushroom and Peas over Brown Rice",
+    "category": "Dinner",
+    "time": 20,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 35,
+    "carbs": 56,
+    "fat": 19,
+    "saturatedFat": 2.9,
+    "calories": 505,
+    "sodium": 35,
+    "fiber": 11.4,
+    "sugar": 7.9,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 478,
+    "tags": [
+      "dinner",
+      "high-protein",
+      "vegan",
+      "vegetarian",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "280 g firm tofu, cubed",
+      "200 g mushrooms, sliced",
+      "160 g cooked green peas",
+      "300 g cooked brown rice",
+      "10 g olive oil",
+      "6 g garlic, minced",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Brown the tofu in the oil for 7 minutes, turning once.",
+      "Add the mushrooms and garlic and cook until the mushrooms give up their liquid.",
+      "Fold in the peas and rice and warm the pan through."
+    ],
+    "visualFamily": "tofu-tempeh",
+    "proteinGroup": "soy",
+    "displayPosition": 54
+  },
+  {
+    "id": "edamame-cabbage-carrot-rice-bowl",
+    "image": "kitchen/edamame-cabbage-carrot-rice-bowl.jpg",
+    "credit": "",
+    "name": "Edamame, Cabbage and Carrot Rice Bowl",
+    "category": "Lunch",
+    "time": 15,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 21,
+    "carbs": 54,
+    "fat": 15,
+    "saturatedFat": 2.1,
+    "calories": 420,
+    "sodium": 70,
+    "fiber": 13.7,
+    "sugar": 9.1,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 420,
+    "tags": [
+      "lunch",
+      "vegan",
+      "vegetarian",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "easy-prep"
+    ],
+    "ingredients": [
+      "240 g shelled edamame",
+      "200 g cabbage, finely shredded",
+      "100 g carrot, grated",
+      "240 g cooked brown rice",
+      "30 g tahini",
+      "30 g lemon juice",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Whisk the tahini and lemon juice with warm water until the dressing pours.",
+      "Toss the cabbage, carrot and edamame with half the dressing.",
+      "Spoon the vegetables over the rice and finish with the rest of the dressing. Sesame is in the tahini.",
+      "The fiber in the plate is real, so half now and half later is a sound portion, with fluids across the day."
+    ],
+    "visualFamily": "bowl",
+    "proteinGroup": "soy",
+    "displayPosition": 13
+  },
+  {
+    "id": "cod-chickpea-spinach-stew",
+    "image": "kitchen/cod-chickpea-spinach-stew.jpg",
+    "credit": "",
+    "name": "Cod, Chickpea and Spinach Stew",
+    "category": "Dinner",
+    "time": 25,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 41,
+    "carbs": 45,
+    "fat": 10,
+    "saturatedFat": 1.3,
+    "calories": 425,
+    "sodium": 140,
+    "fiber": 12.8,
+    "sugar": 11.6,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 518,
+    "tags": [
+      "dinner",
+      "high-protein",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "300 g cod fillets, raw",
+      "240 g cooked chickpeas, no salt added, drained",
+      "100 g baby spinach",
+      "300 g tomatoes, chopped",
+      "80 g onion, chopped",
+      "10 g olive oil",
+      "6 g garlic, minced",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Soften the onion in the oil, add the garlic and tomatoes, and simmer 8 minutes.",
+      "Add the chickpeas and nestle the cod into the stew. Cover and cook until the cod flakes, 7 to 9 minutes.",
+      "Fold in the spinach and serve the stew in shallow bowls.",
+      "The fiber in the plate is real, so half now and half later is a sound portion, with fluids across the day."
+    ],
+    "visualFamily": "soup-bean",
+    "proteinGroup": "seafood",
+    "displayPosition": 76
+  },
+  {
+    "id": "chicken-white-bean-mushroom-skillet",
+    "image": "kitchen/chicken-white-bean-mushroom-skillet.jpg",
+    "credit": "",
+    "name": "Chicken, White Bean and Mushroom Skillet",
+    "category": "Dinner",
+    "time": 25,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 48,
+    "carbs": 31,
+    "fat": 10,
+    "saturatedFat": 1.8,
+    "calories": 400,
+    "sodium": 165,
+    "fiber": 11.1,
+    "sugar": 2.1,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 413,
+    "tags": [
+      "dinner",
+      "high-protein",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "300 g chicken breast, raw, no added solution",
+      "240 g cooked white beans, no salt added, drained",
+      "150 g mushrooms, sliced",
+      "120 g baby spinach",
+      "10 g olive oil",
+      "6 g garlic, minced",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Cook the chicken in half the oil until the center reaches 165°F, then rest and slice the chicken.",
+      "Brown the mushrooms in the rest of the oil and add the garlic and beans.",
+      "Fold in the spinach and return the chicken to the pan."
+    ],
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 55
+  },
+  {
+    "id": "egg-chickpea-potato-spinach-skillet",
+    "image": "kitchen/egg-chickpea-potato-spinach-skillet.jpg",
+    "credit": "",
+    "name": "Egg, Chickpea, Potato and Spinach Skillet",
+    "category": "Dinner",
+    "time": 25,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 29,
+    "carbs": 71,
+    "fat": 18,
+    "saturatedFat": 4.2,
+    "calories": 550,
+    "sodium": 205,
+    "fiber": 14.2,
+    "sugar": 9.8,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 465,
+    "tags": [
+      "dinner",
+      "vegetarian",
+      "gluten-free",
+      "dairy-free",
+      "nut-free",
+      "budget-friendly"
+    ],
+    "ingredients": [
+      "200 g eggs, about 4 large",
+      "240 g cooked chickpeas, no salt added, drained",
+      "300 g baked potato with skin, cubed",
+      "100 g baby spinach",
+      "80 g onion, chopped",
+      "10 g olive oil",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Crisp the potato and onion in the oil for 8 minutes.",
+      "Add the chickpeas and spinach and cook until the spinach wilts.",
+      "Make four wells, crack in the eggs, cover, and cook until the whites set.",
+      "The fiber in the plate is real, so half now and half later is a sound portion, with fluids across the day."
+    ],
+    "visualFamily": "plate-egg-chickpea-potato-spinach-skillet",
+    "proteinGroup": "egg",
+    "displayPosition": 77
+  },
+  {
+    "id": "ricotta-spinach-egg-toast",
+    "image": "kitchen/ricotta-spinach-egg-toast.jpg",
+    "credit": "",
+    "name": "Ricotta, Spinach and Egg Toast",
+    "category": "Breakfast",
+    "time": 12,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 38,
+    "carbs": 36,
+    "fat": 15,
+    "saturatedFat": 7.0,
+    "calories": 435,
+    "sodium": 645,
+    "fiber": 6.3,
+    "sugar": 9.5,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 440,
+    "tags": [
+      "breakfast",
+      "high-protein",
+      "vegetarian",
+      "nut-free"
+    ],
+    "ingredients": [
+      "60 g whole-grain bread, 1 thick slice",
+      "100 g part-skim ricotta",
+      "50 g egg, 1 large",
+      "100 g egg whites, about 3 large",
+      "50 g baby spinach",
+      "80 g tomato, sliced",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Toast the bread and spread the ricotta thickly over the toast.",
+      "Wilt the spinach in a nonstick pan, add the whisked egg and egg whites, and cook the eggs gently until just set.",
+      "Set the eggs and spinach on the toast with the tomato beside."
+    ],
+    "visualFamily": "plate-ricotta-spinach-egg-toast",
+    "proteinGroup": "egg",
+    "displayPosition": 34
+  },
+  {
+    "id": "eggs-yogurt-cucumber-seed-plate",
+    "image": "kitchen/eggs-yogurt-cucumber-seed-plate.jpg",
+    "credit": "",
+    "name": "Eggs, Yogurt, Cucumber and Seed Plate",
+    "category": "Snacks",
+    "time": 8,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 28,
+    "carbs": 15,
+    "fat": 11,
+    "saturatedFat": 2.6,
+    "calories": 260,
+    "sodium": 140,
+    "fiber": 2.2,
+    "sugar": 9.9,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 430,
+    "tags": [
+      "snacks-smoothies",
+      "high-protein",
+      "vegetarian",
+      "gluten-free",
+      "nut-free",
+      "easy-prep",
+      "cool-and-gentle"
+    ],
+    "ingredients": [
+      "50 g hard-boiled egg, 1 large",
+      "170 g unsweetened nonfat Greek yogurt",
+      "120 g cucumber, sliced",
+      "80 g tomato, wedges",
+      "10 g pumpkin seeds",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Halve the egg and spoon the yogurt beside the egg.",
+      "Fan the cucumber and tomato around the plate and scatter the pumpkin seeds over the yogurt."
+    ],
+    "visualFamily": "plate-eggs-yogurt-cucumber-seed-plate",
+    "proteinGroup": "egg",
+    "displayPosition": 16
+  },
+  {
+    "id": "shrimp-rice-zucchini-peas-bowl",
+    "image": "kitchen/shrimp-rice-zucchini-peas-bowl.jpg",
+    "credit": "",
+    "name": "Shrimp, Rice, Zucchini and Peas Bowl",
+    "category": "Light Meals",
+    "time": 15,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 32,
+    "carbs": 43,
+    "fat": 7,
+    "saturatedFat": 1.1,
+    "calories": 350,
+    "sodium": 155,
+    "fiber": 4.9,
+    "sugar": 6.9,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 420,
+    "tags": [
+      "small-portions",
+      "high-protein",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "120 g shrimp, peeled, no sodium additives",
+      "100 g cooked white rice",
+      "120 g zucchini, diced",
+      "60 g cooked green peas",
+      "5 g olive oil",
+      "15 g lemon juice",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Soften the zucchini in the oil for 4 minutes.",
+      "Add the shrimp and cook until the shrimp are pink and opaque.",
+      "Fold in the rice and peas, warm the bowl through, and finish with the lemon juice."
+    ],
+    "visualFamily": "shrimp",
+    "proteinGroup": "seafood",
+    "displayPosition": 16
+  },
+  {
+    "id": "small-egg-white-cottage-spinach-scramble",
+    "image": "kitchen/small-egg-white-cottage-spinach-scramble.jpg",
+    "credit": "",
+    "name": "Soft Egg White, Cottage Cheese and Spinach Scramble",
+    "category": "Breakfast",
+    "time": 10,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 29,
+    "carbs": 8,
+    "fat": 11,
+    "saturatedFat": 2.5,
+    "calories": 250,
+    "sodium": 600,
+    "fiber": 1.8,
+    "sugar": 5.0,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": true,
+    "portionGrams": 355,
+    "tags": [
+      "breakfast",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "vegetarian",
+      "gluten-free",
+      "nut-free",
+      "low-carb"
+    ],
+    "ingredients": [
+      "50 g 1 large egg",
+      "100 g egg whites, about 3 large",
+      "80 g lowfat cottage cheese",
+      "40 g baby spinach",
+      "5 g olive oil",
+      "80 g tomato, diced"
+    ],
+    "steps": [
+      "Wilt the spinach in the oil over low heat for 1 minute, then add the tomato.",
+      "Whisk the egg, egg whites and cottage cheese and pour the mixture in. Stir slowly with a spatula.",
+      "Take the pan off the heat while the curds still look soft and glossy. Eat the eggs first, slowly."
+    ],
+    "visualFamily": "omelet-scramble",
+    "proteinGroup": "egg",
+    "displayPosition": 36
+  },
+  {
+    "id": "small-yogurt-oat-chia-blueberry-jar",
+    "image": "kitchen/small-yogurt-oat-chia-blueberry-jar.jpg",
+    "credit": "",
+    "name": "Greek Yogurt, Oat and Blueberry Small Jar",
+    "category": "Breakfast",
+    "time": 5,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 24,
+    "carbs": 38,
+    "fat": 5,
+    "saturatedFat": 0.7,
+    "calories": 285,
+    "sodium": 65,
+    "fiber": 7.3,
+    "sugar": 13.8,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": true,
+    "portionGrams": 288,
+    "tags": [
+      "breakfast",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "low-sodium",
+      "high-fiber",
+      "vegetarian",
+      "gluten-free",
+      "nut-free",
+      "egg-free",
+      "cool-and-gentle"
+    ],
+    "ingredients": [
+      "170 g unsweetened nonfat Greek yogurt",
+      "25 g certified gluten-free rolled oats",
+      "8 g chia seeds",
+      "80 g blueberries",
+      "5 g lemon juice"
+    ],
+    "steps": [
+      "Stir the yogurt, oats, chia and lemon juice in a small jar.",
+      "Rest the jar 10 minutes, or overnight, until the oats soften.",
+      "Spoon the blueberries over the top. Half the jar keeps well for later the same day."
+    ],
+    "visualFamily": "jar",
+    "proteinGroup": "dairy",
+    "displayPosition": 35
+  },
+  {
+    "id": "small-tofu-sweet-potato-breakfast",
+    "image": "kitchen/small-tofu-sweet-potato-breakfast.jpg",
+    "credit": "",
+    "name": "Tofu and Sweet Potato Breakfast Plate",
+    "category": "Breakfast",
+    "time": 15,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 26,
+    "carbs": 31,
+    "fat": 19,
+    "saturatedFat": 2.7,
+    "calories": 370,
+    "sodium": 95,
+    "fiber": 7.9,
+    "sugar": 8.6,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 300,
+    "tags": [
+      "breakfast",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "low-sodium",
+      "high-fiber",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "130 g firm tofu, drained and cubed",
+      "120 g baked sweet potato flesh, cubed",
+      "40 g baby spinach",
+      "7 g olive oil",
+      "3 g garlic, minced"
+    ],
+    "steps": [
+      "Brown the tofu in the oil over medium heat for 6 to 8 minutes, turning once.",
+      "Add the sweet potato and garlic for 2 minutes.",
+      "Fold in the spinach off the heat. Season with black pepper and smoked paprika if you like."
+    ],
+    "visualFamily": "tofu-tempeh",
+    "proteinGroup": "soy",
+    "displayPosition": 13
+  },
+  {
+    "id": "small-salmon-egg-cucumber-plate",
+    "image": "kitchen/small-salmon-egg-cucumber-plate.jpg",
+    "credit": "",
+    "name": "Salmon, Egg and Cucumber Breakfast Plate",
+    "category": "Breakfast",
+    "time": 12,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 25,
+    "carbs": 6,
+    "fat": 21,
+    "saturatedFat": 4.9,
+    "calories": 315,
+    "sodium": 125,
+    "fiber": 1.2,
+    "sugar": 2.5,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 280,
+    "tags": [
+      "breakfast",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "low-sodium",
+      "gluten-free",
+      "dairy-free",
+      "nut-free",
+      "low-carb"
+    ],
+    "ingredients": [
+      "85 g raw salmon fillet, skinless",
+      "50 g 1 large egg, soft boiled",
+      "100 g cucumber, sliced",
+      "30 g romaine leaves",
+      "10 g lemon juice",
+      "5 g olive oil"
+    ],
+    "steps": [
+      "Cook the salmon in a covered skillet over medium low heat for 6 to 8 minutes, until the salmon flakes.",
+      "Halve the soft boiled egg.",
+      "Plate the salmon first, then the egg and cucumber, with lemon and oil over the greens."
+    ],
+    "visualFamily": "salmon",
+    "proteinGroup": "seafood",
+    "displayPosition": 37
+  },
+  {
+    "id": "small-quinoa-apple-walnut-breakfast",
+    "image": "kitchen/small-quinoa-apple-walnut-breakfast.jpg",
+    "credit": "",
+    "name": "Quinoa, Apple and Tofu Cream Breakfast Bowl",
+    "category": "Breakfast",
+    "time": 10,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 18,
+    "carbs": 39,
+    "fat": 19,
+    "saturatedFat": 2.5,
+    "calories": 385,
+    "sodium": 35,
+    "fiber": 9.3,
+    "sugar": 10.4,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 348,
+    "tags": [
+      "breakfast",
+      "small-portions",
+      "easy-prep",
+      "low-sodium",
+      "high-fiber",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free"
+    ],
+    "ingredients": [
+      "90 g cooked quinoa, no salt added",
+      "60 g unsweetened soy milk",
+      "80 g apple with skin, diced",
+      "8 g walnuts, chopped",
+      "10 g chia seeds",
+      "10 g pumpkin seeds",
+      "90 g soft tofu, blended smooth with the soy milk"
+    ],
+    "steps": [
+      "Warm the quinoa and soy milk in a small pan for 3 minutes.",
+      "Stir in the chia and rest the bowl 2 minutes to thicken.",
+      "Top with the apple, walnuts and pumpkin seeds, with cinnamon if you like."
+    ],
+    "visualFamily": "tofu-tempeh",
+    "proteinGroup": "soy",
+    "displayPosition": 38
+  },
+  {
+    "id": "small-ricotta-blueberry-toast",
+    "image": "kitchen/small-ricotta-blueberry-toast.jpg",
+    "credit": "",
+    "name": "Ricotta and Blueberry Toast Plate",
+    "category": "Breakfast",
+    "time": 7,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 23,
+    "carbs": 36,
+    "fat": 12,
+    "saturatedFat": 5.1,
+    "calories": 345,
+    "sodium": 375,
+    "fiber": 7.0,
+    "sugar": 12.7,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 263,
+    "tags": [
+      "breakfast",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "high-fiber",
+      "vegetarian",
+      "nut-free",
+      "egg-free"
+    ],
+    "ingredients": [
+      "45 g whole wheat bread, 1 thick slice",
+      "90 g part skim ricotta",
+      "70 g blueberries",
+      "8 g ground flaxseed",
+      "50 g egg whites, cooked as a small white omelet on the side"
+    ],
+    "steps": [
+      "Toast the bread until firm at the edges.",
+      "Cook the egg whites gently in a nonstick pan and fold the whites once.",
+      "Spread the ricotta thick, add the blueberries and flaxseed, and eat the egg white first if appetite is short."
+    ],
+    "visualFamily": "plate-small-ricotta-blueberry-toast",
+    "proteinGroup": "dairy",
+    "displayPosition": 39
+  },
+  {
+    "id": "small-shrimp-avocado-cucumber",
+    "image": "kitchen/small-shrimp-avocado-cucumber.jpg",
+    "credit": "",
+    "name": "Shrimp, Avocado and Cucumber Plate",
+    "category": "Lunch",
+    "time": 12,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 27,
+    "carbs": 15,
+    "fat": 15,
+    "saturatedFat": 2.1,
+    "calories": 280,
+    "sodium": 155,
+    "fiber": 5.8,
+    "sugar": 5.1,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 410,
+    "tags": [
+      "lunch",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "high-fiber",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "low-carb"
+    ],
+    "ingredients": [
+      "120 g raw shrimp, peeled, no sodium additives on the label",
+      "60 g avocado, sliced",
+      "120 g cucumber, sliced",
+      "90 g tomato, wedged",
+      "15 g lime juice",
+      "5 g olive oil"
+    ],
+    "steps": [
+      "Cook the shrimp in the oil for 1 to 2 minutes a side, until pink and opaque.",
+      "Cool the shrimp 2 minutes so the avocado stays fresh.",
+      "Plate the shrimp over the cucumber and tomato, then add the avocado and lime."
+    ],
+    "visualFamily": "shrimp",
+    "proteinGroup": "seafood",
+    "displayPosition": 25
+  },
+  {
+    "id": "small-chicken-lentil-cucumber",
+    "image": "kitchen/small-chicken-lentil-cucumber.jpg",
+    "credit": "",
+    "name": "Chicken and Lentil Cucumber Lunch",
+    "category": "Lunch",
+    "time": 15,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 36,
+    "carbs": 30,
+    "fat": 11,
+    "saturatedFat": 1.7,
+    "calories": 355,
+    "sodium": 95,
+    "fiber": 10.4,
+    "sugar": 6.0,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 420,
+    "tags": [
+      "lunch",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "low-sodium",
+      "high-fiber",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "110 g raw chicken breast, no added solution",
+      "110 g cooked lentils, no salt added",
+      "90 g cucumber, diced",
+      "80 g tomato, diced",
+      "15 g lemon juice",
+      "7 g olive oil",
+      "8 g fresh parsley, chopped"
+    ],
+    "steps": [
+      "Poach or skillet cook the chicken until the chicken reaches 165 degrees F, then rest and slice the chicken.",
+      "Stir the lentils, cucumber, tomato, lemon, oil and parsley.",
+      "Lay the chicken over the lentils so the protein is the first thing on the fork."
+    ],
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 26
+  },
+  {
+    "id": "small-tofu-edamame-cabbage",
+    "image": "kitchen/small-tofu-edamame-cabbage.jpg",
+    "credit": "",
+    "name": "Tofu, Edamame and Cabbage Slaw Plate",
+    "category": "Lunch",
+    "time": 14,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 29,
+    "carbs": 23,
+    "fat": 23,
+    "saturatedFat": 3.2,
+    "calories": 380,
+    "sodium": 75,
+    "fiber": 10.8,
+    "sugar": 7.9,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 350,
+    "tags": [
+      "lunch",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "low-sodium",
+      "high-fiber",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "100 g firm tofu, cubed",
+      "70 g shelled edamame, thawed",
+      "100 g green cabbage, finely shredded",
+      "50 g carrot, grated",
+      "10 g tahini",
+      "15 g lime juice",
+      "5 g olive oil"
+    ],
+    "steps": [
+      "Brown the tofu in the oil for 7 minutes.",
+      "Whisk the tahini and lime with 2 tablespoons warm water.",
+      "Toss the cabbage, carrot and edamame with the dressing and set the tofu on top. Sesame is in the tahini."
+    ],
+    "visualFamily": "tofu-tempeh",
+    "proteinGroup": "soy",
+    "displayPosition": 28
+  },
+  {
+    "id": "small-tuna-white-bean-tomato",
+    "image": "kitchen/small-tuna-white-bean-tomato.jpg",
+    "credit": "",
+    "name": "Tuna, White Bean and Tomato Small Plate",
+    "category": "Lunch",
+    "time": 8,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 32,
+    "carbs": 30,
+    "fat": 9,
+    "saturatedFat": 1.2,
+    "calories": 320,
+    "sodium": 220,
+    "fiber": 10.1,
+    "sugar": 5.1,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 382,
+    "tags": [
+      "lunch",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "high-fiber",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "85 g canned tuna in water, drained",
+      "100 g cooked white beans, no salt added, rinsed",
+      "110 g tomato, chopped",
+      "40 g romaine, torn",
+      "15 g lemon juice",
+      "7 g olive oil",
+      "25 g red onion, finely diced"
+    ],
+    "steps": [
+      "Flake the tuna in large pieces rather than mashing the tuna.",
+      "Fold in the beans, tomato, onion, lemon and oil.",
+      "Spoon the salad over the romaine. Canned tuna carries the sodium here, so the plate wears no low sodium tag."
+    ],
+    "visualFamily": "tuna-bean",
+    "proteinGroup": "seafood",
+    "displayPosition": 29
+  },
+  {
+    "id": "small-egg-chickpea-spinach",
+    "image": "kitchen/small-egg-chickpea-spinach.jpg",
+    "credit": "",
+    "name": "Egg, Chickpea and Spinach Lunch Bowl",
+    "category": "Lunch",
+    "time": 12,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 24,
+    "carbs": 32,
+    "fat": 20,
+    "saturatedFat": 4.5,
+    "calories": 390,
+    "sodium": 190,
+    "fiber": 8.7,
+    "sugar": 6.7,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 345,
+    "tags": [
+      "lunch",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "high-fiber",
+      "vegetarian",
+      "gluten-free",
+      "dairy-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "100 g 2 large eggs, hard boiled",
+      "90 g cooked chickpeas, no salt added",
+      "50 g baby spinach",
+      "80 g cucumber, diced",
+      "5 g olive oil",
+      "15 g lemon juice",
+      "5 g pumpkin seeds"
+    ],
+    "steps": [
+      "Warm the chickpeas in the oil with smoked paprika for 4 minutes.",
+      "Halve the eggs.",
+      "Build the bowl spinach first, chickpeas second, eggs on top, then lemon and seeds."
+    ],
+    "visualFamily": "bowl",
+    "proteinGroup": "egg",
+    "displayPosition": 17
+  },
+  {
+    "id": "small-black-bean-quinoa-corn",
+    "image": "kitchen/small-black-bean-quinoa-corn.jpg",
+    "credit": "",
+    "name": "Black Bean, Quinoa and Corn Small Bowl",
+    "category": "Lunch",
+    "time": 12,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 18,
+    "carbs": 60,
+    "fat": 12,
+    "saturatedFat": 1.8,
+    "calories": 395,
+    "sodium": 20,
+    "fiber": 16.6,
+    "sugar": 6.8,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 368,
+    "tags": [
+      "lunch",
+      "small-portions",
+      "easy-prep",
+      "low-sodium",
+      "high-fiber",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "110 g cooked black beans, no salt added",
+      "70 g cooked quinoa",
+      "50 g sweet corn",
+      "35 g avocado, diced",
+      "80 g tomato, diced",
+      "15 g lime juice",
+      "8 g pumpkin seeds"
+    ],
+    "steps": [
+      "Warm the beans, quinoa and corn together for 4 minutes.",
+      "Stir in the lime and cumin if you like.",
+      "Top with the tomato, avocado and seeds. The fiber is real, so half now and half later is a sound slow stomach plan."
+    ],
+    "visualFamily": "bowl",
+    "proteinGroup": "legume",
+    "displayPosition": 31
+  },
+  {
+    "id": "small-cod-sweet-potato-green-beans",
+    "image": "kitchen/small-cod-sweet-potato-green-beans.jpg",
+    "credit": "",
+    "name": "Cod, Sweet Potato and Green Beans",
+    "category": "Dinner",
+    "time": 18,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 30,
+    "carbs": 39,
+    "fat": 8,
+    "saturatedFat": 1.1,
+    "calories": 350,
+    "sodium": 135,
+    "fiber": 8.7,
+    "sugar": 13.6,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": true,
+    "portionGrams": 417,
+    "tags": [
+      "dinner",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "low-sodium",
+      "high-fiber",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "140 g raw cod fillet",
+      "150 g baked sweet potato flesh",
+      "110 g green beans",
+      "7 g olive oil",
+      "10 g lemon juice"
+    ],
+    "steps": [
+      "Bake or cover cook the cod with the oil and lemon until the cod flakes, about 10 to 12 minutes.",
+      "Steam the green beans until tender, not crisp, on a tender day.",
+      "Mash the sweet potato lightly and plate the cod first."
+    ],
+    "visualFamily": "white-fish",
+    "proteinGroup": "seafood",
+    "displayPosition": 78
+  },
+  {
+    "id": "small-chicken-mushroom-quinoa",
+    "image": "kitchen/small-chicken-mushroom-quinoa.jpg",
+    "credit": "",
+    "name": "Chicken, Mushroom and Quinoa Plate",
+    "category": "Dinner",
+    "time": 18,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 38,
+    "carbs": 28,
+    "fat": 13,
+    "saturatedFat": 2.0,
+    "calories": 375,
+    "sodium": 140,
+    "fiber": 4.9,
+    "sugar": 3.3,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 391,
+    "tags": [
+      "dinner",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "low-sodium",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "130 g raw chicken breast, no added solution",
+      "100 g cooked quinoa",
+      "110 g mushrooms, sliced",
+      "40 g baby spinach",
+      "7 g olive oil",
+      "4 g garlic, minced"
+    ],
+    "steps": [
+      "Cook the chicken in half the oil until the chicken reaches 165 degrees F. Rest the chicken.",
+      "Brown the mushrooms in the rest of the oil, then add the garlic and spinach.",
+      "Slice the chicken over the quinoa and spoon the mushrooms beside the chicken."
+    ],
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 79
+  },
+  {
+    "id": "small-shrimp-peas-rice",
+    "image": "kitchen/small-shrimp-peas-rice.jpg",
+    "credit": "",
+    "name": "Shrimp, Peas and Rice Small Dinner",
+    "category": "Dinner",
+    "time": 12,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 33,
+    "carbs": 44,
+    "fat": 8,
+    "saturatedFat": 1.3,
+    "calories": 380,
+    "sodium": 160,
+    "fiber": 4.9,
+    "sugar": 4.9,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 331,
+    "tags": [
+      "dinner",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "130 g raw shrimp, peeled, no sodium additives on the label",
+      "100 g cooked white rice, no salt added",
+      "80 g cooked green peas, no salt added",
+      "7 g olive oil",
+      "4 g garlic, sliced",
+      "10 g lemon juice"
+    ],
+    "steps": [
+      "Cook the garlic in the oil for 30 seconds, then the shrimp for 1 to 2 minutes a side.",
+      "Fold in the peas and rice off the heat to warm through.",
+      "Finish with lemon. Eat the shrimp first while appetite is strongest."
+    ],
+    "visualFamily": "shrimp",
+    "proteinGroup": "seafood",
+    "displayPosition": 80
+  },
+  {
+    "id": "small-tofu-broccoli-brown-rice",
+    "image": "kitchen/small-tofu-broccoli-brown-rice.jpg",
+    "credit": "",
+    "name": "Tofu, Broccoli and Brown Rice Plate",
+    "category": "Dinner",
+    "time": 16,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 27,
+    "carbs": 34,
+    "fat": 21,
+    "saturatedFat": 3.1,
+    "calories": 395,
+    "sodium": 65,
+    "fiber": 8.3,
+    "sugar": 3.5,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 352,
+    "tags": [
+      "dinner",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "low-sodium",
+      "high-fiber",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "115 g firm tofu, cubed",
+      "82 g cooked brown rice, no salt added",
+      "130 g broccoli florets",
+      "8 g tahini",
+      "12 g lemon juice",
+      "5 g olive oil"
+    ],
+    "steps": [
+      "Brown the tofu in the oil for 8 minutes.",
+      "Steam the broccoli until tender.",
+      "Whisk the tahini, lemon and warm water and spoon the sauce over the plate. Sesame is in the tahini."
+    ],
+    "visualFamily": "tofu-tempeh",
+    "proteinGroup": "soy",
+    "displayPosition": 81
+  },
+  {
+    "id": "small-pork-apple-cabbage",
+    "image": "kitchen/small-pork-apple-cabbage.jpg",
+    "credit": "",
+    "name": "Pork Tenderloin, Apple and Cabbage",
+    "category": "Dinner",
+    "time": 20,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 30,
+    "carbs": 27,
+    "fat": 11,
+    "saturatedFat": 2.0,
+    "calories": 310,
+    "sodium": 95,
+    "fiber": 6.8,
+    "sugar": 17.0,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 437,
+    "tags": [
+      "dinner",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "low-sodium",
+      "high-fiber",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "130 g raw pork tenderloin, trimmed",
+      "100 g apple with skin, sliced",
+      "140 g green cabbage, shredded",
+      "50 g onion, sliced",
+      "7 g olive oil",
+      "10 g red wine vinegar"
+    ],
+    "steps": [
+      "Sear the pork and cook the pork to 145 degrees F, then rest the pork 5 minutes.",
+      "Soften the cabbage, onion and apple in the same pan for 7 minutes.",
+      "Add the vinegar, slice the pork thin, and lay the pork over the cabbage."
+    ],
+    "visualFamily": "plate-small-pork-apple-cabbage",
+    "proteinGroup": "meat",
+    "displayPosition": 82
+  },
+  {
+    "id": "small-beef-cauliflower-carrot",
+    "image": "kitchen/small-beef-cauliflower-carrot.jpg",
+    "credit": "",
+    "name": "Lean Beef, Cauliflower and Carrot Plate",
+    "category": "Dinner",
+    "time": 18,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 28,
+    "carbs": 23,
+    "fat": 17,
+    "saturatedFat": 5.3,
+    "calories": 350,
+    "sodium": 200,
+    "fiber": 6.9,
+    "sugar": 9.6,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 434,
+    "tags": [
+      "dinner",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "high-fiber",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "low-carb"
+    ],
+    "ingredients": [
+      "115 g raw ground beef, 90 percent lean",
+      "170 g cauliflower florets",
+      "90 g carrots, sliced",
+      "50 g onion, diced",
+      "5 g olive oil",
+      "4 g garlic, minced"
+    ],
+    "steps": [
+      "Brown the beef and drain the pan.",
+      "Cook the cauliflower, carrot and onion in the oil until tender with browned edges.",
+      "Return the beef with the garlic and black pepper for 2 minutes. A smaller, leaner plate than a burger dinner, with the vegetables doing real work."
+    ],
+    "visualFamily": "plate-small-beef-cauliflower-carrot",
+    "proteinGroup": "meat",
+    "displayPosition": 83
+  },
+  {
+    "id": "small-lentil-spinach-sweet-potato",
+    "image": "kitchen/small-lentil-spinach-sweet-potato.jpg",
+    "credit": "",
+    "name": "Lentil, Spinach and Sweet Potato Bowl",
+    "category": "Dinner",
+    "time": 16,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 19,
+    "carbs": 59,
+    "fat": 11,
+    "saturatedFat": 1.7,
+    "calories": 390,
+    "sodium": 85,
+    "fiber": 17.0,
+    "sugar": 12.3,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": true,
+    "portionGrams": 373,
+    "tags": [
+      "dinner",
+      "small-portions",
+      "easy-prep",
+      "low-sodium",
+      "high-fiber",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "140 g cooked lentils, no salt added",
+      "110 g baked sweet potato flesh, cubed",
+      "50 g baby spinach",
+      "50 g onion, diced",
+      "7 g olive oil",
+      "10 g lemon juice",
+      "6 g pumpkin seeds"
+    ],
+    "steps": [
+      "Soften the onion in the oil, then add the lentils and sweet potato with cumin and turmeric if you like.",
+      "Fold in the spinach until the spinach wilts.",
+      "Finish with lemon and seeds. Soft enough for a tender evening, and the fiber argues for eating slowly."
+    ],
+    "visualFamily": "bowl",
+    "proteinGroup": "legume",
+    "displayPosition": 84
+  },
+  {
+    "id": "small-salmon-zucchini-potato",
+    "image": "kitchen/small-salmon-zucchini-potato.jpg",
+    "credit": "",
+    "name": "Salmon, Zucchini and Potato Plate",
+    "category": "Dinner",
+    "time": 18,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 25,
+    "carbs": 29,
+    "fat": 20,
+    "saturatedFat": 4.0,
+    "calories": 390,
+    "sodium": 80,
+    "fiber": 3.8,
+    "sugar": 4.6,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 351,
+    "tags": [
+      "dinner",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "low-sodium",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "100 g raw salmon fillet, skinless",
+      "115 g baked potato with skin, wedged",
+      "120 g zucchini, thick slices",
+      "6 g olive oil",
+      "10 g lemon juice"
+    ],
+    "steps": [
+      "Roast the zucchini and potato wedges in the oil at 425 degrees F for 15 minutes.",
+      "Cook the salmon in a covered skillet until the salmon flakes.",
+      "Plate the salmon first with lemon, vegetables beside the salmon rather than under the salmon."
+    ],
+    "visualFamily": "salmon",
+    "proteinGroup": "seafood",
+    "displayPosition": 85
+  },
+  {
+    "id": "small-chicken-potato-carrot-mash",
+    "image": "kitchen/small-chicken-potato-carrot-mash.jpg",
+    "credit": "",
+    "name": "Chicken, Potato and Carrot Mash Bowl",
+    "category": "Light Meals",
+    "time": 20,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 29,
+    "carbs": 39,
+    "fat": 9,
+    "saturatedFat": 1.5,
+    "calories": 355,
+    "sodium": 150,
+    "fiber": 5.5,
+    "sugar": 5.6,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": true,
+    "portionGrams": 406,
+    "tags": [
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "110 g raw chicken breast, no added solution",
+      "150 g baked potato flesh and skin",
+      "80 g carrots, cooked until very tender",
+      "6 g olive oil",
+      "60 g hot water, for mashing"
+    ],
+    "steps": [
+      "Poach the chicken gently until the chicken reaches 165 degrees F, then shred the chicken fine.",
+      "Mash the potato and carrots with the oil and hot water until soft.",
+      "Fold the chicken through the mash. Warm, gentle and small, built for shot day. Texture and portion are the claim, never a treatment."
+    ],
+    "visualFamily": "sliced-chicken",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 17
+  },
+  {
+    "id": "small-tofu-butternut-soup",
+    "image": "kitchen/small-tofu-butternut-soup.jpg",
+    "credit": "",
+    "name": "Silken Tofu and Butternut Soup Cup",
+    "category": "Light Meals",
+    "time": 18,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 15,
+    "carbs": 26,
+    "fat": 15,
+    "saturatedFat": 2.1,
+    "calories": 270,
+    "sodium": 20,
+    "fiber": 4.7,
+    "sugar": 6.4,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": true,
+    "portionGrams": 502,
+    "tags": [
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "low-sodium",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "160 g soft tofu",
+      "160 g butternut squash, cubed",
+      "40 g onion, diced",
+      "6 g olive oil",
+      "130 g water",
+      "6 g pumpkin seeds, optional on top"
+    ],
+    "steps": [
+      "Soften the onion in the oil, add the squash and water, and simmer until the squash collapses.",
+      "Blend with the tofu until smooth, with fresh ginger if ginger sits well with you.",
+      "Warm the soup without boiling the soup. Sip the cup over 15 to 20 minutes."
+    ],
+    "visualFamily": "soup-blended",
+    "proteinGroup": "soy",
+    "displayPosition": 18
+  },
+  {
+    "id": "small-white-bean-zucchini-soup",
+    "image": "kitchen/small-white-bean-zucchini-soup.jpg",
+    "credit": "",
+    "name": "White Bean and Zucchini Blended Soup",
+    "category": "Light Meals",
+    "time": 16,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 14,
+    "carbs": 39,
+    "fat": 8,
+    "saturatedFat": 1.2,
+    "calories": 270,
+    "sodium": 15,
+    "fiber": 12.8,
+    "sugar": 5.5,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": true,
+    "portionGrams": 457,
+    "tags": [
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "low-sodium",
+      "high-fiber",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "145 g cooked white beans, no salt added",
+      "125 g zucchini, chopped",
+      "40 g onion, diced",
+      "7 g olive oil",
+      "10 g lemon juice",
+      "130 g water"
+    ],
+    "steps": [
+      "Soften the onion and zucchini in the oil for 6 minutes.",
+      "Add the beans and water and simmer 6 minutes.",
+      "Blend smooth and finish with lemon. Blended beans ask little chewing and still carry protein and fiber."
+    ],
+    "visualFamily": "soup-bean",
+    "proteinGroup": "legume",
+    "displayPosition": 19
+  },
+  {
+    "id": "small-cod-rice-spinach-soft",
+    "image": "kitchen/small-cod-rice-spinach-soft.jpg",
+    "credit": "",
+    "name": "Cod, Rice and Spinach Soft Bowl",
+    "category": "Light Meals",
+    "time": 16,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 28,
+    "carbs": 42,
+    "fat": 8,
+    "saturatedFat": 1.1,
+    "calories": 355,
+    "sodium": 105,
+    "fiber": 1.5,
+    "sugar": 0.6,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": true,
+    "portionGrams": 376,
+    "tags": [
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "low-sodium",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "130 g raw cod fillet",
+      "140 g cooked white rice, no salt added",
+      "40 g baby spinach",
+      "6 g olive oil",
+      "10 g lemon juice",
+      "50 g hot water"
+    ],
+    "steps": [
+      "Poach the cod in shallow water until the cod flakes in large soft pieces.",
+      "Stir the spinach and hot water into the rice until the spinach wilts.",
+      "Set the cod on the rice with the oil and lemon. Gentle on purpose for a rough day."
+    ],
+    "visualFamily": "white-fish",
+    "proteinGroup": "seafood",
+    "displayPosition": 20
+  },
+  {
+    "id": "small-edamame-cucumber-cup",
+    "image": "kitchen/small-edamame-cucumber-cup.jpg",
+    "credit": "",
+    "name": "Edamame and Cucumber Protein Cup",
+    "category": "Snacks",
+    "time": 6,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 18,
+    "carbs": 16,
+    "fat": 14,
+    "saturatedFat": 1.9,
+    "calories": 240,
+    "sodium": 10,
+    "fiber": 7.6,
+    "sugar": 4.6,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 240,
+    "tags": [
+      "snacks-smoothies",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "low-sodium",
+      "high-fiber",
+      "vegetarian",
+      "vegan",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "130 g shelled edamame, thawed",
+      "90 g cucumber, diced",
+      "10 g lime juice",
+      "4 g olive oil",
+      "6 g pumpkin seeds"
+    ],
+    "steps": [
+      "Warm the edamame or serve the edamame cold, whichever sits better.",
+      "Toss with the cucumber, lime and oil.",
+      "Top with the seeds and eat with a spoon, slowly."
+    ],
+    "visualFamily": "plate-small-edamame-cucumber-cup",
+    "proteinGroup": "soy",
+    "displayPosition": 17
+  },
+  {
+    "id": "small-yogurt-strawberry-seeds",
+    "image": "kitchen/small-yogurt-strawberry-seeds.jpg",
+    "credit": "",
+    "name": "Greek Yogurt, Strawberry and Seed Cup",
+    "category": "Snacks",
+    "time": 5,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 22,
+    "carbs": 18,
+    "fat": 7,
+    "saturatedFat": 1.1,
+    "calories": 215,
+    "sodium": 65,
+    "fiber": 5.2,
+    "sugar": 10.5,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": true,
+    "portionGrams": 286,
+    "tags": [
+      "snacks-smoothies",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "low-sodium",
+      "vegetarian",
+      "gluten-free",
+      "egg-free",
+      "nut-free",
+      "cool-and-gentle"
+    ],
+    "ingredients": [
+      "170 g unsweetened nonfat Greek yogurt",
+      "100 g strawberries, sliced",
+      "8 g chia seeds",
+      "8 g pumpkin seeds"
+    ],
+    "steps": [
+      "Spoon the yogurt into a small cup.",
+      "Rest the chia on the yogurt 5 minutes so the seeds soften.",
+      "Add the strawberries and pumpkin seeds."
+    ],
+    "visualFamily": "plate-small-yogurt-strawberry-seeds",
+    "proteinGroup": "dairy",
+    "displayPosition": 18
+  },
+  {
+    "id": "small-hummus-egg-vegetables",
+    "image": "kitchen/small-hummus-egg-vegetables.jpg",
+    "credit": "",
+    "name": "Hummus, Egg and Vegetable Plate",
+    "category": "Snacks",
+    "time": 8,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 14,
+    "carbs": 25,
+    "fat": 12,
+    "saturatedFat": 2.5,
+    "calories": 250,
+    "sodium": 390,
+    "fiber": 8.1,
+    "sugar": 8.2,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 350,
+    "tags": [
+      "snacks-smoothies",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "high-fiber",
+      "vegetarian",
+      "gluten-free",
+      "dairy-free",
+      "nut-free",
+      "cool-and-gentle"
+    ],
+    "ingredients": [
+      "70 g hummus",
+      "50 g 1 large egg, hard boiled",
+      "90 g cucumber, sticks",
+      "70 g carrots, sticks",
+      "70 g red bell pepper, strips"
+    ],
+    "steps": [
+      "Halve the egg and set the egg beside the hummus, not buried in the hummus.",
+      "Fan the vegetables around the plate.",
+      "Eat the egg and hummus first. Store hummus carries sodium, and the figure says so."
+    ],
+    "visualFamily": "plate-small-hummus-egg-vegetables",
+    "proteinGroup": "egg",
+    "displayPosition": 19
+  },
+  {
+    "id": "small-cottage-apple-walnut",
+    "image": "kitchen/small-cottage-apple-walnut.jpg",
+    "credit": "",
+    "name": "Cottage Cheese, Apple and Walnut Cup",
+    "category": "Snacks",
+    "time": 5,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 18,
+    "carbs": 20,
+    "fat": 12,
+    "saturatedFat": 1.3,
+    "calories": 250,
+    "sodium": 490,
+    "fiber": 4.8,
+    "sugar": 13.6,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central, calculated from listed grams",
+    "collection": "small-plates",
+    "softTexture": false,
+    "portionGrams": 238,
+    "tags": [
+      "snacks-smoothies",
+      "small-portions",
+      "easy-prep",
+      "high-protein",
+      "vegetarian",
+      "gluten-free",
+      "egg-free",
+      "cool-and-gentle"
+    ],
+    "ingredients": [
+      "120 g lowfat cottage cheese",
+      "100 g apple with skin, diced",
+      "12 g walnuts, chopped",
+      "6 g ground flaxseed"
+    ],
+    "steps": [
+      "Spoon the cottage cheese into a small cup.",
+      "Fold in the flaxseed.",
+      "Top with the apple and walnuts, with cinnamon if you like. Cottage cheese carries sodium, named in the figure."
+    ],
+    "visualFamily": "plate-small-cottage-apple-walnut",
+    "proteinGroup": "dairy",
+    "displayPosition": 20
   }
 ];
 /* v018 (Kitchen filter redesign, December 5, 2026): the chip
@@ -20163,6 +24526,8 @@ const KITCHEN_RECIPES = [
 let kitchenFilterMeal = "all";
 let kitchenFilterSection = "all";
 const kitchenDietary = new Set();
+let kitchenTime = 0;
+let kitchenProtein = 0;
 let kitchenSearch = ""; // v053: text typed in the Kitchen search box
 let kitchenLimit = 30; // recipes shown; "Show more" loads the next 30
 const kitchenServings = {}; // recipe id -> servings to add (default 1)
@@ -20182,15 +24547,70 @@ function kitchenBodyText(r) {
    backup cap behave exactly as for logging food. Calories come from
    the macros via the existing 4/4/9 calculation. Shared by the Kitchen
    cards and the meal ideas, so both add the same way. */
+
+/* v044 Wave 3 Kitchen: fiber honesty, curated order, Cook now dignity. */
+function kitchenFiberText(r, n) {
+  n = n || 1;
+  if (typeof r.fiber !== "number" || !Number.isFinite(r.fiber)) return "fiber not known";
+  const g = r.fiber * n;
+  if (g < 0.5) return "under 0.5 g fiber";
+  return (r.fiberConfidence === "medium" ? "about " : "") + (Math.round(g * 10) / 10) + " g fiber";
+}
+const KITCHEN_CATEGORY_ORDER = ["Breakfast","Lunch","Dinner","Light Meals","Snacks","Mocktails","Salad Dressings","Marinades","Spices"];
+function kitchenCurated(pool) {
+  return [...pool].sort((a,b) => KITCHEN_CATEGORY_ORDER.indexOf(a.category) - KITCHEN_CATEGORY_ORDER.indexOf(b.category)
+    || (a.displayPosition||0) - (b.displayPosition||0) || a.name.localeCompare(b.name));
+}
+function kitchenCookNowCap(ranked) {
+  const sel = [], seen = new Set();
+  ranked.filter((r) => kitchenIsFavorite(r.id)).slice(0,6).forEach((r) => { sel.push(r); seen.add(r.visualFamily); });
+  for (const r of ranked) { if (sel.length >= 6) break;
+    if (!sel.includes(r) && !seen.has(r.visualFamily) && sel.filter((x) => x.proteinGroup === r.proteinGroup).length < 2) { sel.push(r); seen.add(r.visualFamily); } }
+  for (const r of ranked) { if (sel.length >= 6) break; if (!sel.includes(r)) sel.push(r); }
+  return sel;
+}
+/* v044 Wave 6: portion control and Kitchen undo. Half, three
+   quarters, whole, one and a half, and two (two preserves the shipped
+   stepper's reach), plus grams where the recipe carries a known
+   portion weight. Nutrients scale from the per-serving figures and
+   unknown fiber stays unknown at every portion. Undo removes the
+   exact entry through the deliberate shrink discipline. */
+var V044_PORTIONS = [[0.5, "Half"], [0.75, "Three quarters"], [1, "Whole"], [1.5, "One and a half"], [2, "Two"]];
+function v044PortionName(n) { const p = V044_PORTIONS.find((x) => x[0] === n); return p ? p[1].toLowerCase() : (Math.round(n * 100) / 100) + " servings"; }
+function v044Round2(v) { return Math.round(v * 100) / 100; }
+function v044UndoToast(words, undo) {
+  const old = document.getElementById("v044-undo-toast"); if (old) old.remove();
+  const box = document.createElement("div"); box.id = "v044-undo-toast"; box.className = "v044-undo-toast";
+  box.setAttribute("role", "status"); box.setAttribute("aria-live", "polite");
+  const p = document.createElement("p"); p.textContent = words; box.appendChild(p);
+  const u = document.createElement("button"); u.type = "button"; u.className = "btn btn-small btn-primary"; u.id = "v044-undo-btn"; u.textContent = "Undo";
+  const d = document.createElement("button"); d.type = "button"; d.className = "btn btn-small"; d.id = "v044-undo-dismiss"; d.textContent = "Dismiss";
+  u.addEventListener("click", () => { undo(); p.textContent = "Undone. The record stands as the record stood."; u.remove(); setTimeout(() => box.remove(), 4000); });
+  d.addEventListener("click", () => box.remove());
+  box.append(u, d); document.body.appendChild(box);
+  setTimeout(() => { if (box.isConnected && document.getElementById("v044-undo-btn")) box.remove(); }, 30000);
+}
+function v044KitchenUndo(entryId, name, date) {
+  v044UndoToast("Saved: " + name + ", for " + v044DayName(date) + ".", () => {
+    if (!store.protein.some((e) => e.id === entryId)) return;
+    markDeliberateShrink();
+    store.protein = store.protein.filter((e) => e.id !== entryId);
+    saveStore(); renderToday(); if (typeof renderKitchen === "function") renderKitchen();
+  });
+}
 function addKitchenToToday(id, servings) {
   if (guardLocked()) return;
   const r = KITCHEN_RECIPES.find((x) => x.id === id);
   if (!r) return;
   const n = servings || kitchenServings[id] || 1;
-  store.protein.push({ id: uid(), date: viewedDateStr(), grams: r.protein * n, carbs: r.carbs * n, fat: r.fat * n, food: r.name, calories: r.calories * n });
+  const entry = { id: uid(), date: viewedDateStr(), grams: v044Round2(r.protein * n), carbs: v044Round2(r.carbs * n), fat: v044Round2(r.fat * n), food: r.name, calories: v044Round2(r.calories * n), recipeId: r.id };
+  ["fiber","sugar","sodium","saturatedFat"].forEach((k) => { if (typeof r[k] === "number" && Number.isFinite(r[k])) entry[k] = v044Round2(r[k] * n); }); /* unknown fiber omitted, never zero, at every portion */
+  store.protein.push(entry);
   saveStore();
   renderToday();
+  if (!store.protein.some((e) => e.id === entry.id)) return; /* a paused save never claims Added */
   kitchenAddedAt[id] = Date.now();
+  v044KitchenUndo(entry.id, r.name + ", " + v044PortionName(n), entry.date);
   renderKitchen();
   setTimeout(() => { delete kitchenAddedAt[id]; renderKitchen(); }, 2500);
 }
@@ -20281,19 +24701,14 @@ function kitchenPhotoCardHtml(r, hidden) {
   const saved = kitchenIsSaved(r.id);
   const fav = kitchenIsFavorite(r.id);
   const photo = r.image
-    ? `<img class="kitchen-photo" src="${escapeHtml(r.image)}" alt="" loading="lazy">`
+    ? `<img class="kitchen-photo" src="${escapeHtml(r.image)}" alt="" width="800" height="533" loading="lazy" decoding="async">`
     : `<span class="recipe-placeholder"><img src="icons/lotus-gold-only-transparent.png" alt=""></span>`;
   return `<article class="kitchen-photo-card">
     <button type="button" class="kitchen-photo-open" data-kitchen-open="${r.id}" aria-label="${escapeHtml(r.category)} ${escapeHtml(r.name)} ${r.calories} cal${r.source ? " " + escapeHtml(r.source) : ""}. See recipe.">
-      <span class="kitchen-photo-wrap">${photo}<span class="kitchen-chip-tag">${escapeHtml(r.category)}</span></span>
-      <span class="kitchen-photo-body"><strong>${escapeHtml(r.name)}</strong><span class="kitchen-nutrition">${r.protein}g protein &middot; ${r.saturatedFat}g sat fat &middot; ${r.sodium}mg sodium</span><span class="kitchen-photo-meta"><span>${r.calories} cal</span><span>${r.time} min</span></span></span>
-      ${r.source ? `<span class="kitchen-source">${escapeHtml(r.source)}</span>` : ""}
+      <span class="kitchen-photo-wrap">${photo}</span>
+      <span class="kitchen-photo-body"><span class="kitchen-card-category">${escapeHtml(r.category)} &middot; ${r.time} min &middot; ${r.calories} cal</span><strong>${escapeHtml(r.name)}</strong><span class="kitchen-nutrition"><strong>${r.protein} g protein</strong> &middot; ${kitchenFiberText(r)}${r.difficulty ? " &middot; " + escapeHtml(r.difficulty) : ""}</span>${r.source ? `<span class="kitchen-source">${escapeHtml(r.source)}</span>` : ""}</span>
     </button>
-    <button type="button" class="kitchen-bookmark" data-kitchen-save="${r.id}" aria-pressed="${saved ? "true" : "false"}" aria-label="${saved ? "Remove " : "Save "}${escapeHtml(r.name)}">${saved ? BOOKMARK_SAVED_SVG : BOOKMARK_SVG}</button>
     <button type="button" class="kitchen-favorite" data-kitchen-favorite="${r.id}" aria-pressed="${fav ? "true" : "false"}" aria-label="${fav ? "Remove from favorites: " : "Mark as favorite: "}${escapeHtml(r.name)}">${fav ? HEART_FAVORITE_SVG : HEART_SVG}</button>
-    ${hidden
-      ? `<button type="button" class="btn btn-small kitchen-hide" data-kitchen-unhide="${r.id}" aria-label="Unhide ${escapeHtml(r.name)}">Unhide</button>`
-      : `<button type="button" class="btn btn-small kitchen-hide" data-kitchen-hide="${r.id}" aria-label="Hide ${escapeHtml(r.name)}">Hide</button>`}
   </article>`;
 }
 function toggleKitchenSave(id) {
@@ -20303,7 +24718,7 @@ function toggleKitchenSave(id) {
     markDeliberateShrink();
     store.recipes = store.recipes.filter((x) => x.kitchenId !== r.id);
   } else {
-    store.recipes.push({ id: uid(), title: r.name, body: kitchenBodyText(r), date: viewedDateStr(), kitchenId: r.id, image: r.image || "", credit: r.credit || "", source: r.source || "", sourceUrl: r.sourceUrl || "", protein: r.protein, carbs: r.carbs, fat: r.fat, calories: r.calories, servings: r.servings });
+    store.recipes.push({ id: uid(), title: r.name, body: kitchenBodyText(r), date: viewedDateStr(), kitchenId: r.id, image: r.image || "", credit: r.credit || "", source: r.source || "", sourceUrl: r.sourceUrl || "", protein: r.protein, carbs: r.carbs, fat: r.fat, calories: r.calories, servings: r.servings, ...(typeof r.fiber === "number" ? { fiber: r.fiber, fiberConfidence: r.fiberConfidence } : {}), ...(typeof r.sugar === "number" ? { sugar: r.sugar } : {}), ...(typeof r.sodium === "number" ? { sodium: r.sodium } : {}), ...(typeof r.saturatedFat === "number" ? { saturatedFat: r.saturatedFat } : {}) });
   }
   saveStore();
   renderRecipes();
@@ -20412,6 +24827,12 @@ function kitchenPoolFor(value, visible) {
   if (value === "favorites") return visible.filter((r) => kitchenIsFavorite(r.id)).sort(byFoodName);
   if (value === "fresh-picks") return visible.slice(0, 6);
   if (value === "quick-and-easy") return kitchenQuickPool();
+  if (value === "low-carb") return visible.filter((r) => (Number(r.carbs) || 0) <= 30);
+  if (value === "small-plates") return visible.filter((r) => r.collection === "small-plates");
+  if (value === "soft-and-small") return visible.filter((r) => r.collection === "small-plates" && r.softTexture === true);
+  if (value === "fiber-5-6") return visible.filter((r) => typeof r.fiber === "number" && r.fiber >= 5.6);
+  if (value === "fiber-8") return visible.filter((r) => typeof r.fiber === "number" && r.fiber >= 8);
+  if (value === "low-fat") return visible.filter((r) => ["Breakfast","Lunch","Dinner","Light Meals","Snacks"].includes(r.category) && (Number(r.fat) || 0) <= 8);
   return visible.filter((r) => r.tags.includes(value) || r.category.toLowerCase().replace(/ /g, "-") === value);
 }
 function kitchenAnyFilter() {
@@ -20425,12 +24846,12 @@ function kitchenFiltered() { return kitchenFilteredWith(kitchenFilterMeal, kitch
    never loosened by the GLP-1 Tracker; the person alone removes a
    filter, one tap, with the resulting count named first. */
 const KITCHEN_RESTRICTIONS = ["gluten-free", "dairy-free", "nut-free", "egg-free", "vegan", "vegetarian", "low-sodium"];
-function kitchenFilteredWith(meal, section, dietary, search) {
+function kitchenFilteredWith(meal, section, dietary, search, timeMax, proteinMin) {
+  if (timeMax === undefined) timeMax = kitchenTime;
+  if (proteinMin === undefined) proteinMin = kitchenProtein;
   const visible = kitchenVisibleRecipes();
   let pool;
-  if (subLocked()) {
-    pool = visible.filter((r) => kitchenIsFavorite(r.id)).sort(byFoodName);
-  } else {
+  {
     pool = kitchenPoolFor(meal, visible);
     if (section !== "all") {
       const ids = new Set(kitchenPoolFor(section, visible).map((r) => r.id));
@@ -20443,10 +24864,11 @@ function kitchenFilteredWith(meal, section, dietary, search) {
     });
     /* Fresh picks names the first six of the pool the person is
        looking at, so the editorial pick can never zero a meal. */
-    if (dietary.has("fresh-picks")) pool = pool.slice(0, 6);
+    if (timeMax) pool = pool.filter((r) => (Number(r.time) || 999) <= timeMax);
+    if (proteinMin) pool = pool.filter((r) => (Number(r.protein) || 0) >= proteinMin);
   }
   const q = String(search || "").trim().toLowerCase();
-  if (!q) return pool;
+  if (!q) return meal === "favorites" ? pool : kitchenCurated(pool);
   const norm = (s) => String(s || "").toLowerCase().replace(/-/g, " ");
   const nq = norm(q);
   const rankOf = (r) => norm(r.name).includes(nq) ? 0 : (r.ingredients || []).some((ing) => norm(ing).includes(nq)) ? 1 : (r.tags || []).some((t) => norm(t).includes(nq)) ? 2 : -1;
@@ -20459,17 +24881,21 @@ function kitchenActiveFilters() {
   if (kitchenFilterMeal !== "all") out.push({ kind: "meal", value: kitchenFilterMeal, label: mealSel && mealSel.options[mealSel.selectedIndex] ? mealSel.options[mealSel.selectedIndex].text : kitchenFilterMeal });
   if (kitchenFilterSection !== "all") out.push({ kind: "section", value: kitchenFilterSection, label: sectionSel && sectionSel.options[sectionSel.selectedIndex] ? sectionSel.options[sectionSel.selectedIndex].text : kitchenFilterSection });
   kitchenDietary.forEach((v) => out.push({ kind: "dietary", value: v, label: KITCHEN_DIETARY_LABELS[v] || v }));
+  if (kitchenTime) out.push({ kind: "time", value: String(kitchenTime), label: kitchenTime + " min or less" });
+  if (kitchenProtein) out.push({ kind: "protein", value: String(kitchenProtein), label: kitchenProtein + " g protein or more" });
   if (kitchenSearch.trim()) out.push({ kind: "search", value: kitchenSearch.trim(), label: "Search: " + kitchenSearch.trim() });
   return out;
 }
 function kitchenCountWithout(f) {
   const dietary = new Set(kitchenDietary);
   if (f.kind === "dietary") dietary.delete(f.value);
-  return kitchenFilteredWith(f.kind === "meal" ? "all" : kitchenFilterMeal, f.kind === "section" ? "all" : kitchenFilterSection, dietary, f.kind === "search" ? "" : kitchenSearch).length;
+  return kitchenFilteredWith(f.kind === "meal" ? "all" : kitchenFilterMeal, f.kind === "section" ? "all" : kitchenFilterSection, dietary, f.kind === "search" ? "" : kitchenSearch, f.kind === "time" ? 0 : kitchenTime, f.kind === "protein" ? 0 : kitchenProtein).length;
 }
 function kitchenRemoveFilter(kind, value) {
   if (kind === "meal") { kitchenFilterMeal = "all"; const s = document.getElementById("kitchen-filter-meal"); if (s) s.value = "all"; }
   else if (kind === "section") { kitchenFilterSection = "all"; const s = document.getElementById("kitchen-filter-section"); if (s) s.value = "all"; }
+  else if (kind === "time") { kitchenTime = 0; const s2 = document.getElementById("kitchen-filter-time"); if (s2) s2.value = "0"; }
+  else if (kind === "protein") { kitchenProtein = 0; const s2 = document.getElementById("kitchen-filter-protein"); if (s2) s2.value = "0"; }
   else if (kind === "search") { kitchenSearch = ""; const s = document.getElementById("kitchen-search-input"); if (s) s.value = ""; }
   else { kitchenDietary.delete(value); document.querySelectorAll("#kitchen-dietary-panel [data-dietary]").forEach((b) => { if (b.dataset.dietary === value) b.checked = false; }); }
   kitchenLimit = 30;
@@ -20481,7 +24907,7 @@ function kitchenSyncFilterSurfaces(shownCount) {
   const count = document.getElementById("kitchen-count");
   if (count) {
     count.setAttribute("aria-live", "polite");
-    count.textContent = subLocked() ? shownCount + (shownCount === 1 ? " favorite" : " favorites") : (kitchenActiveFilters().length ? shownCount + " of " + total + " recipes" : total + " recipes");
+    count.textContent = kitchenActiveFilters().length ? shownCount + " of " + total + " recipes" : total + " recipes";
   }
   document.querySelectorAll("#kitchen-dietary-panel [data-dietary]").forEach((box) => {
     const v = box.dataset.dietary;
@@ -20490,17 +24916,14 @@ function kitchenSyncFilterSurfaces(shownCount) {
     if (!span && box.closest("label")) { span = document.createElement("span"); span.className = "dietary-option-count"; box.closest("label").appendChild(span); }
     if (span) {
       const dietary = new Set(kitchenDietary); dietary.add(v);
-      span.textContent = subLocked() ? "" : kitchenFilteredWith(kitchenFilterMeal, kitchenFilterSection, dietary, kitchenSearch).length + " recipes";
+      span.textContent = kitchenFilteredWith(kitchenFilterMeal, kitchenFilterSection, dietary, kitchenSearch).length + " recipes";
     }
-    box.disabled = subLocked();
   });
-  ["kitchen-filter-meal", "kitchen-filter-section", "kitchen-dietary-toggle"].forEach((id) => { const el = document.getElementById(id); if (el) el.disabled = subLocked(); });
   updateKitchenFilterSummary();
 }
 function kitchenEmptyHtml() {
   const q = kitchenSearch.trim();
   const hiddenCount = (store.hiddenKitchen || []).length;
-  if (subLocked()) return '<p class="empty-state">The Kitchen library is part of your subscription. Your favorites appear here, and your saved recipes stay below.</p>';
   const active = kitchenActiveFilters();
   if (!active.length) return '<p class="empty-state">' + (hiddenCount ? "You have hidden every recipe in the Kitchen. Show hidden recipes above to bring one back." : "No recipes stand in the Kitchen yet.") + "</p>";
   if (kitchenFilterMeal === "favorites" && active.length === 1) return '<p class="empty-state">No favorites yet. Tap the heart on a recipe card and the recipe will appear here.</p>';
@@ -20519,9 +24942,13 @@ let hiddenRecipesOpen = false; // module-level, keeps the Hidden recipes details
 function renderKitchen() {
   const list = document.getElementById("kitchen-list");
   if (!list) return;
-  [renderMealIdeas, renderMealPlanner, renderHiddenKitchen].forEach((fn) => { try { fn(); } catch {} }); // v041: a planner fault can never stale the list
+  [renderMealIdeas, renderHiddenKitchen].forEach((fn) => { try { fn(); } catch {} }); // v041: a side render fault can never stale the list
   const shown = kitchenFiltered();
   kitchenSyncFilterSurfaces(shown.length);
+  try { renderCookTonight(); renderPreservedPlan(); } catch {}
+  const sl = document.querySelector('label[for="kitchen-search-input"]'); if (sl) sl.textContent = "Search " + KITCHEN_RECIPES.length + " recipes";
+  const si = document.getElementById("kitchen-search-input"); if (si) si.setAttribute("aria-label", "Search " + KITCHEN_RECIPES.length + " recipes");
+  const lh = document.getElementById("kitchen-list-heading"); if (lh) lh.textContent = kitchenActiveFilters().length ? shown.length + " recipes" : "All recipes";
   if (!shown.length) {
     list.innerHTML = kitchenEmptyHtml();
     list.querySelectorAll("[data-kitchen-loosen]").forEach((btn) => btn.addEventListener("click", () => {
@@ -20575,20 +25002,23 @@ function renderHiddenKitchen() {
    Dietary opens a panel of toggle rows and combines; the
    summary line names the active choices and Clear filters
    resets all three groups. */
-const KITCHEN_DIETARY_LABELS = { "fresh-picks": "Fresh picks", "quick-and-easy": "Quick and easy", "high-protein": "High Protein", "vegetarian": "Vegetarian", "vegan": "Vegan", "gluten-free": "Gluten-free", "dairy-free": "Dairy-free", "low-sodium": "Low-sodium", "nut-free": "Nut-free", "egg-free": "Egg-free" };
+const KITCHEN_DIETARY_LABELS = { "fresh-picks": "Fresh picks", "quick-and-easy": "Quick and easy", "low-carb": "Low carb (30 g or less)", "high-protein": "High Protein", "vegetarian": "Vegetarian", "vegan": "Vegan", "gluten-free": "Gluten-free", "dairy-free": "Dairy-free", "low-sodium": "Low-sodium", "nut-free": "Nut-free", "egg-free": "Egg-free", "small-plates": "Small plates", "soft-and-small": "Soft and small", "cool-and-gentle": "Cool and gentle", "low-fat": "Low fat (8 g or less)", "fiber-5-6": "Fiber 5.6 g or more", "fiber-8": "Fiber 8 g or more" };
 function updateKitchenFilterSummary() {
   const summary = document.getElementById("kitchen-filter-summary");
   const text = document.getElementById("kitchen-filter-summary-text");
   const count = document.getElementById("kitchen-dietary-count");
   if (count) count.textContent = kitchenDietary.size ? " (" + kitchenDietary.size + ")" : "";
   if (!summary || !text) return;
-  const active = subLocked() ? [] : kitchenActiveFilters();
+  const active = kitchenActiveFilters();
   text.innerHTML = active.length ? '<span class="kitchen-filter-chips"><span>Showing:</span>' + active.map((f) => '<button type="button" class="btn btn-small kitchen-filter-chip" data-kitchen-chip="' + escapeHtml(f.kind) + ":" + escapeHtml(f.value) + '" aria-label="Remove the ' + escapeHtml(f.label) + ' filter">' + escapeHtml(f.label) + " \u00d7</button>").join("") + "</span>" : "";
   text.querySelectorAll("[data-kitchen-chip]").forEach((btn) => btn.addEventListener("click", () => {
     const at = btn.dataset.kitchenChip.indexOf(":");
     kitchenRemoveFilter(btn.dataset.kitchenChip.slice(0, at), btn.dataset.kitchenChip.slice(at + 1));
   }));
   summary.classList.toggle("hidden", !active.length);
+  const ft = document.getElementById("kitchen-filters-toggle");
+  const nF = active.filter((f) => f.kind !== "search").length;
+  if (ft) ft.textContent = nF ? "Filters (" + nF + ")" : "Filters";
 }
 const kitchenMealSel = document.getElementById("kitchen-filter-meal");
 if (kitchenMealSel) kitchenMealSel.addEventListener("change", () => {
@@ -20623,7 +25053,8 @@ const kitchenFilterClear = document.getElementById("kitchen-filter-clear");
 if (kitchenFilterClear) kitchenFilterClear.addEventListener("click", () => {
   kitchenFilterMeal = "all";
   kitchenFilterSection = "all";
-  kitchenDietary.clear();
+  kitchenDietary.clear(); kitchenTime = 0; kitchenProtein = 0;
+  ["kitchen-filter-time","kitchen-filter-protein"].forEach((id) => { const e = document.getElementById(id); if (e) e.value = "0"; });
   kitchenSearch = ""; { const s = document.getElementById("kitchen-search-input"); if (s) s.value = ""; }
   if (kitchenMealSel) kitchenMealSel.value = "all";
   if (kitchenSectionSel) kitchenSectionSel.value = "all";
@@ -20638,6 +25069,67 @@ const kitchenShoppingJump = document.getElementById("kitchen-shopping-jump");
 if (kitchenShoppingJump) kitchenShoppingJump.addEventListener("click", () => {
   const section = document.getElementById("shopping-list-section");
   if (section) section.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+
+function recipePhotoFallback(img, inModal) {
+  const swap = () => { if (inModal) { img.remove(); return; }
+    const ph = document.createElement("span"); ph.className = "recipe-placeholder";
+    ph.innerHTML = '<img src="icons/lotus-gold-only-transparent.png" alt="">'; img.replaceWith(ph); };
+  if (img.complete && img.naturalWidth === 0 && img.getAttribute("src")) { swap(); return; }
+  img.addEventListener("error", swap, { once: true });
+}
+function wireRecipePhotoFallbacks(container, inModal) {
+  if (!container) return;
+  container.querySelectorAll("img.kitchen-photo").forEach((img) => recipePhotoFallback(img, inModal));
+}
+/* v043 Kitchen segments: one system on screen at a time. Session
+   only; the Kitchen opens on Recipes every app open. */
+let kitchenSegment = "recipes";
+function showKitchenSegment(name, focus) {
+  if (!["recipes", "mine"].includes(name)) name = "recipes";
+  kitchenSegment = name;
+  document.querySelectorAll("[data-kitchen-segment]").forEach((b) => {
+    const on = b.dataset.kitchenSegment === name;
+    b.setAttribute("aria-selected", on ? "true" : "false");
+    b.tabIndex = on ? 0 : -1;
+    if (on && focus) b.focus();
+  });
+  ["recipes", "mine"].forEach((n) => { const el = document.getElementById("kitchen-segment-" + n); if (el) el.hidden = n !== name; });
+  if (name === "recipes") { try { renderShoppingList(); } catch {} }
+}
+document.querySelectorAll("[data-kitchen-segment]").forEach((b, idx, all) => {
+  b.addEventListener("click", () => showKitchenSegment(b.dataset.kitchenSegment));
+  b.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const list = [...all]; const next = list[(idx + (e.key === "ArrowRight" ? 1 : list.length - 1)) % list.length];
+    showKitchenSegment(next.dataset.kitchenSegment, true);
+  });
+});
+function renderCookTonight() {
+  const box = document.getElementById("cook-tonight"); if (!box) return;
+  if (kitchenActiveFilters().length) { box.innerHTML = ""; return; }
+  const hour = new Date().getHours();
+  const cat = hour < 11 ? "Breakfast" : hour < 15 ? "Lunch" : "Dinner";
+  const pool = kitchenVisibleRecipes().filter((r) => r.category === cat && plannerRecipeAllergenHits(r).length === 0)
+    ;
+  const poolCapped = kitchenCookNowCap(pool);
+  const favs = kitchenVisibleRecipes().filter((r) => kitchenIsFavorite(r.id));
+  box.innerHTML = "<h3>" + (cat === "Dinner" ? "Cook tonight" : "Cook now") + "</h3><p class=\"muted\">Quick, high protein, and your favorites first.</p>"
+    + "<div class=\"kitchen-list\">" + poolCapped.map((r) => kitchenPhotoCardHtml(r)).join("") + "</div>"
+    + (favs.length ? "<h3>Your favorites (" + favs.length + ")</h3><div class=\"kitchen-list\">" + favs.slice(0,4).map((r) => kitchenPhotoCardHtml(r)).join("") + "</div>" : "");
+  bindKitchenCards(box); wireRecipePhotoFallbacks(box, false);
+}
+const kitchenFiltersToggle = document.getElementById("kitchen-filters-toggle");
+if (kitchenFiltersToggle) kitchenFiltersToggle.addEventListener("click", () => {
+  const panel = document.getElementById("kitchen-filters");
+  const open = panel.classList.toggle("hidden") === false;
+  kitchenFiltersToggle.setAttribute("aria-expanded", open ? "true" : "false");
+});
+[["kitchen-filter-time", (v) => kitchenTime = Number(v) || 0], ["kitchen-filter-protein", (v) => kitchenProtein = Number(v) || 0]].forEach(([id, set]) => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener("change", () => { set(el.value); kitchenLimit = 30; updateKitchenFilterSummary(); renderKitchen(); });
 });
 const kitchenSearchInput = document.getElementById("kitchen-search-input");
 if (kitchenSearchInput) kitchenSearchInput.addEventListener("input", () => {
@@ -20689,7 +25181,8 @@ function pantryMatch(text) {
   return null;
 }
 function addRecipeToShoppingList(id) {
-  const r = plannerRecipeById(id);
+  const own = (store.recipes || []).find((x) => x.id === id);
+  const r = KITCHEN_RECIPES.find((x) => x.id === id) || (own ? { name: own.title, ingredients: (Array.isArray(own.ingredients) ? own.ingredients : []).map((i) => typeof i === "string" ? i : i.name) } : null);
   if (!r || !Array.isArray(r.ingredients)) return 0;
   const list = loadShoppingList();
   r.ingredients.forEach((ing) => {
@@ -20844,45 +25337,11 @@ function printPantry() {
   win.focus();
   win.print();
 }
-/* ---------- Meal Planner (v001) ----------
-   The planner builds one day, three days, or a week of meals from
-   the New Chapter Kitchen library, on this device. The plan lives in
-   the store as store.mealPlan, so the plan rides in the backup export
-   and the delete flow wipes the plan with everything else. Generation
-   reads the local library only: hidden recipes stay out, recipes
-   whose ingredients name one of the user's allergens stay out,
-   favorites get a small boost, and the protein goal in Settings
-   steers the picks toward protein. No recipe repeats on consecutive
-   days while the library offers another choice. Swap walks the
-   pool (v003): each day and slot remembers the dishes it has shown,
-   and a swap offers a dish the slot has not shown yet, so repeated
-   swaps tour the whole category before any dish comes back. */
-const PLANNER_SLOTS = [
-  { key: "breakfast", label: "Breakfast", meal: "Breakfast", categories: ["Breakfast"] },
-  { key: "lunch", label: "Lunch", meal: "Lunch", categories: ["Lunch"] },
-  { key: "dinner", label: "Dinner", meal: "Dinner", categories: ["Dinner"] },
-  { key: "snack", label: "Snack", meal: "Snacks", categories: ["Snacks", "Light Meals"] }
-];
-const PLANNER_SERVING_STEPS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4];
-let plannerUiDays = 7;
-let plannerUiSnack = !store.settings || store.settings.plannerSnack !== false;
-let plannerUiFilters = store.settings && Array.isArray(store.settings.plannerFilters) ? [...store.settings.plannerFilters] : [];
-let plannerMsg = "";
-
-function plannerLocked() {
-  return typeof subLocked === "function" ? subLocked() : false;
-}
-function plannerGuard() {
-  return typeof guardLocked === "function" && guardLocked();
-}
-
-/* Recipe allergens (v001): the Kitchen recipes carry no allergen
-   field, so the planner reads the ingredient text the recipe already
-   carries and matches the user's allergen picks against plain
-   ingredient words, the same word-boundary approach as the pantry
-   staples. A recipe tagged free-from for an allergen is never matched
-   for that allergen. The match is a planning guard, not a guarantee,
-   and the planner copy says to check the ingredients before cooking. */
+/* v043: the Meal Planner is out, at Jessica's direction, because
+   the library does not yet carry enough recipes for every dietary
+   need a plan would promise. Old meal plan records stay preserved
+   in the store and backup untouched. Allergen word matching stays
+   for Cook tonight. */
 const PLANNER_ALLERGEN_WORDS = {
   "milk": ["milk", "yogurt", "cheese", "feta", "mozzarella", "parmesan", "ricotta", "butter", "cream", "buttermilk", "kefir", "ghee", "paneer", "halloumi", "cheddar", "brie", "custard", "whey", "sour cream", "cream cheese", "goat cheese"],
   "egg": ["egg", "eggs", "mayonnaise", "mayo", "aioli"],
@@ -20913,1016 +25372,18 @@ function plannerRecipeAllergenHits(r) {
   }
   return hits;
 }
-/* v021: the Meal Planner dietary filters, per the settled design
-   (ai-meal-planner-design-2026-12-04.md). Five filters. Low sodium
-   rests on the library's curated low-sodium tag, with the sodium
-   figure shown on dishes and days. No refined sugar, kidney
-   friendly, and low oxalate read ingredient words only, the same
-   footing as the allergen guard; the two guides carry their guide
-   wording wherever they are offered. GLP-1 friendly is a computed
-   composite from the protein and portion fields, never a hand tag
-   and never a medical claim. A filter never silently relaxes: a
-   slot the filters empty stays empty and says why. */
-const PLANNER_FILTERS = [
-  { key: "glp1-friendly", label: "GLP-1 friendly" },
-  { key: "low-sodium", label: "Low sodium" },
-  { key: "kidney-friendly", label: "Kidney friendly" },
-  { key: "low-oxalate", label: "Low oxalate" },
-  { key: "no-refined-sugar", label: "No refined sugar" },
-];
-const PLANNER_FILTER_KEYS = PLANNER_FILTERS.map((f) => f.key);
-function plannerFilterLabel(key) { const f = PLANNER_FILTERS.find((x) => x.key === key); if (f) return f.label; const cf = customPlannerFilter(key); return cf ? cf.label : key; }
-/* ---------- Custom dietary filters (v023, item 10) ----------
-   A custom filter is the user's own rule blocks: ingredient words to
-   leave out, a sodium cap per serving, a sugar cap per serving, and a
-   protein floor per serving. A filter with no rule cannot be saved.
-   Caps judge the figures a recipe carries; a recipe with no figure
-   for a capped nutrient does not pass that cap, and the rule line
-   says so in plain words. Custom filters join the chip row marked as
-   the user's own, persist as standing picks, and fall under Reset to
-   defaults as personalization only. */
-let plannerRuleKey = "";
-let plannerEditorOpen = false;
-let plannerDraftFilter = { name: "", words: "", sodium: "", sugar: "", protein: "" };
-let plannerEditorError = "";
 
-const PLANNER_FILTER_RULES = {
-  "glp1-friendly": "Screens for at least 20 g of protein and a portion at or under a third of your daily calorie target.",
-  "low-sodium": "Screens for recipes the recipe library tags as low sodium.",
-  "kidney-friendly": "Screens out beans, lentils, processed meats like bacon and sausage, cola, and phosphate additives. The filter reads ingredient words only.",
-  "low-oxalate": "Screens out spinach, beets, chard, rhubarb, almonds, sesame, soy foods, and dark chocolate. The filter reads ingredient words only.",
-  "no-refined-sugar": "Screens out added sugars, including sugar, brown sugar, corn syrup, maple syrup, molasses, agave, and honey."
-};
-const PLANNER_MEAT_WORDS = ["chicken", "beef", "pork", "turkey", "bacon", "ham", "sausage", "salami", "pepperoni", "lamb", "veal", "duck", "steak", "ground beef", "hot dog", "prosciutto", "chorizo", "meatballs", "meat"];
-const PLANNER_CUSTOM_TEMPLATES = [
-  { name: "No nuts", words: () => [...PLANNER_ALLERGEN_WORDS["peanut"], ...PLANNER_ALLERGEN_WORDS["tree-nuts"]] },
-  { name: "No dairy", words: () => [...PLANNER_ALLERGEN_WORDS["milk"]] },
-  { name: "No soy", words: () => [...PLANNER_ALLERGEN_WORDS["soy"]] },
-  { name: "No shellfish", words: () => [...PLANNER_ALLERGEN_WORDS["shellfish"]] },
-  { name: "Vegetarian", words: () => [...PLANNER_MEAT_WORDS] },
-  { name: "Vegan", words: () => [...PLANNER_MEAT_WORDS, ...PLANNER_ALLERGEN_WORDS["milk"], ...PLANNER_ALLERGEN_WORDS["egg"], ...PLANNER_ALLERGEN_WORDS["fish"], ...PLANNER_ALLERGEN_WORDS["shellfish"], "honey"] }
-];
-
-function customPlannerFilters() {
-  return (store.settings && Array.isArray(store.settings.customPlannerFilters)) ? store.settings.customPlannerFilters : [];
-}
-function customPlannerFilter(key) {
-  if (typeof key !== "string" || !key.startsWith("custom:")) return null;
-  return customPlannerFilters().find((f) => f.id === key.slice(7)) || null;
-}
-function plannerCustomRuleText(cf) {
-  const parts = [];
-  if (cf.excludeWords && cf.excludeWords.length) parts.push("leaves out " + cf.excludeWords.join(", "));
-  if (cf.sodiumMax != null) parts.push("sodium at or under " + cf.sodiumMax + " mg a serving");
-  if (cf.sugarMax != null) parts.push("sugar at or under " + cf.sugarMax + " g a serving");
-  if (cf.proteinMin != null) parts.push("protein at least " + cf.proteinMin + " g a serving");
-  let s = "Your filter: " + parts.join("; ") + ".";
-  if (cf.sugarMax != null) s += " A recipe with no figure for a capped nutrient does not pass that cap. The recipe library carries no sugar figures yet, so a sugar cap screens out every recipe for now.";
-  else if (cf.sodiumMax != null) s += " A recipe with no sodium figure does not pass the sodium cap.";
-  return s;
-}
-function plannerFilterRuleText(key) {
-  const cf = customPlannerFilter(key);
-  if (cf) return plannerCustomRuleText(cf);
-  return PLANNER_FILTER_RULES[key] || "";
-}
-function plannerFillTemplate(name) {
-  const tpl = PLANNER_CUSTOM_TEMPLATES.find((x) => x.name === name);
-  if (!tpl) return;
-  plannerDraftFilter = { name: tpl.name, words: tpl.words().join(", "), sodium: "", sugar: "", protein: "" };
-  plannerEditorError = "";
-  plannerEditorOpen = true;
-  renderMealPlanner();
-}
-function plannerSaveCustomFilter() {
-  if (plannerGuard()) return;
-  const d = plannerDraftFilter;
-  const name = String(d.name || "").trim().slice(0, 40);
-  const words = [...new Set(String(d.words || "").split(",").map((w) => w.trim().toLowerCase()).filter(Boolean))].slice(0, 24);
-  const num = (v, max) => { const n = Number(v); return v !== "" && Number.isFinite(n) && n >= 0 && n <= max ? n : null; };
-  const sodiumMax = num(d.sodium, 10000);
-  const sugarMax = num(d.sugar, 500);
-  const proteinMin = num(d.protein, 200);
-  if (!name) { plannerEditorError = "Give the filter a name first."; renderMealPlanner(); return; }
-  if (!words.length && sodiumMax === null && sugarMax === null && proteinMin === null) {
-    plannerEditorError = "Add at least one rule first: an ingredient word to leave out, a sodium cap, a sugar cap, or a protein floor. A filter with no rule cannot be saved.";
-    renderMealPlanner();
-    return;
-  }
-  let id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "filter";
-  const existing = customPlannerFilters();
-  if (existing.some((f) => f.id === id)) id = id + "-" + (existing.length + 1);
-  const cf = { id, label: name, excludeWords: words, sodiumMax, sugarMax, proteinMin };
-  store.settings.customPlannerFilters = existing.concat(cf).slice(0, 12);
-  const key = "custom:" + id;
-  if (!store.settings.plannerFilters.includes(key)) store.settings.plannerFilters = store.settings.plannerFilters.concat(key);
+function renderPreservedPlan() {
+  const box = document.getElementById("preserved-plan"); if (!box) return;
   const plan = store.mealPlan;
-  if (plan) { plan.filters = (plan.filters || []).concat(key); }
-  else if (!plannerUiFilters.includes(key)) plannerUiFilters = plannerUiFilters.concat(key);
-  plannerRuleKey = key;
-  plannerEditorOpen = false;
-  plannerEditorError = "";
-  plannerDraftFilter = { name: "", words: "", sodium: "", sugar: "", protein: "" };
-  saveStore();
-  renderMealPlanner();
-}
-function plannerDeleteCustomFilter(id) {
-  if (plannerGuard()) return;
-  const cf = customPlannerFilters().find((f) => f.id === id);
-  if (!cf) return;
-  if (!confirm("Delete your filter \u201C" + cf.label + "\u201D? Plans and standing picks stop using the filter. Recipes and logged entries are not touched.")) return;
-  const key = "custom:" + id;
-  store.settings.customPlannerFilters = customPlannerFilters().filter((f) => f.id !== id);
-  store.settings.plannerFilters = (store.settings.plannerFilters || []).filter((k) => k !== key);
-  plannerUiFilters = plannerUiFilters.filter((k) => k !== key);
-  if (store.mealPlan && Array.isArray(store.mealPlan.filters)) store.mealPlan.filters = store.mealPlan.filters.filter((k) => k !== key);
-  if (plannerRuleKey === key) plannerRuleKey = "";
-  saveStore();
-  renderMealPlanner();
-}
-/* v023 item 39: the built-in filters are the user's to manage,
-   like the custom filters. Deleting one removes the chip from the
-   row and stops plans and standing picks from using the filter;
-   the filter waits in the add list under the row and comes back
-   on one tap, and the screens-for disclosure follows the set. */
-function plannerFilterSet() {
-  const s = store.settings && store.settings.plannerFilterSet;
-  return Array.isArray(s) ? PLANNER_FILTER_KEYS.filter((k) => s.includes(k)) : [...PLANNER_FILTER_KEYS];
-}
-function plannerVisibleFilters() {
-  const set = plannerFilterSet();
-  return PLANNER_FILTERS.filter((f) => set.includes(f.key));
-}
-function plannerDeleteBuiltinFilter(key) {
-  if (plannerGuard()) return;
-  const f = PLANNER_FILTERS.find((x) => x.key === key);
-  if (!f) return;
-  if (!confirm("Remove the \u201C" + f.label + "\u201D filter from your filter row? Plans and standing picks stop using the filter. You can add the filter back any time from the add list under the row. Recipes and logged entries are not touched.")) return;
-  store.settings.plannerFilterSet = plannerFilterSet().filter((k) => k !== key);
-  store.settings.plannerFilters = (store.settings.plannerFilters || []).filter((k) => k !== key);
-  plannerUiFilters = plannerUiFilters.filter((k) => k !== key);
-  if (store.mealPlan && Array.isArray(store.mealPlan.filters)) store.mealPlan.filters = store.mealPlan.filters.filter((k) => k !== key);
-  if (plannerRuleKey === key) plannerRuleKey = "";
-  saveStore();
-  renderMealPlanner();
-}
-function plannerAddBuiltinFilter(key) {
-  if (plannerGuard()) return;
-  if (!PLANNER_FILTER_KEYS.includes(key)) return;
-  const cur = plannerFilterSet();
-  if (cur.includes(key)) return;
-  store.settings.plannerFilterSet = PLANNER_FILTER_KEYS.filter((k) => cur.includes(k) || k === key);
-  saveStore();
-  renderMealPlanner();
-}
-
-const PLANNER_SUGAR_WORDS = ["brown sugar", "cane sugar", "corn syrup", "powdered sugar", "granulated sugar", "coconut sugar", "maple syrup", "molasses", "agave", "honey", "sugar"];
-const PLANNER_KIDNEY_WORDS = ["beans", "bean", "lentils", "lentil", "tomato paste", "tomato puree", "bacon", "sausage", "salami", "pepperoni", "cola", "phosphate", "salt substitute", "potassium chloride"];
-const PLANNER_OXALATE_WORDS = ["spinach", "beets", "beet", "swiss chard", "chard", "rhubarb", "almond", "sesame", "tahini", "tofu", "tempeh", "edamame", "soy sauce", "soy milk", "dark chocolate", "cocoa"];
-function plannerTextHasWord(text, words) {
-  const t = " " + String(text || "").toLowerCase() + " ";
-  return words.some((w) => {
-    const re = new RegExp("[^a-z]" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[^a-z]");
-    if (!re.test(t)) return false;
-    if (w === "sugar" && /sugar snap/.test(t)) {
-      // Sugar snap peas are a whole vegetable, not an added sugar:
-      // the word counts only when it appears away from "snap".
-      const rest = t.replace(/sugar snap/g, "");
-      return /[^a-z]sugar[^a-z]/.test(rest);
-    }
-    return true;
+  if (!plan || !Array.isArray(plan.days) || !plan.days.length) { box.innerHTML = ""; return; }
+  const lines = plan.days.map((d) => {
+    const dishes = Object.values(d.meals || {}).filter(Boolean).map((m) => { const r = KITCHEN_RECIPES.find((x) => x.id === m.recipeId); return r ? r.name : m.recipeId; });
+    return d.date + (dishes.length ? ": " + dishes.join(", ") : "");
   });
-}
-function plannerRecipePassesFilters(r, filters) {
-  if (!filters || !filters.length) return true;
-  const tags = Array.isArray(r.tags) ? r.tags : [];
-  const ingText = (Array.isArray(r.ingredients) ? r.ingredients.join(" ") : "") + " " + (r.name || "");
-  for (const key of filters) {
-    if (key === "low-sodium") { if (!tags.includes("low-sodium")) return false; }
-    else if (key === "no-refined-sugar") { if (plannerTextHasWord(ingText, PLANNER_SUGAR_WORDS)) return false; }
-    else if (key === "kidney-friendly") { if (plannerTextHasWord(ingText, PLANNER_KIDNEY_WORDS)) return false; }
-    else if (key === "low-oxalate") { if (plannerTextHasWord(ingText, PLANNER_OXALATE_WORDS)) return false; }
-    else if (key === "glp1-friendly") {
-      const proteinOk = tags.includes("high-protein") || (Number(r.protein) || 0) >= 20;
-      const target = Number(store.settings.calorieTarget) || 0;
-      const share = target > 0 ? target / 3 : 600;
-      const portionOk = tags.includes("small-portions") || (Number(r.calories) || 0) <= share;
-      if (!(proteinOk && portionOk)) return false;
-    }
-    else if (typeof key === "string" && key.startsWith("custom:")) {
-      const cf = customPlannerFilter(key);
-      if (cf) {
-        for (const w of cf.excludeWords || []) { if (plannerTextHasWord(ingText, [w])) return false; }
-        if (cf.sodiumMax != null) { const s = Number(r.sodium); if (r.sodium == null || !Number.isFinite(s) || s > cf.sodiumMax) return false; }
-        if (cf.sugarMax != null) { const s = Number(r.sugars); if (r.sugars == null || !Number.isFinite(s) || s > cf.sugarMax) return false; }
-        if (cf.proteinMin != null) { if ((Number(r.protein) || 0) < cf.proteinMin) return false; }
-      }
-    }
-  }
-  return true;
-}
-let plannerBuildingFilters = null;
-function plannerActiveFilters() {
-  if (plannerBuildingFilters) return plannerBuildingFilters;
-  const plan = store.mealPlan;
-  if (plan && Array.isArray(plan.filters)) return plan.filters;
-  return plannerUiFilters;
-}
-function plannerFiltersNote(filters) {
-  if (!filters || !filters.length) return "";
-  const guides = filters.filter((k) => k === "kidney-friendly" || k === "low-oxalate");
-  let note = "";
-  if (guides.length) note = "The " + guides.map(plannerFilterLabel).join(" and ") + " filter" + (guides.length === 1 ? " is a guide" : "s are guides") + " that read ingredient words only, so check the ingredient list and your own care team's guidance before cooking.";
-  if (filters.includes("glp1-friendly")) note += (note ? " " : "") + "GLP-1 friendly describes how a dish is built (protein for its size, a smaller portion), not what the dish does for anyone's treatment.";
-  return note;
-}
-/* v020: the user's own built and imported recipes join the
-   planner through the same library path as every other recipe.
-   An own recipe carries a meal category and per-serving nutrition
-   from the builder; it maps into the kitchen recipe shape here. */
-function ownPlannerRecipes() {
-  return (store.recipes || []).filter((r) => r && r.category && (Number(r.protein) > 0 || Number(r.calories) > 0)).map((r) => ({
-    id: "own:" + r.id, name: r.title || "Your recipe", category: r.category, time: 0,
-    protein: Number(r.protein) || 0, carbs: Number(r.carbs) || 0, fat: Number(r.fat) || 0, calories: Number(r.calories) || 0,
-    servings: Number(r.servings) || 1, tags: [], ownId: r.id, sodium: null,
-    ingredients: (Array.isArray(r.ingredients) ? r.ingredients : []).map((ing) => ing.name + (ing.grams ? " · " + ing.grams + " g" : "")),
-    steps: [],
-  }));
-}
-function plannerRecipeById(id) {
-  return KITCHEN_RECIPES.find((x) => x.id === id) || ownPlannerRecipes().find((x) => x.id === id) || null;
-}
-function plannerPool(categories) {
-  const all = kitchenVisibleRecipes().concat(ownPlannerRecipes());
-  const filters = plannerActiveFilters();
-  return all.filter((r) => categories.includes(r.category) && plannerRecipeAllergenHits(r).length === 0 && plannerRecipePassesFilters(r, filters));
-}
-function plannerDatePlus(startStr, n) {
-  const parts = startStr.split("-");
-  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) + n);
-  return localDateStr(d);
-}
-/* The pick: the least-used recipe wins, favorites count as half a use,
-   and protein breaks ties, so a week spreads across the library and
-   leans toward protein. Recipes in avoidIds are skipped while any
-   other candidate remains. */
-function plannerPick(pool, usedCounts, avoidIds, ctx) {
-  let best = null;
-  let bestScore = null;
-  for (const r of pool) {
-    if (avoidIds && avoidIds.has(r.id)) continue;
-    let score = usedCounts[r.id] || 0;
-    if (kitchenIsFavorite(r.id)) score -= 0.5;
-    if (best === null || score < bestScore) { best = r; bestScore = score; continue; }
-    if (score !== bestScore) continue;
-    if ((r.protein || 0) !== (best.protein || 0)) { if ((r.protein || 0) > (best.protein || 0)) best = r; continue; }
-    // v021: on a full tie, the carb and fat goals steer: the dish
-    // that keeps the day closer to both goals wins.
-    if (ctx && ctx.carbGoal > 0 && ctx.fatGoal > 0) {
-      const dist = (x) => Math.abs((ctx.dayCarbs + (x.carbs || 0)) - ctx.carbGoal) + Math.abs((ctx.dayFat + (x.fat || 0)) - ctx.fatGoal);
-      if (dist(r) < dist(best)) best = r;
-    }
-  }
-  return best;
-}
-function plannerBuildDay(dateStr, includeSnack, usedCounts, avoidIds) {
-  const meals = {};
-  const shown = {};
-  const emptySlots = [];
-  const ctx = { carbGoal: Number(store.settings.carbGoal) || 0, fatGoal: Number(store.settings.fatGoal) || 0, dayCarbs: 0, dayFat: 0 };
-  for (const slot of PLANNER_SLOTS) {
-    if (slot.key === "snack" && !includeSnack) { meals[slot.key] = null; shown[slot.key] = []; continue; }
-    const pool = plannerPool(slot.categories);
-    let pick = plannerPick(pool, usedCounts, avoidIds, ctx);
-    if (!pick) pick = plannerPick(pool, usedCounts, null, ctx);
-    if (pick) {
-      meals[slot.key] = { recipeId: pick.id, servings: 1, logged: false };
-      shown[slot.key] = [pick.id];
-      usedCounts[pick.id] = (usedCounts[pick.id] || 0) + 1;
-      ctx.dayCarbs += Number(pick.carbs) || 0;
-      ctx.dayFat += Number(pick.fat) || 0;
-    } else {
-      // A slot the filters emptied stays empty and says why (the
-      // caller names the filters in the plan message). The planner
-      // never quietly places a dish that fails a filter.
-      meals[slot.key] = null;
-      shown[slot.key] = [];
-      if (!pool.length) emptySlots.push(slot.key);
-    }
-  }
-  const day = { date: dateStr, meals, shown };
-  if (emptySlots.length) day.emptySlots = emptySlots;
-  return day;
-}
-function plannerGenerate() {
-  if (plannerGuard()) return;
-  const days = [1, 3, 7].includes(plannerUiDays) ? plannerUiDays : 7;
-  const start = todayStr();
-  const old = store.mealPlan;
-  const used = {};
-  const out = [];
-  let prevIds = new Set();
-  plannerBuildingFilters = [...plannerUiFilters];
-  for (let i = 0; i < days; i++) {
-    const day = plannerBuildDay(plannerDatePlus(start, i), plannerUiSnack, used, prevIds);
-    out.push(day);
-    prevIds = new Set(PLANNER_SLOTS.map((s) => day.meals[s.key]).filter(Boolean).map((m) => m.recipeId));
-  }
-  plannerBuildingFilters = null;
-  // Pinned dishes survive a regenerate (design section 4): the
-  // pinned dish returns to its day and slot in the new plan.
-  const pinned = {};
-  if (old && old.pinned) {
-    for (const [key, on] of Object.entries(old.pinned)) {
-      if (!on) continue;
-      const [di, slotKey] = key.split(":");
-      const oi = Number(di), oDay = old.days[oi], nDay = out[oi];
-      if (!oDay || !nDay || !oDay.meals[slotKey]) continue;
-      nDay.meals[slotKey] = { ...oDay.meals[slotKey] };
-      if (!nDay.shown[slotKey].includes(oDay.meals[slotKey].recipeId)) nDay.shown[slotKey].push(oDay.meals[slotKey].recipeId);
-      pinned[key] = true;
-    }
-  }
-  store.mealPlan = { startDate: start, includeSnack: !!plannerUiSnack, createdAt: Date.now(), days: out, filters: [...plannerUiFilters], pinned, groceryStamp: 0 };
-  plannerMsg = "Your plan is ready. The plan covers " + days + (days === 1 ? " day" : " days") + " from today.";
-  const empties = out.reduce((n, day) => n + (day.emptySlots ? day.emptySlots.length : 0), 0);
-  if (empties && plannerUiFilters.length) {
-    plannerMsg += " " + empties + (empties === 1 ? " slot is" : " slots are") + " empty: no dish in the library passes the " + plannerUiFilters.map(plannerFilterLabel).join(", ") + " filter" + (plannerUiFilters.length === 1 ? "" : "s") + " for " + (empties === 1 ? "that slot" : "those slots") + ". Turn a filter off or add a recipe that fits, and build again.";
-  }
-  saveStore();
-  renderMealPlanner();
-}
-function plannerRegenerateDay(dayIdx) {
-  if (plannerGuard()) return;
-  const plan = store.mealPlan;
-  if (!plan || !plan.days[dayIdx]) return;
-  const used = {};
-  const avoid = new Set();
-  plan.days.forEach((d, i) => {
-    PLANNER_SLOTS.forEach((s) => {
-      const m = d.meals ? d.meals[s.key] : null;
-      if (!m) return;
-      if (i !== dayIdx) used[m.recipeId] = (used[m.recipeId] || 0) + 1;
-      if (i === dayIdx - 1 || i === dayIdx + 1) avoid.add(m.recipeId);
-    });
-  });
-  const oldDay = plan.days[dayIdx];
-  const built = plannerBuildDay(oldDay.date, plan.includeSnack, used, avoid);
-  if (plan.pinned) {
-    for (const slot of PLANNER_SLOTS) {
-      if (plan.pinned[dayIdx + ":" + slot.key] && oldDay.meals[slot.key]) {
-        built.meals[slot.key] = { ...oldDay.meals[slot.key] };
-        if (!built.shown[slot.key].includes(oldDay.meals[slot.key].recipeId)) built.shown[slot.key].push(oldDay.meals[slot.key].recipeId);
-      }
-    }
-  }
-  plan.days[dayIdx] = built;
-  plannerMsg = "New dishes for " + formatDateWeekdayShort(plan.days[dayIdx].date) + ".";
-  saveStore();
-  renderMealPlanner();
-}
-function plannerSwap(dayIdx, slotKey) {
-  if (plannerGuard()) return;
-  const plan = store.mealPlan;
-  if (!plan || !plan.days[dayIdx]) return;
-  const slot = PLANNER_SLOTS.find((s) => s.key === slotKey);
-  if (!slot) return;
-  const day = plan.days[dayIdx];
-  const current = day.meals[slotKey];
-  const others = plannerPool(slot.categories).filter((r) => !current || r.id !== current.recipeId);
-  if (!others.length) {
-    const fl = plannerActiveFilters();
-    plannerMsg = "The library has no other " + slot.label.toLowerCase() + " recipe that fits your allergen picks" + (fl.length ? " and your filters (" + fl.map(plannerFilterLabel).join(", ") + ")" : "") + ". The pool is finished: keep this dish, or clear the slot and choose by hand.";
-    renderMealPlanner();
-    return;
-  }
-  const used = {};
-  const avoid = new Set();
-  plan.days.forEach((d, i) => {
-    PLANNER_SLOTS.forEach((s) => {
-      const m = d.meals ? d.meals[s.key] : null;
-      if (!m) return;
-      used[m.recipeId] = (used[m.recipeId] || 0) + 1;
-      if (i === dayIdx - 1 || i === dayIdx + 1) avoid.add(m.recipeId);
-    });
-  });
-  /* The walk (v003): the slot offers only dishes it has not shown
-     yet in this plan, so repeated swaps tour the pool instead of
-     bouncing between the same few dishes. The shown list clears
-     (the current dish stays excluded) only when every dish the
-     slot could offer has been shown, and the walk starts over.
-     Neighboring days stay avoided while another candidate remains,
-     as before. A refill of an empty slot walks the same way, and
-     the dish the refill places counts as shown. */
-  if (!day.shown || typeof day.shown !== "object" || Array.isArray(day.shown)) day.shown = {};
-  let shownList = Array.isArray(day.shown[slotKey])
-    ? day.shown[slotKey].filter((id) => typeof id === "string" && id !== "")
-    : [];
-  if (current && !shownList.includes(current.recipeId)) shownList.push(current.recipeId);
-  const shownSet = new Set(shownList);
-  let pick = plannerPick(others.filter((r) => !shownSet.has(r.id) && !avoid.has(r.id)), used, null);
-  if (!pick) {
-    shownList = current ? [current.recipeId] : [];
-    pick = plannerPick(others.filter((r) => !avoid.has(r.id)), used, null) || plannerPick(others, used, null);
-  }
-  if (pick) {
-    day.meals[slotKey] = { recipeId: pick.id, servings: current ? current.servings : 1, logged: false };
-    if (!shownList.includes(pick.id)) shownList.push(pick.id);
-    day.shown[slotKey] = shownList;
-    plannerMsg = "";
-  }
-  saveStore();
-  renderMealPlanner();
-}
-function plannerRemove(dayIdx, slotKey) {
-  if (plannerGuard()) return;
-  const plan = store.mealPlan;
-  if (!plan || !plan.days[dayIdx]) return;
-  plan.days[dayIdx].meals[slotKey] = null;
-  plannerMsg = "";
-  saveStore();
-  renderMealPlanner();
-}
-function plannerStepServings(dayIdx, slotKey, dir) {
-  if (plannerGuard()) return;
-  const plan = store.mealPlan;
-  if (!plan || !plan.days[dayIdx]) return;
-  const m = plan.days[dayIdx].meals[slotKey];
-  if (!m) return;
-  const idx = PLANNER_SERVING_STEPS.indexOf(m.servings);
-  const at = idx === -1 ? 1 : idx;
-  const next = PLANNER_SERVING_STEPS[Math.min(PLANNER_SERVING_STEPS.length - 1, Math.max(0, at + dir))];
-  m.servings = next;
-  saveStore();
-  renderMealPlanner();
-}
-/* Logging a planned meal uses the food log entry shape the Kitchen
-   Add to Today path uses, with the plan day's date and the meal name,
-   so the entry lands in the same log, grouped the same way. */
-function plannerLogMeal(dayIdx, slotKey) {
-  if (plannerGuard()) return false;
-  const plan = store.mealPlan;
-  if (!plan || !plan.days[dayIdx]) return false;
-  const day = plan.days[dayIdx];
-  const m = day.meals[slotKey];
-  if (!m || m.logged) return false;
-  const r = plannerRecipeById(m.recipeId);
-  if (!r) return false;
-  const slot = PLANNER_SLOTS.find((s) => s.key === slotKey);
-  const n = m.servings || 1;
-  store.protein.push({ id: uid(), date: day.date, grams: r.protein * n, carbs: r.carbs * n, fat: r.fat * n, food: r.name, meal: slot ? slot.meal : "", calories: r.calories * n });
-  m.logged = true;
-  saveStore();
-  renderToday();
-  return true;
-}
-function plannerLogDay(dayIdx) {
-  let count = 0;
-  for (const slot of PLANNER_SLOTS) {
-    if (plannerLogMeal(dayIdx, slot.key)) count++;
-  }
-  plannerMsg = count
-    ? "Logged " + count + (count === 1 ? " meal" : " meals") + " to the food log."
-    : "Every dish for this day is already in the food log.";
-  renderMealPlanner();
-}
-/* The plan shops through the existing Kitchen shopping list: every
-   planned dish sends the dish's ingredients through the same
-   add-to-list path a recipe card uses, and the list keeps the
-   pantry grouping the list already has. */
-/* v021: the plan's grocery send merges and scales (design
-   section 5). The same ingredient from several dishes becomes one
-   line with the dish names kept on the line; a line with a
-   parseable quantity sums, scaled by each dish's planned
-   servings, never converting units and never rounding beyond a
-   quarter unit. A line with no parseable quantity passes through
-   exactly as written. A re-send refreshes the plan's own unchecked
-   lines and keeps the checked ones. */
-function plannerQtyText(q) {
-  const rounded = Math.round(q * 4) / 4;
-  const whole = Math.floor(rounded);
-  const frac = rounded - whole;
-  const fracText = frac === 0.25 ? "1/4" : frac === 0.5 ? "1/2" : frac === 0.75 ? "3/4" : "";
-  if (whole && fracText) return whole + " " + fracText;
-  if (fracText) return fracText;
-  return String(whole);
-}
-function plannerSendShopping() {
-  if (plannerGuard()) return;
-  const plan = store.mealPlan;
-  if (!plan) return;
-  const stamp = plan.createdAt || 0;
-  let list = loadShoppingList();
-  // Refresh: the plan's earlier unchecked lines come out; checked
-  // lines stay checked and stay on the list, and a checked line is
-  // not added a second time (the user already bought that food).
-  const keptCheckedTexts = new Set(list.filter((x) => x && x.fromPlan === stamp && x.checked).map((x) => x.text));
-  list = list.filter((x) => !(x && x.fromPlan === stamp && !x.checked));
-  const merged = new Map();
-  const passthrough = [];
-  for (const day of plan.days) {
-    for (const slot of PLANNER_SLOTS) {
-      const m = day.meals[slot.key];
-      if (!m) continue;
-      const r = plannerRecipeById(m.recipeId);
-      if (!r || !Array.isArray(r.ingredients)) continue;
-      const n = m.servings || 1;
-      for (const line of r.ingredients) {
-        const parsed = parseAmountPrefix(String(line));
-        if (parsed.qty && parsed.rest) {
-          const key = (parsed.unit || "") + "|" + parsed.rest.toLowerCase();
-          const cur = merged.get(key) || { qty: 0, unit: parsed.unit, rest: parsed.rest, sources: [] };
-          cur.qty += parsed.qty * n;
-          if (!cur.sources.includes(r.name)) cur.sources.push(r.name);
-          merged.set(key, cur);
-        } else {
-          passthrough.push({ text: String(line), name: r.name });
-        }
-      }
-    }
-  }
-  let added = 0;
-  for (const cur of merged.values()) {
-    const text = plannerQtyText(cur.qty) + (cur.unit ? " " + cur.unit : "") + " " + cur.rest;
-    if (keptCheckedTexts.has(text)) continue;
-    list.push({ id: uid(), text, recipe: cur.sources.join(", ").slice(0, 120), sources: cur.sources, scaled: true, fromPlan: stamp, pantry: !!pantryMatch(text), checked: false });
-    added++;
-  }
-  for (const p of passthrough) {
-    if (keptCheckedTexts.has(p.text)) continue;
-    list.push({ id: uid(), text: p.text, recipe: p.name, sources: [p.name], scaled: false, fromPlan: stamp, pantry: !!pantryMatch(p.text), checked: false });
-    added++;
-  }
-  plan.groceryStamp = Date.now();
-  saveStore();
-  saveShoppingList(list);
-  renderShoppingList();
-  plannerMsg = added
-    ? "Added " + added + (added === 1 ? " ingredient" : " ingredients") + " to the shopping list, merged across the plan's dishes."
-    : "The plan has no dishes to shop for yet.";
-  renderMealPlanner();
-  const section = document.getElementById("shopping-list-section");
-  if (section) section.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-function plannerPlanSummaryText() {
-  const plan = store.mealPlan;
-  if (!plan) return "";
-  const lines = ["My meal plan from the New Chapter Kitchen:"];
-  if ((plan.filters || []).length) lines.push("Filters on this plan: " + plan.filters.map(plannerFilterLabel).join(", ") + ".");
-  for (const day of plan.days) {
-    const parts = [];
-    for (const slot of PLANNER_SLOTS) {
-      const m = day.meals[slot.key];
-      if (!m) continue;
-      const r = plannerRecipeById(m.recipeId);
-      if (r) parts.push(slot.label + ": " + r.name);
-    }
-    if (parts.length) lines.push(formatDateWeekdayShort(day.date) + " - " + parts.join("; ") + ((plan.filters || []).length ? " (sodium for the day: " + plannerDaySodium(day) + " mg)" : ""));
-  }
-  return lines.join("\n");
-}
-/* Ask the Companion: the button opens the Companion tab with a draft
-   message holding the plan summary. The draft sends nothing on its
-   own; the user reads the draft and presses Send, so the user
-   approves exactly what leaves the device. */
-let todayPlanStripBound = false;
-function renderTodayPlanStrip() {
-  const strip = document.getElementById("today-plan-strip");
-  if (!strip) return;
-  if (!todayPlanStripBound) {
-    todayPlanStripBound = true;
-    strip.addEventListener("click", () => {
-      showTab("recipes");
-      setTimeout(() => { const p = document.getElementById("meal-planner"); if (p) p.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
-    });
-  }
-  const plan = store.mealPlan;
-  const t = viewedDateStr();
-  const day = plan && !plannerLocked() ? (plan.days || []).find((x) => x.date === t) : null;
-  const parts = [];
-  if (day) {
-    for (const slot of PLANNER_SLOTS) {
-      const m = day.meals[slot.key];
-      if (!m) continue;
-      const r = plannerRecipeById(m.recipeId);
-      if (r) parts.push(slot.label + ": " + r.name);
-    }
-  }
-  if (!parts.length) { strip.classList.add("hidden"); strip.innerHTML = ""; return; }
-  strip.classList.remove("hidden");
-  strip.innerHTML = "<p style=\"margin:0;font-size:var(--fs-0_95rem)\"><strong>" + (t === todayStr() ? "Today's plan" : "Plan for " + escapeHtml(formatDateWeekdayShort(t))) + ":</strong> " + escapeHtml(parts.join(" · ")) + "</p><p class=\"muted\" style=\"margin:var(--sp-4px) 0 0;font-size:var(--fs-0_85rem)\">Tap to open the Meal Planner. Logging stays in the planner and the food log.</p>";
-}
-function plannerFilterRowHtml(active, onPlan) {
-  const note = plannerFiltersNote(active);
-  const customs = customPlannerFilters();
-  const chip = (key, label, yours) => "<button type=\"button\" class=\"btn btn-small" + (active.includes(key) ? " btn-primary" : "") + "\" data-planner-filter=\"" + key + "\" aria-pressed=\"" + (active.includes(key) ? "true" : "false") + "\">" + escapeHtml(label) + (yours ? " (yours)" : "") + "</button>";
-  let html = "<div class=\"planner-filters\" role=\"group\" aria-label=\"Dietary filters\" style=\"margin:var(--sp-8px) 0\">"
-    + "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:0 0 var(--sp-4px)\">Dietary filters" + (onPlan ? " for this plan" : "") + ":</p>"
-    + "<div style=\"display:flex;gap:6px;flex-wrap:wrap\">"
-    + plannerVisibleFilters().map((f) => chip(f.key, f.label, false) + "<button type=\"button\" class=\"btn btn-small\" data-builtin-filter-delete=\"" + f.key + "\" aria-label=\"Remove the " + escapeHtml(f.label) + " filter from your row\">\u00D7</button>").join("")
-    + customs.map((cf) => chip("custom:" + cf.id, cf.label, true) + "<button type=\"button\" class=\"btn btn-small\" data-custom-filter-delete=\"" + cf.id + "\" aria-label=\"Delete your filter " + escapeHtml(cf.label) + "\">\u00D7</button>").join("")
-    + "</div>";
-  if (plannerRuleKey) {
-    const rule = plannerFilterRuleText(plannerRuleKey);
-    if (rule) html += "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:var(--sp-6px) 0 0\"><strong>" + escapeHtml(plannerFilterLabel(plannerRuleKey)) + ":</strong> " + escapeHtml(rule) + "</p>";
-  }
-  html += "<details style=\"margin:var(--sp-8px) 0 0\"><summary style=\"font-size:var(--fs-0_9rem);font-weight:600\">What each filter screens for</summary>"
-    + plannerVisibleFilters().map((f) => "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:var(--sp-6px) 0 0\"><strong>" + escapeHtml(f.label) + ":</strong> " + escapeHtml(PLANNER_FILTER_RULES[f.key]) + "</p>").join("")
-    + customs.map((cf) => "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:var(--sp-6px) 0 0\"><strong>" + escapeHtml(cf.label) + " (yours):</strong> " + escapeHtml(plannerCustomRuleText(cf)) + "</p>").join("")
-    + "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:var(--sp-6px) 0 0\">The Vegetarian and Vegan templates screen ingredient words only. The screen is a word check, not a certification.</p>"
-    + "</details>";
-  const addBack = PLANNER_FILTERS.filter((f) => !plannerFilterSet().includes(f.key));
-  if (addBack.length) {
-    html += "<div style=\"margin:var(--sp-10px) 0 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center\"><span class=\"muted\" style=\"font-size:var(--fs-0_85rem)\">Add a filter:</span>"
-      + addBack.map((f) => "<button type=\"button\" class=\"btn btn-small\" data-builtin-filter-add=\"" + f.key + "\">+ " + escapeHtml(f.label) + "</button>").join("")
-      + "</div>";
-  }
-  html += "<div style=\"margin:var(--sp-10px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-custom-filter-open aria-expanded=\"" + (plannerEditorOpen ? "true" : "false") + "\">Add your own filter</button></div>";
-  if (plannerEditorOpen) {
-    const d = plannerDraftFilter;
-    const field = "width:100%;padding:10px;border:1px solid var(--input-border);border-radius:10px;font-size:16px;background:var(--card-bg);color:var(--ink)";
-    html += "<div style=\"margin:var(--sp-10px) 0 0;padding:var(--sp-10px);border:1px solid var(--border);border-radius:10px\">"
-      + "<p style=\"margin:0 0 var(--sp-6px);font-weight:600\">Your own filter</p>"
-      + "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:0 0 var(--sp-8px)\">Start from a template or write your own rules. A filter needs at least one rule.</p>"
-      + "<div style=\"display:flex;gap:6px;flex-wrap:wrap;margin:0 0 var(--sp-10px)\">"
-      + PLANNER_CUSTOM_TEMPLATES.map((t) => "<button type=\"button\" class=\"btn btn-small\" data-custom-template=\"" + t.name + "\">" + t.name + "</button>").join("")
-      + "</div>"
-      + "<label style=\"display:block;font-weight:600;font-size:var(--fs-0_9rem);margin:0 0 var(--sp-8px)\">Filter name <input type=\"text\" data-cpf=\"name\" value=\"" + escapeHtml(d.name) + "\" placeholder=\"e.g. No nuts\" style=\"" + field + "\"></label>"
-      + "<label style=\"display:block;font-weight:600;font-size:var(--fs-0_9rem);margin:0 0 var(--sp-8px)\">Leave out these ingredients (words, separated by commas) <input type=\"text\" data-cpf=\"words\" value=\"" + escapeHtml(d.words) + "\" placeholder=\"e.g. peanut, almond, walnut\" style=\"" + field + "\"></label>"
-      + "<div style=\"display:flex;gap:8px;flex-wrap:wrap\">"
-      + "<label style=\"flex:1;min-width:130px;font-weight:600;font-size:var(--fs-0_9rem)\">Sodium cap, mg a serving <input type=\"number\" data-cpf=\"sodium\" value=\"" + escapeHtml(d.sodium) + "\" min=\"0\" style=\"" + field + "\"></label>"
-      + "<label style=\"flex:1;min-width:130px;font-weight:600;font-size:var(--fs-0_9rem)\">Sugar cap, g a serving <input type=\"number\" data-cpf=\"sugar\" value=\"" + escapeHtml(d.sugar) + "\" min=\"0\" style=\"" + field + "\"></label>"
-      + "<label style=\"flex:1;min-width:130px;font-weight:600;font-size:var(--fs-0_9rem)\">Protein floor, g a serving <input type=\"number\" data-cpf=\"protein\" value=\"" + escapeHtml(d.protein) + "\" min=\"0\" style=\"" + field + "\"></label>"
-      + "</div>"
-      + (plannerEditorError ? "<p style=\"color:var(--danger);font-size:var(--fs-0_9rem);margin:var(--sp-8px) 0 0\">" + escapeHtml(plannerEditorError) + "</p>" : "")
-      + "<div style=\"margin:var(--sp-10px) 0 0\"><button type=\"button\" class=\"btn btn-primary\" data-custom-filter-save>Save filter</button></div>"
-      + "</div>";
-  }
-  html += (note ? "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:var(--sp-4px) 0 0\">" + escapeHtml(note) + "</p>" : "")
-    + "</div>";
-  return html;
-}
-function plannerToggleFilter(key) {
-  if (plannerGuard()) return;
-  plannerRuleKey = key;
-  const plan = store.mealPlan;
-  if (plan) {
-    const cur = Array.isArray(plan.filters) ? [...plan.filters] : [];
-    plan.filters = cur.includes(key) ? cur.filter((k) => k !== key) : cur.concat(key);
-    plannerMsg = "Filters updated for this plan. Swap and Choose now offer only dishes that pass, and New dishes for this day builds with the new set. Dishes already placed stay until you swap them.";
-    saveStore();
-  } else {
-    plannerUiFilters = plannerUiFilters.includes(key) ? plannerUiFilters.filter((k) => k !== key) : plannerUiFilters.concat(key);
-  }
-  renderMealPlanner();
-}
-function plannerTogglePin(dayIdx, slotKey) {
-  if (plannerGuard()) return;
-  const plan = store.mealPlan;
-  if (!plan || !plan.days[dayIdx]) return;
-  if (!plan.pinned || typeof plan.pinned !== "object") plan.pinned = {};
-  const key = dayIdx + ":" + slotKey;
-  if (plan.pinned[key]) delete plan.pinned[key]; else plan.pinned[key] = true;
-  saveStore();
-  renderMealPlanner();
-}
-function plannerCopyDay(dayIdx) {
-  if (plannerGuard()) return;
-  const plan = store.mealPlan;
-  if (!plan || !plan.days[dayIdx]) return;
-  const next = plan.days[dayIdx + 1];
-  if (!next) { plannerMsg = "Copy day copies into the next day. This is the last day of the plan, so there is no next day to copy into."; renderMealPlanner(); return; }
-  if (!window.confirm("Copy " + formatDateWeekdayShort(plan.days[dayIdx].date) + " over " + formatDateWeekdayShort(next.date) + "? The dishes on " + formatDateWeekdayShort(next.date) + " are replaced.")) return;
-  for (const slot of PLANNER_SLOTS) {
-    const m = plan.days[dayIdx].meals[slot.key];
-    next.meals[slot.key] = m ? { recipeId: m.recipeId, servings: m.servings, logged: false } : null;
-    next.shown[slot.key] = m ? [m.recipeId] : [];
-  }
-  plannerMsg = "Copied " + formatDateWeekdayShort(plan.days[dayIdx].date) + " to " + formatDateWeekdayShort(next.date) + ".";
-  saveStore();
-  renderMealPlanner();
-}
-/* Ask the Companion about the filters: the same draft pattern as
-   the plan summary. The draft sends nothing on its own. */
-function plannerAskAboutFilters() {
-  const plan = store.mealPlan;
-  const active = plan && Array.isArray(plan.filters) ? plan.filters : plannerUiFilters;
-  if (!active.length) return;
-  const connected = !!getAuthToken() && !plannerLocked();
-  if (!connected) {
-    plannerMsg = "The Companion is part of the subscription. Connect the Companion in Settings, and the Companion can explain the filters in plain words. The planner works here either way.";
-    renderMealPlanner();
-    return;
-  }
-  const draft = "Please explain the Meal Planner filters I have on (" + active.map(plannerFilterLabel).join(", ") + ") in plain words: what each filter checks, and what the guide filters can and cannot tell me. Keep the ideas to the New Chapter Kitchen library, and name no nutrition figure you do not have.";
-  showTab("chat");
-  const input = document.getElementById("chat-input");
-  if (input) { input.value = draft; input.dispatchEvent(new Event("input", { bubbles: true })); growChatInput(); input.focus(); input.scrollTop = 0; }
-}
-function plannerAskCompanion() {
-  const plan = store.mealPlan;
-  if (!plan) return;
-  const connected = !!getAuthToken() && !plannerLocked();
-  if (!connected) {
-    plannerMsg = "The Companion is part of the subscription. Connect the Companion in Settings, and the Companion can talk through this plan with you. The planner works here either way, and the plan stays on this device.";
-    renderMealPlanner();
-    return;
-  }
-  const draft = "Here is my meal plan. Please help me spot any dish I should swap, and keep the ideas to recipes in the New Chapter Kitchen.\n\n" + plannerPlanSummaryText();
-  showTab("chat");
-  const input = document.getElementById("chat-input");
-  if (input) {
-    /* v030: a seeded draft opens grown to fit the text (the
-       growing cap in growChatInput applies; past the cap the
-       text scrolls inside the input), reading from the first
-       line. Before this, the plan summary seed set the value
-       without growing, so the longest draft opened in the
-       one-line composer, clipped at the top. */
-    input.value = draft;
-    growChatInput();
-    input.focus();
-    input.scrollTop = 0;
-  }
-}
-function plannerDaySodium(day) {
-  let total = 0;
-  for (const slot of PLANNER_SLOTS) {
-    const m = day.meals[slot.key];
-    if (!m) continue;
-    const r = plannerRecipeById(m.recipeId);
-    if (r && r.sodium != null) total += (Number(r.sodium) || 0) * (m.servings || 1);
-  }
-  return Math.round(total);
-}
-function plannerDayProtein(day) {
-  let total = 0;
-  for (const slot of PLANNER_SLOTS) {
-    const m = day.meals[slot.key];
-    if (!m) continue;
-    const r = plannerRecipeById(m.recipeId);
-    if (r) total += (r.protein || 0) * (m.servings || 1);
-  }
-  return Math.round(total);
-}
-function plannerServingsLabel(n) {
-  return n % 1 === 0 ? String(n) : String(n);
-}
-/* v015: the dish picker. Tapping Choose on a slot opens the
-   picker under the slot: the user's saved recipes first, then
-   the rest of the slot's library pool, then the auto-pick. The
-   auto-pick (Add and Swap) stays one tap, as before. */
-let plannerPicker = null; // { day, slot } or null
-function plannerPickerHtml(day, dayIdx, slot) {
-  if (!plannerPicker || plannerPicker.day !== dayIdx || plannerPicker.slot !== slot.key) return "";
-  const pool = plannerPool(slot.categories);
-  const savedIds = new Set((store.recipes || []).map((r) => r.kitchenId).filter(Boolean));
-  const own = pool.filter((r) => savedIds.has(r.id) || String(r.id).startsWith("own:"));
-  const rest = pool.filter((r) => !savedIds.has(r.id));
-  const item = (r) => "<button type=\"button\" class=\"btn btn-small planner-picker-item\" data-planner-pick=\"" + dayIdx + ":" + slot.key + ":" + r.id + "\">" + escapeHtml(r.name) + " <span class=\"muted\">" + Math.round(r.protein) + "g protein</span></button>";
-  return "<div class=\"planner-picker\" role=\"group\" aria-label=\"Choose a dish for " + slot.label + "\">"
-    + "<p class=\"muted\" style=\"font-size:var(--fs-0_9rem);margin:0 0 var(--sp-6px)\">Choose a dish for " + slot.label + ":</p>"
-    + (own.length ? "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:0 0 var(--sp-4px)\">Your saved recipes</p><div class=\"planner-picker-list\">" + own.map(item).join("") + "</div>" : "")
-    + (rest.length ? "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem);margin:var(--sp-8px) 0 var(--sp-4px)\">From the library</p><div class=\"planner-picker-list\">" + rest.map(item).join("") + "</div>" : "")
-    + (!pool.length ? "<p class=\"muted\" style=\"font-size:var(--fs-0_9rem);margin:0\">The library has no dish for this slot that fits your allergen picks" + (plannerActiveFilters().length ? " and your filters (" + plannerActiveFilters().map(plannerFilterLabel).join(", ") + ")" : "") + ".</p>" : "")
-    + "<div style=\"display:flex;gap:8px;flex-wrap:wrap;margin-top:var(--sp-8px)\">"
-    + "<button type=\"button\" class=\"btn btn-small\" data-planner-swap=\"" + dayIdx + ":" + slot.key + "\">Surprise me</button>"
-    + "<button type=\"button\" class=\"btn btn-small\" data-planner-choose-close>Cancel</button>"
-    + "</div></div>";
-}
-function plannerPickDish(dayIdx, slotKey, recipeId) {
-  if (plannerGuard()) return;
-  const plan = store.mealPlan;
-  if (!plan || !plan.days[dayIdx]) return;
-  const day = plan.days[dayIdx];
-  const current = day.meals[slotKey];
-  day.meals[slotKey] = { recipeId, servings: current ? current.servings : 1, logged: false };
-  if (!day.shown || typeof day.shown !== "object" || Array.isArray(day.shown)) day.shown = {};
-  const shownList = Array.isArray(day.shown[slotKey]) ? day.shown[slotKey] : [];
-  if (!shownList.includes(recipeId)) shownList.push(recipeId);
-  day.shown[slotKey] = shownList;
-  plannerPicker = null;
-  plannerMsg = "";
-  saveStore();
-  renderMealPlanner();
-}
-
-function plannerMealRowHtml(day, dayIdx, slot) {
-  const m = day.meals[slot.key];
-  if (!m) {
-    return "<div class=\"planner-meal\">"
-      + "<span class=\"planner-meal-slot\">" + slot.label + "</span>"
-      + "<span class=\"muted\" style=\"flex:1;font-size:var(--fs-0_9rem)\">Nothing planned.</span>"
-      + "<button type=\"button\" class=\"btn btn-small\" data-planner-swap=\"" + dayIdx + ":" + slot.key + "\">Add</button>"
-      + "<button type=\"button\" class=\"btn btn-small\" data-planner-choose=\"" + dayIdx + ":" + slot.key + "\">Choose</button>"
-      + "</div>"
-      + plannerPickerHtml(day, dayIdx, slot);
-  }
-  const r = plannerRecipeById(m.recipeId);
-  if (!r) return "";
-  const n = m.servings || 1;
-  const filtersOn = plannerActiveFilters().length > 0;
-  const macros = Math.round(r.protein * n) + "g protein · " + Math.round(r.carbs * n) + "g carbs · " + Math.round(r.fat * n) + "g fat · " + Math.round(r.calories * n) + " cal"
-    + (filtersOn && r.sodium != null ? " · " + Math.round(r.sodium * n) + " mg sodium" : "");
-  const pinnedNow = !!(store.mealPlan && store.mealPlan.pinned && store.mealPlan.pinned[dayIdx + ":" + slot.key]);
-  return "<div class=\"planner-meal\">"
-    + "<span class=\"planner-meal-slot\">" + slot.label + "</span>"
-    + "<div class=\"planner-meal-main\">"
-    + "<button type=\"button\" class=\"btn-link planner-meal-name\" data-planner-open=\"" + (r.ownId || r.id) + "\">" + escapeHtml(r.name) + "</button>"
-    + "<span class=\"muted\" style=\"font-size:var(--fs-0_85em)\">" + macros + "</span>"
-    + "</div>"
-    + "<span class=\"kitchen-stepper\" role=\"group\" aria-label=\"Servings for " + escapeHtml(r.name) + "\">"
-    + "<button type=\"button\" class=\"stepper-btn\" data-planner-serv=\"" + dayIdx + ":" + slot.key + ":-1\" aria-label=\"Fewer servings of " + escapeHtml(r.name) + "\">−</button>"
-    + "<span aria-live=\"polite\">Servings: " + plannerServingsLabel(n) + "</span>"
-    + "<button type=\"button\" class=\"stepper-btn\" data-planner-serv=\"" + dayIdx + ":" + slot.key + ":1\" aria-label=\"More servings of " + escapeHtml(r.name) + "\">+</button>"
-    + "</span>"
-    + "<div class=\"planner-meal-actions\">"
-    + "<button type=\"button\" class=\"btn btn-small\" data-planner-swap=\"" + dayIdx + ":" + slot.key + "\">Swap</button>"
-    + "<button type=\"button\" class=\"btn btn-small\" data-planner-choose=\"" + dayIdx + ":" + slot.key + "\">Choose</button>"
-    + (m.logged
-      ? "<button type=\"button\" class=\"btn btn-small\" disabled>Logged ✓</button>"
-      : "<button type=\"button\" class=\"btn btn-small\" data-planner-log=\"" + dayIdx + ":" + slot.key + "\">Log</button>")
-    + "<button type=\"button\" class=\"btn btn-small\" data-planner-remove=\"" + dayIdx + ":" + slot.key + "\">Remove</button>"
-    + "<button type=\"button\" class=\"btn btn-small\" data-planner-pin=\"" + dayIdx + ":" + slot.key + "\" aria-pressed=\"" + (pinnedNow ? "true" : "false") + "\">" + (pinnedNow ? "Pinned ✓" : "Pin") + "</button>"
-    + "</div>"
-    + "</div>"
-    + plannerPickerHtml(day, dayIdx, slot);
-}
-/* ---------- Meal Planner card fold (v034 item 19) ----------
-   The Meal Planner card starts closed. The header carries the
-   card's standing title on the app's standing section-toggle
-   pattern (the Fitness card's button, title, and chevron) and
-   one summary line drawn from the person's own planner state.
-   The collapse covers the setup only: the setup stands in
-   #meal-planner-setup, and the built plan's display (the day
-   folds and the plan actions row) is written after the setup
-   div, outside it, so the display stands exactly as before
-   whether the setup is open or closed. The person's last
-   choice is remembered in settings.mealPlannerOpen, saved
-   through saveStore() at the moment of the tap; the flag
-   absent or false means closed, so the first-run default is
-   closed. The card is a rendered div, not a details section,
-   and the flag is its own: the card is not wired into the
-   generic section state, the deliberate contrast with
-   Settings under item 22, whose sections reset closed on
-   every arrival and remember nothing. */
-function mealPlannerOpen() {
-  return !!(store.settings && store.settings.mealPlannerOpen === true);
-}
-function mealPlannerSummaryText() {
-  const plan = store.mealPlan;
-  if (plan) {
-    const days = Array.isArray(plan.days) ? plan.days : [];
-    const last = days.length ? days[days.length - 1].date : plannerDatePlus(plan.startDate, 0);
-    let text = "Plan: " + formatDate(plan.startDate) + " to " + formatDate(last) + ".";
-    const filters = Array.isArray(plan.filters) ? plan.filters : [];
-    if (filters.length) text += " Filters: " + filters.map(plannerFilterLabel).join(", ") + ".";
-    return text;
-  }
-  const picks = [...plannerUiFilters];
-  const saved = (store.settings && Array.isArray(store.settings.plannerFilters)) ? store.settings.plannerFilters : [];
-  for (const k of saved) if (!picks.includes(k)) picks.push(k);
-  if (picks.length) return "Picks for the next plan: " + picks.map(plannerFilterLabel).join(", ") + ".";
-  return "No plan yet.";
-}
-function plannerHeaderHtml() {
-  const open = mealPlannerOpen();
-  return "<h3 style=\"margin:0;font-weight:normal\"><button type=\"button\" class=\"section-toggle\" id=\"meal-planner-toggle\" aria-expanded=\"" + (open ? "true" : "false") + "\" aria-controls=\"meal-planner-setup\">"
-    + "<span class=\"section-toggle-title\">Meal Planner</span>"
-    + "<span class=\"section-toggle-chevron\" aria-hidden=\"true\">" + (open ? "\u25BE" : "\u25B8") + "</span></button></h3>"
-    + "<p class=\"muted\" id=\"meal-planner-summary\" style=\"font-size:var(--fs-0_9rem);margin:0 0 var(--sp-4px)\">" + escapeHtml(mealPlannerSummaryText()) + "</p>";
-}
-function renderMealPlanner() {
-  const box = document.getElementById("meal-planner");
-  if (!box) return;
-  if (plannerLocked()) {
-    box.innerHTML = "<h3 style=\"margin-top:0\">Meal Planner</h3>"
-      + "<p class=\"muted\" style=\"font-size:var(--fs-0_9rem)\">The Meal Planner is part of your subscription. Your saved recipes and your shopping list stay below.</p>";
-    return;
-  }
-  const plan = store.mealPlan;
-  const plannerOpen = mealPlannerOpen();
-  let html = plannerHeaderHtml();
-  if (!plan) {
-    html += "<div id=\"meal-planner-setup\"" + (plannerOpen ? "" : " hidden") + ">"
-      + "<p class=\"muted\" style=\"font-size:var(--fs-0_9rem)\">The planner builds meals from the New Chapter Kitchen library, around your allergen picks and your protein goal. The plan stays on this device.</p>"
-      + "<div class=\"planner-length\" role=\"group\" aria-label=\"Plan length\">"
-      + [1, 3, 7].map((d) => "<button type=\"button\" class=\"btn btn-small" + (plannerUiDays === d ? " btn-primary" : "") + "\" data-planner-days=\"" + d + "\" aria-pressed=\"" + (plannerUiDays === d ? "true" : "false") + "\">" + d + (d === 1 ? " day" : " days") + "</button>").join("")
-      + "</div>"
-      + plannerFilterRowHtml(plannerUiFilters, false)
-      + "<label class=\"planner-snack-toggle\"><input type=\"checkbox\" id=\"planner-snack-toggle\"" + (plannerUiSnack ? " checked" : "") + "> Add a snack each day</label>"
-      + "<div class=\"planner-plan-actions\"><button type=\"button\" class=\"btn btn-primary\" data-planner-generate>Build my plan</button></div>"
-      + "</div>";
-  } else {
-    const pGoal = Number(store.settings.proteinGoal) || 0;
-    const mine = (store.settings.myAllergens || []).length;
-    html += "<div id=\"meal-planner-setup\"" + (plannerOpen ? "" : " hidden") + ">"
-      + "<p class=\"muted\" style=\"font-size:var(--fs-0_9rem)\">Your plan starts " + formatDateWeekdayShort(plan.startDate) + ". Tap a dish name to see the recipe.</p>";
-    if (mine) {
-      html += "<p class=\"muted\" style=\"font-size:var(--fs-0_85rem)\">Recipes that name your allergens in the ingredients stay out of the plan. The planner reads ingredient words only, so check the ingredient list before cooking.</p>";
-    }
-    html += plannerFilterRowHtml(plan.filters || [], true);
-    html += "</div>";
-    html += plan.days.map((day, dayIdx) => {
-      const protein = plannerDayProtein(day);
-      const filtersOn = (plan.filters || []).length > 0;
-      const proteinLine = "Protein for the day: " + protein + "g" + (pGoal > 0 ? " of your " + pGoal + "g goal" : "") + (filtersOn ? " · Sodium for the day: " + plannerDaySodium(day) + " mg" : "");
-      const isToday = day.date === todayStr();
-      return "<details class=\"planner-day\"" + (isToday ? " open" : "") + ">"
-        + "<summary class=\"planner-day-head\"><strong>" + escapeHtml(formatDateWeekdayShort(day.date)) + "</strong>"
-        + "<span class=\"muted\" style=\"font-size:var(--fs-0_85em)\">" + proteinLine + "</span></summary>"
-        + PLANNER_SLOTS.map((slot) => plannerMealRowHtml(day, dayIdx, slot)).join("")
-        + "<div class=\"planner-day-actions\">"
-        + "<button type=\"button\" class=\"btn btn-small\" data-planner-logday=\"" + dayIdx + "\">Log whole day</button>"
-        + "<button type=\"button\" class=\"btn btn-small\" data-planner-regenday=\"" + dayIdx + "\">New dishes for this day</button>"
-        + "<button type=\"button\" class=\"btn btn-small\" data-planner-copyday=\"" + dayIdx + "\">Copy day</button>"
-        + "<button type=\"button\" class=\"btn btn-small\" data-planner-delday=\"" + dayIdx + "\">Delete day</button>"
-        + "</div>"
-        + "</details>";
-    }).join("")
-      + "<div class=\"planner-plan-actions\">"
-      + "<button type=\"button\" class=\"btn btn-primary\" data-planner-shop>Add the plan to the shopping list</button>"
-      + "<button type=\"button\" class=\"btn\" data-planner-ask>Ask the Companion about this plan</button>"
-      + ((plan.filters || []).length ? "<button type=\"button\" class=\"btn\" data-planner-askfilters>Ask the Companion about the filters</button>" : "")
-      + "<button type=\"button\" class=\"btn\" data-planner-regen>Regenerate plan</button>"
-      + "<button type=\"button\" class=\"btn\" data-planner-clear>Clear plan</button>"
-      + "</div>";
-  }
-  if (plannerMsg) html += "<p class=\"muted\" id=\"planner-msg\" role=\"status\" style=\"font-size:var(--fs-0_9rem);margin:var(--sp-10px) 0 0\">" + escapeHtml(plannerMsg) + "</p>";
-  box.innerHTML = html;
-  const plannerToggle = box.querySelector("#meal-planner-toggle");
-  if (plannerToggle) plannerToggle.addEventListener("click", () => {
-    if (!store.settings) store.settings = {};
-    store.settings.mealPlannerOpen = !mealPlannerOpen();
-    saveStore();
-    renderMealPlanner();
-  });
-  box.querySelectorAll("[data-planner-days]").forEach((btn) => btn.addEventListener("click", () => {
-    plannerUiDays = Number(btn.dataset.plannerDays) || 3;
-    renderMealPlanner();
-  }));
-  const snackToggle = document.getElementById("planner-snack-toggle");
-  if (snackToggle) snackToggle.addEventListener("change", () => { plannerUiSnack = snackToggle.checked; });
-  const genBtn = box.querySelector("[data-planner-generate]");
-  if (genBtn) genBtn.addEventListener("click", plannerGenerate);
-  box.querySelectorAll("[data-planner-open]").forEach((btn) => btn.addEventListener("click", () => openRecipeModal(btn.dataset.plannerOpen)));
-  const splitRef = (v) => { const p = String(v).split(":"); return { day: Number(p[0]), slot: p[1], dir: Number(p[2]) }; };
-  box.querySelectorAll("[data-planner-swap]").forEach((btn) => btn.addEventListener("click", () => { const r = splitRef(btn.dataset.plannerSwap); plannerSwap(r.day, r.slot); }));
-  box.querySelectorAll("[data-planner-remove]").forEach((btn) => btn.addEventListener("click", () => { const r = splitRef(btn.dataset.plannerRemove); plannerRemove(r.day, r.slot); }));
-  box.querySelectorAll("[data-planner-serv]").forEach((btn) => btn.addEventListener("click", () => { const r = splitRef(btn.dataset.plannerServ); plannerStepServings(r.day, r.slot, r.dir); }));
-  box.querySelectorAll("[data-planner-log]").forEach((btn) => btn.addEventListener("click", () => {
-    const r = splitRef(btn.dataset.plannerLog);
-    if (plannerLogMeal(r.day, r.slot)) plannerMsg = "Logged to the food log.";
-    renderMealPlanner();
-  }));
-  box.querySelectorAll("[data-planner-logday]").forEach((btn) => btn.addEventListener("click", () => plannerLogDay(Number(btn.dataset.plannerLogday))));
-  box.querySelectorAll("[data-planner-regenday]").forEach((btn) => btn.addEventListener("click", () => plannerRegenerateDay(Number(btn.dataset.plannerRegenday))));
-  box.querySelectorAll("[data-planner-filter]").forEach((btn) => btn.addEventListener("click", () => plannerToggleFilter(btn.dataset.plannerFilter)));
-  box.querySelectorAll("[data-custom-template]").forEach((btn) => btn.addEventListener("click", () => plannerFillTemplate(btn.dataset.customTemplate)));
-  box.querySelectorAll("[data-custom-filter-delete]").forEach((btn) => btn.addEventListener("click", () => plannerDeleteCustomFilter(btn.dataset.customFilterDelete)));
-  box.querySelectorAll("[data-builtin-filter-delete]").forEach((btn) => btn.addEventListener("click", () => plannerDeleteBuiltinFilter(btn.dataset.builtinFilterDelete)));
-  box.querySelectorAll("[data-builtin-filter-add]").forEach((btn) => btn.addEventListener("click", () => plannerAddBuiltinFilter(btn.dataset.builtinFilterAdd)));
-  const cpfOpenBtn = box.querySelector("[data-custom-filter-open]");
-  if (cpfOpenBtn) cpfOpenBtn.addEventListener("click", () => { plannerEditorOpen = !plannerEditorOpen; renderMealPlanner(); });
-  const cpfSaveBtn = box.querySelector("[data-custom-filter-save]");
-  if (cpfSaveBtn) cpfSaveBtn.addEventListener("click", () => plannerSaveCustomFilter());
-  box.querySelectorAll("[data-cpf]").forEach((inp) => inp.addEventListener("input", () => { plannerDraftFilter[inp.dataset.cpf] = inp.value; }));
-  box.querySelectorAll("[data-planner-pin]").forEach((btn) => btn.addEventListener("click", () => { const r = splitRef(btn.dataset.plannerPin); plannerTogglePin(r.day, r.slot); }));
-  box.querySelectorAll("[data-planner-copyday]").forEach((btn) => btn.addEventListener("click", () => plannerCopyDay(Number(btn.dataset.plannerCopyday))));
-  const askFiltersBtn = box.querySelector("[data-planner-askfilters]");
-  if (askFiltersBtn) askFiltersBtn.addEventListener("click", plannerAskAboutFilters);
-  box.querySelectorAll("[data-planner-choose]").forEach((btn) => btn.addEventListener("click", () => { const r = splitRef(btn.dataset.plannerChoose); plannerPicker = { day: r.day, slot: r.slot }; renderMealPlanner(); }));
-  box.querySelectorAll("[data-planner-pick]").forEach((btn) => btn.addEventListener("click", () => { const p = String(btn.dataset.plannerPick).split(":"); plannerPickDish(Number(p[0]), p[1], p.slice(2).join(":")); }));
-  box.querySelectorAll("[data-planner-choose-close]").forEach((btn) => btn.addEventListener("click", () => { plannerPicker = null; renderMealPlanner(); }));
-  box.querySelectorAll("[data-planner-delday]").forEach((btn) => btn.addEventListener("click", () => {
-    const idx = Number(btn.dataset.plannerDelday);
-    const plan = store.mealPlan;
-    if (!plan || !plan.days[idx]) return;
-    if (!confirm("Delete this day from the plan? Food already logged from it stays in the log.")) return;
-    plan.days.splice(idx, 1);
-    if (!plan.days.length) store.mealPlan = null;
-    plannerPicker = null;
-    plannerMsg = "Day deleted.";
-    saveStore();
-    renderMealPlanner();
-  }));
-  const shopBtn = box.querySelector("[data-planner-shop]");
-  if (shopBtn) shopBtn.addEventListener("click", plannerSendShopping);
-  const askBtn = box.querySelector("[data-planner-ask]");
-  if (askBtn) askBtn.addEventListener("click", plannerAskCompanion);
-  const regenBtn = box.querySelector("[data-planner-regen]");
-  if (regenBtn) regenBtn.addEventListener("click", () => {
-    const plan = store.mealPlan;
-    if (plan) { plannerUiDays = plan.days.length; plannerUiSnack = !!plan.includeSnack; }
-    plannerGenerate();
-  });
-  const clearBtn = box.querySelector("[data-planner-clear]");
-  if (clearBtn) clearBtn.addEventListener("click", () => {
-    if (!confirm("Clear this meal plan? The food log entries from the plan stay in the log.")) return;
-    store.mealPlan = null;
-    plannerMsg = "";
-    saveStore();
-    renderMealPlanner();
-  });
+  box.innerHTML = "<details class=\"card\"><summary>A meal plan from an earlier version, preserved</summary>"
+    + "<p class=\"muted\">The Meal Planner has left the app. Your plan was not deleted: the record stays on this device and in your backups, and the days stand here to read.</p>"
+    + lines.map((l) => "<p>" + escapeHtml(l) + "</p>").join("") + "</details>";
 }
 
 /* The shopping list section in the Kitchen. "To buy" is the fresh
@@ -22144,7 +25605,7 @@ function openRecipeModal(id) {
   const modalActive = document.activeElement;
   let modalFocusSel = null;
   if (modalActive && body.contains(modalActive)) {
-    if (modalActive.hasAttribute("data-modal-kitchen-serv")) modalFocusSel = '[data-modal-kitchen-serv="' + id + '"][data-dir="' + modalActive.dataset.dir + '"]';
+    if (modalActive.hasAttribute("data-v044-portion")) modalFocusSel = '[data-v044-portion="' + modalActive.dataset.v044Portion + '"]';
     else if (modalActive.hasAttribute("data-modal-kitchen-add")) modalFocusSel = '[data-modal-kitchen-add="' + id + '"]';
     else if (modalActive.hasAttribute("data-recipe-add")) modalFocusSel = '[data-recipe-add="' + id + '"]';
     else if (modalActive.hasAttribute("data-modal-kitchen-save")) modalFocusSel = '[data-modal-kitchen-save="' + id + '"]';
@@ -22157,13 +25618,14 @@ function openRecipeModal(id) {
     const fav = kitchenIsFavorite(kr.id);
     const added = kitchenAddedAt[kr.id] && Date.now() - kitchenAddedAt[kr.id] < 2500;
     body.innerHTML = `
-      ${kr.image ? `<img class="kitchen-photo" src="${escapeHtml(kr.image)}" alt="${escapeHtml(kr.name)}" style="height:200px">` : ""}
+      ${kr.image ? `<img class="kitchen-photo" src="${escapeHtml(kr.image)}" alt="${escapeHtml(kr.name)}" width="800" height="533" loading="lazy" decoding="async" style="height:200px">` : ""}
       <h2 id="recipe-modal-title" style="margin:var(--sp-12px) 0 var(--sp-4px)">${escapeHtml(kr.name)}</h2>
       <p class="muted" style="font-size:var(--fs-0_9em);margin:0 0 var(--sp-8px)">${escapeHtml(kr.category)} · ${kr.time} minutes · ${escapeHtml(kr.difficulty)} · Serves ${kr.servings}</p>
       ${recipeTagChipsHtml(kr)}
       ${recipeRingHtml(kr)}
       <details class="kitchen-nutrition"${recipeNutritionOpen ? " open" : ""}>
         <summary>${recipeNutritionOpen ? "Hide nutrition" : "Show nutrition"}</summary>
+        <p style="margin:var(--sp-8px) 0 0">Fiber: ${kitchenFiberText(kr)} per serving.${typeof kr.fiber === "number" ? " Estimated from USDA FoodData Central values for the listed ingredients." : " The amount eaten or a source value is not known, so no figure is invented."}</p>
         ${kr.saturatedFat != null ? `<p style="margin:var(--sp-8px) 0 0">Saturated fat: ${kr.saturatedFat}g per serving.</p>` : ""}
         <p class="muted" style="font-size:var(--fs-0_85em);margin:var(--sp-4px) 0 0">Values are per serving.</p>
       </details>
@@ -22172,19 +25634,21 @@ function openRecipeModal(id) {
       <h3 style="margin:var(--sp-14px) 0 var(--sp-4px)">Steps</h3>
       <ol style="margin:0;padding-left:var(--sp-24px)">${kr.steps.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>
       <div class="kitchen-actions">
-        <button type="button" class="btn btn-small btn-primary" data-modal-kitchen-save="${kr.id}">${saved ? "Saved ✓" : "Save"}</button>
+        <button type="button" class="btn btn-small btn-primary" data-modal-kitchen-save="${kr.id}">${saved ? "Saved to My recipes ✓" : "Save a copy to My recipes"}</button>
         <button type="button" class="btn btn-small" data-modal-kitchen-favorite="${kr.id}" aria-pressed="${fav ? "true" : "false"}">${fav ? "Favorited ✓" : "Favorite"}</button>
         <button type="button" class="btn btn-small" data-modal-kitchen-hide="${kr.id}">Hide this recipe</button>
-        <span class="kitchen-stepper">
-          <button type="button" class="btn btn-small" data-modal-kitchen-serv="${kr.id}" data-dir="-1" aria-label="One fewer serving">−</button>
-          <span aria-live="polite">Servings: ${n}</span>
+        <div class="v044-portion" role="group" aria-label="Portion for ${escapeHtml(kr.name)}">
+          <p>Portion</p>
+          <div class="v044-portion-row">${V044_PORTIONS.map((x) => `<button type="button" class="btn btn-small${n === x[0] ? " btn-primary" : ""}" data-v044-portion="${x[0]}" data-portion-recipe="${kr.id}" aria-pressed="${n === x[0] ? "true" : "false"}">${x[1]}</button>`).join("")}</div>
+          ${typeof kr.portionGrams === "number" && kr.portionGrams > 0 ? `<div class="v044-portion-grams"><label>Or grams, where you weighed the plate (a whole portion is about ${kr.portionGrams} g)<input type="number" id="v044-portion-grams" min="10" max="${kr.portionGrams * 4}" step="5" inputmode="numeric"></label><button type="button" class="btn btn-small" data-v044-grams="${kr.id}">Use grams</button></div><p class="muted v044-portion-msg" id="v044-portion-msg" role="status"></p>` : ""}
+        </div>
           <button type="button" class="btn btn-small" data-modal-kitchen-serv="${kr.id}" data-dir="1" aria-label="One more serving">+</button>
         </span>
         <button type="button" class="btn btn-small" data-modal-kitchen-shop="${kr.id}">Add to shopping list</button>
         <button type="button" class="btn btn-small" data-modal-kitchen-copy="${kr.id}">Copy recipe</button>
       </div>
       <p class="muted" id="recipe-copy-status" role="status" style="font-size:var(--fs-0_85em);margin:var(--sp-6px) 0 0"></p>
-      <p class="muted" style="font-size:var(--fs-0_85em);margin:var(--sp-6px) 0 0">Adds ${n} serving${n === 1 ? "" : "s"}: ${kr.protein * n}g protein, ${kr.carbs * n}g carbs, ${kr.fat * n}g fat, ${kr.calories * n} cal.</p>
+      <p class="muted" style="font-size:var(--fs-0_85em);margin:var(--sp-6px) 0 0">Adds ${v044PortionName(n)}: ${Math.round(kr.protein * n * 10) / 10}g protein, ${Math.round(kr.carbs * n * 10) / 10}g carbs, ${Math.round(kr.fat * n * 10) / 10}g fat, ${Math.round(kr.calories * n)} cal, ${kitchenFiberText(kr, n)}.</p>
       ${kr.credit ? `<p class="kitchen-credit">Photo: ${escapeHtml(kr.credit)}</p>` : ""}${recipeSourceHtml(kr)}
       <div class="kitchen-sticky-add">
         <button type="button" class="btn btn-block btn-primary" data-modal-kitchen-add="${kr.id}">${added ? "Added to today ✓" : "Add to today"}</button>
@@ -22232,9 +25696,19 @@ function bindRecipeModalButtons() {
     openRecipeModal(id);
   }));
   body.querySelectorAll("[data-modal-kitchen-hide]").forEach((btn) => btn.addEventListener("click", () => hideKitchenRecipe(btn.dataset.modalKitchenHide)));
-  body.querySelectorAll("[data-modal-kitchen-serv]").forEach((btn) => btn.addEventListener("click", () => {
-    const id = btn.dataset.modalKitchenServ;
-    kitchenServings[id] = Math.max(1, (kitchenServings[id] || 1) + Number(btn.dataset.dir));
+  body.querySelectorAll("[data-v044-portion]").forEach((btn) => btn.addEventListener("click", () => {
+    kitchenServings[btn.dataset.portionRecipe] = Number(btn.dataset.v044Portion);
+    openRecipeModal(btn.dataset.portionRecipe);
+  }));
+  body.querySelectorAll("[data-v044-grams]").forEach((btn) => btn.addEventListener("click", () => {
+    const id = btn.dataset.v044Grams, r = KITCHEN_RECIPES.find((x) => x.id === id);
+    const input = document.getElementById("v044-portion-grams"), msg = document.getElementById("v044-portion-msg");
+    const g = Number(input && input.value);
+    if (!r || !Number.isFinite(g) || g < 10 || g > r.portionGrams * 4) {
+      if (msg) msg.textContent = "Enter the grams you weighed, from 10 g to " + (r ? r.portionGrams * 4 : "") + " g. Nothing was logged.";
+      return;
+    }
+    kitchenServings[id] = Math.round((g / r.portionGrams) * 1000) / 1000;
     openRecipeModal(id);
   }));
   body.querySelectorAll("[data-modal-kitchen-add]").forEach((btn) => btn.addEventListener("click", () => {
@@ -22328,20 +25802,22 @@ function addSavedRecipeToToday(id) {
   if (guardLocked()) return;
   const r = store.recipes.find((x) => x.id === id);
   if (!r) return;
-  store.protein.push({ id: uid(), date: viewedDateStr(), grams: Number(r.protein) || 0, carbs: Number(r.carbs) || 0, fat: Number(r.fat) || 0, food: r.title, calories: savedRecipeCalories(r) });
+  const se = { id: uid(), date: viewedDateStr(), grams: Number(r.protein) || 0, carbs: Number(r.carbs) || 0, fat: Number(r.fat) || 0, food: r.title, calories: savedRecipeCalories(r) }; ["fiber","sugar","sodium","saturatedFat"].forEach((k) => { if (typeof r[k] === "number" && Number.isFinite(r[k])) se[k] = r[k]; }); store.protein.push(se);
   saveStore();
   renderToday();
+  if (!store.protein.some((e) => e.id === se.id)) return;
   recipeAddedAt[r.id] = Date.now();
+  v044KitchenUndo(se.id, r.title, se.date);
   renderRecipes();
   setTimeout(() => { delete recipeAddedAt[r.id]; renderRecipes(); }, 2500);
 }
 function renderRecipes() {
+  const mc = document.getElementById("my-recipes-count"); if (mc) mc.textContent = (store.recipes||[]).length + ((store.recipes||[]).length === 1 ? " recipe, yours." : " recipes, yours.");
   renderKitchen();
   const list = document.getElementById("recipe-list");
   if (!list) return;
   if (!store.recipes.length) {
     list.innerHTML = '<p class="empty-state">No recipes saved yet.</p>';
-    renderOnlineRecipeSearch();
     return;
   }
   const sorted = [...store.recipes].sort(byDateDesc);
@@ -22361,7 +25837,6 @@ function renderRecipes() {
     saveStore();
     renderRecipes();
   }));
-  renderOnlineRecipeSearch();
 }
 /* A photo for a saved recipe. The photo is shrunk to at most 800px wide
    and saved as a JPEG, so it stays small in local storage. It is the
@@ -22482,7 +25957,7 @@ function syncRecipeCalories() {
    reads a pasted recipe and fills in the name, servings, and nutrition
    is parsed on the device since v020 (see parsePastedRecipe
    below): the name, servings, and ingredient lines are read from
-   the text, each ingredient is matched the guarded plate-scan
+   the text, each ingredient is matched the guarded
    way, and anything unmatched is flagged, never guessed. */
 function setPasteRecipeOpen(open) {
   const form = document.getElementById("paste-recipe-form");
@@ -22538,7 +26013,7 @@ document.getElementById("paste-recipe-form").addEventListener("submit", (e) => {
 });
 /* v020: the recipe builder, paste-a-recipe import v2, and saved
    meals. The builder sums nutrition from the same guarded food
-   matching the plate scan uses (plateMatchFood: your foods first,
+   matching the builder uses (plateMatchFood: your foods first,
    then the databases, plain entries ahead of form words, the
    calorie sanity range applied). A line the matcher cannot place
    is flagged, never guessed; the user can type per-100 g values
@@ -22889,371 +26364,6 @@ if (savedMealsBox) savedMealsBox.addEventListener("click", (e) => {
     }
   }
 });
-/* Recipe search (online database, v008): the Kitchen searches the
-   FatSecret recipe database through the Worker, so the OAuth
-   credentials stay on the server and only the search words and the
-   filter picks leave the device. FatSecret's terms allow the app
-   to store the recipe ID and nothing more: a saved online recipe
-   keeps its ID in store.savedOnlineRecipes, the full recipe is
-   fetched live by ID every time the recipe opens, and the detail
-   cache below lives for this session only, never in storage. The
-   block follows the Kitchen's subscription lock: searching is
-   locked with the library, and saved online recipes stay listed
-   and openable, the same as saved recipes. */
-const onlineRecipeCache = new Map();
-let onlineRecipeSearchSeq = 0;
-let onlineSavedRenderSeq = 0;
-
-function onlineRecipesLocked() {
-  return typeof subLocked === "function" ? subLocked() : false;
-}
-
-async function fatSecretSearchRecipes(query, filters) {
-  try {
-    const res = await fetchWithTimeout(WORKER_URL + "/api/fatsecret/recipes", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, ...filters }),
-    }, 15000);
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data && Array.isArray(data.recipes) ? data : null;
-  } catch { return null; }
-}
-
-async function fatSecretRecipeDetail(id) {
-  if (onlineRecipeCache.has(id)) return onlineRecipeCache.get(id);
-  try {
-    const res = await fetchWithTimeout(WORKER_URL + "/api/fatsecret/recipe", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    }, 15000);
-    if (!res.ok) return null;
-    const data = await res.json();
-    const recipe = data && data.recipe ? data.recipe : null;
-    if (recipe) onlineRecipeCache.set(id, recipe);
-    return recipe;
-  } catch { return null; }
-}
-
-/* The filter row: recipe type, a calorie range, the high-protein
-   option (a protein percentage floor of 30, passed to FatSecret
-   rather than filtered locally), a ready-in cap, and the sort.
-   Blank and unchecked controls send nothing. */
-function onlineRecipeFilters() {
-  const filters = {};
-  const type = document.getElementById("recipe-filter-type");
-  if (type && type.value) filters.recipeType = type.value;
-  const calFromEl = document.getElementById("recipe-filter-cal-from");
-  const calFrom = calFromEl ? Number(calFromEl.value) : NaN;
-  if (Number.isFinite(calFrom) && calFrom > 0) filters.caloriesFrom = Math.round(calFrom);
-  const calToEl = document.getElementById("recipe-filter-cal-to");
-  const calTo = calToEl ? Number(calToEl.value) : NaN;
-  if (Number.isFinite(calTo) && calTo > 0) filters.caloriesTo = Math.round(calTo);
-  const protein = document.getElementById("recipe-filter-protein");
-  if (protein && protein.checked) filters.proteinPctFrom = 30;
-  const prep = document.getElementById("recipe-filter-prep");
-  if (prep && prep.value) filters.prepTo = Number(prep.value);
-  const sort = document.getElementById("recipe-filter-sort");
-  if (sort && sort.value) filters.sortBy = sort.value;
-  return filters;
-}
-
-/* Photo fallback: a recipe photo that fails to load (a dead URL, a
-   blocked host) must not leave an empty box behind. On a card the
-   photo swaps for the lotus placeholder the no-photo recipes use;
-   in the modal the photo element is removed outright, so a recipe
-   whose photo cannot load shows no box at all. */
-function recipePhotoFallback(img, inModal) {
-  const swap = () => {
-    if (inModal) { img.remove(); return; }
-    const ph = document.createElement("span");
-    ph.className = "recipe-placeholder";
-    ph.innerHTML = '<img src="icons/lotus-gold-only-transparent.png" alt="">';
-    img.replaceWith(ph);
-  };
-  if (img.complete && img.naturalWidth === 0 && img.getAttribute("src")) { swap(); return; }
-  img.addEventListener("error", swap, { once: true });
-}
-function wireRecipePhotoFallbacks(container, inModal) {
-  if (!container) return;
-  container.querySelectorAll("img.kitchen-photo").forEach((img) => recipePhotoFallback(img, inModal));
-}
-
-function onlineRecipeCardHtml(r) {
-  const n = r.perServing || {};
-  const meta = [n.kcal != null ? Math.round(n.kcal) + " cal" : "", n.protein != null ? Math.round(n.protein) + "g protein" : ""].filter(Boolean).join(" · ");
-  const photo = r.image
-    ? `<img class="kitchen-photo" src="${escapeHtml(r.image)}" alt="" loading="lazy">`
-    : `<span class="recipe-placeholder"><img src="icons/lotus-gold-only-transparent.png" alt=""></span>`;
-  return `<article class="kitchen-photo-card">
-      <button type="button" class="kitchen-photo-open" data-online-recipe-open="${r.id}" aria-label="${escapeHtml(r.name)}${meta ? ", " + escapeHtml(meta) + " per serving" : ""}. See recipe.">
-        <span class="kitchen-photo-wrap">${photo}</span>
-        <span class="kitchen-photo-body"><strong>${escapeHtml(r.name)}</strong>${meta ? ` <span class="muted">${escapeHtml(meta)}</span>` : ""}</span>
-        <span class="kitchen-source">FatSecret</span>
-      </button>
-    </article>`;
-}
-
-async function runOnlineRecipeSearch() {
-  const msg = document.getElementById("recipe-search-msg");
-  const results = document.getElementById("recipe-search-results");
-  const input = document.getElementById("recipe-search-input");
-  if (!msg || !results || !input) return;
-  if (onlineRecipesLocked()) { setFormStatus(msg, "Online recipe search is part of your subscription.", true); return; }
-  const q = input.value.trim();
-  if (!q) { setFormStatus(msg, "Type a dish first.", true); results.innerHTML = ""; return; }
-  if (q.length < 2) { setFormStatus(msg, "Type at least 2 letters first.", true); results.innerHTML = ""; return; }
-  setFormStatus(msg, "Searching FatSecret…", false);
-  const seq = ++onlineRecipeSearchSeq;
-  const data = await fatSecretSearchRecipes(q, onlineRecipeFilters());
-  if (seq !== onlineRecipeSearchSeq) return;
-  if (!data) { setFormStatus(msg, "Recipe search is unavailable right now. Try again in a moment.", true); results.innerHTML = ""; return; }
-  if (!data.recipes.length) {
-    setFormStatus(msg, "", false);
-    /* v042, December 10, 2026, the owner's phone: an extreme filter
-       combination answered with a bare no-match line and no way back.
-       The empty state names the standing choices and offers one tap
-       that clears the filters and searches the same words again. */
-    const standing = onlineRecipeFilterWords();
-    results.innerHTML = '<p class="muted">No online recipes match "' + escapeHtml(q) + '"' + (standing.length ? " with " + escapeHtml(standing.join(", ")) : "") + '. The filters are the likely culprit.</p>'
-      + (standing.length ? '<button type="button" class="btn btn-small" id="recipe-search-widen">Clear filters and search again</button>' : '<p class="muted">Try different words.</p>');
-    setKitchenSearchState(true);
-    const widen = document.getElementById("recipe-search-widen");
-    if (widen) widen.addEventListener("click", () => { clearOnlineRecipeFilters(); runOnlineRecipeSearch(); });
-    return;
-  }
-  setFormStatus(msg, data.total > data.recipes.length ? "Showing the first " + data.recipes.length + " of " + data.total + " recipes." : "", false);
-  results.innerHTML = data.recipes.map(onlineRecipeCardHtml).join("");
-  setKitchenSearchState(true);
-  wireRecipePhotoFallbacks(results, false);
-  results.querySelectorAll("[data-online-recipe-open]").forEach((btn) => btn.addEventListener("click", () => openOnlineRecipe(btn.dataset.onlineRecipeOpen)));
-}
-
-document.getElementById("recipe-search-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  runOnlineRecipeSearch();
-});
-/* Kitchen layout (v010): the tab opens on the online search bar
-   with the filter row folded into a Filters toggle, closed by
-   default. While search results show, the results are the tab's
-   whole state below the search bar: the library sections hide,
-   so results and library never stack in one scroll, and Clear
-   search returns the tab to its normal state (library first,
-   then the meal planner, then saved online recipes). */
-function onlineRecipeFilterWords() {
-  const f = onlineRecipeFilters(); const words = [];
-  if (f.recipeType) words.push(f.recipeType);
-  if (f.prepTo) words.push("ready in " + f.prepTo + " minutes or less");
-  if (f.caloriesFrom || f.caloriesTo) words.push((f.caloriesFrom || 0) + " to " + (f.caloriesTo || "any") + " calories");
-  if (f.proteinPctFrom) words.push("high protein");
-  return words;
-}
-function clearOnlineRecipeFilters() {
-  for (const id of ["recipe-filter-type", "recipe-filter-prep", "recipe-filter-cal-from", "recipe-filter-cal-to"]) { const el = document.getElementById(id); if (el) el.value = ""; }
-  const sort = document.getElementById("recipe-filter-sort"); if (sort) sort.value = "newest";
-  const protein = document.getElementById("recipe-filter-protein"); if (protein) protein.checked = false;
-}
-function setKitchenSearchState(active) {
-  const normal = document.getElementById("kitchen-normal");
-  const state = document.getElementById("kitchen-results-state");
-  if (normal) normal.classList.toggle("hidden", active);
-  if (state) state.classList.toggle("hidden", !active);
-  /* v042, December 10, 2026: the Meal Planner card stood outside the
-     normal state, so a search left the planner stacked between the
-     search bar and its own results, and the owner's phone read the
-     whole tab as one confusing scroll. Results are the whole state. */
-  const planner = document.getElementById("meal-planner");
-  if (planner) planner.classList.toggle("hidden", active);
-}
-const recipeFiltersToggle = document.getElementById("recipe-filters-toggle");
-if (recipeFiltersToggle) recipeFiltersToggle.addEventListener("click", () => {
-  const wrap = document.getElementById("recipe-filters-wrap");
-  const open = wrap ? wrap.classList.contains("hidden") : false;
-  if (wrap) wrap.classList.toggle("hidden", !open);
-  recipeFiltersToggle.setAttribute("aria-expanded", open ? "true" : "false");
-});
-const recipeSearchClearBtn = document.getElementById("recipe-search-clear");
-if (recipeSearchClearBtn) recipeSearchClearBtn.addEventListener("click", () => {
-  const input = document.getElementById("recipe-search-input");
-  if (input) input.value = "";
-  const results = document.getElementById("recipe-search-results");
-  if (results) results.innerHTML = "";
-  const msg = document.getElementById("recipe-search-msg");
-  if (msg) msg.textContent = "";
-  clearOnlineRecipeFilters(); // v042: Clear search leaves no extreme filter standing behind the fold
-  setKitchenSearchState(false);
-});
-/* A filter change re-runs the search when words are already in
-   the box, so the row behaves like the Kitchen chips above. */
-["recipe-filter-type", "recipe-filter-cal-from", "recipe-filter-cal-to", "recipe-filter-prep", "recipe-filter-sort", "recipe-filter-protein"].forEach((id) => {
-  const el = document.getElementById(id);
-  if (el) el.addEventListener("change", () => {
-    const input = document.getElementById("recipe-search-input");
-    if (input && input.value.trim().length >= 2 && !onlineRecipesLocked()) runOnlineRecipeSearch();
-  });
-});
-
-function onlineRecipeIsSaved(id) {
-  return (store.savedOnlineRecipes || []).includes(id);
-}
-/* Saving stores the FatSecret recipe ID and nothing else; the
-   recipe is never copied into the store. */
-function toggleOnlineRecipeSave(id) {
-  if (!Array.isArray(store.savedOnlineRecipes)) store.savedOnlineRecipes = [];
-  if (onlineRecipeIsSaved(id)) store.savedOnlineRecipes = store.savedOnlineRecipes.filter((x) => x !== id);
-  else store.savedOnlineRecipes.unshift(id);
-  store.savedOnlineRecipes = store.savedOnlineRecipes.slice(0, 200);
-  saveStore();
-  renderSavedOnlineRecipes();
-}
-
-/* "Make your own version" (v010): FatSecret's terms allow the
-   app to store the recipe ID and nothing more, so nothing from
-   the online recipe is carried into the form: not the name, not
-   the ingredients or steps, not the photo, not the nutrition or
-   servings. The form is reset to completely empty and the user
-   writes her own version in her own words; saving runs through
-   the form's own submit handler, the ordinary Kitchen save path,
-   and lands in her own recipe library. The online recipe stays
-   reachable while she types: the return button above the form
-   reopens it (from the session cache, no new fetch), and the
-   form with her typing stays open behind the recipe. */
-function openOwnVersionForm(id) {
-  onlineFormReturnId = id;
-  const modal = document.getElementById("recipe-modal");
-  if (modal) modal.classList.add("hidden");
-  // The form lives in the tab's normal state; leave the search
-  // results state so the form is on screen (v010).
-  setKitchenSearchState(false);
-  const form = document.getElementById("recipe-form");
-  if (form) form.reset();
-  setRecipePhoto("");
-  const msg = document.getElementById("recipe-msg");
-  if (msg) msg.textContent = "";
-  setRecipeFormOpen(true);
-  const back = document.getElementById("recipe-form-back");
-  if (back) back.classList.remove("hidden");
-  if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
-  const title = document.getElementById("recipe-title");
-  if (title) title.focus();
-}
-const recipeFormBackBtn = document.getElementById("recipe-form-back");
-if (recipeFormBackBtn) recipeFormBackBtn.addEventListener("click", () => {
-  if (onlineFormReturnId) openOnlineRecipe(onlineFormReturnId);
-});
-
-/* The saved online recipes list: names and photos come from live
-   details (session cache first), because the store holds IDs
-   only. A recipe whose detail cannot load still lists, as a
-   saved recipe whose tap tries the fetch again. */
-async function renderSavedOnlineRecipes() {
-  const wrap = document.getElementById("online-recipe-saved-wrap");
-  const list = document.getElementById("online-recipe-saved");
-  if (!wrap || !list) return;
-  const ids = (store.savedOnlineRecipes || []).filter((id) => typeof id === "string" && /^\d{1,12}$/.test(id));
-  if (!ids.length) { wrap.classList.add("hidden"); list.innerHTML = ""; return; }
-  wrap.classList.remove("hidden");
-  const seq = ++onlineSavedRenderSeq;
-  const paint = () => {
-    list.innerHTML = ids.map((id) => {
-      const r = onlineRecipeCache.get(id);
-      const name = r ? r.name : "Saved recipe";
-      const kcal = r && r.perServing && r.perServing.kcal != null ? " " + Math.round(r.perServing.kcal) + " cal" : "";
-      const photo = r && r.image
-        ? `<img class="kitchen-photo" src="${escapeHtml(r.image)}" alt="" loading="lazy">`
-        : `<span class="recipe-placeholder"><img src="icons/lotus-gold-only-transparent.png" alt=""></span>`;
-      return `<article class="kitchen-photo-card">
-      <button type="button" class="kitchen-photo-open" data-online-recipe-open="${id}" aria-label="${escapeHtml(name)}. See recipe.">
-        <span class="kitchen-photo-wrap">${photo}</span>
-        <span class="kitchen-photo-body"><strong>${escapeHtml(name)}</strong>${kcal ? ` <span class="muted">${escapeHtml(kcal)}</span>` : ""}</span>
-        <span class="kitchen-source">FatSecret</span>
-      </button>
-      <button type="button" class="btn btn-small btn-danger kitchen-card-del" data-online-recipe-del="${id}" aria-label="Remove ${escapeHtml(name)} from your saved online recipes">Remove</button>
-    </article>`;
-    }).join("");
-    wireRecipePhotoFallbacks(list, false);
-    list.querySelectorAll("[data-online-recipe-open]").forEach((btn) => btn.addEventListener("click", () => openOnlineRecipe(btn.dataset.onlineRecipeOpen)));
-    list.querySelectorAll("[data-online-recipe-del]").forEach((btn) => btn.addEventListener("click", () => toggleOnlineRecipeSave(btn.dataset.onlineRecipeDel)));
-  };
-  paint();
-  const missing = ids.filter((id) => !onlineRecipeCache.has(id));
-  if (!missing.length) return;
-  await Promise.all(missing.map((id) => fatSecretRecipeDetail(id)));
-  if (seq === onlineSavedRenderSeq) paint();
-}
-
-/* The block's lock state and saved list refresh with the saved
-   recipes render (renderRecipes calls this): the form hides
-   behind the lock, the saved list stays, as saved recipes do. */
-function renderOnlineRecipeSearch() {
-  const form = document.getElementById("recipe-search-form");
-  const lock = document.getElementById("recipe-search-lock");
-  if (!form || !lock) return;
-  const locked = onlineRecipesLocked();
-  form.classList.toggle("hidden", locked);
-  lock.classList.toggle("hidden", !locked);
-  renderSavedOnlineRecipes();
-}
-
-/* One online recipe, opened in the Kitchen's recipe modal. The
-   detail is fetched live by ID; nothing about the recipe is read
-   from storage, because nothing about the recipe is stored. */
-async function openOnlineRecipe(id) {
-  const modal = document.getElementById("recipe-modal");
-  const body = document.getElementById("recipe-modal-body");
-  if (!modal || !body) return;
-  recipeModalId = "fs:" + id;
-  const wasHidden = modal.classList.contains("hidden");
-  if (wasHidden) recordDialogOpener("recipe-modal");
-  body.innerHTML = '<h2 id="recipe-modal-title" style="margin:var(--sp-12px) 0 var(--sp-4px)">Loading the recipe…</h2><p class="muted">The recipe is fetched live from FatSecret.</p>';
-  modal.classList.remove("hidden");
-  if (wasHidden) {
-    const x = document.getElementById("recipe-modal-x");
-    if (x) x.focus();
-  }
-  const r = await fatSecretRecipeDetail(id);
-  if (recipeModalId !== "fs:" + id) return;
-  if (!r) {
-    body.innerHTML = '<h2 id="recipe-modal-title" style="margin:var(--sp-12px) 0 var(--sp-4px)">The recipe could not be loaded.</h2><p class="muted">Check the connection and try again. A saved recipe stays in your list either way.</p>';
-    return;
-  }
-  const n = r.perServing || {};
-  const bits = [];
-  if (n.kcal != null) bits.push(Math.round(n.kcal) + " cal");
-  if (n.protein != null) bits.push(Math.round(n.protein) + "g protein");
-  if (n.carbs != null) bits.push(Math.round(n.carbs) + "g carbs");
-  if (n.fat != null) bits.push(Math.round(n.fat) + "g fat");
-  if (n.fiber != null) bits.push(Math.round(n.fiber) + "g fiber");
-  if (n.sugars != null) bits.push(Math.round(n.sugars) + "g sugar");
-  if (n.sodium != null) bits.push(Math.round(n.sodium * 1000) + " mg sodium");
-  const meta = [r.types.join(" · "), r.servings ? "Serves " + r.servings : "", r.gramsPerPortion ? Math.round(r.gramsPerPortion) + " g per portion" : "", r.prepMinutes ? "Prep " + r.prepMinutes + " minutes" : "", r.cookMinutes ? "Cook " + r.cookMinutes + " minutes" : ""].filter(Boolean).join(" · ");
-  const saved = onlineRecipeIsSaved(r.id);
-  body.innerHTML = `
-    ${r.image ? `<img class="kitchen-photo" src="${escapeHtml(r.image)}" alt="${escapeHtml(r.name)}" style="height:200px">` : ""}
-    <h2 id="recipe-modal-title" style="margin:var(--sp-12px) 0 var(--sp-4px)">${escapeHtml(r.name)}</h2>
-    ${meta ? `<p class="muted" style="font-size:var(--fs-0_9em);margin:0 0 var(--sp-8px)">${escapeHtml(meta)}</p>` : ""}
-    ${r.description ? `<p style="margin:0 0 var(--sp-8px)">${escapeHtml(r.description)}</p>` : ""}
-    ${bits.length ? `<p style="margin:0 0 var(--sp-8px)">Per serving: ${bits.join(" · ")}.</p>` : ""}
-    <h3 style="margin:var(--sp-14px) 0 var(--sp-4px)">Ingredients</h3>
-    <ul style="margin:0;padding-left:var(--sp-24px)">${r.ingredients.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul>
-    <h3 style="margin:var(--sp-14px) 0 var(--sp-4px)">Steps</h3>
-    <ol style="margin:0;padding-left:var(--sp-24px)">${r.directions.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>
-    <div class="kitchen-actions">
-      <button type="button" class="btn btn-small btn-primary" data-online-recipe-save="${r.id}">${saved ? "Saved ✓" : "Save recipe"}</button>
-      <button type="button" class="btn btn-small" data-online-recipe-own="${r.id}">Make your own version</button>
-    </div>
-    <p class="kitchen-credit">Recipe and photo by FatSecret.${r.url ? ` <a href="${escapeHtml(r.url)}" target="_blank" rel="noopener">See this recipe on FatSecret</a>.` : ""}</p>`;
-  wireRecipePhotoFallbacks(body, true);
-  body.querySelectorAll("[data-online-recipe-save]").forEach((btn) => btn.addEventListener("click", () => {
-    toggleOnlineRecipeSave(btn.dataset.onlineRecipeSave);
-    openOnlineRecipe(id);
-  }));
-  body.querySelectorAll("[data-online-recipe-own]").forEach((btn) => btn.addEventListener("click", () => openOwnVersionForm(id)));
-}
-
-
 /* Watched side effects (v013): the picks from onboarding, named at
    the top of the Side Effects tab. The same picks lead the Today
    check-in grid (renderFeelCheckin). */
@@ -23332,6 +26442,8 @@ function shotMedParams(s) {
   const text = ((s && s.medication) || "").toLowerCase();
   if (/sema|wegovy|ozempic|rybelsus/.test(text)) return { family: "semaglutide", halfLife: 7, ramp: 2 };
   if (/tirz|zepbound|mounjaro/.test(text)) return { family: "tirzepatide", halfLife: 5, ramp: 1 };
+  if (/lira|saxenda|victoza/.test(text)) return { family: "liraglutide", halfLife: 13 / 24, ramp: 0.5 };
+  if (/dula|trulicity/.test(text)) return { family: "dulaglutide", halfLife: 5, ramp: 2 };
   return null;
 }
 /* v038: the model runs per form. Each form's curve is computed
@@ -23429,6 +26541,7 @@ function renderMedLevelChart() {
   const deviceLine = document.getElementById("med-level-device-line");
   if (!model) {
     canvas.style.display = "none"; note.textContent = ""; empty.style.display = "";
+    document.querySelectorAll("#med-level-card .med-range-tabs[aria-label='Chart range'], #med-level-more").forEach((e) => { e.style.display = "none"; }); /* v044 Wave 6 void audit */
     empty.textContent = form === "pill" ? "Log a pill to see your estimated level." : "Log a shot to see your estimated level.";
     if (todayLine) { todayLine.textContent = ""; todayLine.hidden = true; }
     if (deviceLine) deviceLine.hidden = false; // v041: the sentence stands in the empty state too
@@ -23436,6 +26549,7 @@ function renderMedLevelChart() {
   }
   if (deviceLine) deviceLine.hidden = false;
   empty.style.display = "none"; canvas.style.display = "";
+  document.querySelectorAll("#med-level-card .med-range-tabs[aria-label='Chart range'], #med-level-more").forEach((e) => { e.style.display = ""; });
   /* v023 item 44: the full method text (the half-lives, the FDA
      label sourcing, and the accumulation model) lives in Help,
      under How the medication level estimate works. The card
@@ -23489,7 +26603,7 @@ function renderMedLevelChart() {
   const max = Math.max(...pts.map((p) => p.level), 0.1);
   const X = (i) => padL + (i / Math.max(pts.length - 1, 1)) * (W - padL - padR);
   const Y = (v) => padT + (1 - v / (max * 1.1)) * (H - padT - padB);
-  ctx.strokeStyle = tokenColor("--tone-e5e0d5"); ctx.fillStyle = tokenColor("--tone-6e6a5e"); ctx.font = "20px sans-serif"; ctx.textAlign = "right";
+  ctx.strokeStyle = tokenColor("--chart-grid"); ctx.fillStyle = tokenColor("--chart-axis"); ctx.font = "20px sans-serif"; ctx.textAlign = "right";
   for (let g = 0; g <= 3; g++) {
     const gv = (max * 1.1 / 3) * g;
     ctx.beginPath(); ctx.moveTo(padL, Y(gv)); ctx.lineTo(W - padR, Y(gv)); ctx.stroke();
@@ -23501,7 +26615,7 @@ function renderMedLevelChart() {
      user's pattern makes the day clear. */
   let todayIdx = pts.length - 1;
   pts.forEach((p, i) => { if (p.date <= model.today) todayIdx = i; });
-  ctx.strokeStyle = tokenColor("--sage"); ctx.lineWidth = 3; ctx.beginPath();
+  ctx.strokeStyle = tokenColor("--chart-sage"); ctx.lineWidth = 3; ctx.beginPath();
   pts.forEach((p, i) => { if (i === 0) ctx.moveTo(X(i), Y(p.level)); else if (i <= todayIdx) ctx.lineTo(X(i), Y(p.level)); });
   ctx.stroke();
   if (todayIdx < pts.length - 1) {
@@ -23514,21 +26628,21 @@ function renderMedLevelChart() {
   if (model.nextShot) {
     const ni = pts.findIndex((p) => p.date >= model.nextShot);
     if (ni >= 0) {
-      ctx.strokeStyle = tokenColor("--gold-deep"); ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = tokenColor("--chart-gold"); ctx.setLineDash([4, 4]);
       ctx.beginPath(); ctx.moveTo(X(ni), padT); ctx.lineTo(X(ni), H - padB); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = tokenColor("--gold-deep"); ctx.font = "18px sans-serif"; ctx.textAlign = "center";
+      ctx.fillStyle = tokenColor("--chart-gold"); ctx.font = "18px sans-serif"; ctx.textAlign = "center";
       ctx.fillText("Next shot", Math.min(Math.max(X(ni), padL + 44), W - padR - 44), padT + 16);
       ctx.font = "20px sans-serif";
     }
   }
   const changes = doseChangePoints(form);
-  ctx.fillStyle = tokenColor("--gold"); ctx.strokeStyle = tokenColor("--gold-deep");
+  ctx.fillStyle = tokenColor("--chart-gold"); ctx.strokeStyle = tokenColor("--chart-gold");
   changes.forEach((c) => {
     const i = pts.findIndex((p) => p.date >= c.date);
     if (i < 0) return;
     ctx.beginPath(); ctx.arc(X(i), Y(pts[i].level), 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   });
-  ctx.fillStyle = tokenColor("--tone-6e6a5e"); ctx.textAlign = "left";
+  ctx.fillStyle = tokenColor("--chart-axis"); ctx.textAlign = "left";
   ctx.fillText(formatDate(pts[0].date).replace(/, \d{4}$/, ""), padL, H - 8);
   ctx.textAlign = "right";
   ctx.fillText(formatDate(pts[pts.length - 1].date).replace(/, \d{4}$/, ""), W - padR, H - 8);
@@ -23542,26 +26656,11 @@ function renderSideEffects() {
   renderDoctorReminder();
   renderSeWatching();
   renderEscalationFraming();
-  const sorted = [...store.sideEffects].sort(byDateDesc);
-  if (!sorted.length) {
-    list.innerHTML = '<p class="empty-state">No side effects logged yet.</p>';
-    return;
-  }
-  const visibleSe = sorted.slice(0, seLimit);
-  const remainingSe = sorted.length - visibleSe.length;
-  /* Gentle timeline (v166): a quiet vertical line with a severity-
-     colored dot per entry, newest first, so patterns over time are
-     easy to see. Edit and Delete stay on every entry. */
-  list.innerHTML = `<div class="se-timeline">` + visibleSe.map(seItemHtml).join("") + `</div>`
-    + (remainingSe > 0
-      ? `<button class="btn" id="more-se" style="width:100%;margin-top:var(--sp-8px)">Show older (${remainingSe} more)</button>`
-      : "");
-  bindSeButtons(list);
-  const moreSeBtn = document.getElementById("more-se");
-  if (moreSeBtn) moreSeBtn.addEventListener("click", () => {
-    seLimit += 10;
-    renderSideEffects();
-  });
+  v044RenderSeList();
+  /* v044 Wave 6: one record, every surface fresh in the same session,
+     in this direction too. The form wrote history only, and Today
+     does not re-render on a tab tap, so the card could stand stale. */
+  renderFeelCheckin(); if (typeof v044SyncCards === "function") v044SyncCards();
 }
 
 /* Side effects on the Journal tab (v169): the same timeline, below the
@@ -23669,7 +26768,6 @@ function renderSettings() {
   const promptsBox = document.getElementById("set-companion-prompts");
   if (promptsBox) promptsBox.checked = !(s.companionPromptsHidden === true);
   renderAllergenSettings();
-  renderPlannerPrefSettings();
   populateVoicePicker();
   renderRefillCountdown();
   renderShotReminderMismatch();
@@ -23681,10 +26779,10 @@ function refillLineText() {
   const rd = store.settings.refillDate;
   if (!rd) return "";
   const diffDays = daysBetween(todayStr(), rd);
-  if (diffDays < 0) return "Your refill date has passed. Consider requesting a refill soon.";
-  if (diffDays === 0) return "Your refill is due today.";
-  if (diffDays === 1) return "Your refill is due tomorrow.";
-  return "Your refill is due in " + diffDays + " days (" + formatDate(rd) + ").";
+  if (diffDays < 0) return "Refill, separate from your shot: the refill date, " + formatDate(rd) + ", has passed. Consider requesting a refill soon.";
+  if (diffDays === 0) return "Refill, separate from your shot: due today, " + formatDate(rd) + ".";
+  if (diffDays === 1) return "Refill, separate from your shot: due tomorrow, " + formatDate(rd) + ".";
+  return "Refill, separate from your shot: due in " + diffDays + " days, " + formatDate(rd) + ".";
 }
 function renderRefillCountdown() {
   const el = document.getElementById("refill-countdown");
@@ -23875,14 +26973,6 @@ function collectSettingsFromForm(cardId) {
     const picked = new Set(Array.from(allergenWrap.querySelectorAll("input[type='checkbox']:checked")).map((b) => b.value));
     store.settings.myAllergens = effectiveAllergenList().map((o) => o.key).filter((k) => picked.has(k));
   }
-  const plannerPrefWrap = document.getElementById("set-planner-prefs");
-  if (plannerPrefWrap) {
-    const pickedP = new Set(Array.from(plannerPrefWrap.querySelectorAll("input[type='checkbox']:checked")).map((b) => b.value));
-    store.settings.plannerFilters = PLANNER_FILTER_KEYS.filter((k) => pickedP.has(k)).concat((store.settings.customPlannerFilters || []).map((f) => "custom:" + f.id).filter((k) => pickedP.has(k)));
-    plannerUiFilters = [...store.settings.plannerFilters];
-  }
-  const plannerSnackBox = document.getElementById("set-planner-snack");
-  if (plannerSnackBox) { store.settings.plannerSnack = plannerSnackBox.checked; plannerUiSnack = plannerSnackBox.checked; }
   }
   if (allCards || cardId === "settings-your-companion-card") {
   // v000: Companion name and avatar, Appearance theme and text size,
@@ -24269,21 +27359,34 @@ function subLocked() { return getSubLock().locked; }
    ended). The app asks the Worker when the app opens, when the
    app resumes, when the Companion tab opens, and when Settings
    opens, and it caches the Worker's last answer on this device.
-   The cache carries a 24 hour grace window: inside the window, a
-   cached answer is applied when the Worker cannot be reached, so
-   an offline launch follows the last word the Worker gave. The
+   The cache carries no expiry (v044): a cached answer is applied
+   when the Worker cannot be reached, so an offline launch follows
+   the last word the Worker gave, and silence is never an ending. The
    subscription lock engages only from a Worker answer, fresh or
    cached, never from the device clock. */
 const ENTITLEMENT_CACHE_KEY = "newChapterTracker.entitlementCache.v1";
-const ENTITLEMENT_CACHE_GRACE_MS = 24 * 3600 * 1000;
-function cacheEntitlementAnswer(status, endsAt) {
-  try { localStorage.setItem(ENTITLEMENT_CACHE_KEY, JSON.stringify({ status: status, endsAt: endsAt || null, checkedAt: Date.now() })); } catch {}
+function cacheEntitlementAnswer(status, endsAt, plan) {
+  try { localStorage.setItem(ENTITLEMENT_CACHE_KEY, JSON.stringify({ status: status, endsAt: endsAt || null, plan: plan || null, checkedAt: Date.now() })); } catch {}
 }
+function trialPlanWords(ent) {
+  const plan = String((ent && ent.plan) || "").toLowerCase();
+  if (plan === "monthly") return "The monthly plan at $5.99 a month starts then unless you cancel.";
+  if (plan === "annual" || plan === "yearly") return "The annual plan at $39.99 a year starts then unless you cancel.";
+  return "Your paid plan starts then unless you cancel. Google Play shows the exact plan and price you chose.";
+}
+function isAndroidWrapper() { return typeof window.getDigitalGoodsService === "function" || /^android-app:/.test(document.referrer || ""); }
+function alignAndroidPurchaseWords() {
+  if (!isAndroidWrapper()) return;
+  document.querySelectorAll("p,summary,li").forEach((el) => {
+    if (/companion key from the website|key if you have one from the website/i.test(el.textContent)) el.textContent = el.textContent.replace(/,? or (enter|paste) a companion key if you have one from the website\.?/i, ".").replace(/If you have a companion key from the website, paste the key in Settings instead\./i, "An access key provided for review or support can be entered in Settings.");
+  });
+}
+document.addEventListener("DOMContentLoaded", alignAndroidPurchaseWords);
 function cachedEntitlementAnswer() {
   try {
     const rec = JSON.parse(localStorage.getItem(ENTITLEMENT_CACHE_KEY) || "null");
     if (!rec || !rec.status || !rec.checkedAt) return null;
-    if (Date.now() - rec.checkedAt > ENTITLEMENT_CACHE_GRACE_MS) return null;
+    /* v044: no expiry. Silence is never an ending; only a positive ended answer lapses a person, and a fresh answer replaces the cache whole. */
     return rec;
   } catch { return null; }
 }
@@ -24309,12 +27412,12 @@ async function refreshSubscriptionStatus() {
     if (!res.ok) { applyCachedEntitlementAnswer(); return; }
     const data = await res.json();
     const endsAt = data.status === "trial" ? (data.trialEndsAt || null) : (data.endsAt || null);
-    cacheEntitlementAnswer(data.status, endsAt);
+    cacheEntitlementAnswer(data.status, endsAt, data.plan || null);
     applyEntitlementAnswer(data.status, endsAt);
   } catch { applyCachedEntitlementAnswer(); }
 }
 
-const LOCK_PANELS = ["tab-today", "tab-progress", "tab-shots", "tab-weight", "tab-journal", "tab-side-effects", "tab-recipes", "tab-chat"];
+const LOCK_PANELS = ["tab-today"]; /* Wave 7: one banner, Today only */
 function renderLockState() {
   const lock = getSubLock();
   document.body.classList.toggle("sub-locked", lock.locked);
@@ -24410,23 +27513,36 @@ function maybePromptReview(trigger) {
   } catch {}
 }
 
-/* Trial pre-charge reminder (v012): in the final 3 days of a
-   trial, Today carries the exact reminder with the trial end
-   date, so the first charge never arrives as a surprise. The date
-   comes from the entitlement answer the Worker gave; the app
-   never invents a date. */
+/* Renewal and conversion reminder (v044 review fix, adopted
+   December 11, 2026): the final-3-days-only notice is out. The
+   reminder stands in the app beginning 30 days before a trial
+   converts or a yearly plan renews, through the date itself, so
+   the 5 to 30 day window 940 CMR 38.05 names is covered wherever
+   the person opens the app inside the window. The date and plan
+   come from the entitlement answer the Worker gave; the app never
+   invents a date. The exact amount the store will charge stands
+   on the store sheet and the store subscription page, because the
+   entitlement answer carries no store amount yet: that proof, the
+   31-days-or-less disclosure frequency, and the live store flow
+   remain named legal blockers in the build record. */
 function renderTrialReminder() {
   const card = document.getElementById("trial-reminder-card");
   const text = document.getElementById("trial-reminder-text");
   if (!card || !text) return;
   const ent = (typeof cachedEntitlementAnswer === "function") ? cachedEntitlementAnswer() : null;
   let show = false;
-  if (ent && ent.status === "trial" && ent.endsAt) {
+  const plan = String((ent && ent.plan) || "").toLowerCase();
+  const yearly = plan === "annual" || plan === "yearly";
+  if (ent && ent.endsAt && (ent.status === "trial" || (ent.status === "active" && yearly))) {
     const end = new Date(ent.endsAt);
     if (!isNaN(end)) {
       const ms = end.getTime() - Date.now();
-      if (ms > 0 && ms <= 3 * 24 * 3600 * 1000) {
-        text.textContent = "Your trial ends on " + end.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) + ". The yearly plan at $39.99 starts then unless you cancel.";
+      if (ms > 0 && ms <= 30 * 24 * 3600 * 1000) {
+        const when = end.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+        text.textContent = (ent.status === "trial"
+          ? "Your trial ends on " + when + ", and the first charge lands that day unless you cancel before " + when + ". "
+          : "Your yearly plan renews on " + when + ", and the next charge lands that day unless you cancel before " + when + ". ")
+          + trialPlanWords(ent) + " Google Play shows the exact amount. To cancel, open Google Play, your profile picture, Payments and subscriptions, then Subscriptions. Cancelling keeps your records, always.";
         show = true;
       }
     }
@@ -24473,7 +27589,7 @@ function updateSubscriptionStatus() {
     let trialLine = "Your free trial is active, and your Wellness Companion is connected.";
     if (entAnswer.endsAt) {
       const trialEnd = new Date(entAnswer.endsAt);
-      if (!isNaN(trialEnd)) { const endStr = trialEnd.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); trialLine = "Your free trial ends on " + endStr + ". The yearly plan at $39.99 starts on " + endStr + " unless you cancel."; }
+      if (!isNaN(trialEnd)) { const endStr = trialEnd.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); trialLine = "Your free trial ends on " + endStr + ". " + trialPlanWords(entAnswer); }
     }
     line.textContent = trialLine;
     line.style.color = "var(--sage-dark)";
@@ -24492,63 +27608,7 @@ function updateSubscriptionStatus() {
   }
 }
 
-/* ---------- Getting Started video: first launch (v079) ----------
-   After a successful code redemption, show the Getting Started video
-   once. It never shows again (localStorage flag), and it never blocks:
-   the Close button, Escape, or the backdrop dismiss it and pause the
-   video. The redeem click is a user gesture, so sound is attempted
-   first; if the browser blocks it, the video plays muted with a
-   Tap for sound button. */
-const GETTING_STARTED_SEEN_KEY = "newChapterTracker.gettingStartedSeen.v1";
-function showGettingStartedVideo() {
-  const overlay = document.getElementById("getting-started-overlay");
-  const video = document.getElementById("getting-started-video");
-  if (!overlay || !video) return;
-  try { if (localStorage.getItem(GETTING_STARTED_SEEN_KEY) === "1") return; } catch {}
-  try { localStorage.setItem(GETTING_STARTED_SEEN_KEY, "1"); } catch {}
-  recordDialogOpener("getting-started-overlay");
-  overlay.classList.remove("hidden");
-  document.getElementById("getting-started-close").focus();
-  const soundBtn = document.getElementById("getting-started-sound");
-  video.muted = false;
-  const p = video.play();
-  if (p && typeof p.catch === "function") {
-    p.catch(() => {
-      video.muted = true;
-      if (soundBtn) soundBtn.hidden = false;
-      const p2 = video.play();
-      if (p2 && typeof p2.catch === "function") p2.catch(() => {});
-    });
-  }
-}
-function closeGettingStartedVideo() {
-  const overlay = document.getElementById("getting-started-overlay");
-  const video = document.getElementById("getting-started-video");
-  if (!overlay || overlay.classList.contains("hidden")) return;
-  if (video) video.pause();
-  overlay.classList.add("hidden");
-  returnDialogFocus("getting-started-overlay", "set-companion-key");
-}
-document.getElementById("getting-started-close").addEventListener("click", closeGettingStartedVideo);
-document.getElementById("getting-started-overlay").addEventListener("click", (e) => {
-  if (e.target.id === "getting-started-overlay") closeGettingStartedVideo();
-});
-document.getElementById("getting-started-sound").addEventListener("click", () => {
-  const video = document.getElementById("getting-started-video");
-  const soundBtn = document.getElementById("getting-started-sound");
-  if (!video) return;
-  video.muted = false;
-  const p = video.play();
-  if (p && typeof p.catch === "function") p.catch(() => {});
-  if (soundBtn) soundBtn.hidden = true;
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !document.getElementById("getting-started-overlay").classList.contains("hidden")) {
-    e.preventDefault();
-    closeGettingStartedVideo();
-  }
-});
-bindDialogFocusTrap("getting-started-overlay");
+/* v043 dead code sweep: the Getting Started video overlay and its handlers are out whole, pending the video remake. */
 
 /* ---------- Settings section state (v034 item 22) ----------
    Settings sections carry no remembered state. Every arrival
@@ -24608,6 +27668,13 @@ function renderTodayLayoutPanel() {
   if (!list) return;
   const order = todayCardOrder();
   list.innerHTML = "";
+  { const row = document.createElement("div");
+    row.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-8px);padding:var(--sp-6px) 0";
+    const name = document.createElement("span"); name.className = "row-label"; name.textContent = "Host line";
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-small"; b.id = "v044-host-toggle";
+    b.textContent = store.settings.hostLineHidden ? "Show host line" : "Hide host line";
+    b.addEventListener("click", () => { store.settings.hostLineHidden = !store.settings.hostLineHidden; saveStore(); renderToday(); renderTodayLayoutPanel(); });
+    row.append(name, b); list.appendChild(row); }
   order.forEach((id, idx) => {
     const card = TODAY_CARDS.find((c) => c.id === id);
     const row = document.createElement("div");
@@ -24691,12 +27758,12 @@ function renderTodayCardToggles() {
   const btn = document.getElementById("reset-personalization-btn");
   if (!btn) return;
   btn.addEventListener("click", () => {
-    if (!confirm("Reset personalization to the app defaults? Your movement presets and Quick add recents, your Today card order and show-and-hide choices, and your targets (protein, water, movement, calories, carbs, fat, and goal weight) go back to the starting values. Your Strength preservation program enrollment is cleared. Your standing Meal Planner filters and your custom dietary filters are cleared. Your logged entries, history, recipes, and plans are not touched. Maintenance mode stays as it is.")) return;
+    if (!confirm("Reset personalization to the app defaults? Your movement presets and Quick add recents, your Today card order, show-and-hide choices, and card open and closed choices, your quiet room preferences, and your targets (protein, fiber, water, movement, calories, carbs, fat, and goal weight) go back to the starting values. Your Strength preservation program enrollment is cleared. Your logged entries, history, recipes, and preserved records are not touched. Maintenance mode stays as it is.")) return;
     const d = DEFAULTS.settings;
     ["proteinGoal", "waterGoal", "movementGoal", "carbGoal", "fatGoal", "calorieTarget", "goalWeight"].forEach((k) => { store.settings[k] = d[k]; });
     store.settings.movementPresets = null;
     movementRecentPresets().forEach((r) => dismissMovementRecent(r.entryId));
-    store.settings.todayCards = null;
+    v044ApplySix(); /* v044: defaults are the quiet six */
     store.settings.strengthProgram = "";
     store.settings.plannerFilters = [];
     store.settings.customPlannerFilters = [];
@@ -24704,6 +27771,11 @@ function renderTodayCardToggles() {
     store.settings.allergenList = null;
     store.settings.plannerPrefList = null;
     store.settings.companionPromptsHidden = false;
+    store.settings.hostLineHidden = false; /* Wave 7: defaults bring the one host line back */
+    store.settings.cardStatesDay = null;
+    store.settings.cardStatesRoom = {};
+    store.settings.fiberGoal = "";
+    store.settings.quietPrefs = structuredClone(d.quietPrefs);
     presetEditMode = false;
     saveStore();
     if (typeof renderAll === "function") renderAll(); else renderToday();
@@ -24746,10 +27818,21 @@ document.getElementById("resubscribe-btn").addEventListener("click", () => {
    sold through Google Play, so the button opens the Play subscriptions
    deep link for this app, and the line under the button names the path
    inside Google Play. */
-const PLAY_SUBSCRIPTIONS_URL = "https://play.google.com/store/account/subscriptions?package=com.anewchaptertracker.app&sku=anewchapter_monthly";
+/* Wave 7, per plan, exact: Play holds ONE subscription product,
+   anewchapter_monthly, with a monthly and a yearly base plan (see
+   PLAY_SKU and PLAY_PLANS below). The product name reads monthly and
+   the product is still the yearly person's subscription, so no
+   yearly identifier is invented here. Where entitlement names the
+   product, the link carries that product; where nothing is known,
+   the package level address stands, never a guessed plan. */
+function playSubscriptionsUrl() {
+  const base = "https://play.google.com/store/account/subscriptions?package=com.anewchaptertracker.app";
+  const ent = typeof getPlayEntitlement === "function" ? getPlayEntitlement() : null;
+  return ent && ent.sku ? base + "&sku=" + encodeURIComponent(ent.sku) : base;
+}
 const manageSubscriptionBtn = document.getElementById("manage-subscription-btn");
 if (manageSubscriptionBtn) manageSubscriptionBtn.addEventListener("click", () => {
-  window.open(PLAY_SUBSCRIPTIONS_URL, "_blank", "noopener");
+  window.open(playSubscriptionsUrl(), "_blank", "noopener");
   const msg = document.getElementById("portal-msg");
   if (msg) msg.textContent = "Opening your subscriptions in Google Play. In Google Play, tap your profile picture, then Payments and subscriptions, then Subscriptions to manage or cancel. Email help@millerwebcare.com for help.";
 });
@@ -24762,15 +27845,57 @@ if (manageSubscriptionBtn) manageSubscriptionBtn.addEventListener("click", () =>
 // and no purchase flow runs on the website. The Play card is filled in by
 // JavaScript only when Play is detected, so website users never see it.
 //
-// Subscription: anewchapter_monthly, base plan monthly. There is one base
-// plan only, so buying the product ID buys that base plan. Do not add a
-// second product or offer here without updating the purchase flow.
+// Subscription: anewchapter_monthly, one product with a monthly and a
+// yearly base plan, each with a 30-day trial offer. Plan choice stands
+// in PLAY_PLANS below; the Worker records the plan Google reports.
 // Purchase records are purchase access, not tracked content. They are kept
 // when the user deletes tracked data, the same way the companion token is kept.
 
 const PLAY_SKU = "anewchapter_monthly";
 const PLAY_STORE_ID = "https://play.google.com/billing";
 const PLAY_ENTITLEMENT_KEY = "newChapterTracker.playEntitlement.v1";
+
+/* Both plans (v043, Jessica decided December 11, 2026: both plans,
+   both trials). One Play subscription carries a monthly base plan
+   at $5.99 and a yearly base plan at $39.99, each with a 30-day
+   trial offer. The exact base plan identifiers live in the Play
+   Console, not in this file, so selection reads what Play itself
+   returns: an offer whose base plan words or billing period name
+   the chosen plan carries its offer token into the purchase, and
+   no identifier is ever invented here. Where the wrapper returns
+   no offer list, the purchase opens on the product and the Play
+   sheet is the deciding surface; the Worker then records the plan
+   Google reports, never the plan this device hoped for. A real
+   Android purchase of each plan is the proof still owed. */
+const PLAY_PLANS = {
+  monthly: { plan: "monthly", price: "$5.99", period: "a month", iso: ["P1M"], words: /month/i },
+  yearly: { plan: "yearly", price: "$39.99", period: "a year", iso: ["P1Y", "P12M"], words: /year|annual/i },
+};
+let playDetailCache = null;
+function playOffersOf(detail) {
+  if (!detail) return [];
+  const lists = [detail.subscriptionOfferDetails, detail.offers, detail.subscriptionOffers];
+  for (const l of lists) if (Array.isArray(l) && l.length) return l;
+  return [];
+}
+function playOfferForPlan(detail, plan) {
+  const want = PLAY_PLANS[plan]; if (!want) return null;
+  const offers = playOffersOf(detail);
+  const periodOf = (o) => String(o.subscriptionPeriod || o.billingPeriod || (o.pricingPhases && o.pricingPhases[0] && o.pricingPhases[0].billingPeriod) || "");
+  return offers.find((o) => want.words.test(String(o.basePlanId || o.basePlan || "")))
+      || offers.find((o) => want.iso.includes(periodOf(o)))
+      || null;
+}
+function playPurchaseData(plan, detail) {
+  const data = { sku: PLAY_SKU };
+  const offer = playOfferForPlan(detail, plan);
+  if (offer) {
+    if (offer.offerToken) data.offerToken = offer.offerToken;
+    if (offer.basePlanId) data.basePlanId = offer.basePlanId;
+  }
+  return data;
+}
+
 
 let playServicePromise = null;
 let playRenderInFlight = false;
@@ -24838,7 +27963,9 @@ async function refreshPlayEntitlement() {
       });
       return true;
     }
+    const hadEntitlement = isPlayEntitled();
     clearPlayEntitlement();
+    if (hadEntitlement && typeof setSubLock === "function") setSubLock(true, null); /* v044: Play answered, and the answer was ended. A failed check never reaches here. */
     return false;
   } catch {
     return isPlayEntitled();
@@ -24887,13 +28014,8 @@ async function verifyPlayPurchase(purchaseToken) {
     try { localStorage.setItem(TOKEN_KEY, data.token); } catch {}
     // The verify answer is a Worker entitlement answer: cache the
     // state like any other, so the trial state survives offline.
-    cacheEntitlementAnswer(data.entitlement === "trial" ? "trial" : "active", data.trialEndsAt || null);
+    cacheEntitlementAnswer(data.entitlement === "trial" ? "trial" : "active", data.trialEndsAt || null, data.plan || "unknown");
     setSubLock(false, null);
-    // v019: the Getting Started video's trigger moved here from
-    // the retired Settings code redemption (the audit's one
-    // re-homing): a successful Play Connect Companion, or the
-    // purchase-time auto-connect, shows the video once.
-    if (typeof showGettingStartedVideo === "function") showGettingStartedVideo();
     return true;
   }
   return false;
@@ -24974,6 +28096,7 @@ async function renderPlaySubscription() {
     try {
       const details = await service.getDetails([PLAY_SKU]);
       detail = (details || []).find((d) => d.itemId === PLAY_SKU) || null;
+      playDetailCache = detail;
     } catch {
       detail = null;
     }
@@ -25029,29 +28152,38 @@ async function renderPlaySubscription() {
       bindRefresh();
       return;
     }
-    const price = formatPlayPrice(detail);
-    statusLine.textContent = "You are not subscribed through Google Play yet.";
+    statusLine.textContent = "You are not subscribed through Google Play yet. Choose your plan. Each plan starts with a 30-day free trial where Google Play offers the trial, and the Play sheet shows the exact plan, trial, and price before you confirm.";
     statusLine.style.color = "";
-    const priceLabel = price ? " for " + price + " a month" : "";
-    actionArea.innerHTML = "<button type=\"button\" class=\"btn-primary\" id=\"play-subscribe-btn\" style=\"margin-top:var(--sp-12px);width:100%;padding:var(--sp-16px);font-size:var(--fs-1_1rem)\">Subscribe" + priceLabel + "</button><p class=\"muted\" id=\"play-purchase-msg\" style=\"min-height:1.2em\"></p>";
-    const subBtn = document.getElementById("play-subscribe-btn");
-    if (subBtn) subBtn.addEventListener("click", () => startPlayPurchase());
+    actionArea.innerHTML = '<button type="button" class="btn-primary" id="play-subscribe-yearly" style="margin-top:var(--sp-12px);width:100%;padding:var(--sp-16px);font-size:var(--fs-1_1rem)">Yearly · $39.99 a year</button>'
+      + '<button type="button" class="btn" id="play-subscribe-monthly" style="margin-top:var(--sp-8px);width:100%;padding:var(--sp-16px);font-size:var(--fs-1_1rem)">Monthly · $5.99 a month</button>'
+      + '<p class="muted">Cancel anytime before the trial ends and you will not be charged. Your records stay on this device either way.</p>'
+      + '<button type="button" class="btn" id="play-restore-btn">Restore purchase</button>'
+      + '<p class="muted" id="play-purchase-msg" style="min-height:1.2em"></p>';
+    document.getElementById("play-subscribe-yearly").addEventListener("click", () => startPlayPurchase("yearly"));
+    document.getElementById("play-subscribe-monthly").addEventListener("click", () => startPlayPurchase("monthly"));
+    document.getElementById("play-restore-btn").addEventListener("click", async () => {
+      const m = document.getElementById("play-purchase-msg");
+      if (m) m.textContent = "Checking Google Play for your subscription...";
+      const found = await refreshPlayEntitlement();
+      if (found) { const e = getPlayEntitlement(); if (e && e.purchaseToken) await verifyPlayPurchase(e.purchaseToken); renderPlaySubscription(); updateCoachStatus(); }
+      else if (m) m.textContent = "Google Play shows no active subscription for this account. Nothing was changed.";
+    });
   } finally {
     playRenderInFlight = false;
   }
 }
 
-async function startPlayPurchase() {
+async function startPlayPurchase(plan) {
   const msg = document.getElementById("play-purchase-msg");
-  const btn = document.getElementById("play-subscribe-btn");
+  const btn = document.getElementById("play-subscribe-" + (plan || "monthly"));
   if (btn) btn.disabled = true;
-  if (msg) msg.textContent = "Opening Google Play...";
+  if (msg) msg.textContent = "Opening Google Play for the " + (plan || "monthly") + " plan. The Play sheet shows the exact plan, trial, and price before you confirm.";
   let response = null;
   try {
     if (typeof PaymentRequest === "undefined") {
       throw new Error("PaymentRequest unavailable");
     }
-    const methods = [{ supportedMethods: PLAY_STORE_ID, data: { sku: PLAY_SKU } }];
+    const methods = [{ supportedMethods: PLAY_STORE_ID, data: playPurchaseData(plan || "monthly", playDetailCache) }];
     // Total is required by the Payment Request API but ignored by Play,
     // which charges the price set in Play Console.
     const details = { total: { label: "Total", amount: { currency: "USD", value: "0" } } };
@@ -25107,51 +28239,6 @@ async function startPlayPurchase() {
 // on the website this resolves to null immediately and does nothing, and
 // getPlayService never rejects, so there is no unhandled rejection.
 getPlayService();
-
-/* "What you can do" card (v049, R-14): shown during the first week,
-   until dismissed. It points to the two things new users miss most:
-   the doctor summary and Your foods. */
-function discoverFirstUseDate() {
-  let earliest = null;
-  ["water", "protein", "exercise", "weight", "injections", "journal", "sideEffects", "measurements", "photos"].forEach((k) => {
-    (store[k] || []).forEach((e) => { if (e.date && (!earliest || e.date < earliest)) earliest = e.date; });
-  });
-  Object.keys(store.moods || {}).forEach((d) => { if (!earliest || d < earliest) earliest = d; });
-  return earliest;
-}
-function renderDiscoverCard() {
-  const card = document.getElementById("discover-card");
-  if (!card) return;
-  let show = false;
-  try { show = !localStorage.getItem("nct-discover-dismissed"); } catch { show = true; }
-  if (show) {
-    const first = discoverFirstUseDate();
-    if (first) {
-      const days = Math.floor((Date.now() - new Date(first + "T12:00:00").getTime()) / 86400000);
-      show = days <= 7;
-    }
-  }
-  card.classList.toggle("hidden", !show);
-}
-document.getElementById("discover-dismiss-btn").addEventListener("click", () => {
-  try { localStorage.setItem("nct-discover-dismissed", "1"); } catch {}
-  document.getElementById("discover-card").classList.add("hidden");
-});
-document.getElementById("discover-doctor-btn").addEventListener("click", () => {
-  showTab("shots");
-  const b = document.getElementById("doctor-summary-btn");
-  if (b) b.click();
-});
-document.getElementById("discover-foods-btn").addEventListener("click", () => {
-  showTab("today");
-  const form = document.getElementById("macro-food-form");
-  if (form && form.classList.contains("hidden")) {
-    document.getElementById("macro-log-food").click();
-  } else {
-    openFoodLibraryIfAny();
-    if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-});
 
 /* ---------- Backup nudge ---------- */
 
@@ -25584,11 +28671,13 @@ function isStandaloneApp() {
    web page still needs its gate. The key flow, the token gate, and
    the fallback fold are untouched; only the rendering changes. */
 function applyAccessKeyCardVisibility() {
-  if (!isStandaloneApp()) return;
-  for (const id of ["companion-key-fold", "companion-key-save", "companion-key-note"]) {
-    const el = document.getElementById(id);
-    if (el) el.classList.add("hidden");
-  }
+  // v043 Play gate: the key door stays reachable in the wrapper for a
+  // reviewer or support access key, with no website purchase language.
+  // Store entitlement remains the normal path.
+  if (!isStandaloneApp() && !isAndroidWrapper()) return;
+  const fold = document.getElementById("companion-key-fold");
+  const sum = fold && fold.querySelector("summary");
+  if (sum) sum.textContent = "Access key for review or support";
 }
 applyAccessKeyCardVisibility();
 
@@ -25746,7 +28835,9 @@ function renderSnapshots() {
       renderSideEffects();
       renderNextInjection();
       renderSettings();
-      alert("Backup restored.");
+      try { localStorage.setItem("nct-setup-done", "1"); } catch {}
+      const so = document.getElementById("setup-overlay"); if (so) so.classList.add("hidden");
+      alert("Backup restored. What arrived: " + snapshotSummary(store) + ". Your records stand in the same place. A fresh backup from Settings is a kind next step, whenever you are ready.");
     } catch { alert("That in app backup could not be read."); }
   }));
 }
@@ -25970,7 +29061,9 @@ document.getElementById("restore-input").addEventListener("change", (e) => {
       renderSideEffects();
       renderNextInjection();
       renderSettings();
-      alert("Backup restored.");
+      try { localStorage.setItem("nct-setup-done", "1"); } catch {}
+      const so = document.getElementById("setup-overlay"); if (so) so.classList.add("hidden");
+      alert("Backup restored. What arrived: " + snapshotSummary(store) + ". Your records stand in the same place. A fresh backup from Settings is a kind next step, whenever you are ready.");
     } catch (err) {
       alert("That file does not look like a backup from this app, so nothing was changed. Try downloading a fresh backup from Settings.");
     } finally {
@@ -26271,7 +29364,6 @@ function bindDialogFocusTrap(modalId) {
 bindDialogFocusTrap("recipe-modal");
 bindDialogFocusTrap("doctor-modal");
 bindDialogFocusTrap("scan-modal");
-bindDialogFocusTrap("plate-modal");
 bindDialogFocusTrap("setup-overlay");
 bindDialogFocusTrap("more-sheet");
 document.getElementById("day-cal").addEventListener("click", openDayPicker);
@@ -26339,15 +29431,15 @@ function setupTermsMsg(text) {
    nct-setup-done set and never see it. */
 let setupStep = 1;
 function showSetupStep(n) {
+  v044GroupSetup();
   setupStep = n;
   document.querySelectorAll("#setup-overlay .setup-step").forEach((s) => {
     s.classList.toggle("hidden", Number(s.dataset.step) !== n);
   });
-  document.getElementById("setup-step-label").textContent = "Step " + n + " of 13";
+  document.getElementById("setup-step-label").textContent = "Step " + n + " of 5";
   document.getElementById("setup-back").classList.toggle("hidden", n === 1);
-  document.getElementById("setup-next").textContent = n === 13 ? "Finish" : "Next";
-  if (n === 9) setupProteinPrefill();
-  if (n === 12) renderSetupPlan();
+  document.getElementById("setup-next").textContent = n === 5 ? "Finish" : "Next";
+  if (n === 4) setupProteinPrefill();
 }
 /* The protein target (v013): computed from the current weight at
    1.1 grams per kilogram, the middle of the 1.0 to 1.2 grams per
@@ -26375,7 +29467,7 @@ function renderSetupPlan() {
   if (!el) return;
   const val = (id) => { const n = document.getElementById(id); return n ? n.value.trim() : ""; };
   const lines = [];
-  const med = val("setup-med"), dose = val("setup-dose");
+  const medRaw = val("setup-med"), med = medRaw === "__other__" ? val("setup-med-other") : medRaw, dose = val("setup-dose");
   if (med) lines.push("Medication: " + med + (dose ? ", " + dose + " mg" : ""));
   const day = val("setup-shot-day");
   if (day) lines.push("Shot day: " + day);
@@ -26395,7 +29487,8 @@ function finishSetup(save) {
   if (save) {
     const name = document.getElementById("setup-name").value.trim().slice(0, 60);
     if (name) store.settings.yourName = name;
-    const med = document.getElementById("setup-med").value.trim();
+    const medSel = document.getElementById("setup-med");
+    const med = medSel.value === "__other__" ? (document.getElementById("setup-med-other") || { value: "" }).value.trim().slice(0, 60) : medSel.value.trim();
     if (med) store.settings.medication = med;
     const dose = document.getElementById("setup-dose").value;
     if (dose) store.settings.dose = dose;
@@ -26442,7 +29535,7 @@ const setupBackBtn = document.getElementById("setup-back");
 const setupSkipBtn = document.getElementById("setup-skip");
 const setupOverlayEl = document.getElementById("setup-overlay");
 if (setupNextBtn) setupNextBtn.addEventListener("click", () => {
-  if (setupStep < 13) showSetupStep(setupStep + 1);
+  if (setupStep < 5) showSetupStep(setupStep + 1);
   else {
     if (!setupTermsChecked()) { setupTermsMsg("Please agree to the Terms to continue."); return; }
     setupTermsMsg("");
@@ -26499,6 +29592,7 @@ if (!localStorage.getItem("nct-setup-done") && setupOverlayEl) {
    state; Delete tracking data keeps its standing promise that
    Companion access stays connected. */
 function wipeDeviceData(firstRun) {
+  window.__v044Wiped = true;
   clearWeekDismissKeys();
   localStorage.removeItem(LS_KEY);
   // Leave a delete marker stamped with a fresh generation, so any other
@@ -26512,6 +29606,10 @@ function wipeDeviceData(firstRun) {
     Object.keys(localStorage).filter((k) => k.indexOf(LS_KEY + ".corrupt") === 0).forEach((k) => localStorage.removeItem(k));
   } catch {}
   localStorage.removeItem(NOTICE_DISMISSED_KEY);
+  // v044: the appearance mirror, the resume place, and every draft
+  // go with the delete in both scopes. A journal draft surviving
+  // Delete all your data would break the deletion promise.
+  try { Object.keys(localStorage).filter((k) => k === APPEARANCE_KEY || k === RESUME_KEY || k.indexOf(DRAFTS_KEY) === 0).forEach((k) => localStorage.removeItem(k)); } catch {}
   localStorage.removeItem("nct-snapshots.corrupt");
   localStorage.removeItem("nct-last-snapshot-day");
   localStorage.removeItem("nc_custom_activities");
@@ -26723,6 +29821,10 @@ safeRender(renderSettings);
 renderRestoreNotice();
 renderCorruptNotice();
 renderEmptyNotice();
+/* v044 app shell reveal: main waited hidden for the renders above,
+   so the first content frame is the finished page, never static
+   shells jumping as the words land. Same breath, no delay added. */
+if (!v044DoorwayStartup()) document.documentElement.classList.remove("app-loading"); /* v044: the doorway decides before the shell reveals */
 showVersionConfirmation();
 checkForAppUpdate();
 /* Entitlement ask (December 2026): the Worker is the source of
@@ -27089,12 +30191,24 @@ document.getElementById("morning-checkin-reply").addEventListener("click", () =>
    through data attributes on the root element. The default stays
    the sage, gold, and cream brand look; gold accents and the gold
    lotus stay gold in every theme. */
+/* v044: the mirrored appearance the inline head script reads before
+   first paint. One small device key beside the store, theme and text
+   size only, never a record, so a cold open never parses the whole
+   store to learn how big the words should be. The store stays the
+   source of truth; the mirror is rewritten here on every call, at
+   startup and at every Settings change, and the head script falls
+   back to the store where the mirror is missing or damaged. */
 function applyAppearance() {
+  // A blocked load holds defaults in memory, not the person's choices.
+  // The head script already painted the saved theme and size, so the
+  // attributes and the mirror both stand until the record reads sound.
+  if (storeLoadBlocked) return;
   const s = store.settings;
   const theme = ["sage", "dark", "cream"].includes(s.theme) ? s.theme : "sage";
   const size = s.textSize === "large" ? "large" : "normal";
   document.documentElement.setAttribute("data-theme", theme);
   document.documentElement.setAttribute("data-text-size", size);
+  try { localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ v: 1, theme, textSize: size })); } catch {}
 }
 
 /* v000: talking voice for the Companion. Uses the phone's built-in
@@ -27375,7 +30489,7 @@ function openReportSheet(replyText, linkEl) {
   sheet.appendChild(title);
   const intro = document.createElement("p");
   intro.className = "muted";
-  intro.textContent = "Your report is saved on this device only. Nothing is sent unless you tap Send report.";
+  intro.textContent = "Your report is saved on this device. Nothing is sent unless you preview the report and confirm. No health summary rides with a report.";
   sheet.appendChild(intro);
   const hint = document.createElement("p");
   hint.className = "muted";
@@ -27431,19 +30545,74 @@ function openReportSheet(replyText, linkEl) {
     markReported();
     close();
   });
+  /* v044 review fix (adopted December 11, 2026): the report sends
+     inside the app. First tap shows the exact preview; the
+     confirming tap posts the reported reply, the reason, and the
+     optional note to the Worker, with no health summary attached.
+     Success confirms in the sheet; failure or offline says so and
+     keeps the device copy; email stands as the second door. */
+  const preview = document.createElement("div");
+  preview.className = "hidden";
+  preview.setAttribute("role", "region");
+  preview.setAttribute("aria-label", "Report preview");
+  preview.style.cssText = "border:1px solid var(--border);border-radius:12px;padding:var(--sp-12px);margin-top:var(--sp-10px);white-space:pre-wrap;overflow-wrap:break-word";
+  sheet.appendChild(preview);
+  let previewShown = false;
+  const reportBody = () => {
+    let b = "Reason: " + chosen + "\nDate: " + todayStr() + "\n\nReply:\n" + String(replyText || "");
+    if (note.value.trim()) b += "\n\nNote:\n" + note.value.trim();
+    return b + "\n\nNo health summary, no entries, and no name ride with this report.";
+  };
   const sendBtn = document.createElement("button");
   sendBtn.type = "button";
   sendBtn.className = "btn";
   sendBtn.textContent = "Send report";
-  sendBtn.addEventListener("click", () => {
+  sendBtn.addEventListener("click", async () => {
     if (!chosen) { hint.textContent = "Choose a reason first."; return; }
+    if (!previewShown) {
+      preview.textContent = reportBody();
+      preview.classList.remove("hidden");
+      previewShown = true;
+      sendBtn.textContent = "Confirm and send";
+      hint.textContent = "This preview is exactly what sends. Tap Confirm and send, or Cancel.";
+      return;
+    }
     const noteText = note.value.trim();
     saveReplyReport(replyText, chosen, noteText);
+    if (typeof V044_TREE !== "undefined" && V044_TREE === "demo") {
+      /* The demo reaches no live service, so the demo never claims a send. */
+      hint.textContent = "The demo sends nothing. Your report stands saved on this device, and Email instead reaches Jessica directly.";
+      return;
+    }
+    sendBtn.disabled = true;
+    hint.textContent = "Sending your report...";
+    try {
+      const headers = { "Content-Type": "application/json" };
+      const token = (typeof getAuthToken === "function") ? getAuthToken() : null;
+      if (token) headers["X-Auth-Token"] = token;
+      const res = await fetchWithTimeout(WORKER_URL + "/api/companion-report", {
+        method: "POST", headers: headers,
+        body: JSON.stringify({ reason: chosen, note: noteText, reply: String(replyText || ""), date: todayStr(), appVersion: APP_VERSION }),
+      }, 15000);
+      if (!res.ok) throw new Error("report refused " + res.status);
+      markReported();
+      hint.textContent = "Thank you. Your report was sent and will be read. Nothing else left your device.";
+      sendBtn.textContent = "Report sent";
+      cancelBtn.textContent = "Close";
+    } catch (e) {
+      sendBtn.disabled = false;
+      hint.textContent = "The report did not send, and the device copy stands saved. Check your connection and tap Confirm and send again, or use Email instead.";
+    }
+  });
+  const emailBtn = document.createElement("button");
+  emailBtn.type = "button";
+  emailBtn.className = "btn";
+  emailBtn.textContent = "Email instead";
+  emailBtn.addEventListener("click", () => {
+    if (!chosen) { hint.textContent = "Choose a reason first."; return; }
+    saveReplyReport(replyText, chosen, note.value.trim());
     markReported();
-    const subject = encodeURIComponent("New Chapter Tracker: Companion reply report");
-    let bodyText = "I am reporting a Companion reply.\n\nReason: " + chosen + "\n\nDate: " + todayStr() + "\n\nReply:\n" + String(replyText || "");
-    if (noteText) bodyText += "\n\nNote:\n" + noteText;
-    window.location.href = "mailto:help@millerwebcare.com?subject=" + subject + "&body=" + encodeURIComponent(bodyText);
+    window.location.href = "mailto:help@millerwebcare.com?subject=" + encodeURIComponent("New Chapter Tracker: Companion reply report") + "&body=" + encodeURIComponent("I am reporting a Companion reply.\n\n" + reportBody());
     close();
   });
   const cancelBtn = document.createElement("button");
@@ -27453,6 +30622,7 @@ function openReportSheet(replyText, linkEl) {
   cancelBtn.addEventListener("click", close);
   row.appendChild(saveBtn);
   row.appendChild(sendBtn);
+  row.appendChild(emailBtn);
   row.appendChild(cancelBtn);
   sheet.appendChild(row);
   overlay.appendChild(sheet);
@@ -27722,6 +30892,10 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
   saveChatHistory();
   renderChat();
 
+  if (v044SevereLanguage(text)) {
+    chatHistory.push({ role: "assistant", content: v044SevereReply() });
+    saveChatHistory(); renderChat(); maybeReadAloud(); return;
+  }
   // No code entered: do not call the worker. The banner above the
   // chat already says a code is needed; this keeps a send from
   // failing silently when the input is reached another way.
@@ -27741,7 +30915,7 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
   if (playChatBlocked()) {
     chatHistory.push({
       role: "assistant",
-      content: "Your Play subscription is active. Tap Connect Companion in Settings to connect your chat, or enter a companion key if you have one from the website.",
+      content: "Your Play subscription is active. Tap Connect Companion in Settings to connect your chat.",
     });
     saveChatHistory();
     renderChat();
@@ -27782,7 +30956,7 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
       if (playService) {
         chatHistory.push({
           role: "assistant",
-          content: "Your Wellness Companion is not connected yet. Subscribe in Settings, or enter a companion key if you have one from the website.",
+          content: "Your Wellness Companion is not connected yet. Subscribe in Settings.",
         });
       } else {
         chatHistory.push({
@@ -27933,3 +31107,1427 @@ function submitChatForm() {
 
 /* v041: Edit meals in place on the Food card. */
 (function () { const b = document.getElementById("edit-meals-btn"); if (b) b.addEventListener("click", () => { mealEditMode = !mealEditMode; renderFoodList(); }); })();
+
+/* v044 Wave 4: Movement rooms, the quiet room, Shots hierarchy.
+   Copyright (c) 2026 Jessica A. Miller. New Chapter GLP-1 Tracker(TM).
+   Keywords: GLP-1 movement, strength at home, Pilates, tender day,
+   breathing, meditation, deterministic timer, refill, WCAG 2.2 AA.
+   The Companion is the host, never the clock: every count here runs
+   in deterministic local code from a fixed table, with no network,
+   no model, and no spoken cloud voice inside a session. */
+function v044MinutesWords(n) {
+  n = Math.round(Number(n) || 0);
+  if (n < 60) return n + (n === 1 ? " minute" : " minutes");
+  const h = Math.floor(n / 60), m = n % 60;
+  return h + (h === 1 ? " hour" : " hours") + (m ? " " + m + (m === 1 ? " minute" : " minutes") : "");
+}
+const V044_MOVE_ROOMS = ["Strength at home", "Walk", "Core and balance", "Yoga", "Pilates", "Tai chi", "Water", "Fun and everyday", "Cardio and machines", "Your moves"];
+function v044MoveRoom(item) {
+  const p = item.pattern || "";
+  if (V044_MOVE_ROOMS.includes(p)) return p;
+  if (["Squat", "Hinge", "Push", "Pull", "Carry"].includes(p)) return "Strength at home";
+  if (p === "Core") return "Core and balance";
+  return "Your moves"; /* a person's own move is never Other */
+}
+function v044MoveFavorites() { return Array.isArray(store.settings.movementFavorites) ? store.settings.movementFavorites : []; }
+function v044MoveRecents() {
+  const seen = [];
+  [...(store.exercise || [])].sort((a, b) => String(b.date).localeCompare(String(a.date))).forEach((e) => {
+    const l = String(e.label || "").trim();
+    if (l && !seen.some((x) => x.toLowerCase() === l.toLowerCase())) seen.push(l);
+  });
+  return seen.slice(0, 12);
+}
+/* Edit moves, easy to read: true rooms as headings, alphabet inside
+   every room, search and Recent/Favorites filters over the one list.
+   Rows are hidden, never rebuilt, while a question stands, so a
+   checked move and a typed detail can never be lost to a search.
+   The list stands whole on the page: the old 264 pixel scroll box
+   clipped rows at large text and hid the alphabet from the thumb. */
+let v044MoveFilter = "all";
+function v044RenderPlanList() {
+  const list = document.getElementById("movement-plan-list"); if (!list) return;
+  const plan = getMovementPlan(), inPlan = {};
+  plan.forEach((m) => { inPlan[m.name] = m.detail || ""; });
+  const customs = (Array.isArray(store.settings.customExercises) ? store.settings.customExercises : []).map((c) => ({ ...c, pattern: "Your moves", custom: true }));
+  const all = EXERCISE_LIBRARY.map((e) => ({ ...e })).concat(customs);
+  const favs = v044MoveFavorites(), recents = v044MoveRecents();
+  let html = "";
+  V044_MOVE_ROOMS.forEach((room) => {
+    const rows = all.filter((e) => v044MoveRoom(e) === room).sort((a, b) => a.name.localeCompare(b.name));
+    if (!rows.length) return;
+    html += '<h4 class="v044-move-room" data-room-head="' + escapeHtml(room) + '">' + escapeHtml(room) + "</h4>";
+    rows.forEach((ex) => {
+      const checked = ex.name in inPlan;
+      let row = movementPlanRowHtml(ex, checked, checked ? inPlan[ex.name] : ex.detail, !!ex.custom);
+      const tags = [];
+      if (favs.includes(ex.name)) tags.push("Favorite");
+      if (recents.some((r) => r.toLowerCase() === ex.name.toLowerCase())) tags.push("Recent");
+      row = row.replace('class="plan-row"', 'class="plan-row" data-room="' + escapeHtml(room) + '" data-move-name="' + escapeHtml(ex.name) + '" data-tags="' + tags.join(" ").toLowerCase() + '"');
+      if (tags.length) row = row.replace("</span>\n      <input type=\"text\"", '<span class="v044-move-tags">' + tags.join(" · ") + "</span></span>\n      <input type=\"text\"");
+      row = row.replace("</label>", '<button type="button" class="v044-fav-btn" data-fav-move="' + escapeHtml(ex.name) + '" aria-pressed="' + (favs.includes(ex.name) ? "true" : "false") + '" aria-label="Favorite: ' + escapeHtml(ex.name) + '">' + (favs.includes(ex.name) ? "Favorited" : "Favorite") + "</button></label>");
+      html += row;
+    });
+  });
+  list.innerHTML = html;
+  v044ApplyMoveQuestion();
+}
+function v044ApplyMoveQuestion() {
+  const list = document.getElementById("movement-plan-list"); if (!list) return;
+  const q = ((document.getElementById("v044-move-search") || {}).value || "").trim().toLowerCase();
+  let shown = 0;
+  list.querySelectorAll(".plan-row").forEach((row) => {
+    const name = (row.dataset.moveName || "").toLowerCase(), room = (row.dataset.room || "").toLowerCase();
+    const okQ = !q || q.split(/\s+/).every((w) => name.includes(w) || room.includes(w));
+    const okF = v044MoveFilter === "all" || (row.dataset.tags || "").includes(v044MoveFilter === "favorites" ? "favorite" : "recent");
+    row.hidden = !(okQ && okF); if (!row.hidden) shown++;
+  });
+  list.querySelectorAll("[data-room-head]").forEach((h) => {
+    h.hidden = ![...list.querySelectorAll('.plan-row[data-room="' + CSS.escape(h.dataset.roomHead) + '"]')].some((r) => !r.hidden);
+  });
+  const c = document.getElementById("v044-move-count");
+  if (c) c.textContent = shown + (shown === 1 ? " move" : " moves") + (q || v044MoveFilter !== "all" ? " match. Checked moves stay checked while you search." : ", in rooms, A to Z inside every room.");
+  const empty = document.getElementById("v044-move-empty");
+  if (empty) empty.hidden = shown !== 0;
+}
+function v044EnsureMoveControls() {
+  const editor = document.getElementById("movement-plan-editor"), list = document.getElementById("movement-plan-list");
+  if (!editor || !list || document.getElementById("v044-move-search")) return;
+  const box = document.createElement("div"); box.className = "v044-move-controls";
+  box.innerHTML = '<label>Search moves<input type="search" id="v044-move-search" autocomplete="off" placeholder="Pilates, dancing, walk"></label>' +
+    '<div class="v044-chiprow" role="group" aria-label="Show moves">' +
+    ["all|All moves", "recent|Recent", "favorites|Favorites"].map((s) => { const [v, l] = s.split("|"); return '<button type="button" class="btn btn-small v044-move-chip" data-move-filter="' + v + '" aria-pressed="' + (v === "all") + '">' + l + "</button>"; }).join("") + "</div>" +
+    '<p class="muted" id="v044-move-count" role="status"></p>' +
+    '<p class="muted">Intensity is yours to name, day by day. The app sets no pace and promises no calories. On a tender day, gentle counts, and stopping is listening.</p>' +
+    '<p class="muted" id="v044-move-empty" hidden>No move matches that yet. Clear the search, or add your own move below. Your checked moves are safe.</p>';
+  list.before(box);
+  document.getElementById("v044-move-search").addEventListener("input", v044ApplyMoveQuestion);
+  box.querySelectorAll("[data-move-filter]").forEach((b) => b.addEventListener("click", () => {
+    v044MoveFilter = b.dataset.moveFilter;
+    box.querySelectorAll("[data-move-filter]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    v044ApplyMoveQuestion();
+  }));
+  list.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-fav-move]"); if (!b) return;
+    e.preventDefault();
+    const name = b.dataset.favMove, favs = v044MoveFavorites().slice();
+    const i = favs.indexOf(name);
+    if (i >= 0) favs.splice(i, 1); else favs.push(name);
+    store.settings.movementFavorites = favs; saveStore();
+    b.setAttribute("aria-pressed", String(i < 0)); b.textContent = i < 0 ? "Favorited" : "Favorite";
+    const row = b.closest(".plan-row");
+    if (row) { const t = new Set((row.dataset.tags || "").split(" ").filter(Boolean)); i < 0 ? t.add("favorite") : t.delete("favorite"); row.dataset.tags = [...t].join(" "); }
+  });
+}
+
+/* ---------- The written tender library, exact from the reviewed
+   record, and the quiet room spine ---------- */
+const V044_TENDER = [
+ {
+  "name": "Tender Morning Chair",
+  "minutes": 7,
+  "card": "A soft start when the morning feels heavy.",
+  "close": "Seven gentle minutes, done with care. The morning is yours to take slowly.",
+  "steps": [
+   {
+    "name": "Arrive",
+    "cue": "Sit tall in a way that feels easy, not stiff. Feet flat, hands resting on your thighs. Take five slow breaths. The day does not need anything from you yet.",
+    "kinder": "lean back against the chair for the whole session."
+   },
+   {
+    "name": "Neck, gently",
+    "cue": "Let your right ear drift toward your right shoulder. Stay for three breaths. Come back to center, then the left side for three breaths. The head stays up and the movement stays small.",
+    "kinder": "skip the tilt and simply drop your shoulders on each out breath."
+   },
+   {
+    "name": "Shoulders",
+    "cue": "Roll your shoulders up, back, and down, five slow circles. Then five circles the other way. Let the last circle end with a sigh if a sigh feels good.",
+    "kinder": ""
+   },
+   {
+    "name": "Round and lengthen",
+    "cue": "Hands on knees. Breathing out, round your back a little and let your chin lower slightly. Breathing in, sit tall and open your chest a little. Move between the two shapes six to eight times, small and slow. The belly stays soft and uncompressed.",
+    "kinder": "make the movement half the size."
+   },
+   {
+    "name": "Side reach",
+    "cue": "Right hand rests on the chair seat. Left arm reaches up and over a little, like the start of a yawn. Three breaths. Change sides for three breaths. Tall first, lean second, and only a little.",
+    "kinder": ""
+   },
+   {
+    "name": "Ankles",
+    "cue": "Press the balls of your feet down, then your heels, like slow pedals, ten times. Then circle each ankle five times each way.",
+    "kinder": "one foot at a time, resting between."
+   },
+   {
+    "name": "Low march",
+    "cue": "Lift your right knee a few inches, set the foot down, lift the left. Slow and low, about one lift per breath. Hands hold the chair sides if balance wants company.",
+    "kinder": "heel taps only, knees stay down."
+   },
+   {
+    "name": "Hand on heart",
+    "cue": "One hand on your heart, one on your belly. Four slow breaths. Say quietly, in your own words or these: I am doing enough. Today can be gentle.",
+    "kinder": ""
+   }
+  ]
+ },
+ {
+  "name": "Queasy Day, Head Up",
+  "minutes": 5,
+  "card": "Small, slow, and upright. Nothing here bends you over.",
+  "close": "You stayed kind to yourself on a hard morning. Rest, small sips if sips feel good, and no demands.",
+  "steps": [
+   {
+    "name": "Settle and look",
+    "cue": "Sit tall with support behind your back. Feet flat and a little apart. Rest your eyes on one still point across the room. Breathe naturally. Queasy days ask for stillness first, and stillness is a real step.",
+    "kinder": ""
+   },
+   {
+    "name": "Shoulders up and drop",
+    "cue": "Breathing in, lift your shoulders toward your ears. Breathing out, let the shoulders drop all at once. Six slow rounds. The drop is the point.",
+    "kinder": ""
+   },
+   {
+    "name": "Hands",
+    "cue": "Open your hands wide, then close the hands into soft fists, ten slow times. Circle the wrists five times each way. Small movements, far from the belly, often feel safest on a queasy day.",
+    "kinder": ""
+   },
+   {
+    "name": "Feet",
+    "cue": "Press your right heel down and lift the toes, then press the toes down and lift the heel. Change feet. Slow pedals for one minute, gaze still steady.",
+    "kinder": "press both feet flat into the floor and simply feel the floor hold you."
+   },
+   {
+    "name": "Longer out breath, only if welcome",
+    "cue": "Breathe in for a count of 4 and out for a count of 6, or in for 3 and out for 4. If counting feels like work, drop the count and breathe naturally. Natural breathing is a complete practice.",
+    "kinder": ""
+   }
+  ]
+ },
+ {
+  "name": "Upright and Easy",
+  "minutes": 6,
+  "card": "Tall torso, easy pace, nothing folded or squeezed.",
+  "close": "Upright, easy, done. The evening can stay slow.",
+  "steps": [
+   {
+    "name": "Stand tall",
+    "cue": "Feet under your hips, one hand on the chair back. Grow tall through the crown of your head. Four slow breaths. Seated version: sit tall, feet flat.",
+    "kinder": ""
+   },
+   {
+    "name": "Slow march",
+    "cue": "March in place, knees low, arms quiet or swinging a little. A pace for conversation. Seated version: low seated march.",
+    "kinder": ""
+   },
+   {
+    "name": "Heel lifts",
+    "cue": "Holding the chair, lift both heels, pause one breath, lower slowly. Eight to ten rounds. Seated version: heel lifts with toes pressed down.",
+    "kinder": ""
+   },
+   {
+    "name": "Arms open",
+    "cue": "Breathing in, float both arms out to the sides, shoulder height or lower. Breathing out, lower the arms. Eight slow rounds. Shoulders stay away from ears.",
+    "kinder": ""
+   },
+   {
+    "name": "Shoulder blades",
+    "cue": "Bend your elbows, palms up. Gently squeeze your shoulder blades together, hold two breaths, release. Six rounds. The chest opens, the belly stays soft.",
+    "kinder": ""
+   },
+   {
+    "name": "Easy steps",
+    "cue": "Step right, bring the left foot to meet the right. Step left, meet again. Slow side steps, support nearby. Seated version: tap one foot out to the side, return, change sides.",
+    "kinder": ""
+   },
+   {
+    "name": "Stand and breathe",
+    "cue": "Still, tall, three slow breaths. Notice the simple fact of standing. Standing is work your body does beautifully.",
+    "kinder": ""
+   }
+  ]
+ },
+ {
+  "name": "Tired to the Bone",
+  "minutes": 10,
+  "card": "Mostly rest, with small movements tucked inside.",
+  "close": "Ten minutes of care on an empty tank. Your body noticed.",
+  "steps": [
+   {
+    "name": "Build the nest",
+    "cue": "Pillows under your head and shoulders, a pillow under your knees if knees like the support. Blanket on or off. Comfort is the first exercise, and comfort counts.",
+    "kinder": ""
+   },
+   {
+    "name": "Natural breath",
+    "cue": "Hands resting wherever hands land. Breathe without improving the breath. Tired bodies do not need assignments.",
+    "kinder": ""
+   },
+   {
+    "name": "Fingers and hands",
+    "cue": "Open and close your hands slowly, eight times. Circle the wrists if circles feel good. Rest the hands again.",
+    "kinder": ""
+   },
+   {
+    "name": "Ankle pedals",
+    "cue": "Press the balls of your feet away, then draw the toes back toward you. Slow pedals, both feet or one at a time. Pause whenever pausing sounds better.",
+    "kinder": ""
+   },
+   {
+    "name": "Heel slides",
+    "cue": "Slide your right heel toward you until the knee bends a little, then slide the leg long again. Four slow rounds, then the left leg. Chair version: slide one foot forward and back on the floor.",
+    "kinder": ""
+   },
+   {
+    "name": "Arms open, small",
+    "cue": "Breathing in, float one arm out to the side, low and easy. Breathing out, bring the arm home. Alternate arms, six rounds total. The chest gets a little more room, nothing more.",
+    "kinder": ""
+   },
+   {
+    "name": "Supported stillness",
+    "cue": "Full rest. Eyes open or closed. The timer, if the timer is on, will keep the time so your mind does not have to. Rest is part of the work, and the work is happening now.",
+    "kinder": ""
+   },
+   {
+    "name": "Come back slowly",
+    "cue": "Wiggle fingers and toes. If you are in bed and getting up, sit first and pause for several breaths before standing. If staying in bed is the right answer, staying is the right answer.",
+    "kinder": ""
+   }
+  ]
+ },
+ {
+  "name": "Easy Walk, No Strain",
+  "minutes": 10,
+  "card": "A gentle walk is a kind thing to try. No strain, no pace to prove.",
+  "close": "A walk, taken kindly. Whatever the day does next, the walk is already yours.",
+  "steps": [
+   {
+    "name": "Begin easy",
+    "cue": "Slower than feels necessary. Shoulders down, jaw unclenched, hands loose.",
+    "kinder": ""
+   },
+   {
+    "name": "Find the pace",
+    "cue": "A pace where full sentences come easily. If the route is out and back, the turn comes at five minutes for the full walk, or at two and a half minutes for the short walk.",
+    "kinder": ""
+   },
+   {
+    "name": "Walk and notice",
+    "cue": "Five steady minutes. Notice five things you can see, four you can hear, three you can feel, like air, fabric, and ground. Attention gives the mind a soft job.",
+    "kinder": ""
+   },
+   {
+    "name": "Ease down",
+    "cue": "Slower steps, longer out breaths if longer feels natural.",
+    "kinder": ""
+   },
+   {
+    "name": "Stand and breathe",
+    "cue": "Three slow breaths before the next thing. You moved your whole self through the world today.",
+    "kinder": ""
+   }
+  ]
+ },
+ {
+  "name": "Stiff Day Mobility",
+  "minutes": 8,
+  "card": "Joints in order, small ranges, no forcing.",
+  "close": "Every joint, greeted kindly. Stiff days deserve exactly this much patience.",
+  "steps": [
+   {
+    "name": "Arrive",
+    "cue": "Feet flat, hands on thighs, five slow breaths.",
+    "kinder": ""
+   },
+   {
+    "name": "Neck and shoulders",
+    "cue": "Ear toward shoulder, three breaths each side. Then five slow shoulder circles each way.",
+    "kinder": ""
+   },
+   {
+    "name": "Wrists and elbows",
+    "cue": "Circle the wrists five times each way. Bend and straighten the elbows slowly, eight times, like slow wings.",
+    "kinder": ""
+   },
+   {
+    "name": "Round and lengthen",
+    "cue": "Hands on knees. Breathing out, round a little. Breathing in, sit tall. Six to eight small rounds.",
+    "kinder": ""
+   },
+   {
+    "name": "Hips",
+    "cue": "Low seated march, knees lifting a few inches, about one lift per breath.",
+    "kinder": "press one foot down, then the other, knees staying quiet."
+   },
+   {
+    "name": "Knees",
+    "cue": "Straighten your right knee as far as ease allows, hold two breaths, lower slowly. Four rounds, then the left. The leg does not need to reach straight to count.",
+    "kinder": ""
+   },
+   {
+    "name": "Ankles",
+    "cue": "Slow pedals ten times, then five circles each ankle, each way.",
+    "kinder": ""
+   },
+   {
+    "name": "Side reach",
+    "cue": "One arm up and over a little, three breaths, change sides. Tall first, lean second.",
+    "kinder": ""
+   },
+   {
+    "name": "Rest and notice",
+    "cue": "Hands in your lap. Three breaths. Notice any joint that feels a degree easier. A degree is a real thing.",
+    "kinder": ""
+   }
+  ]
+ },
+ {
+  "name": "Before You Rise",
+  "minutes": 5,
+  "card": "Slow stages for lightheaded mornings.",
+  "close": "Up slowly, on your own terms. The day can wait the extra minute. The day always could.",
+  "steps": [
+   {
+    "name": "Wake and breathe",
+    "cue": "Prop yourself a little higher on the pillows. Five natural breaths. No phone yet, if no phone feels possible.",
+    "kinder": ""
+   },
+   {
+    "name": "Ankle pedals",
+    "cue": "Press the balls of your feet away, draw the toes back. Slow and steady. Legs waking up first helps the whole morning.",
+    "kinder": ""
+   },
+   {
+    "name": "Heel slides",
+    "cue": "One heel slides toward you, knee bending a little, then long again. Three rounds each leg.",
+    "kinder": ""
+   },
+   {
+    "name": "Hands and shoulders",
+    "cue": "Open and close the hands eight times. Shrug the shoulders up and drop the shoulders, four rounds.",
+    "kinder": ""
+   },
+   {
+    "name": "Sit up slowly",
+    "cue": "Use your arms to help. Legs over the side of the bed, feet finding the floor. Move like the morning is made of glass, because some mornings are.",
+    "kinder": ""
+   },
+   {
+    "name": "The seated pause",
+    "cue": "Sit on the edge of the bed, feet flat, hands holding the mattress. Several slow breaths. Check in honestly: steady, or not yet?",
+    "kinder": ""
+   },
+   {
+    "name": "Stand, if steady",
+    "cue": "Hold sturdy furniture. Stand and pause again before the first step. Not steady means sit back down with zero apology.",
+    "kinder": ""
+   }
+  ]
+ },
+ {
+  "name": "Evening Unwind",
+  "minutes": 7,
+  "card": "Shoulders, hands, feet, breath. Then done.",
+  "close": "The day is done, and you ended the day kindly. Sleep well when sleep comes.",
+  "steps": [
+   {
+    "name": "Arrive",
+    "cue": "Feet flat, hands in your lap. Five slow breaths. The day is allowed to be over.",
+    "kinder": ""
+   },
+   {
+    "name": "Shoulder circles",
+    "cue": "Five slow circles each way, then shoulders up on a breath in and dropped on a long breath out, three times.",
+    "kinder": ""
+   },
+   {
+    "name": "Neck, gently",
+    "cue": "Ear toward shoulder, three breaths each side. Chin lowers a little for two breaths, then center. Small the whole time.",
+    "kinder": ""
+   },
+   {
+    "name": "Hands and wrists",
+    "cue": "Wide hands, soft fists, ten slow times. Wrist circles five each way. Shake the hands out lightly if shaking feels good.",
+    "kinder": ""
+   },
+   {
+    "name": "Round and lengthen, smaller",
+    "cue": "Hands on knees, six slow rounds, half the morning size. Evening movements can be whispers.",
+    "kinder": ""
+   },
+   {
+    "name": "Feet",
+    "cue": "Slow pedals, then ankle circles. Feet carried the whole day. Thank the feet by moving the feet gently.",
+    "kinder": ""
+   },
+   {
+    "name": "Self hug",
+    "cue": "Cross your arms and rest your hands on opposite shoulders. Breathe into your back for four breaths. Change which arm is on top if you like. A hug from yourself is still a hug.",
+    "kinder": ""
+   },
+   {
+    "name": "Last breaths",
+    "cue": "Hands in your lap. Three slow breaths. Enough for today. Enough is a complete sentence.",
+    "kinder": ""
+   }
+  ]
+ }
+];
+const V044_STOP_COPY = "Stop and rest if you feel pain, dizziness, chest pain or pressure, trouble breathing, a racing or pounding heart, nausea getting worse, or anything that feels wrong. A gentle stretch should feel like mild tension, never sharp pain. You know your body. The app trusts you.";
+const V044_QUIET_SAFETY = "Stop and breathe naturally if you feel dizzy, lightheaded, short of breath, in pain, or more uneasy than when you began. Normal breathing is always allowed. Eyes open is always allowed. Never practice while driving. You know your body. The app trusts you.";
+const V044_RED_FLAGS = "Call your prescriber promptly, or seek urgent care, for severe or persistent stomach pain, pain that spreads to your back, vomiting or diarrhea that does not go away, trouble keeping fluids down, fainting, chest pain, trouble breathing, blood in stool or vomit, inability to pass stool or gas with pain, or symptoms that keep getting worse. Breathing and meditation are general wellness content. The rooms do not diagnose, treat, or replace your prescriber's guidance. The tracker is not a medical device.";
+const V044_GROUNDING = "Feet on the floor. Eyes open. Name five things you can see. Feel the chair holding you and the floor under your feet. Breathe naturally, no counts. Sip water where water is near. You are in a still room, and the moment is passing. Where distress stays high or feels unsafe, call a trusted person, your prescriber, or urgent care. You deserve real support, not only an app.";
+function v044Seg(text, seconds, kind) { return { text, seconds, kind: kind || "words" }; }
+const V044_QUIET_PIECES = [
+  { id: "slow-exhale", name: "Slow Exhale, Head Up", line: "A longer out breath, seated tall, for queasy or tense moments.", lengths: [2, 5], breathing: true,
+    roomLine: "Seated, head up, is the kind posture where nausea or reflux is active. Where nausea gets worse, stop and rest.",
+    build(min, smaller) {
+      const inn = smaller ? 3 : 4, out = smaller ? 4 : 6, cycle = inn + out, window = min * 60 - 40;
+      const cycles = Math.ceil(window / cycle), segs = [
+        v044Seg("Sit tall in a sturdy chair, feet flat on the floor. Let your eyes rest on one still place.", 10),
+        v044Seg("Breathe the way your body is already breathing. Nothing to fix yet. The chair is holding you, and the floor is doing the floor's job.", 10)];
+      for (let i = 0; i < cycles; i++) {
+        let cue = "Breathe in.";
+        if (i === Math.floor(cycles / 2)) cue = "Lose the count? Begin again at the next breath. Beginning again is the practice.";
+        if (min === 5 && i === Math.floor(cycles * 3 / 4)) cue = "Whatever the stomach is doing, the stomach gets kindness, not orders. Head up, breath slow, you are handling a hard moment well.";
+        segs.push(v044Seg(cue, inn, "in")); segs.push(v044Seg("And out, slowly.", out, "out"));
+      }
+      segs.push(v044Seg("Let the count go. Breathe naturally.", 10));
+      segs.push(v044Seg("Notice your shoulders, your jaw, your hands. Whatever softened, softened. Whatever did not, gets kindness anyway. Stay seated as long as staying feels good.", 10));
+      return segs;
+    } },
+  { id: "bedtime-settling", name: "Bedtime Settling", line: "Slow breathing toward sleep. Nothing to finish, nothing to prove.", lengths: [5, 10], breathing: true, silentEnd: true,
+    roomLine: "Where reflux is active or a meal was recent, choose the propped chair or wait a while. Rise slowly, in stages, where you get up after.",
+    build(min) {
+      const total = min * 60, half = total / 2, segs = [
+        v044Seg("Build real comfort before anything else. Pillows where pillows help. A blanket within reach.", 20),
+        v044Seg("The next few minutes ask nothing of you. Falling asleep is a fine ending. Staying awake is a fine ending too.", 20)];
+      const cycles = (half - 40) / 10;
+      for (let i = 0; i < cycles; i++) {
+        segs.push(v044Seg(i === Math.floor(cycles / 2) ? "The day is done being carried. Let the bed do the holding now." : "Breathe in.", 4, "in"));
+        segs.push(v044Seg("And out, slowly.", 6, "out"));
+      }
+      segs.push(v044Seg("Let the counts go. Your body breathes beautifully without supervision. Rest hides inside every breath.", 20, "quiet"));
+      segs.push(v044Seg("Breathing naturally. Resting.", total - half - 35, "quiet"));
+      segs.push(v044Seg("Rest was the whole assignment, and rest is done well. Sleep well, or rise slowly, in stages.", 15, "quiet"));
+      return segs;
+    } },
+  { id: "shot-day-steadiness", name: "Shot Day Steadiness", line: "Company for shot day, before or after. Steady counts as brave.", lengths: [2, 5],
+    roomLine: "Seated, head up, is the kind posture where nausea or reflux is active. Medicine steps belong to your prescriber and the Medication Guide. The room offers company only.",
+    build(min) {
+      const core = [
+        "Sit tall, feet flat, and let your hands rest. Shot day is a real day, and a flutter of nerves is a normal body doing a normal thing. Nerves are not weakness. Nerves are care, arriving early.",
+        "Feel your feet on the floor and the chair holding your full weight. The room is still. You have done hard and careful things before, in this same body, with these same hands.",
+        "Breathe in slowly, and let the out breath leave a little slower. Again, in your own rhythm. Steady counts as brave. Quiet counts as brave too."];
+      const close = "Three natural breaths. Shoulders down, jaw loose, hands warm. Whenever you are ready, the day continues, and you continue with the day, steadier than the nerves suggested. Well done, exactly as today finds you.";
+      if (min === 2) return core.concat(close).map((t) => v044Seg(t, 30));
+      const long = [
+        "Bring to mind why you began. Not a number. A life. Energy for the people you love. Strength for the years ahead. A body you are tending the way a gardener tends something precious and slow. The reason is still true on a nervous day. The reason does not need you to feel calm to stay true.",
+        "Say quietly: I am a person who shows up for my own health. One small careful act at a time. I do not have to love the act to be proud of the showing up."];
+      return [v044Seg(core[0], 45), v044Seg(core[1], 45), v044Seg(core[2], 60), v044Seg(long[0], 60), v044Seg(long[1], 45), v044Seg(close, 45)];
+    } },
+  { id: "compassion-tender-day", name: "Compassion for a Tender Day", line: "The voice you would use with a friend, turned gently toward yourself.", lengths: [5],
+    roomLine: "Hard feelings can visit quiet rooms. Opening your eyes and stopping is always allowed, and stopping is the practice working, not the practice failing.",
+    build() {
+      const t = [
+        ["Settle in, chair or bed, propped or upright, eyes open or closed. Let your hands rest. For the next few minutes, your body is not a project. Your body is a companion who has carried you through every single day so far, including the days nobody applauded.", 40],
+        ["Bring to mind a part of your body that has had a hard week. A queasy stomach. Tired legs. A back that complains by evening. You do not need to fix the part, or even like the part today. Simply notice: this part of me is working hard, and the work is real.", 45],
+        ["Where reaching feels easy, rest a hand near the place that needs kindness. Where reaching is work, send attention instead. Attention travels fine. Say quietly: thank you for carrying me. I know the week has been heavy. I am on your side.", 45],
+        ["The words may feel true, or the words may feel borrowed. Borrowed words still count. Kindness practiced becomes kindness felt, slowly, the way everything real happens. A lotus does not open on a schedule, and nobody stands over a lotus with a chart. Your body is allowed the same courtesy.", 50],
+        ["Think of a friend having your exact week. Hear the voice you would use with the friend. Warm. Unhurried. Certain the friend deserves rest, food that sits well, and a slower morning. Now turn the voice, gently, toward yourself. The voice already knows the way. The voice has just been facing outward for a long time.", 50],
+        ["Some seasons the flower stays closed, and closed is not failed. Closed is gathering. Closed is roots doing quiet work. Where today is a closed day, today still counts in the life of the flower. Today still counts in yours.", 40],
+        ["Before you open your eyes or lift your gaze, choose one small kindness for the next hour. Water. A slower pace. A kind sentence, or no mirror at all. Small is the right size. Wiggle your fingers. Come back slowly. Nothing here asked you to earn rest. Rest was already yours.", 30]];
+      return t.map(([x, s]) => v044Seg(x, s));
+    } },
+];
+function v044QuietTimeline(piece, min, smaller) {
+  let at = 0;
+  return piece.build(min, smaller).map((s) => { const seg = { ...s, startMs: at * 1000, endMs: (at + s.seconds) * 1000 }; at += s.seconds; return seg; });
+}
+/* One player, deadline anchored. Elapsed always derives from
+   performance.now against the anchor, so a late frame shows the
+   correct segment and error never accumulates. No interval counting,
+   no decrementing counter, no chained segment timeout. */
+const v044Player = { piece: null, segs: [], startedAt: 0, pausedMs: 0, pausedAt: 0, running: false, manual: false, idx: 0, lastFrame: 0, raf: 0, beat: 0, audio: null, wake: null, toned: -1 };
+function v044PlayerElapsed() {
+  if (!v044Player.piece) return 0;
+  const now = v044Player.pausedAt || performance.now();
+  return Math.max(0, now - v044Player.startedAt - v044Player.pausedMs);
+}
+function v044SegmentAt(ms) {
+  const i = v044Player.segs.findIndex((s) => ms < s.endMs);
+  return i < 0 ? v044Player.segs.length : i;
+}
+function v044QuietPrefs() {
+  if (!store.settings.quietPrefs || typeof store.settings.quietPrefs !== "object") store.settings.quietPrefs = { smallerCounts: false, rests: false, tones: false, vibration: false, stillScreen: false, spokenCues: false, lengths: {} };
+  return store.settings.quietPrefs;
+}
+function v044Tone(kind) {
+  if (!v044QuietPrefs().tones || kind === "quiet") return;
+  try {
+    v044Player.audio = v044Player.audio || new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = v044Player.audio, o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = kind === "in" ? 392 : kind === "out" ? 294 : 330;
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.06, ctx.currentTime + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.7);
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.75);
+  } catch (e) { /* silence is the complete room */ }
+}
+function v044PlayerStopClocks() { cancelAnimationFrame(v044Player.raf); clearTimeout(v044Player.beat); v044Player.raf = 0; v044Player.beat = 0; }
+function v044PlayerRender() {
+  const box = document.getElementById("v044-quiet-stage"); if (!box || !v044Player.piece) return;
+  const ms = v044Player.manual ? (v044Player.segs[v044Player.idx] || {}).startMs || 0 : v044PlayerElapsed();
+  const i = v044Player.manual ? v044Player.idx : v044SegmentAt(ms);
+  if (i >= v044Player.segs.length) { v044PlayerEnd(); return; }
+  const seg = v044Player.segs[i], prefs = v044QuietPrefs();
+  const still = prefs.stillScreen || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  if (v044Player.toned !== i) { v044Player.toned = i; if (v044Player.running && !v044Player.manual) v044Tone(seg.kind); }
+  const cap = document.getElementById("v044-quiet-caption");
+  if (cap && cap.textContent !== seg.text) cap.textContent = seg.text;
+  const count = document.getElementById("v044-quiet-count");
+  if (count) count.textContent = (seg.kind === "in" || seg.kind === "out") && !v044Player.manual ? String(Math.max(1, Math.ceil((seg.endMs - ms) / 1000))) : "";
+  const prog = document.getElementById("v044-quiet-progress");
+  const total = v044Player.segs[v044Player.segs.length - 1].endMs;
+  if (prog) prog.textContent = "Minute " + Math.min(Math.ceil(total / 60000), Math.floor(ms / 60000) + 1) + " of " + Math.ceil(total / 60000) + (v044Player.pausedAt ? ". Paused where you left the session." : "");
+  const shape = document.getElementById("v044-quiet-shape");
+  if (shape) {
+    shape.classList.toggle("v044-still", !!still);
+    if (still || v044Player.manual) shape.style.transform = "";
+    else { const f = Math.min(1, Math.max(0, (ms - seg.startMs) / (seg.endMs - seg.startMs)));
+      const s = seg.kind === "in" ? 0.82 + 0.18 * f : seg.kind === "out" ? 1 - 0.18 * f : 0.9;
+      shape.style.transform = "scale(" + s.toFixed(3) + ")"; }
+  }
+  const bar = document.getElementById("v044-quiet-bar-fill");
+  if (bar) bar.style.width = Math.min(100, ms / total * 100).toFixed(1) + "%";
+}
+function v044PlayerLoop() {
+  if (!v044Player.running || v044Player.pausedAt || v044Player.manual) return;
+  const now = performance.now();
+  if (v044Player.lastFrame && now - v044Player.lastFrame > 2000) { /* the clock never claims minutes the person did not live */
+    v044Player.pausedAt = v044Player.lastFrame; v044PlayerSyncButtons(); v044PlayerRender(); return;
+  }
+  v044Player.lastFrame = now; v044PlayerRender();
+  if (!v044Player.running) return;
+  v044Player.raf = requestAnimationFrame(v044PlayerLoop);
+  clearTimeout(v044Player.beat); v044Player.beat = setTimeout(v044PlayerLoop, 250);
+}
+function v044PlayerSyncButtons() {
+  const p = document.getElementById("v044-quiet-pause");
+  if (p) { p.textContent = v044Player.pausedAt ? "Resume" : "Pause"; p.hidden = v044Player.manual; }
+  const n = document.getElementById("v044-quiet-next"), b = document.getElementById("v044-quiet-back");
+  if (n) n.hidden = !v044Player.manual; if (b) b.hidden = !v044Player.manual;
+}
+function v044PlayerPause() {
+  if (!v044Player.running || v044Player.pausedAt) return;
+  v044Player.pausedAt = performance.now(); v044PlayerStopClocks();
+  if (v044Player.wake) { try { v044Player.wake.release(); } catch (e) {} v044Player.wake = null; }
+  v044PlayerSyncButtons(); v044PlayerRender();
+}
+function v044PlayerResume() {
+  if (!v044Player.pausedAt) return;
+  v044Player.pausedMs += performance.now() - v044Player.pausedAt; v044Player.pausedAt = 0;
+  v044Player.lastFrame = performance.now(); v044PlayerSyncButtons(); v044PlayerLoop();
+}
+function v044PlayerClose(message) {
+  v044PlayerStopClocks(); v044Player.running = false; v044Player.piece = null; v044Player.pausedAt = 0;
+  if (v044Player.audio) { try { v044Player.audio.close(); } catch (e) {} v044Player.audio = null; }
+  if (v044Player.wake) { try { v044Player.wake.release(); } catch (e) {} v044Player.wake = null; }
+  const stage = document.getElementById("v044-quiet-stage"), room = document.getElementById("v044-quiet-room");
+  if (stage) { stage.hidden = !message; if (message) stage.innerHTML = '<h4 tabindex="-1">' + escapeHtml(message.title) + '</h4><p>' + escapeHtml(message.text) + '</p><div class="v044-chiprow"><button type="button" class="btn btn-primary" id="v044-quiet-done">Done</button></div>';
+    const d = document.getElementById("v044-quiet-done"); if (d) d.addEventListener("click", () => { stage.hidden = true; stage.innerHTML = ""; if (room) room.querySelector("h4, h3")?.focus?.(); });
+    stage.querySelector("h4")?.focus(); }
+}
+function v044PlayerEnd() {
+  const silent = v044Player.piece && v044Player.piece.silentEnd;
+  v044PlayerClose({ title: silent ? "Resting" : "Enough, and more than enough", text: silent ? "Rest was the whole assignment, and rest is done well. Sleep well, or rise slowly, in stages." : "Nothing here asked you to earn rest. Rest was already yours. The room keeps no score and no streak." });
+}
+function v044QuietBegin(piece, min, manual) {
+  const prefs = v044QuietPrefs();
+  prefs.lengths = prefs.lengths || {}; prefs.lengths[piece.id] = min; saveStore();
+  Object.assign(v044Player, { piece, segs: v044QuietTimeline(piece, min, prefs.smallerCounts), startedAt: performance.now(),
+    pausedMs: 0, pausedAt: 0, running: true, manual: !!manual, idx: 0, toned: -1, lastFrame: performance.now() });
+  const stage = document.getElementById("v044-quiet-stage"); if (!stage) return;
+  stage.hidden = false;
+  stage.innerHTML = '<h4 tabindex="-1" id="v044-quiet-title">' + escapeHtml(piece.name) + "</h4>" +
+    '<div class="v044-quiet-shape" id="v044-quiet-shape" aria-hidden="true"></div>' +
+    '<p class="v044-quiet-caption" id="v044-quiet-caption" aria-live="polite"></p>' +
+    '<p class="v044-quiet-count" id="v044-quiet-count" aria-hidden="true"></p>' +
+    '<div class="v044-quiet-bar" aria-hidden="true"><i id="v044-quiet-bar-fill"></i></div>' +
+    '<p class="muted" id="v044-quiet-progress"></p>' +
+    '<div class="v044-chiprow">' +
+    '<button type="button" class="btn" id="v044-quiet-back">Back</button>' +
+    '<button type="button" class="btn btn-primary" id="v044-quiet-pause">Pause</button>' +
+    '<button type="button" class="btn btn-primary" id="v044-quiet-next">Next</button>' +
+    '<button type="button" class="btn" id="v044-quiet-stop">Stop</button></div>' +
+    '<p><button type="button" class="btn-link" id="v044-quiet-ground">I need the room back</button></p>';
+  document.getElementById("v044-quiet-pause").addEventListener("click", () => v044Player.pausedAt ? v044PlayerResume() : v044PlayerPause());
+  document.getElementById("v044-quiet-stop").addEventListener("click", () => v044PlayerClose({ title: "Listening to your body is the practice", text: "The session will be here another day. Leaving costs nothing and loses nothing." }));
+  document.getElementById("v044-quiet-ground").addEventListener("click", () => v044PlayerClose({ title: "The room, back", text: V044_GROUNDING }));
+  document.getElementById("v044-quiet-next").addEventListener("click", () => { v044Player.idx++; v044Player.toned = -1; v044PlayerRender(); });
+  document.getElementById("v044-quiet-back").addEventListener("click", () => { v044Player.idx = Math.max(0, v044Player.idx - 1); v044Player.toned = -1; v044PlayerRender(); });
+  if (!manual && !piece.silentEnd && navigator.wakeLock) navigator.wakeLock.request("screen").then((w) => { v044Player.wake = w; }).catch(() => {});
+  v044PlayerSyncButtons(); v044PlayerRender();
+  document.getElementById("v044-quiet-title").focus();
+  if (!manual) v044PlayerLoop();
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden && v044Player.running && !v044Player.manual) v044PlayerPause(); });
+
+/* Guided tender sessions: one movement a card, the kinder version
+   on the same card, tap Next at the person's own pace, no timer by
+   default, partial practice honored. Logging happens only on a tap,
+   at the minutes the person chooses, through the one movement path. */
+const v044Guided = { session: null, idx: 0 };
+function v044GuidedShow() {
+  const stage = document.getElementById("v044-guided-stage"), s = v044Guided.session;
+  if (!stage || !s) return;
+  stage.hidden = false;
+  if (v044Guided.idx >= s.steps.length) {
+    stage.innerHTML = '<h4 tabindex="-1">' + escapeHtml(s.name) + '</h4><p>' + escapeHtml(s.close) + "</p>" +
+      '<label>Minutes to log, only where you want the record<input type="number" id="v044-guided-minutes" min="1" max="120" value="' + s.minutes + '"></label>' +
+      '<div class="v044-chiprow"><button type="button" class="btn btn-primary" id="v044-guided-log">Log this movement</button><button type="button" class="btn" id="v044-guided-done">Done, no log</button></div>';
+  } else {
+    const st = s.steps[v044Guided.idx];
+    stage.innerHTML = '<p class="muted">' + escapeHtml(s.name) + " · card " + (v044Guided.idx + 1) + " of " + s.steps.length + "</p>" +
+      '<h4 tabindex="-1">' + escapeHtml(st.name) + '</h4><p class="v044-quiet-caption">' + escapeHtml(st.cue) + "</p>" +
+      (st.kinder ? '<p class="v044-kinder"><strong>Gentler version.</strong> ' + escapeHtml(st.kinder) + "</p>" : "") +
+      '<div class="v044-chiprow"><button type="button" class="btn" id="v044-guided-back"' + (v044Guided.idx ? "" : " disabled") + '>Back</button>' +
+      '<button type="button" class="btn btn-primary" id="v044-guided-next">Next</button>' +
+      '<button type="button" class="btn" id="v044-guided-stop">Stop here</button></div>' +
+      '<details><summary>Stop copy and when to get care</summary><p>' + escapeHtml(V044_STOP_COPY) + "</p><p>" + escapeHtml(V044_RED_FLAGS) + "</p></details>";
+    document.getElementById("v044-guided-next").addEventListener("click", () => { v044Guided.idx++; v044GuidedShow(); });
+    document.getElementById("v044-guided-back").addEventListener("click", () => { v044Guided.idx = Math.max(0, v044Guided.idx - 1); v044GuidedShow(); });
+    document.getElementById("v044-guided-stop").addEventListener("click", () => { v044Guided.idx = s.steps.length; v044GuidedShow(); });
+  }
+  const log = document.getElementById("v044-guided-log"), done = document.getElementById("v044-guided-done");
+  if (log) log.addEventListener("click", () => { const m = Math.max(1, Math.min(120, Math.round(Number(document.getElementById("v044-guided-minutes").value) || s.minutes)));
+    stage.hidden = true; logMovementPreset(s.name, m); });
+  if (done) done.addEventListener("click", () => { stage.hidden = true; stage.innerHTML = ""; });
+  stage.querySelector("h4")?.focus();
+}
+
+/* ---------- Movement rooms, inside the one Movement card ---------- */
+function v044EnsureMovementRooms() {
+  const body = document.getElementById("movement-body");
+  if (!body || document.getElementById("v044-movement-rooms")) return;
+  const wrap = document.createElement("div"); wrap.id = "v044-movement-rooms";
+  const prefs = v044QuietPrefs();
+  wrap.innerHTML =
+    '<p class="muted">Simple rooms, gentle first. Done is enough. Rest holds equal dignity here.</p>' +
+    [["strength", "Strength at home", "A chair, a band, dumbbells, or free weights. Your workout cards stay kept, whole."],
+     ["walk", "Walk", "Near 10 minutes most days, and short walks add up. No pace to prove."],
+     ["core", "Core and balance", "Yoga or Pilates, mat, wall, or reformer, tai chi, and balance, once or twice a week. Either one."],
+     ["tender", "Tender day", "Written gentle sessions, one movement a card, at your own pace."],
+     ["quiet", "Breathing and meditation", "A quiet room. Exact local time, silence first, nothing to prove."]]
+    .map(([id, name, line]) => '<div class="v044-room"><button type="button" class="fitness-row v044-room-door" data-room-door="' + id + '" aria-expanded="false" aria-controls="v044-room-' + id + '"><span class="fitness-row-label">' + name + '</span><span class="section-toggle-chevron" aria-hidden="true">▸</span></button>' +
+      '<div id="v044-room-' + id + '" class="v044-room-panel" hidden><p class="muted">' + line + "</p><div data-room-body=\"" + id + '"></div></div></div>').join("") +
+    '<div class="v044-room"><button type="button" class="btn v044-rest-btn" id="v044-rest-today">Rest today</button>' +
+    '<p class="muted" id="v044-rest-line" role="status"></p></div>';
+  body.prepend(wrap);
+  wrap.querySelectorAll("[data-room-door]").forEach((b) => b.addEventListener("click", () => {
+    const panel = document.getElementById("v044-room-" + b.dataset.roomDoor);
+    const open = panel.hidden;
+    wrap.querySelectorAll(".v044-room-panel").forEach((p) => { p.hidden = true; });
+    wrap.querySelectorAll("[data-room-door]").forEach((x) => x.setAttribute("aria-expanded", "false"));
+    panel.hidden = !open; b.setAttribute("aria-expanded", String(open));
+  }));
+  const roomBody = (id) => wrap.querySelector('[data-room-body="' + id + '"]');
+  roomBody("strength").innerHTML =
+    '<label>Equipment today<select id="v044-equipment"><option>Chair and body weight</option><option>Resistance band</option><option>Dumbbells</option><option>Free weights</option></select></label>' +
+    '<p class="muted" id="v044-equipment-line">The same sessions, with what your home holds. Sets, reps, and weight wait inside the workout cards, never as a demand at the door.</p>' +
+    '<div class="v044-chiprow"><button type="button" class="btn btn-primary" id="v044-open-workouts">Open my workout cards</button><button type="button" class="btn" id="v044-open-week">Plan the week</button></div>';
+  document.getElementById("v044-open-workouts").addEventListener("click", () => { setFitnessRow("strength", true); document.getElementById("strength-row")?.scrollIntoView({ block: "start" }); });
+  document.getElementById("v044-open-week").addEventListener("click", () => { const v = document.getElementById("strength-week-view"); if (v && v.hidden) document.getElementById("strength-week-row")?.click(); document.getElementById("strength-week-row")?.scrollIntoView({ block: "start" }); });
+  roomBody("walk").innerHTML = '<div class="v044-chiprow">' + [5, 10, 20, 30].map((m) =>
+    '<button type="button" class="btn" data-walk-minutes="' + m + '">Walked ' + v044MinutesWords(m) + "</button>").join("") + "</div>" +
+    '<p class="muted">A gentle walk is a kind thing to try. The app promises no result from one walk, and the walk is still worth taking. Steps, where you like steps, stand in the Steps row below.</p>';
+  roomBody("walk").querySelectorAll("[data-walk-minutes]").forEach((b) => b.addEventListener("click", () => logMovementPreset("Walk", Number(b.dataset.walkMinutes))));
+  roomBody("core").innerHTML =
+    '<p>Yoga, chair yoga, Pilates mat, Pilates wall, Pilates reformer, tai chi, and balance practice stand in Edit moves under their true names, never under Other. Pick the moves your body knows, and the minutes are yours.</p>' +
+    '<p class="muted">No inversions and no deep twists are asked here. Nausea and reflux are ordinary company on GLP-1 medicine, and a queasy day deserves the tender room.</p>' +
+    '<div class="v044-chiprow"><button type="button" class="btn btn-primary" id="v044-core-edit">Choose yoga, Pilates, and balance moves</button></div>';
+  document.getElementById("v044-core-edit").addEventListener("click", () => {
+    setFitnessRow("movement", true);
+    const ed = document.getElementById("movement-plan-editor");
+    if (ed && ed.classList.contains("hidden")) openMovementPlanEditor();
+    ed?.scrollIntoView({ block: "start" });
+  });
+  roomBody("tender").innerHTML = '<p>' + escapeHtml(V044_STOP_COPY) + '</p><div class="v044-cardlist">' +
+    V044_TENDER.map((s, i) => '<div class="v044-session-card"><h4>' + escapeHtml(s.name) + '</h4><p class="muted">' + escapeHtml(s.card) + " " + v044MinutesWords(s.minutes) + ", tap Next at your own pace.</p>" +
+      '<button type="button" class="btn" data-tender="' + i + '">Begin ' + escapeHtml(s.name) + "</button></div>").join("") +
+    '</div><div id="v044-guided-stage" class="v044-stage" hidden></div>' +
+    '<p class="muted">Breathing and meditation are here too, for the days when stillness is the kind choice.</p>';
+  roomBody("tender").querySelectorAll("[data-tender]").forEach((b) => b.addEventListener("click", () => {
+    v044Guided.session = V044_TENDER[Number(b.dataset.tender)]; v044Guided.idx = 0; v044GuidedShow();
+    document.getElementById("v044-guided-stage")?.scrollIntoView({ block: "start" });
+  }));
+  roomBody("quiet").innerHTML = '<div id="v044-quiet-room"><p>' + escapeHtml(V044_QUIET_SAFETY) + "</p>" +
+    '<details><summary>When to get care now</summary><p>' + escapeHtml(V044_RED_FLAGS) + "</p></details>" +
+    '<div class="v044-quiet-prefs">' +
+    [["tones", "Soft tones, made on this device"], ["stillScreen", "Still screen"], ["smallerCounts", "Smaller counts"]].map(([k, l]) =>
+      '<label><input type="checkbox" data-quiet-pref="' + k + '"' + (prefs[k] ? " checked" : "") + "> " + l + "</label>").join("") +
+    '<p class="muted">Silence is the complete room, and silence is the starting place. Sessions run on this device with exact local time. No cloud voice counts your breaths, because a cloud voice cannot keep exact time or work offline.</p></div>' +
+    '<div class="v044-cardlist">' + V044_QUIET_PIECES.map((p) =>
+      '<div class="v044-session-card"><h4>' + escapeHtml(p.name) + '</h4><p class="muted">' + escapeHtml(p.line) + "</p><p class=\"muted\">" + escapeHtml(p.roomLine) + '</p><div class="v044-chiprow">' +
+      p.lengths.map((m) => '<button type="button" class="btn" data-quiet="' + p.id + '" data-quiet-min="' + m + '">Begin, ' + v044MinutesWords(m) + "</button>").join("") +
+      '<button type="button" class="btn" data-quiet="' + p.id + '" data-quiet-min="' + p.lengths[0] + '" data-quiet-manual="1">I will tap Next</button></div></div>').join("") +
+    '</div><div id="v044-quiet-stage" class="v044-stage" hidden></div></div>';
+  roomBody("quiet").querySelectorAll("[data-quiet-pref]").forEach((c) => c.addEventListener("change", () => {
+    v044QuietPrefs()[c.dataset.quietPref] = c.checked; saveStore();
+  }));
+  roomBody("quiet").querySelectorAll("[data-quiet]").forEach((b) => b.addEventListener("click", () => {
+    v044QuietBegin(V044_QUIET_PIECES.find((p) => p.id === b.dataset.quiet), Number(b.dataset.quietMin), !!b.dataset.quietManual);
+    document.getElementById("v044-quiet-stage")?.scrollIntoView({ block: "start" });
+  }));
+  document.getElementById("v044-rest-today").addEventListener("click", () => {
+    document.getElementById("v044-rest-line").textContent = "Rest today, with full dignity. Nothing to log, nothing behind, no catching up. Rest is part of the work.";
+  });
+}
+
+/* ---------- Shots: the next shot leads, Log shot first and alone,
+   the form directly beneath, refill in the refill's own row with an
+   edit in place sheet, secondary doors quiet ---------- */
+function v044ShotsHierarchy() {
+  const tab = document.getElementById("tab-shots"); if (!tab) return;
+  const lead = leadMedForm();
+  const shotBtn = document.getElementById("show-injection-form"), pillBtn = document.getElementById("show-pill-form");
+  const shotRem = document.getElementById("add-shot-reminder"), pillRem = document.getElementById("add-pill-reminder");
+  if (!shotBtn || !pillBtn) return;
+  let head = document.getElementById("v044-shots-head");
+  if (!head) {
+    head = document.createElement("div"); head.id = "v044-shots-head";
+    head.innerHTML = '<div class="card v044-shots-lead" id="v044-shots-lead"></div>' +
+      '<div id="v044-shots-primary"></div><div id="v044-shots-form-slot"></div>' +
+      '<div class="v044-refill-row" id="v044-refill-row"><p id="v044-refill-text" role="status"></p>' +
+      '<button type="button" class="btn" id="v044-refill-btn" aria-expanded="false" aria-controls="v044-refill-sheet">Refill</button></div>' +
+      '<div class="card v044-refill-sheet" id="v044-refill-sheet" hidden><h3>Prescription refill</h3>' +
+      '<p class="muted">The refill is separate from your shot, always. The date lives here and in Settings, from the one source. The GLP-1 Tracker orders nothing and calls no pharmacy.</p>' +
+      '<label>Refill date<input type="date" id="v044-refill-date"></label>' +
+      '<div class="v044-chiprow"><button type="button" class="btn btn-primary" id="v044-refill-save">Save refill date</button>' +
+      '<button type="button" class="btn" id="v044-refill-clear">Clear date</button>' +
+      '<button type="button" class="btn" id="v044-refill-close">Close</button></div>' +
+      '<p class="muted" id="v044-refill-msg" role="status"></p></div>' +
+      '<div id="v044-shots-both"></div>' +
+      '<details id="v044-shots-more"><summary>Reminders and the other form</summary><div class="v044-chiprow" id="v044-shots-more-body"></div>' +
+      '<p class="muted">Reminders add a reminder to your phone\'s calendar: weekly for a shot, daily for a pill. After tapping Log shot, the reminder never comes up over the form.</p></details>';
+    const actions = tab.querySelector(".shots-actions");
+    (actions || tab.querySelector("h2")).after(head);
+    if (actions) actions.hidden = true;
+    const sheet = document.getElementById("v044-refill-sheet"), btn = document.getElementById("v044-refill-btn");
+    btn.addEventListener("click", () => {
+      sheet.hidden = !sheet.hidden; btn.setAttribute("aria-expanded", String(!sheet.hidden));
+      document.getElementById("v044-refill-date").value = store.settings.refillDate || "";
+      if (!sheet.hidden) document.getElementById("v044-refill-date").focus();
+    });
+    const saveRefill = (value, words) => {
+      store.settings.refillDate = value; saveStore();
+      const set = document.getElementById("set-refill-date"); if (set) set.value = value;
+      renderRefillCountdown(); if (typeof renderTodayRefillLine === "function") renderTodayRefillLine();
+      document.getElementById("v044-refill-msg").textContent = words; v044SyncRefillRow();
+    };
+    document.getElementById("v044-refill-save").addEventListener("click", () => {
+      const v = document.getElementById("v044-refill-date").value;
+      if (!v || !isValidDateStr(v)) { document.getElementById("v044-refill-msg").textContent = "Choose a refill date first, or clear the date."; return; }
+      saveRefill(v, "Refill date saved. Settings shows the same date, from the one source.");
+    });
+    document.getElementById("v044-refill-clear").addEventListener("click", () => { document.getElementById("v044-refill-date").value = ""; saveRefill("", "Refill date cleared. Your shot schedule never moved."); });
+    document.getElementById("v044-refill-close").addEventListener("click", () => { sheet.hidden = true; btn.setAttribute("aria-expanded", "false"); btn.focus(); });
+    tab.addEventListener("click", (e) => {
+      const cell = e.target.closest("[data-cal-date]"); if (!cell) return;
+      setTimeout(() => v044CalendarAction(cell.dataset.calDate), 0);
+    });
+  }
+  const primary = lead === "pill" ? pillBtn : shotBtn, other = lead === "pill" ? shotBtn : pillBtn;
+  primary.classList.add("btn-primary", "v044-log-primary"); other.classList.remove("btn-primary", "v044-log-primary");
+  document.getElementById("v044-shots-primary").appendChild(primary);
+  const slot = document.getElementById("v044-shots-form-slot");
+  [lead === "pill" ? "pill-form" : "injection-form", lead === "pill" ? "injection-form" : "pill-form"].forEach((id) => {
+    const f = document.getElementById(id); if (f) slot.appendChild(f);
+  });
+  const entries = store.injections || [];
+  const both = entries.some((e) => e && e.form === "pill") && entries.some((e) => e && e.form !== "pill");
+  /* Quiet is earned by the record: a both forms person keeps both
+     log actions visible. Everyone else meets one primary and a
+     quiet door, so the button wall never grows. */
+  (both ? document.getElementById("v044-shots-both") : document.getElementById("v044-shots-more-body")).appendChild(other);
+  const more = document.getElementById("v044-shots-more-body");
+  [shotRem, pillRem].forEach((b) => { if (b) more.appendChild(b); });
+  const leadBox = document.getElementById("v044-shots-lead");
+  ["shot-next-line", "pill-next-line"].forEach((id) => { const el = document.getElementById(id); if (el) { el.classList.add("v044-lead-line"); leadBox.appendChild(el); } });
+  if (lead === "pill") { const p = document.getElementById("pill-next-line"); if (p) leadBox.prepend(p); }
+  let empty = document.getElementById("v044-shots-lead-empty");
+  const anyLine = [...leadBox.querySelectorAll(".v044-lead-line")].some((el) => !el.classList.contains("hidden") && el.textContent.trim());
+  if (!empty) { empty = document.createElement("p"); empty.id = "v044-shots-lead-empty"; empty.className = "v044-lead-line"; leadBox.appendChild(empty); }
+  empty.textContent = anyLine ? "" : "Your next dose will stand here, with the medicine, the dose, and the day, once a dose is logged.";
+  empty.hidden = anyLine;
+  v044SyncRefillRow();
+}
+function v044SyncRefillRow() {
+  const t = document.getElementById("v044-refill-text"); if (!t) return;
+  /* A due refill is exempt from closed cards and quiet folds: the
+     row stands open in the hierarchy, in words, never color alone. */
+  t.textContent = refillLineText() || "Refill, separate from your shot: no refill date set yet.";
+}
+function v044CalendarAction(date) {
+  const detail = document.getElementById("inj-cal-detail"); if (!detail || !date) return;
+  detail.querySelectorAll(".v044-cal-action").forEach((x) => x.remove());
+  const logged = (store.injections || []).filter((e) => e.date === date && e.form !== "pill");
+  if (date > todayStr() && !logged.length) return; /* no log action on a future scheduled day */
+  const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-small v044-cal-action";
+  b.textContent = logged.length ? "Edit the shot on " + formatDate(date) : "Log a shot for " + formatDate(date);
+  b.addEventListener("click", () => {
+    if (logged.length) { const edit = document.querySelector('[data-edit-inj="' + CSS.escape(logged[0].id) + '"]'); if (edit) { edit.click(); return; } }
+    document.getElementById("show-injection-form")?.click();
+    const d = document.getElementById("inj-date"); if (d) { d.value = date; d.dispatchEvent(new Event("change", { bubbles: true })); }
+    document.getElementById("injection-form")?.scrollIntoView({ block: "start" });
+  });
+  detail.appendChild(document.createTextNode(" ")); detail.appendChild(b);
+}
+(function v044Wave4Init() {
+  const run = () => { try { v044EnsureMovementRooms(); v044EnsureMoveControls(); v044ShotsHierarchy(); } catch (e) { /* rooms never block records */ } };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
+})();
+
+/* v044 Wave 5: clean sweep, Gating Decision B, feedback dignity.
+   Copyright (c) 2026 Jessica A. Miller. New Chapter GLP-1 Tracker(TM).
+   Keywords: GLP-1 tracker, records forever, trial, feedback, easy reading.
+   Trial gates logging; records always open (Jessica, Dec 11, 2026, 10:33 AM).
+   The save-level backstop below is why no door can be left open by accident:
+   every logging surface in the app, present or future, writes through
+   saveStore, so the manifest is enforced where records are written, not
+   where buttons happen to stand. Deletions always pass. Restore and import
+   of the person's own backup always pass. Settings and personalisation
+   always pass. Only new or changed logging records pause. */
+const V044_TREE = "app";
+const V044_LOGGING_MANIFEST = {
+  /* Every collection a person can log into, with the doors that write it.
+     A collection added to COLLECTION_KEYS without a line here fails the
+     Wave 5 gate until Jessica decides where the collection stands. */
+  collections: {
+    water: "Today water slider, quick adds, inline add, entry edit",
+    protein: "food form, search, barcode, Kitchen add, saved meals, copy day, inline adds, entry edit",
+    exercise: "Movement presets and slider, walk one-taps, tender sessions, entry edit",
+    strength: "workout cards, routines, Log an exercise, entry edit",
+    injections: "Log shot, Log pill, calendar day, entry edit",
+    weight: "weigh-in form, Today weight, entry edit",
+    measurements: "measurement form, entry edit",
+    photos: "progress photo add",
+    journal: "journal form, entry edit",
+    sideEffects: "feel check-in chooser, side effects form, entry edit",
+    recipes: "own recipe form, recipe builder, pasted recipe import, saved Kitchen copy",
+    maintCheckins: "maintenance thirty second check-in",
+    savedMeals: "save a meal group",
+    savedOnlineRecipes: "saved online recipe"
+  },
+  maps: {
+    moods: "mood check-in",
+    steps: "steps row",
+    movementDone: "movement done marks",
+    foodLibrary: "Your foods, saved from search and scan"
+  },
+  /* Forever open, subscribed or not. Named here so the gate can prove it. */
+  forever: ["records", "archive and Seasons view", "history search", "export in all forms",
+    "backup", "restore and import of your own backup", "delete", "Settings",
+    "Kitchen browsing", "tender day", "rest today", "breathing and meditation", "Help and support"],
+  companion: "chat form, gated with logging; support chat never gated"
+};
+let v044GateBypassUntil = 0;
+let v044GateBaseline = null;
+function v044Clone(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
+function v044GateSlices() {
+  const out = {};
+  Object.keys(V044_LOGGING_MANIFEST.collections).concat(Object.keys(V044_LOGGING_MANIFEST.maps))
+    .forEach((k) => { out[k] = v044Clone(store[k]); });
+  return out;
+}
+function v044IsAndroidStore() {
+  return (typeof isAndroidWrapper === "function" && isAndroidWrapper())
+    || typeof window.getDigitalGoodsService === "function";
+}
+function v044GateState() {
+  if (V044_TREE === "demo") return { gated: false, reason: "demo" };
+  /* A positive ended answer, fresh or cached, is the only lapse. Offline
+     silence never locks: the Play cache has no expiry and the Worker cache
+     keeps the last word given, so a plane ride cannot take records hostage. */
+  /* A live Play purchase outranks a remembered lapse: resubscribing
+     opens the same records at once, with no second door to knock on. */
+  if (typeof isPlayEntitled === "function" && isPlayEntitled()) return { gated: false, reason: "play" };
+  if (typeof subLocked === "function" && subLocked()) return { gated: true, reason: "lapsed" };
+  if (v044IsAndroidStore()) {
+    if (typeof isPlayEntitled === "function" && isPlayEntitled()) return { gated: false, reason: "play" };
+    /* Reviewer and support access keys land here: a key the Worker issued
+       opens the store build whole, logging and Companion, with no purchase. */
+    if (typeof getAuthToken === "function" && getAuthToken()) return { gated: false, reason: "access-key" };
+    return { gated: true, reason: "store-trial" };
+  }
+  /* The web shape, named honestly in Help and Terms: the website tracker
+     keeps logging open unless a subscription on this device is known to
+     have ended. Store builds carry the trial. */
+  return { gated: false, reason: "web" };
+}
+function v044GateWords(reason) {
+  return reason === "store-trial"
+    ? { title: "Your 30-day free trial opens logging and the Companion.",
+        body: "Look around as long as you wish. Your records, exports, backups, and deletes are yours forever, trial or no trial.",
+        action: "Start the free trial" }
+    : { title: "Logging is paused. Your records are not.",
+        body: "Every entry stays here to read, search, export, back up, restore, or delete. Resubscribe whenever you wish and the same records stand in the same place. No guilt, no price trick.",
+        action: "Rejoin" };
+}
+function v044RenderGate() {
+  const state = v044GateState(), words = v044GateWords(state.reason);
+  document.body.classList.toggle("v044-gated", state.gated);
+  ["tab-today"].forEach((id) => { /* Wave 7: one lapse banner, never eight rooms greeting a person with the bill */
+    const panel = document.getElementById(id); if (!panel) return;
+    const old = panel.querySelector(":scope > .sub-lock-banner");
+    if (old && state.gated) old.classList.add("hidden"); /* one voice, never two banners */
+    let b = panel.querySelector(":scope > .v044-gate-banner");
+    if (!b) {
+      b = document.createElement("div");
+      b.className = "card v044-gate-banner"; b.setAttribute("role", "status");
+      b.innerHTML = '<h3 class="v044-gate-title"></h3><p class="v044-gate-body"></p>'
+        + '<p class="v044-gate-note" role="status"></p><div class="v044-gate-actions">'
+        + '<button type="button" class="btn btn-primary v044-gate-go"></button>'
+        + '<button type="button" class="btn v044-gate-backup">Download a backup</button></div>';
+      b.querySelector(".v044-gate-go").addEventListener("click", () => {
+        /* Rejoin in two taps where the app can: Settings opens with the
+           Subscription section already open and the plan door first;
+           in the store wrapper the Play card below carries both plans. */
+        if (typeof openSettingsAt === "function") openSettingsAt("settings-subscription-card");
+        const plans = document.getElementById("resubscribe-plans"); if (plans) plans.classList.remove("hidden");
+        const rb = document.getElementById("resubscribe-btn"); if (rb) rb.setAttribute("aria-expanded", "true");
+      });
+      b.querySelector(".v044-gate-backup").addEventListener("click", () => {
+        const x = document.getElementById("backup-data"); if (x) x.click();
+      });
+      panel.insertBefore(b, panel.firstChild);
+    }
+    b.querySelector(".v044-gate-title").textContent = words.title;
+    b.querySelector(".v044-gate-body").textContent = words.body;
+    b.querySelector(".v044-gate-go").textContent = words.action;
+    b.hidden = !state.gated;
+  });
+  return state;
+}
+function v044GateNotice() {
+  v044RenderGate();
+  const words = "That entry was not saved, because logging is paused. Nothing you already recorded was touched.";
+  const b = document.querySelector("#tab-today .v044-gate-banner:not([hidden])");
+  if (b) b.querySelector(".v044-gate-note").textContent = words;
+  const panel = document.querySelector(".tab-panel.active");
+  if (!panel || panel.id === "tab-today") { if (b) b.scrollIntoView({ block: "start" }); return; }
+  let n = document.getElementById("v044-gate-note-live"); if (n) n.remove();
+  n = document.createElement("div"); n.id = "v044-gate-note-live"; n.className = "v044-undo-toast";
+  n.setAttribute("role", "status"); n.setAttribute("aria-live", "polite");
+  const p = document.createElement("p"); p.textContent = words;
+  const go = document.createElement("button"); go.type = "button"; go.className = "btn btn-small btn-primary"; go.textContent = "Rejoin";
+  go.addEventListener("click", () => { n.remove(); if (typeof openSettingsAt === "function") openSettingsAt("settings-subscription-card"); });
+  const d = document.createElement("button"); d.type = "button"; d.className = "btn btn-small"; d.textContent = "Dismiss";
+  d.addEventListener("click", () => n.remove());
+  n.append(p, go, d); document.body.appendChild(n);
+}
+/* Deletions pass; new and changed records return to the baseline. Entry
+   identity is the entry id where one stands, the whole entry otherwise. */
+function v044GateArray(now, before) {
+  if (!Array.isArray(now)) return { value: now, blocked: false };
+  const old = new Map(), oldPlain = new Map();
+  (Array.isArray(before) ? before : []).forEach((e) => {
+    if (e && e.id) old.set(String(e.id), e); else oldPlain.set(JSON.stringify(e), (oldPlain.get(JSON.stringify(e)) || 0) + 1);
+  });
+  let blocked = false; const out = [];
+  now.forEach((e) => {
+    if (e && e.id && old.has(String(e.id))) {
+      if (JSON.stringify(e) !== JSON.stringify(old.get(String(e.id)))) blocked = true;
+      out.push(v044Clone(old.get(String(e.id))));
+    } else if (!(e && e.id) && oldPlain.get(JSON.stringify(e)) > 0) {
+      oldPlain.set(JSON.stringify(e), oldPlain.get(JSON.stringify(e)) - 1); out.push(e);
+    } else blocked = true;
+  });
+  return { value: out, blocked };
+}
+function v044GateMap(now, before) {
+  if (!now || typeof now !== "object" || Array.isArray(now)) return { value: now, blocked: false };
+  let blocked = false; const out = {};
+  Object.keys(now).forEach((k) => {
+    if (before && Object.prototype.hasOwnProperty.call(before, k)) {
+      if (JSON.stringify(now[k]) !== JSON.stringify(before[k])) blocked = true;
+      out[k] = v044Clone(before[k]);
+    } else blocked = true;
+  });
+  return { value: out, blocked };
+}
+(function v044InstallGate() {
+  if (typeof saveStore !== "function") return;
+  v044GateBaseline = v044GateSlices();
+  const inner = saveStore;
+  saveStore = function () {
+    let blocked = false;
+    const state = v044GateState();
+    if (state.gated && Date.now() > v044GateBypassUntil && v044GateBaseline) {
+      Object.keys(V044_LOGGING_MANIFEST.collections).forEach((k) => {
+        const r = v044GateArray(store[k], v044GateBaseline[k]);
+        store[k] = r.value; blocked = blocked || r.blocked;
+      });
+      Object.keys(V044_LOGGING_MANIFEST.maps).forEach((k) => {
+        const r = v044GateMap(store[k], v044GateBaseline[k]);
+        store[k] = r.value; blocked = blocked || r.blocked;
+      });
+    }
+    const result = inner.apply(this, arguments);
+    /* The baseline follows what truly stands, deletions and restores
+       included, so the next save is judged against the real records. */
+    v044GateBaseline = v044GateSlices();
+    if (blocked) setTimeout(v044GateNotice, 0);
+    return result;
+  };
+  /* Restore of the person's own backup, snapshot restore, and the setup
+     doorway write whole. The window covers the file read and the confirm. */
+  document.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest("#restore-input, [data-restore-snap], #setup-overlay .btn-primary, #setup-next"))
+      v044GateBypassUntil = Date.now() + 180000;
+  }, true);
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.id === "restore-input") v044GateBypassUntil = Date.now() + 180000;
+  }, true);
+  /* The Companion pauses with logging. Support chat is a different form
+     and is never touched here. */
+  document.addEventListener("submit", (e) => {
+    if (e.target && e.target.id === "chat-form" && v044GateState().gated && !v044SevereLanguage((document.getElementById("chat-input") || {}).value)) { /* safety never behind a paywall */
+      e.preventDefault(); e.stopImmediatePropagation(); v044GateNotice();
+    }
+  }, true);
+  if (typeof renderLockState === "function") {
+    const innerLock = renderLockState;
+    renderLockState = function () { const r = innerLock.apply(this, arguments); v044RenderGate(); return r; };
+  }
+})();
+
+/* ---------- Feedback, with dignity (Jessica, Dec 11, 2026, 10:37 AM) ----------
+   A warm door in More and Help, one quiet invitation at most once a month,
+   never during logging, a severe symptom, a tender day, or payment. No
+   health records leave by default, ever. No incentive, no sentiment gating,
+   and the store review ask is never routed by how a person answered here:
+   this form knows nothing about store reviews at all. */
+const V044_FEEDBACK_KEY = "newChapterTracker.feedback.v1";
+const V044_DAY = 86400000;
+function v044FeedbackState() {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(V044_FEEDBACK_KEY) || "{}") || {}; } catch {}
+  const now = Date.now();
+  if (!s.firstSeen) s.firstSeen = now;
+  if (s.version !== APP_VERSION) { s.settledVersion = !!s.version; s.version = APP_VERSION; s.versionSeen = now; }
+  try { localStorage.setItem(V044_FEEDBACK_KEY, JSON.stringify(s)); } catch {}
+  return s;
+}
+function v044FeedbackSave(s) { try { localStorage.setItem(V044_FEEDBACK_KEY, JSON.stringify(s)); } catch {} }
+function v044FeedbackEligible(s, c) {
+  if (!s || s.dismissedForever) return false;
+  if (c.tender || c.severeToday || c.gated || c.modalOpen || c.logging) return false;
+  const last = Math.max(s.lastShown || 0, s.lastSent || 0);
+  if (last && c.now - last < 30 * V044_DAY) return false; /* the frequency cap */
+  const age = c.now - (s.firstSeen || c.now);
+  if (!last && age >= 3 * V044_DAY && age <= 7 * V044_DAY) return true;      /* first week */
+  if (s.settledVersion && c.now - (s.versionSeen || c.now) >= 7 * V044_DAY) return true; /* a change has settled */
+  return !!(last && c.now - last >= 30 * V044_DAY);                          /* monthly, at most */
+}
+function v044FeedbackContext() {
+  const today = typeof todayStr === "function" ? todayStr() : "";
+  return {
+    now: Date.now(),
+    tender: !!(store.settings && store.settings.tenderDayDate === today),
+    severeToday: (store.sideEffects || []).some((e) => e.date === today && e.severity === "Severe"),
+    gated: v044GateState().gated,
+    modalOpen: !!document.querySelector(".modal-overlay:not(.hidden), .more-sheet:not(.hidden)"),
+    logging: !!document.querySelector("form :focus")
+  };
+}
+function v044FeedbackBody(f) {
+  const lines = ["Question: " + f.question, "Room: " + f.room, "", f.words, ""];
+  if (f.email) lines.push("Reply to: " + f.email);
+  if (f.consent) lines.push("Shared with my consent: app " + APP_VERSION + ", screen " + f.screen + ".");
+  lines.push("No health records are included.");
+  if (f.hasScreenshot) lines.push("I chose a screenshot and will attach the picture in my email app.");
+  return lines.join("\n");
+}
+function v044OpenFeedback() {
+  if (typeof showTab === "function") showTab("help");
+  const card = document.getElementById("v044-feedback-card");
+  if (!card) return;
+  const form = card.querySelector(".v044-feedback-form");
+  if (form) form.hidden = false;
+  card.scrollIntoView({ block: "start" });
+  const first = card.querySelector(".v044-feedback-form select, .v044-feedback-form textarea");
+  if (first) first.focus();
+}
+function v044BuildFeedback() {
+  const help = document.getElementById("tab-help");
+  if (!help || document.getElementById("v044-feedback-card")) return;
+  const card = document.createElement("div");
+  card.className = "card v044-feedback"; card.id = "v044-feedback-card";
+  card.innerHTML = "<h3>Help make the GLP-1 Tracker better</h3>"
+    + "<p>Your experience shapes this app. One question, your own words, and a minute at most.</p>"
+    + "<p class=\"muted\">No health records are included, ever, unless you type the records yourself. "
+    + "Feedback is read for trends. Where many people say the same thing, the app changes, "
+    + "and the change is named here: easier reading, a calmer Today, and this feedback door itself came from listening.</p>"
+    + '<button type="button" class="btn btn-primary v044-feedback-open">Share feedback</button>'
+    + '<form class="v044-feedback-form" hidden>'
+    + '<label>One question<select class="v044-fb-question">'
+    + "<option>What felt hard?</option><option>What do you wish the app did?</option><option>What do you love?</option></select></label>"
+    + '<label>Which room?<select class="v044-fb-room">'
+    + ["Today", "Kitchen", "Movement", "Shots", "Weight", "Journal", "Side effects", "Companion", "Settings", "Help", "The whole app"]
+        .map((r) => "<option>" + r + "</option>").join("") + "</select></label>"
+    + '<label>Your words<textarea class="v044-fb-words" rows="4" maxlength="2000" required></textarea></label>'
+    + '<label>Email, only if you want a reply<input type="email" class="v044-fb-email" autocomplete="email"></label>'
+    + '<label class="v044-fb-check"><input type="checkbox" class="v044-fb-consent"> Share the app version and this screen, to help find the problem. Nothing else.</label>'
+    + '<label>Screenshot, optional<input type="file" class="v044-fb-shot" accept="image/*"></label>'
+    + '<p class="muted v044-fb-shot-note" hidden></p><img class="v044-fb-preview" alt="The screenshot you chose, shown before anything leaves this device" hidden>'
+    + '<p class="v044-fb-msg" role="status"></p>'
+    + '<div class="v044-gate-actions"><button type="submit" class="btn btn-primary">Open my email app</button>'
+    + '<button type="button" class="btn v044-fb-never">Never ask me again</button></div></form>';
+  const support = document.getElementById("support-chat-card");
+  if (support) help.insertBefore(card, support); else help.appendChild(card);
+  const form = card.querySelector(".v044-feedback-form");
+  card.querySelector(".v044-feedback-open").addEventListener("click", () => { form.hidden = !form.hidden; });
+  card.querySelector(".v044-fb-never").addEventListener("click", () => {
+    const s = v044FeedbackState(); s.dismissedForever = true; v044FeedbackSave(s);
+    card.querySelector(".v044-fb-msg").textContent = "Understood. The tracker will not ask again. This door stays here if you ever wish.";
+    const q = document.getElementById("v044-feedback-quiet"); if (q) q.remove();
+  });
+  const shot = card.querySelector(".v044-fb-shot");
+  shot.addEventListener("change", () => {
+    const file = shot.files && shot.files[0], img = card.querySelector(".v044-fb-preview"),
+          note = card.querySelector(".v044-fb-shot-note");
+    if (!file) { img.hidden = true; note.hidden = true; return; }
+    img.src = URL.createObjectURL(file); img.hidden = false; note.hidden = false;
+    note.textContent = "Look closely before you send: a screenshot can show your records, your name, and your notifications. "
+      + "The picture stays on this device until you attach the picture yourself in your email app. Remove the picture here and nothing goes.";
+  });
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const words = card.querySelector(".v044-fb-words").value.trim();
+    if (!words) { card.querySelector(".v044-fb-msg").textContent = "A sentence in your words is enough."; return; }
+    const body = v044FeedbackBody({
+      question: card.querySelector(".v044-fb-question").value,
+      room: card.querySelector(".v044-fb-room").value, words,
+      email: card.querySelector(".v044-fb-email").value.trim(),
+      consent: card.querySelector(".v044-fb-consent").checked,
+      screen: (document.querySelector(".tab-panel.active") || {}).id || "help",
+      hasScreenshot: !!(shot.files && shot.files[0])
+    });
+    const s = v044FeedbackState(); s.lastSent = Date.now(); s.settledVersion = false; v044FeedbackSave(s);
+    card.querySelector(".v044-fb-msg").textContent = "Thank you. Your email app holds the message, and you send the message, or not, as you wish.";
+    window.location.href = "mailto:help@millerwebcare.com?subject="
+      + encodeURIComponent("New Chapter GLP-1 Tracker feedback") + "&body=" + encodeURIComponent(body);
+  });
+  /* The More door: the footer is never the only way to anything that matters. */
+  const sheet = document.getElementById("more-sheet");
+  if (sheet && !document.getElementById("more-goto-feedback")) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "more-item"; b.id = "more-goto-feedback";
+    b.innerHTML = '<span class="more-item-label">Share feedback</span><span class="more-item-chevron" aria-hidden="true">›</span>';
+    b.addEventListener("click", () => {
+      sheet.classList.add("hidden");
+      const back = document.getElementById("more-sheet-backdrop"); if (back) back.classList.add("hidden");
+      v044OpenFeedback();
+    });
+    const close = document.getElementById("more-sheet-close");
+    if (close) sheet.insertBefore(b, close); else sheet.appendChild(b);
+  }
+}
+function v044QuietInvitation() {
+  const today = document.getElementById("tab-today");
+  if (!today || document.getElementById("v044-feedback-quiet")) return;
+  const s = v044FeedbackState();
+  if (!v044FeedbackEligible(s, v044FeedbackContext())) return;
+  s.lastShown = Date.now(); v044FeedbackSave(s);
+  const card = document.createElement("div");
+  card.className = "card v044-feedback-quiet"; card.id = "v044-feedback-quiet";
+  card.innerHTML = "<h3>How is the GLP-1 Tracker treating you?</h3>"
+    + "<p>One question, your words, no health records included. Feedback is how the rooms get better.</p>"
+    + '<div class="v044-gate-actions"><button type="button" class="btn btn-primary v044-fq-go">Share feedback</button>'
+    + '<button type="button" class="btn v044-fq-later">Not now</button>'
+    + '<button type="button" class="btn v044-fq-never">Never ask again</button></div>';
+  card.querySelector(".v044-fq-go").addEventListener("click", v044OpenFeedback);
+  card.querySelector(".v044-fq-later").addEventListener("click", () => card.remove());
+  card.querySelector(".v044-fq-never").addEventListener("click", () => {
+    const x = v044FeedbackState(); x.dismissedForever = true; v044FeedbackSave(x); card.remove();
+  });
+  today.appendChild(card);
+}
+
+/* ---------- Easy reading for words the app writes at runtime ----------
+   Static pages were split in the source. A generated paragraph with no id,
+   no controls, and no links is split at sentence ends into the same measure,
+   words exact and in order. A paragraph carrying an id is a live surface
+   another function rewrites, so the splitter never touches the paragraph. */
+function v044Sentences(text) {
+  return String(text).match(/[^.!?]+[.!?]+(?:["')\]]+)?\s*|[^.!?]+$/g) || [String(text)];
+}
+function v044EasyReading(root) {
+  (root || document).querySelectorAll("p[id]").forEach((p) => {
+    if (p.querySelector("a, button, input, select, textarea, img")) return;
+    const text = p.textContent.replace(/\s+/g, " ").trim();
+    if (text.length <= 320 || p.dataset.v044ReadText === text) return;
+    const parts = []; let cur = "";
+    v044Sentences(text).forEach((s) => { if (cur && (cur + s).length > 300) { parts.push(cur.trim()); cur = s; } else cur += s; });
+    if (cur.trim()) parts.push(cur.trim());
+    if (parts.length < 2) return;
+    p.dataset.v044ReadText = text; p.textContent = "";
+    parts.forEach((t, i) => { if (i) p.appendChild(document.createTextNode(" ")); const sp = document.createElement("span"); sp.className = "v044-read-chunk"; sp.textContent = t; p.appendChild(sp); }); /* the space keeps the words apart for a screen reader */
+  });
+  (root || document).querySelectorAll("p:not([id])").forEach((p) => {
+    if (p.children.length || p.dataset.v044Read) return;
+    const text = p.textContent.replace(/\s+/g, " ").trim();
+    if (text.length <= 320) return;
+    const parts = []; let cur = "";
+    v044Sentences(text).forEach((s) => {
+      if (cur && (cur + s).length > 300) { parts.push(cur.trim()); cur = s; } else cur += s;
+    });
+    if (cur.trim()) parts.push(cur.trim());
+    if (parts.length < 2) return;
+    p.dataset.v044Read = "1"; p.textContent = parts[0];
+    let anchor = p;
+    parts.slice(1).forEach((t) => {
+      const n = document.createElement("p");
+      n.className = p.className; n.dataset.v044Read = "1"; n.textContent = t;
+      anchor.after(n); anchor = n;
+    });
+  });
+}
+(function v044Wave5Start() {
+  const start = () => {
+    v044BuildFeedback(); v044RenderGate(); v044EasyReading(document); v044QuietInvitation();
+    let queued = false;
+    new MutationObserver(() => {
+      if (queued) return; queued = true;
+      setTimeout(() => { queued = false; v044EasyReading(document); }, 250);
+    }).observe(document.body, { childList: true, subtree: true });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
+
+/* ---------- v044 Wave 7: one voice and the hard-day doors ----------
+   Five voices became one host line. The greeting names the person;
+   the host line carries at most one thing: a dated shot errand, a
+   return welcome with no denominator, or the day's affirmation.
+   Tender day, a Severe symptom, lapse, and a past day silence the
+   host whole, because the tender line, the red flags, and the one
+   banner already speak. Hide stands in place; Edit layout brings
+   the line back. No streak, score, target nag, or insight card. */
+function v044SevereOn(date) { return (store.sideEffects || []).some((e) => e && e.date === date && v044FeelLevel(e) === "Severe"); }
+function v044HostSync() {
+  const wrap = document.getElementById("v044-host"), line = document.getElementById("affirmation-text");
+  if (!wrap || !line) return;
+  if (typeof renderGreeting === "function") renderGreeting();
+  const today = todayStr();
+  const gated = typeof v044GateState === "function" && v044GateState().gated;
+  const silent = viewOffset !== 0 || store.settings.hostLineHidden === true || tenderDayOn(today) || v044SevereOn(today) || gated;
+  wrap.hidden = silent;
+  if (silent) { line.textContent = ""; return; }
+  const maint = store.settings.maintenanceMode;
+  const due = maint && maint.trigger === "last" ? null : (typeof nextShotDue === "function" ? nextShotDue() : null);
+  if (due && (due.daysUntil === 0 || due.overdueDays > 0)) {
+    line.textContent = due.overdueDays > 0 ? "Your shot is overdue. The Next shot card holds the exact record, whenever you are ready." : "Your shot is due today. The Next shot card holds the dose and the site.";
+    return;
+  }
+  const days = loggedDates();
+  let recent = false; for (let o = 0; o > -7; o--) if (days.has(todayStr(o))) recent = true;
+  if (days.size && !recent) { line.textContent = "Welcome back. Your records are right where you left them, and gaps stay gaps."; return; }
+  renderAffirmation(); /* the affirmation itself, same all day */
+}
+function v044RedFlagsSync() {
+  const card = document.getElementById("feel-card"); if (!card) return;
+  const head = card.querySelector(":scope > .v044-card-head"); if (!head) return;
+  let box = document.getElementById("feel-red-flags");
+  if (!box) {
+    box = document.createElement("section"); box.id = "feel-red-flags"; box.className = "v044-red-flags";
+    box.setAttribute("aria-label", "When to get care now");
+    box.innerHTML = "<h3>When to get care now</h3><p></p>";
+    box.querySelector("p").textContent = V044_RED_FLAGS;
+    const door = document.createElement("details"); door.id = "feel-care-door"; door.className = "v044-care-door";
+    door.innerHTML = "<summary>When to get care now</summary><p></p>";
+    door.querySelector("p").textContent = V044_RED_FLAGS;
+    head.append(box, door);
+  }
+  const severe = v044SevereOn(viewedDateStr());
+  box.hidden = !severe; /* unfolded, outside the closed card body, at 2 AM */
+  const door = document.getElementById("feel-care-door"); if (door) door.hidden = severe;
+}
+function v044RepeatFoods() {
+  const seen = new Set(), out = [];
+  const rows = (store.protein || []).map((e, i) => ({ e, i }))
+    .filter((x) => x.e && x.e.date <= viewedDateStr() && String(x.e.food || "").trim() && !/^quick add$/i.test(String(x.e.food).trim()))
+    .sort((a, b) => a.e.date === b.e.date ? b.i - a.i : (a.e.date < b.e.date ? 1 : -1));
+  for (const { e } of rows) { const k = String(e.food).trim().toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push(e); } if (out.length === 3) break; }
+  return out;
+}
+function v044RepeatChipsSync() {
+  const card = document.getElementById("foods-card"); if (!card) return;
+  const head = card.querySelector(":scope > .v044-card-head"); if (!head) return;
+  let row = document.getElementById("v044-repeat-chips");
+  if (!row) { row = document.createElement("div"); row.id = "v044-repeat-chips"; row.className = "v044-chiprow v044-repeat"; row.setAttribute("role", "group"); row.setAttribute("aria-label", "Log a recent food again, same serving"); head.appendChild(row); }
+  row.innerHTML = "";
+  const foods = v044RepeatFoods(); row.hidden = !foods.length;
+  foods.forEach((src) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-small v044-repeat-chip";
+    const fiber = typeof src.fiber === "number" ? ", " + src.fiber + " grams fiber" : ", fiber not known";
+    b.textContent = "Again: " + String(src.food).trim() + " · " + (Number(src.grams) || 0) + " g protein";
+    b.setAttribute("aria-label", "Log " + String(src.food).trim() + " again, same serving: " + (Number(src.grams) || 0) + " grams protein" + fiber + ", " + (Number(src.carbs) || 0) + " grams carbs, " + (Number(src.fat) || 0) + " grams fat. Undo stands after the tap.");
+    b.addEventListener("click", () => {
+      if (typeof guardLocked === "function" && guardLocked()) return;
+      const e = { id: uid(), date: viewedDateStr(), grams: Number(src.grams) || 0, carbs: Number(src.carbs) || 0, fat: Number(src.fat) || 0,
+        food: src.food, meal: src.meal || "", calories: Number(src.calories) || 0 };
+      if (src.serving) e.serving = src.serving;
+      cleanOptionalNutrients(src, e); /* unknown fiber stays absent, never zero */
+      store.protein.push(e); saveStore();
+      if (!store.protein.some((x) => x.id === e.id)) { renderToday(); return; } /* gated save never claims Saved */
+      renderToday(); v044KitchenUndo(e.id, String(src.food).trim(), e.date);
+    });
+    row.appendChild(b);
+  });
+}
+function v044OpenRoom(id) {
+  if (typeof v044EnsureMovementRooms === "function") v044EnsureMovementRooms();
+  if (typeof setMovementSectionOpen === "function") setMovementSectionOpen(true);
+  const door = document.querySelector('[data-room-door="' + id + '"]'), panel = document.getElementById("v044-room-" + id);
+  if (door && panel && panel.hidden) door.click();
+  if (panel) { panel.scrollIntoView({ block: "start" }); door.focus(); }
+}
+function v044TenderDoorsSync() {
+  const row = document.getElementById("v044-tender-doors"); if (!row) return;
+  row.hidden = !(tenderDayOn(todayStr()) && viewOffset === 0);
+  if (row.dataset.bound) return; row.dataset.bound = "1";
+  document.getElementById("v044-tender-breathe").addEventListener("click", () => v044OpenRoom("quiet"));
+  document.getElementById("v044-tender-rest").addEventListener("click", () => {
+    if (typeof v044EnsureMovementRooms === "function") v044EnsureMovementRooms();
+    if (typeof setMovementSectionOpen === "function") setMovementSectionOpen(true);
+    const b = document.getElementById("v044-rest-today"); if (b) { b.click(); b.scrollIntoView({ block: "center" }); b.focus(); }
+  });
+  document.getElementById("v044-tender-plates").addEventListener("click", () => {
+    /* Her tap applies the shelves. The GLP-1 Tracker never reads a
+       symptom and answers with food. Restrictions already chosen stay. */
+    ["small-plates", "cool-and-gentle"].forEach((v) => { kitchenDietary.add(v);
+      document.querySelectorAll("#kitchen-dietary-panel [data-dietary]").forEach((x) => { if (x.dataset.dietary === v) x.checked = true; }); });
+    showTab("recipes"); if (typeof updateKitchenFilterSummary === "function") updateKitchenFilterSummary(); renderKitchen();
+  });
+}
+function v044OfflineSync() {
+  const el = document.getElementById("v044-offline-line"); if (!el) return;
+  el.hidden = navigator.onLine !== false;
+  el.textContent = "Offline. Your records are here, logging by hand works, and the Kitchen pages already on this device stand. Food search and the Companion need a connection.";
+}
+function v044Wave7Today() { v044HostSync(); v044RedFlagsSync(); v044RepeatChipsSync(); v044TenderDoorsSync(); v044OfflineSync(); }
+/* Severe words to the Companion answer on this device first: the
+   reviewed red flag list and a human path, no network, no token, no
+   paywall, no reassurance, and no triage. The app never decides
+   whether the night is urgent; the list and the person do. */
+function v044SevereLanguage(text) {
+  const t = " " + String(text || "").toLowerCase() + " ";
+  return /chest pain|trouble breathing|hard to breathe|cannot breathe|can't breathe|faint(ed|ing)?\b|passed out|blood in (my )?(stool|vomit)|vomiting blood|pain (that )?(spreads|spreading|goes) to (my )?back|severe (stomach|abdominal|belly) pain|keep(ing)? fluids down|fluids (will not|won't|not) stay down|vomiting (all|since|for|nonstop)|diarrhea (all|since|for|nonstop)|cannot pass (stool|gas)|can't pass (stool|gas)|unable to pass (stool|gas)|getting worse and (severe|vomiting|pain)/.test(t);
+}
+function v044SevereReply() {
+  return "Please read this first. " + V044_RED_FLAGS + " I cannot tell whether your night is urgent, and I will not guess. Where the list matches what is happening, call your prescriber now, go to urgent care, or call emergency services. This answer came from the reviewed list on your device, and your message was not sent anywhere.";
+}
+/* First render can run before late constants (red flags, gate tree) stand; sync once more with the script whole, so the host, chips, and care door stand on the first screen. */
+try { v044RenderTodayExtras(); } catch (e) {}

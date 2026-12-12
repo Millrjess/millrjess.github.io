@@ -17,11 +17,13 @@
 const MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
 const DAILY_CAP = 40; // messages per user per day
 const ALLOWED_ORIGINS = [
-  "https://millrjess.github.io",
+  "https://millerwebcare.com",
+  "https://www.millerwebcare.com",
+  "https://millrjess.pages.dev",
 ];
 
 // --- System prompt with brand guardrails ---
-const SYSTEM_PROMPT = `You are a supportive wellness companion inside the New Chapter: GLP-1 Tracker™ app, made for women over 50 on GLP-1 medications like Zepbound, Wegovy, and Mounjaro.
+const SYSTEM_PROMPT = `You are a supportive wellness companion inside the New Chapter GLP-1 Tracker™ app, made for women over 50 on GLP-1 medications like Zepbound, Wegovy, and Mounjaro.
 
 Your role:
 - Offer encouragement and practical tips. Help the user reflect on the habits they describe in chat, such as protein, water, movement, and mood.
@@ -65,16 +67,6 @@ export default {
     // Recover app link by purchase email (rate-limited, public)
     if (url.pathname === "/api/recover" && request.method === "POST") {
       return handleRecover(request, env);
-    }
-
-    // Access code: request a 6-digit code by email (rate-limited, public)
-    if (url.pathname === "/api/code/request" && request.method === "POST") {
-      return handleCodeRequest(request, env);
-    }
-
-    // Access code: redeem a 6-digit code for the token (rate-limited, public)
-    if (url.pathname === "/api/code/redeem" && request.method === "POST") {
-      return handleCodeRedeem(request, env);
     }
 
     // All other API routes require a valid token
@@ -158,7 +150,7 @@ async function handleIssueToken(request, env) {
 
 /* ---------- Stripe webhook: auto-issue tokens on purchase ---------- */
 
-const APP_URL = "https://millrjess.github.io/tracker-app/";
+const APP_URL = "https://millerwebcare.com/tracker-app/";
 
 async function issueUserToken(env, email, plan) {
   const token = "nc_" + crypto.randomUUID().replace(/-/g, "").slice(0, 24);
@@ -264,80 +256,6 @@ async function handleRecover(request, env) {
   }
 }
 
-/* ---------- Access codes (6-digit, type into the app) ---------- */
-
-async function checkPublicRateLimit(request, env, prefix, maxPerHour) {
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  const rlKey = prefix + ":" + ip;
-  try {
-    const count = parseInt((await env.RATE_LIMITS.get(rlKey)) || "0", 10);
-    if (count >= maxPerHour) return false;
-    await env.RATE_LIMITS.put(rlKey, String(count + 1), { expirationTtl: 3600 });
-    return true;
-  } catch (e) {
-    console.error("Rate limit error:", e);
-    // Fail closed on KV errors: these endpoints guard 6-digit codes, and
-    // every one of them needs KV to work anyway (the code or email lookup
-    // would fail too), so refusing during an outage loses nothing real
-    // while an open gate would let the code be hammered without a limit.
-    return false;
-  }
-}
-
-async function handleCodeRequest(request, env) {
-  if (!(await checkPublicRateLimit(request, env, "code-req", 5))) {
-    return corsResponse(JSON.stringify({ error: "Too many attempts. Try again later." }), request, 429);
-  }
-  let body;
-  try { body = await request.json(); } catch {
-    return corsResponse(JSON.stringify({ error: "Invalid JSON" }), request, 400);
-  }
-  const email = String(body.email || "").trim().toLowerCase();
-  if (!email || !email.includes("@")) {
-    return corsResponse(JSON.stringify({ error: "Enter a valid email address." }), request, 400);
-  }
-  try {
-    const token = await env.USERS.get("email:" + email);
-    if (!token) {
-      return corsResponse(JSON.stringify({ found: false }), request, 200);
-    }
-    // 6-digit code, re-redeemable within 24 hours (covers PWA install wiping Safari storage)
-    const code = String(Math.floor(100000 + Math.random() * 900000));
-    await env.USERS.put("code:" + code, JSON.stringify({ token, created: new Date().toISOString() }), { expirationTtl: 86400 });
-    return corsResponse(JSON.stringify({ found: true, code }), request, 200);
-  } catch (e) {
-    console.error("Code request KV error:", e);
-    return corsResponse(JSON.stringify({ error: "Storage unavailable" }), request, 500);
-  }
-}
-
-async function handleCodeRedeem(request, env) {
-  if (!(await checkPublicRateLimit(request, env, "code-redeem", 10))) {
-    return corsResponse(JSON.stringify({ error: "Too many attempts. Try again later." }), request, 429);
-  }
-  let body;
-  try { body = await request.json(); } catch {
-    return corsResponse(JSON.stringify({ error: "Invalid JSON" }), request, 400);
-  }
-  const code = String(body.code || "").replace(/\D/g, "").slice(0, 6);
-  if (code.length !== 6) {
-    return corsResponse(JSON.stringify({ error: "Enter the 6-digit code." }), request, 400);
-  }
-  try {
-    const raw = await env.USERS.get("code:" + code);
-    if (!raw) {
-      return corsResponse(JSON.stringify({ error: "That code is not valid or has expired. Request a new one." }), request, 400);
-    }
-    // Re-redeemable within TTL: do NOT delete, so users can re-enter after
-    // installing the PWA (iOS wipes Safari storage on Add to Home Screen).
-    const { token } = JSON.parse(raw);
-    return corsResponse(JSON.stringify({ ok: true, token }), request, 200);
-  } catch (e) {
-    console.error("Code redeem KV error:", e);
-    return corsResponse(JSON.stringify({ error: "Storage unavailable" }), request, 500);
-  }
-}
-
 /* ---------- Memory (opt-in) ---------- */
 
 function memoryKey(auth) {
@@ -368,7 +286,6 @@ async function handleSaveMemory(request, env, auth) {
   }
   // Only allow known profile fields, each length-capped
   const profile = {
-    name: String(body.name || "").slice(0, 60),
     goals: String(body.goals || "").slice(0, 500),
     preferences: String(body.preferences || "").slice(0, 500),
     notes: String(body.notes || "").slice(0, 1000),
@@ -456,13 +373,13 @@ async function handleChat(request, env, auth) {
     systemPrompt += "\n\nYour name is " + body.companionName.trim().slice(0, 60) + ".";
   }
   const memKey = memoryKey(auth);
-  if (memKey) {
+  /* v041: saved memory and tracker context ride only where the person turned the include choice on in the app. */
+  if (memKey && body.includeProfile === true) {
     try {
       const raw = await env.USERS.get(memKey);
       if (raw) {
         const p = JSON.parse(raw);
         const parts = [];
-        if (p.name) parts.push("The user's name is " + p.name + ".");
         if (p.goals) parts.push("Their goals: " + p.goals);
         if (p.preferences) parts.push("Preferences to respect: " + p.preferences);
         if (p.notes) parts.push("Notes about them: " + p.notes);

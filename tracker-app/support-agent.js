@@ -1,3 +1,5 @@
+/* New Chapter GLP-1 Tracker™ support agent. © 2026 Jessica A. Miller. All rights reserved.
+   Description: in-app support answers from settled guidance. Keywords: GLP-1 tracker, Zepbound tracker, protein, fiber, shot tracker, records on your device, Jessica A. Miller */
 /*
  * New Chapter GLP-1 Tracker: support chat agent.
  * Copyright (c) 2026 Jessica A. Miller. All rights reserved.
@@ -11,7 +13,7 @@
  * - Every answer comes from a fixed knowledge base drawn only from the
  *   approved sources: the in-app Help content, the sales page FAQ, the
  *   Terms of Service, the Privacy Policy, and the settled pricing
- *   ($5.99 a month, $39.99 a year, 30-day free trial, store-only
+ *   ($5.99 a month or $39.99 a year, a 30-day free trial on each where Play offers the trial, store-only
  *   billing). The agent matches a question to a source answer and never
  *   generates text, so the agent cannot invent an answer.
  * - A question outside the sources is passed to Jessica, with the
@@ -75,7 +77,7 @@
     distress: "Please reach out for support right away. " +
       "In the United States, call or text 988 for the Suicide and Crisis Lifeline, at any hour. " +
       "Your message has been flagged for Jessica's own review with its full text, because a message like yours deserves a person, not a form reply.",
-    angry: "Thank you for telling us plainly. " +
+    angry: "Thank you for telling us directly. " +
       "Your message has been flagged for Jessica's own review with its full text, because a message like yours deserves a person, not a form reply. " +
       "This reply was prepared by automated support help. You can also email " + SUPPORT_EMAIL + ".",
     legal: "Legal questions need Jessica's own review, and the support chat cannot answer them here. " + ESCALATION_CORE,
@@ -102,7 +104,7 @@
       "Your question needs Jessica's own review, and the question has been flagged for her with its full text. " +
       "You can also email the question to " + SUPPORT_EMAIL + ".",
     coach: "Progress questions belong with the Companion, your AI coach in the Companion tab. " +
-      "The Companion answers in plain language with encouragement, never medical advice. " +
+      "The Companion answers in clear language with encouragement, never medical advice. " +
       "The support chat covers the app, your subscription, and your account."
   };
 
@@ -115,10 +117,10 @@
     {
       id: "trial", source: "Settled pricing and Terms",
       patterns: [[/free trial/, 3], [/trial/, 2], [/try (it|the app|before)/, 2], [/charged/, 1]],
-      text: "New subscriptions start with a 30-day free trial. " +
+      text: "Each plan starts with a 30-day free trial where Google Play offers the trial on the purchase sheet. " +
         "The store where you subscribe, Google Play or the App Store, shows the trial end date and the first charge date before you confirm. " +
         "Cancel in the store before the trial ends and you will not be charged. " +
-        "After the trial, the plan you picked runs at $5.99 a month or $39.99 a year until you cancel."
+        "After the trial, the plan you chose runs at $5.99 a month or $39.99 a year until you cancel. The purchase sheet shows the exact plan, trial, and price before you confirm."
     },
     {
       id: "cancel", source: "Terms, Cancelling; sales page FAQ",
@@ -131,7 +133,7 @@
     {
       id: "resubscribe", source: "Help, How to resubscribe",
       patterns: [[/resubscrib/, 3], [/re ?subscribe/, 3], [/renew (my |the )?subscription/, 2], [/restart (my |the )?subscription/, 2], [/subscription (has )?(ended|expired|lapsed)/, 2]],
-      text: "Resubscribe in the store where your subscription began: Google Play today; the Apple App Store release is planned for February 2027. The subscription reconnects the Companion on its own, and there is no key to enter. A website subscription is renewed on the website. The steps stand in Help, under How to resubscribe."
+      text: "Resubscribe in the store where your subscription began: Google Play today; the Apple App Store release is planned for February 2027. The subscription reconnects the Companion on its own, and there is no key to enter. The steps stand in Help, under How to resubscribe."
     },
     {
       id: "refundPolicy", source: "Terms, Refunds",
@@ -151,7 +153,7 @@
     {
       id: "price", source: "Settled pricing; Terms, Price",
       patterns: [[/how much/, 2], [/price/, 2], [/cost/, 2], [/per month/, 1], [/per year/, 1], [/subscription (fee|price|cost)/, 3], [/is (it|the app|this) free/, 3], [/free version/, 2], [/how do i (pay|subscribe)/, 3]],
-      text: "The GLP-1 Tracker costs $5.99 a month or $39.99 a year. " +
+      text: "The GLP-1 Tracker costs $5.99 a month or $39.99 a year, each plan with a 30-day free trial where Google Play offers the trial on the purchase sheet. " +
         "Subscriptions are sold only in the app stores: Google Play, with the Apple App Store release planned for February 2027. " +
         "The free demo shows the GLP-1 Tracker with sample data, with no sign-in and no credit card."
     },
@@ -160,7 +162,7 @@
       patterns: [[/access code/, 3], [/\bcode\b/, 1], [/connect (to )?(the |my )?companion/, 3], [/companion key/, 3], [/connect.*(does not|doesn't|won't|not) work/, 3], [/enter.*code/, 2], [/where.*code/, 2]],
       text: "Access runs on your subscription. Subscribe in the app first, then open Settings and tap Connect Companion, and the app checks your subscription with the store. " +
         "Store subscribers need no key: the subscription is the credential. " +
-        "If you have a companion key from the website, paste the key in Settings under Wellness Companion access instead. " +
+        "An access key provided for review or support can be entered in Settings under Wellness Companion access. " +
         "Access codes are retired: the app no longer asks for a 6-digit code."
     },
     {
@@ -168,7 +170,7 @@
       patterns: [[/sign ?in/, 2], [/log ?in/, 2], [/locked out/, 3], [/app (is )?locked/, 2], [/subscribe screen/, 2], [/does not recognize/, 2], [/not recognized/, 2], [/access (is )?gone/, 2]],
       text: "The GLP-1 Tracker checks your subscription with the store where you subscribed. " +
         "First, open the store app and confirm the subscription shows as active under your account, then reopen the GLP-1 Tracker. " +
-        "When a paid period ends, the service locks, not your data: you can still view and export your entries, and you can resubscribe anytime in the store. " +
+        "When a paid period ends, logging and the Companion pause, and your records never do: reading, search, every export, backup, restore of your own backup, and delete stay open forever, and tender day, rest, and breathing and meditation stay open too, because kindness is not logging. Resubscribe anytime in the store and the same records stand in the same place. " +
         "For Companion access after subscribing, open Settings and tap Connect Companion. " +
         "If the GLP-1 Tracker still shows the subscribe screen, email " + SUPPORT_EMAIL + "."
     },
@@ -202,7 +204,7 @@
         "Records leave the device only where you choose to send them, for example to your doctor through your medical portal. " +
         "When you message the Companion, your message goes to Cloudflare for a reply. A summary goes along only where you turned that choice on in Settings, under Companion memory, and the choice starts off. " +
         "Where the choice stands on, the summary holds your medication, dose, and shot day; today's protein logged against your target, movement minutes, and water; your latest weight and change since starting; and recent side effects from the last 30 days, up to five, each symptom and severity. The Companion may also use your saved goals and note where Companion Memory stands on. Your name and allergens never go. " +
-        "Food searches send the search words to the food databases the search checks, a plate photo goes to Cloudflare to be read and is never stored, and usage statistics such as which screens are viewed go to Google, never your entries, photos, or journal content. " +
+        "Food searches send the search words to the food databases the search checks, and usage statistics go to Google as neutral app screen views, without health tab names, entries, or values, never your entries, photos, or journal content. " +
         "We never sell your data, and the GLP-1 Tracker shows no ads. The Privacy Policy carries the full detail."
     },
     {
@@ -230,7 +232,7 @@
       id: "companionInfo", source: "Terms, The Wellness Companion; Help video, Companion",
       patterns: [[/companion/, 1], [/ai coach/, 3], [/coach/, 1], [/how many messages/, 3], [/message (limit|cap)/, 3], [/40 messages/, 3]],
       text: "The Companion is your personal AI coach inside the GLP-1 Tracker, in the Companion tab. " +
-        "The Companion answers in plain language with encouragement, never medical advice. " +
+        "The Companion answers in clear language with encouragement, never medical advice. " +
         "Companion messages are capped at 40 a day. A summary goes with your message only where you turned that choice on in Settings, under Companion memory, and the choice starts off. The summary holds your medication, dose, and shot day; today's protein logged against your target, movement minutes, and water; your latest weight and change since starting; and recent side effects from the last 30 days, up to five, each symptom and severity. The Companion may also use your saved goals and note where Companion Memory stands on. Your name and allergens never go. " +
         "The Companion is separate from the support chat: the Companion coaches your journey, and the support chat covers the app, your subscription, and your account."
     },
@@ -249,13 +251,12 @@
     },
     {
       id: "logFood", source: "Shipped food logging features; Help video, Kitchen",
-      patterns: [[/log.*food/, 3], [/add.*food/, 2], [/record.*(food|meal)/, 3], [/barcode/, 3], [/scan my plate/, 3], [/plate scan/, 3], [/search.*food/, 2]],
+      patterns: [[/log.*food/, 3], [/add.*food/, 2], [/record.*(food|meal)/, 3], [/barcode/, 3], [/search.*food/, 2]],
       text: "From Today, open Log food for the day and the meal. " +
-        "Search for a food by name, scan a barcode, or use Scan plate to draft the foods from a photo. " +
+        "Search for a food by name or scan a barcode. " +
         "Search results and Your foods fill the form for your check before you tap Save, and food typed by hand saves the same way. " +
-        "A plate draft logs nothing until you check the draft and tap Log these foods. " +
-        "A barcode record with serving values, or a barcode already in Your foods, logs at once with Undo unless an allergen warning stands; a record with only per 100 g values, an allergen warning, or nothing to log waits for your check and a Log this food tap. " +
-        "Records and estimates may be wrong, so check the entry against the package label or your plate, and edit the entry, or undo a barcode entry, where the values miss. " +
+        "A barcode is cross-checked in FatSecret and Open Food Facts. A record the databases agree on, with serving values, logs one serving at once with Undo unless an allergen warning stands; a disagreement, a missing macro, or an implausible record waits for your label check; a record with only per 100 g values, an allergen warning, or nothing to log waits for your check and a Log this food tap. " +
+        "Records and estimates may be wrong, so check the entry against the package label, and edit the entry, or undo a barcode entry, where the values miss. " +
         "Your foods and your recent foods stay in the app for quick logging next time."
     },
     {
@@ -274,16 +275,9 @@
     {
       id: "recipes", source: "Help video, Kitchen",
       patterns: [[/recipe/, 2], [/kitchen/, 2], [/shopping list/, 3], [/cook/, 1]],
-      text: "Open the Kitchen tab to browse the recipe library, and tap a recipe to see the recipe. " +
+      text: "Open the Kitchen tab to browse 228 recipes, 201 meals and snacks plus 27 mocktails, dressings, marinades, and spices, and tap a recipe to see the recipe. " +
         "Save a recipe for later, make your own version of a recipe, and add ingredients to your shopping list from the recipe. " +
-        "The Kitchen also holds your saved recipes, the meal planner, and your shopping list."
-    },
-    {
-      id: "mealPlanner", source: "Shipped meal planner; Help video, Kitchen",
-      patterns: [[/meal plan/, 3], [/plan my meals/, 3], [/planner/, 2], [/weekly plan/, 2]],
-      text: "Open the Kitchen tab and scroll to the Meal planner. Pick a plan length, then tap Build my plan. " +
-        "You can swap a dish, pin a dish, copy a day, or remove a dish, and send the plan to your shopping list. " +
-        "The Today tab shows the current day of your plan."
+        "The Kitchen also holds your recipes and your shopping list."
     },
     {
       id: "settingsGoals", source: "Help video, Settings; sales page FAQ",

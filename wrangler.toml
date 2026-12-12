@@ -1,0 +1,11 @@
+# Cloudflare Pages project "millrjess"
+# Static site — no build step. The site root is the output directory.
+# Prepared November 12, 2026 for the move from GitHub Pages.
+# DO NOT DEPLOY before November 30, 2026 (Cloudflare API token reconnect).
+#
+# Deploy (November 30): connect the GitHub repo in the Cloudflare
+# dashboard (recommended — see the deploy checklist), or run from
+# this directory:  npx wrangler pages deploy . --project-name millrjess
+
+name = "millrjess"
+pages_build_output_dir = "."

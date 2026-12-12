@@ -33,6 +33,8 @@
           heightFt: 5,
           heightIn: 5,
           refillDate: "",
+          todayLayoutVersion: 1,
+          todayCards: { order: ["next-shot-card","feel-card","foods-card","water-card","fitness-card","weight-today-card","affirmation-card","welcome-card","discover-card","strength-program-card","macros-card","nutrient-week-card","coach-insight-card","digest-details"], hidden: ["affirmation-card","welcome-card","discover-card","strength-program-card","macros-card","nutrient-week-card","coach-insight-card","digest-details"] },
           goalWeight: "160",
           movementPlan: [
             { name: "Sit-to-stands", detail: "10 reps" },
@@ -106,6 +108,32 @@
         done: ["Sit-to-stands", "Wall push-ups", "Standing march in place", "Heel raises", "Gentle full-body stretch"],
         bonus: true
       };
+      /* v037: the garden opens with a sample completed week:
+         the seven days of last week, each standing at a stage,
+         so the garden is visible on first open. The stages
+         match the milestone keys under each flower, and the
+         record only ever opens further from here. */
+      store.lotusDays = {};
+      (function () {
+        var d = new Date();
+        d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7);
+        var stages = [4, 3, 4, 2, 4, 1, 3];
+        var typeSets = [
+          ["first", "med", "food", "water"],
+          ["first", "med", "food"],
+          ["first", "med", "food", "water"],
+          ["first", "med"],
+          ["first", "med", "food", "water"],
+          ["first"],
+          ["first", "med", "food"]
+        ];
+        for (var i = 0; i < 7; i++) {
+          var ds = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+          store.lotusDays[ds] = { stage: stages[i], types: typeSets[i] };
+          d.setDate(d.getDate() + 1);
+        }
+      })();
+      store.lotusTrial = null;
       localStorage.setItem(LS, JSON.stringify(store));
       var chat = [
         { role: "user", content: "Can you give me a protein recipe idea?" },
@@ -127,7 +155,7 @@
     if (u.indexOf("github-fetcher") !== -1 || u.indexOf("/api/") !== -1 || u.indexOf("/demo-api") !== -1) {
       var body;
       if (u.indexOf("/api/chat") !== -1 || u.indexOf("api/chat") !== -1) {
-        body = { reply: "Chat with your AI Wellness Companion is not available in the demo. It is part of the full app." };
+        body = { reply: "Chat with your Wellness Companion is not available in the demo. The chat is part of the full app." };
       } else {
         body = { found: false, error: "Sample demo only. No real Companion connection in this demo." };
       }

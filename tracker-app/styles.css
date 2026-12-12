@@ -1,7 +1,9 @@
 /*
- * A New Chapter Tracker
- * Copyright (c) 2026 Jessica A. Miller. All rights reserved.
- * https://millrjess.github.io/tracker/
+ * New Chapter GLP-1 Tracker™
+ * Copyright © 2026 Jessica A. Miller. All rights reserved.
+ * Description: GLP-1 lifestyle tracker. Records stay on your device; protein, fiber, shots, weight, Kitchen, and a Wellness Companion in one calm place.
+ * Keywords: GLP-1 tracker, Zepbound tracker, protein, fiber, shot tracker, records on your device, Jessica A. Miller
+ * https://millerwebcare.com/tracker/
  */
 
 :root {
@@ -93,6 +95,10 @@
   --tone-fbefd2: #fbefd2;
   --fs-0_72rem: .72rem;
   --sp-1px: 1px;
+  --paragraph-gap: 8px; /* v044: the one paragraph spacing step; prose paragraphs resolve here, never a local margin */
+  --reserve-line: 1.55em; /* v044: one body line, held before app.js writes the words */
+  --week-strip-min: 3.125rem; /* v044: the filled week strip floor, measured 50px normal, 55px Large */
+  --tab-btn-min: 4rem; /* v044: icon, label, and dot floor, rem so Large grows the floor too */
   --fs-0_95rem: .95rem;
   --fs-0_78rem: .78rem;
   --sp-9px: 9px;
@@ -310,7 +316,7 @@ main {
 }
 
 .card p {
-  margin: var(--sp-8px) 0;
+  margin: var(--paragraph-gap) 0;
 }
 
 .muted {
@@ -386,30 +392,6 @@ input[aria-invalid="true"]:focus-visible {
   text-align: center;
 }
 .greeting-line:empty { display: none; }
-
-/* Streak count (v166): small and calm, under the greeting. */
-.streak-line {
-  text-align: center;
-  color: var(--sage);
-  font-size: var(--fs-0_9rem);
-  margin: var(--sp-6px) 0 0;
-}
-.streak-line:empty { display: none; }
-
-/* v052: the morning greeting, streak, today's focus, and the daily
-   encouragement live in one warm card at the top of Today. */
-.welcome-card { text-align: center; border-top: 3px solid var(--gold); }
-/* The welcome picture (v038): the painted gold lotus stands
-   static at the head of the welcome card, a picture only. The
-   staged bloom machinery is out with the lotus feature; the
-   picture carries no stage, no line, and no motion. */
-.bloom-wrap { display: flex; justify-content: center; margin: var(--sp-2px) 0 0; }
-.bloom-lotus { height: 60px; width: auto; display: block; }
-.welcome-card .greeting-line { margin: 0; }
-.welcome-card .streak-line { margin: var(--sp-6px) 0 0; }
-.focus-line { text-align: center; color: var(--sage-dark); font-size: var(--fs-0_9rem); font-weight: 600; margin: var(--sp-6px) 0 0; }
-.focus-line:empty { display: none; }
-.welcome-card .encouragement { background: transparent; border: none; border-radius: 0; padding: 0; margin: var(--sp-10px) 0 0; }
 
 
 /* Journal monthly chapters (v166): serif month headings. */
@@ -881,14 +863,6 @@ label textarea {
 
 html[data-theme="dark"] .feel-level-1 { color: var(--tone-a4aea0); }
 
-.feel-flag {
-  margin: var(--sp-10px) 0 0;
-  padding: var(--sp-8px) var(--sp-10px);
-  border-left: 4px solid var(--gold-deep);
-  background: var(--gold-soft);
-  font-size: var(--fs-0_9rem);
-}
-
 .stats-row {
   display: flex;
   flex-wrap: wrap;
@@ -1061,23 +1035,6 @@ html[data-theme="dark"] .feel-level-1 { color: var(--tone-a4aea0); }
 .modal-card label select, .modal-card label input {
   display: block; width: 100%; margin-top: var(--sp-6px); padding: var(--sp-10px) var(--sp-12px);
   border: 1px solid var(--input-border, var(--input-border)); border-radius: 10px; font-size: var(--fs-1rem);
-}
-
-/* Today dashboard: encouragement banner and summary grid */
-.encouragement {
-  background: var(--sage-soft);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: var(--sp-14px) var(--sp-16px);
-  text-align: center;
-  margin: var(--sp-16px) 0 var(--sp-4px);
-}
-
-.encouragement p {
-  font-family: var(--font-body);
-  font-style: italic;
-  color: var(--sage-deep);
-  font-size: var(--fs-1rem);
 }
 
 
@@ -1433,7 +1390,7 @@ details.card summary h3 {
 }
 #site-map {
   display: block;
-  width: 172px;
+  width: min(280px, 100%); /* v044 review fix: every site zone clears the 24px WCAG 2.2 AA floor at 320px; the word list stays beside the map */
   height: auto;
   max-height: 480px;
   margin: 0 auto;
@@ -1513,15 +1470,6 @@ select { color: var(--ink); }
    the Shots and Weight date jumps), and iOS painted their values
    system blue, the same root cause as items 4 and 30. */
 input, textarea { color: var(--ink); }
-
-
-/* ---------- v168 ---------- */
-
-/* Your Macros donut card: protein gold, carbs sage, fat soft cream tan.
-   Same donut geometry as the approved preview (r=84, circumference
-   527.79). Tap a row or a segment to show that macro in the center. */
-.donut-seg { transition: opacity 0.25s ease, stroke-dasharray 0.35s ease, stroke-dashoffset 0.35s ease; cursor: pointer; }
-.donut-note { text-align: center; font-size: var(--fs-0_85rem); color: var(--muted); margin: var(--sp-0_35rem) 0 0; }
 /* Type an amount to add, inline (v049): the big number on water,
    movement, and each macro row is a button. Tapping it shows a small
    row in the same card, so the three work the same way. The row is a
@@ -1768,7 +1716,6 @@ html[data-theme="dark"] .modal-card label select,
 html[data-theme="dark"] .chat-form textarea { background: var(--tone-2b332a); }
 html[data-theme="dark"] label input, html[data-theme="dark"] label select, html[data-theme="dark"] label textarea, html[data-theme="dark"] .modal-card label input, html[data-theme="dark"] .modal-card label select, html[data-theme="dark"] .chat-form textarea, html[data-theme="dark"] #mood-select, html[data-theme="dark"] .field-group select { border-color: var(--tone-a4aea0); }
 html[data-theme="dark"] .btn-link { color: var(--tone-a4aea0); }
-html[data-theme="dark"] .streak-line { color: var(--tone-a4aea0); }
 html[data-theme="dark"] .se-timeline-item::before { border-color: var(--tone-2b332a); }
 /* v055 WCAG 2.2 AA: dark-theme contrast fixes (SC 1.4.3). The tab bar,
    More sheet, modals, and the selected macro row keep a light
@@ -1781,11 +1728,8 @@ html[data-theme="dark"] .tab-btn.active .tab-icon { color: var(--gold); }
 html[data-theme="dark"] .more-sheet { background: var(--card-bg); }
 html[data-theme="dark"] .modal-card,
 html[data-theme="dark"] .recipe-modal-footer { background: var(--card-bg); }
-html[data-theme="dark"] .macro-row.selected { background: var(--gold-soft); }
-html[data-theme="dark"] .code-msg.success,
+html[data-theme="dark"] .macro-row.selected { background: var(--gold-soft); }html[data-theme="dark"] .code-msg.success,
 html[data-theme="dark"] .greeting-line,
-html[data-theme="dark"] .focus-line,
-html[data-theme="dark"] .encouragement p,
 html[data-theme="dark"] .move-logged,
 html[data-theme="dark"] .journal-chapter,
 html[data-theme="dark"] .bmi-line,
@@ -1830,11 +1774,6 @@ html[data-text-size="large"] body { font-size: var(--fs-18px); }
    asset. The default (no class) is the gold lotus, unchanged. */
 .avatar-sage { filter: hue-rotate(62deg) saturate(0.45) brightness(0.85); }
 .avatar-deep-gold { filter: brightness(0.62) saturate(0.7); }
-.avatar-tile {
-  background: var(--sage);
-  border-radius: 50%;
-  padding: var(--sp-3px);
-}
 
 /* Assistant rows wrap the bubble and its Listen button together, so
    the bubble keeps its full width and the button sits under it. */
@@ -1923,13 +1862,6 @@ html[data-text-size="large"] body { font-size: var(--fs-18px); }
    the labels share one baseline, and every select and input in the
    grid stands at one control height, 48px, the height of the search
    field and Search button above the grid. */
-.recipe-search-filters { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8px); margin-top: var(--sp-10px); align-items: end; }
-.recipe-search-filters label { display: flex; flex-direction: column; gap: var(--sp-4px); font-size: var(--fs-0_85rem); font-weight: 600; }
-.recipe-search-filters select, .recipe-search-filters input[type="number"] { width: 100%; height: 48px; padding: 0 var(--sp-8px); border: 1px solid var(--input-border); border-radius: 10px; font-size: var(--fs-16px); background: var(--card-bg); color: var(--ink); }
-.recipe-search-filters .recipe-filter-protein { grid-column: 1 / -1; }
-#recipe-search-input { height: 48px; }
-.recipe-search-filters .recipe-filter-protein { flex-direction: row; align-items: center; gap: var(--sp-6px); font-size: var(--fs-0_9rem); padding-bottom: var(--sp-8px); }
-.recipe-search-filters .recipe-filter-protein input { width: 20px; height: 20px; accent-color: var(--sage); }
 /* v080: the Dietary chips sit behind a "More filters" disclosure, so
    Meal and search fit in the first viewport. */
 .kitchen-list { display: grid; gap: var(--sp-12px); margin: var(--sp-4px) 0 var(--sp-12px); }
@@ -1943,7 +1875,6 @@ html[data-text-size="large"] body { font-size: var(--fs-18px); }
 .kitchen-macro b { display: block; font-size: var(--fs-1_05em); }
 .kitchen-macro span { font-size: var(--fs-0_85rem); color: var(--muted); }
 .kitchen-actions { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; margin-top: var(--sp-10px); }
-.kitchen-stepper { display: inline-flex; align-items: center; gap: var(--sp-8px); }
 
 /* Recipe detail tag chips (v076): rounded pills under the title. */
 .recipe-tag-chips { display: flex; flex-wrap: wrap; gap: var(--sp-6px); margin: var(--sp-2px) 0 var(--sp-10px); }
@@ -2096,16 +2027,10 @@ canvas { max-width: 100%; height: auto; display: block; }
 .kitchen-photo-body { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-2px); padding: var(--sp-12px) var(--sp-14px) var(--sp-14px); }
 .kitchen-photo-body strong { font-family: var(--font-heading); font-size: var(--fs-1rem); line-height: 1.3; color: var(--sage-dark); }
 .kitchen-nutrition { font-size: var(--fs-0_82rem); font-weight: 600; color: var(--sage-dark); line-height: 1.4; }
-.kitchen-photo-meta { display: flex; gap: var(--sp-12px); font-size: var(--fs-0_85rem); color: var(--muted); }
 .kitchen-photo-body .muted { font-size: var(--fs-0_85rem); white-space: normal; overflow-wrap: break-word; }
-.kitchen-bookmark { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 50%; border: none; background: var(--alpha-43_43_40-55); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
-.kitchen-bookmark:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.kitchen-favorite { position: absolute; top: 8px; right: 52px; width: 36px; height: 36px; border-radius: 50%; border: none; background: var(--alpha-43_43_40-55); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.kitchen-favorite { position: absolute; top: var(--sp-8px); right: var(--sp-8px); width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--alpha-43_43_40-55); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; font-family: var(--font-body); }
 .kitchen-favorite:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.kitchen-hide { display: block; width: 100%; padding: var(--sp-6px) var(--sp-12px) var(--sp-10px); background: none; border: none; color: inherit; opacity: .7; font-size: var(--fs-0_85rem); text-align: center; cursor: pointer; }
-.kitchen-hide:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
-.kitchen-card-del { position: absolute; top: 8px; right: 8px; }
-.recipe-placeholder { display: flex; align-items: center; justify-content: center; width: 100%; height: 180px; background: var(--sage); border-radius: var(--radius-sm); }
+.recipe-placeholder { display: flex; align-items: center; justify-content: center; width: 100%; height: 180px; border-radius: var(--radius-sm); }
 .recipe-placeholder img { width: 72px; height: 55px; object-fit: contain; }
 
 /* Simple meals row: horizontal cards with a macro highlight. */
@@ -2286,20 +2211,6 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--sage); }
 .custom-food-macro { display: flex; flex-direction: column; font-size: var(--fs-0_85rem); color: var(--muted, var(--tone-6e6a5e)); }
 .custom-food-macro input { width: 92px; padding: var(--sp-0_4em) var(--sp-0_5em); border: 1px solid var(--input-border, var(--input-border)); border-radius: 10px; font: inherit; color: var(--ink, var(--tone-2b2b28)); background: var(--cream, var(--tone-fdfbf7)); }
 
-/* Meal Planner (v001): the planner card in the Kitchen. Action
-   buttons keep the 44px touch target floor. */
-.planner-length { display: flex; gap: var(--sp-8px); flex-wrap: wrap; margin: var(--sp-10px) 0; }
-.planner-snack-toggle { display: flex; align-items: center; gap: var(--sp-10px); min-height: 44px; font-size: var(--fs-1rem); }
-.planner-snack-toggle input { width: 24px; height: 24px; flex: none; } /* v014: 24px clears the WCAG 2.5.8 floor; the 44px label row carries the click */
-.planner-day { border-top: 1px solid var(--input-border); margin-top: var(--sp-14px); padding-top: var(--sp-12px); }
-.planner-day-head { display: flex; justify-content: space-between; gap: var(--sp-10px); flex-wrap: wrap; align-items: baseline; }
-.planner-meal { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; padding: var(--sp-8px) 0; }
-.planner-meal-slot { font-weight: 600; min-width: 76px; }
-.planner-meal-main { flex: 1; min-width: 170px; display: flex; flex-direction: column; gap: var(--sp-2px); }
-.planner-meal-name { text-align: left; font-weight: 600; min-height: 44px; }
-.planner-meal-actions { display: flex; gap: var(--sp-8px); flex-wrap: wrap; }
-.planner-day-actions, .planner-plan-actions { display: flex; gap: var(--sp-8px); flex-wrap: wrap; margin-top: var(--sp-10px); }
-#meal-planner .btn { min-height: 44px; }
 
 /* Reflow at very narrow widths (v014, WCAG 1.4.4 and 1.4.10):
    at 200 percent text zoom the effective width is about 195px,
@@ -2331,10 +2242,6 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--sage); }
 .movement-quickadd-label { font-size: var(--fs-0_85rem); color: var(--muted); flex: none; }
 #movement-preset-row { display: flex; gap: var(--sp-6px); flex-wrap: wrap; flex: 1 1 200px; min-width: 0; padding: var(--sp-2px) 0; }
 .preset-chip { flex: none; min-height: 40px; padding: var(--sp-6px) var(--sp-12px); font-size: var(--fs-0_9rem); }
-/* Meal planner dish picker (v015). */
-.planner-picker { border-top: 1px solid var(--border); margin-top: var(--sp-8px); padding-top: var(--sp-8px); }
-.planner-picker-list { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-4px); }
-.planner-picker-item { text-align: left; }
 
 /* Personalisation (v016): a Today card the user hid carries
    user-hidden alongside whatever visibility the app itself
@@ -2393,6 +2300,11 @@ input[type="date"] { min-width: 0; }
 .kitchen-dietary-row input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--sage); }
 .kitchen-dietary-row + .kitchen-dietary-row { border-top: 1px solid var(--border); }
 .kitchen-filter-summary { display: flex; align-items: center; gap: var(--sp-10px); flex-wrap: wrap; margin: 0; font-size: var(--fs-0_9rem); }
+/* v043 blocker fix (independent review, December 11, 2026): the global
+   .hidden rule stands earlier in this file at equal specificity, so the
+   display flex rules above won and the filter panel and Clear all row
+   never closed. This rule carries both classes, so hidden hides. */
+.kitchen-filters.hidden, .kitchen-filter-summary.hidden { display: none; }
 
 /* Strength routine library (v018): compact rows in Settings. */
 .sr-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-10px); padding: var(--sp-8px) 0; border-bottom: 1px solid var(--border); }
@@ -2459,17 +2371,6 @@ input[type="date"] { min-width: 0; }
 #backup-nudge:not(.hidden) { display: flex; }
 #backup-nudge p { flex: 1 1 auto; min-width: 0; margin: 0; }
 #backup-nudge > div { flex: 0 0 auto; }
-/* T4: the welcome card compresses. */
-.welcome-card { padding-top: var(--sp-14px); padding-bottom: var(--sp-14px); }
-.welcome-card .greeting-line { display: inline; font-size: var(--fs-1_125rem); }
-.welcome-card .streak-line { display: inline; margin-left: var(--sp-6px); }
-.welcome-card .focus-line { margin: var(--sp-6px) 0 0; }
-.welcome-card .encouragement { margin-top: var(--sp-8px); padding: var(--sp-8px) var(--sp-10px); }
-/* T5: the macros share bar replaces the donut. */
-.macro-sharebar { display: flex; height: 48px; border-radius: 12px; overflow: hidden; background: var(--tone-f0ead6); margin-top: var(--sp-10px); }
-.share-seg { border: 0; min-height: 48px; font-weight: 700; font-size: var(--fs-0_85rem); color: var(--tone-2d2d2d); cursor: pointer; padding: 0 var(--sp-2px); overflow: hidden; white-space: nowrap; }
-.macro-center-line { margin-top: var(--sp-10px); }
-.macro-center-line #macro-center-btn { width: 100%; min-height: 48px; color: var(--ink); font: inherit; }
 /* T6: the four Macros actions take a 2 by 2 grid. */
 .macro-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-10px); margin-top: var(--sp-12px); }
 .macro-actions .btn { width: 100%; margin-top: 0; min-height: 48px; }
@@ -2485,16 +2386,6 @@ input[type="date"] { min-width: 0; }
 #tab-weight .stat-card .stat-value { font-size: var(--fs-1_05rem); }
 /* W2: the level range tabs return to one row. */
 .med-range-btn { flex: 1 1 0; min-width: 0; padding-left: var(--sp-4px); padding-right: var(--sp-4px); font-size: var(--fs-0_9rem); }
-/* K1: planner days fold; the summary carries date and protein. */
-.planner-day { border: 1px solid var(--border); border-radius: 12px; padding: var(--sp-4px) var(--sp-12px) var(--sp-10px); margin-top: var(--sp-10px); }
-.planner-day > summary.planner-day-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-10px); cursor: pointer; padding: var(--sp-10px) 0 var(--sp-6px); min-height: 44px; list-style: none; }
-.planner-day > summary.planner-day-head::-webkit-details-marker { display: none; }
-/* K2: planned meal rows compress; dish names read as text. */
-.planner-meal { padding: var(--sp-8px) 0; flex-wrap: wrap; }
-.planner-meal-main { flex: 1 1 100%; min-width: 0; }
-.planner-meal-main .muted { white-space: normal; overflow-wrap: break-word; display: block; }
-.planner-meal-name { font-weight: 600; text-decoration: none; color: var(--text); }
-.planner-meal-actions { display: flex; flex-wrap: wrap; gap: var(--sp-6px); align-items: center; }
 /* K3: recipe grid cards tighten. */
 .kitchen-list { gap: var(--sp-10px); }
 .kitchen-photo-wrap .kitchen-photo { height: 110px; object-fit: cover; width: 100%; }
@@ -2502,7 +2393,6 @@ input[type="date"] { min-width: 0; }
 .kitchen-photo-body { padding: var(--sp-8px) var(--sp-10px) var(--sp-10px); gap: 0; }
 .kitchen-photo-body strong { white-space: normal; overflow-wrap: break-word; }
 .kitchen-nutrition { white-space: normal; overflow-wrap: break-word; }
-.kitchen-hide { padding: var(--sp-2px) var(--sp-12px) var(--sp-6px); }
 /* K8: Show more returns to the standard height. */
 #more-kitchen { min-height: 48px; }
 /* K4: the pantry staples fold. */
@@ -2515,7 +2405,6 @@ input[type="date"] { min-width: 0; }
 .recipe-tag-chips { display: flex; flex-wrap: wrap; gap: var(--sp-6px); padding-bottom: var(--sp-4px); }
 .recipe-tag-chip { flex: 0 1 auto; }
 .kitchen-actions { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; }
-.kitchen-actions .kitchen-stepper { flex: 1 1 auto; }
 .own-recipe-row { border-bottom: 1px solid var(--border); }
 .own-recipe-open { display: block; width: 100%; text-align: left; background: none; border: none; padding: var(--sp-10px) var(--sp-4px); cursor: pointer; font: inherit; color: inherit; min-height: 48px; }
 .own-recipe-title { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2532,17 +2421,6 @@ input[type="date"] { min-width: 0; }
 
 /* v023: plate draft rows (audit L7). The name, grams, and count
    controls stand at 48px, the filter standard height. */
-.plate-draft-row { border: 1px solid var(--border); border-radius: 10px; padding: var(--sp-10px); margin-bottom: var(--sp-8px); }
-.plate-draft-name { width: 100%; height: 48px; padding: 0 var(--sp-8px); border: 1px solid var(--border); border-radius: 8px; font-size: var(--fs-16px); background: var(--card-bg); color: var(--ink); }
-.plate-draft-line2 { display: flex; gap: var(--sp-8px); align-items: center; margin-top: var(--sp-8px); flex-wrap: wrap; }
-.plate-draft-grams, .plate-draft-count { width: 90px; height: 48px; padding: 0 var(--sp-8px); border: 1px solid var(--border); border-radius: 8px; font-size: var(--fs-16px); background: var(--card-bg); color: var(--ink); }
-.plate-draft-macro { margin: var(--sp-8px) 0 0; }
-.plate-draft-meta { margin: var(--sp-4px) 0 0; font-size: var(--fs-0_85em); }
-.plate-draft-flag { margin: var(--sp-6px) 0 0; font-weight: 700; color: var(--gold-deep); }
-.plate-draft-warn { margin: var(--sp-4px) 0 0; font-weight: 700; color: var(--gold-deep); }
-.plate-draft-bound { margin: var(--sp-6px) 0 0; font-weight: 600; }
-.plate-draft-usual { margin: var(--sp-4px) 0 0; font-size: var(--fs-0_9em); }
-.plate-draft-alts { display: flex; gap: var(--sp-6px); flex-wrap: wrap; margin-top: var(--sp-8px); align-items: center; }
 
 /* v023 walkthrough items 31, 32, 35, 37, 38 (owner phone reports,
    December 6, 2026): reflow and spacing fixes from the live-build
@@ -2595,9 +2473,6 @@ input[type="date"] { min-width: 0; }
    label, on top of the grid gap); the rows now sit on the grid
    gap alone, and High protein takes a normal grid cell beside
    Sort by instead of a full-width row of its own. */
-.recipe-search-filters { gap: var(--sp-10px) var(--sp-8px); }
-.recipe-search-filters label { margin: 0; }
-.recipe-search-filters .recipe-filter-protein { grid-column: auto; padding-bottom: 0; align-self: end; }
 
 /* v023 walkthrough item 45 (owner phone report, December 6, 2026):
    the Quick add label takes its own line and the chips flow across
@@ -2629,14 +2504,13 @@ input[type="date"] { min-width: 0; }
    the other grids, so each control stays inside its own half
    with the gap intact. The Kitchen filter grid shares the
    two-field row pattern and takes the same rule. */
-.form-grid label, .recipe-search-filters label { min-width: 0; }
+.form-grid label { min-width: 0; }
 .form-grid input, .form-grid select, .form-grid textarea,
-.recipe-search-filters input, .recipe-search-filters select { min-width: 0; }
 /* v026 phone recheck finding 1 (wrap half): the Fitness header
    stat is built from whole segments; a segment never breaks
    across lines, so the stat wraps only between segments and no
    orphan word is left behind. */
-.sum-seg { white-space: nowrap; }
+.sum-seg { white-space: normal; overflow-wrap: break-word; } /* v044 review fix: combined large text wraps inside the card at every width; nowrap spilled 480px past the card */
 /* v026: below phone widths (the test harness's 200%-text proxy
    viewports), the segments wrap normally so nothing overflows
    the card; on phones the segments always stay whole. */
@@ -2713,8 +2587,6 @@ details.card summary { line-height: 1.35; }
 .measure-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .measure-grid label { min-width: 0; overflow: hidden; }
 .measure-grid input { height: 48px; }
-.recipe-search-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.recipe-search-filters label { overflow: hidden; }
 .form-grid input[type="date"], .form-grid input[type="time"],
 .measure-grid input[type="date"] {
   -webkit-appearance: none; appearance: none;
@@ -2785,7 +2657,7 @@ details.card summary { line-height: 1.35; }
    select carries an inline background shorthand, which resets
    the image the stylesheet sets, so its chevron is asserted. */
 select, label select, .field-group select, .modal-card label select,
-.recipe-search-filters select, .kitchen-filter-field select,
+.kitchen-filter-field select,
 .form-grid select, #mood-select {
   -webkit-appearance: none; appearance: none;
   background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' fill='none' stroke='%235A6B52' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -2795,7 +2667,7 @@ select, label select, .field-group select, .modal-card label select,
   padding-right: var(--sp-44px);
   text-overflow: ellipsis;
 }
-label select, .field-group select, .modal-card label select, .recipe-search-filters select, .kitchen-filter-field select, .form-grid select, #mood-select { width: 100%; }
+label select, .field-group select, .modal-card label select, .kitchen-filter-field select, .form-grid select, #mood-select { width: 100%; }
 #set-companion-voice { background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' fill='none' stroke='%235A6B52' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-size: 12px 8px !important; background-position: right 12px center !important; }
 /* (4) Date and time controls, everywhere they stand. */
 input[type="date"], input[type="time"] {
@@ -2890,7 +2762,7 @@ label:has(> .combo-list) { position: relative; }
 .combo-option:last-child { border-bottom: none; }
 .dd-wrap { position: relative; display: block; }
 label > .dd-wrap { margin-top: var(--sp-2px); }
-.form-grid label:has(> .dd-wrap), .measure-grid label:has(> .dd-wrap), .recipe-search-filters label:has(> .dd-wrap) { overflow: visible; }
+.form-grid label:has(> .dd-wrap), .measure-grid label:has(> .dd-wrap) { overflow: visible; }
 select.dd-native { display: none !important; }
 .dd-btn {
   display: block;
@@ -2952,7 +2824,7 @@ select.dd-native { display: none !important; }
 }
 /* Companion replies (v033): paragraphs carry a clear gap; the last
    paragraph in a bubble carries none. */
-.chat-msg p { margin: 0 0 var(--sp-10px); }
+.chat-msg p { margin: 0 0 var(--paragraph-gap); }
 .chat-msg p:last-child { margin-bottom: 0; }
 
 /* v034 wave C: section calendars (Dec 7, 2026). The Weight calendar
@@ -3088,7 +2960,7 @@ details.card > summary { font-family: var(--font-heading); font-size: var(--fs-1
 .help-video > summary { font-family: var(--font-heading); font-size: var(--fs-1_125rem); font-weight: 600; }
 .help-video-transcript > summary { font-family: var(--font-heading); font-size: var(--fs-1rem); font-weight: 600; }
 /* v042 video install: each transcript paragraph stands as its own element with token spacing, never one block. */
-.help-video-transcript p { margin: var(--sp-12px) 0; line-height: 1.55; }
+.help-video-transcript p { margin: var(--paragraph-gap) 0; line-height: 1.55; }
 .section-toggle-title { font-family: var(--font-heading); font-size: var(--fs-1_125rem); }
 
 /* ---------- v034 wave O: final gate fixes (Dec 7, 2026) ----------
@@ -3125,8 +2997,8 @@ h3 { font-size: var(--fs-1_125rem); }
 /* Fix E: the search and add inputs take the standing input
    pattern, font: inherit, so they render in Inter at the
    inherited size instead of the UA font. */
-#recipe-search-input, #kitchen-search-input, #pantry-add-input,
-#set-allergen-add-input, #set-planner-pref-add-input { font: inherit; }
+#kitchen-search-input, #pantry-add-input,
+#set-allergen-add-input { font: inherit; }
 /* v035: the two long instructional placeholders render at the
    0.85rem step so the whole phrase stands inside the field at
    every width; entered values keep the body size. */
@@ -3138,24 +3010,14 @@ h3 { font-size: var(--fs-1_125rem); }
    step with zero inline margins, so the whole phrase stands
    inside the field in both engines at every width and text
    size, measured cell by cell in the v036 probes. */
-#set-allergen-add-input::placeholder, #set-planner-pref-add-input::placeholder { font-size: var(--fs-0_72rem); }
+#set-allergen-add-input::placeholder { font-size: var(--fs-0_72rem); }
 /* Fix D: the Kitchen filter row aligns by its tops, the
    fields share one (zero) top margin, and the Dietary button
    stands at the row's 44px control height with the dropdown
    buttons' 10px vertical padding. */
 .kitchen-filter-controls { align-items: flex-start; }
 .kitchen-filter-field { margin-top: 0; }
-.recipe-search-filters label { margin-top: 0; }
 .kitchen-dietary-btn { padding: var(--sp-10px) var(--sp-12px); }
-/* Fix A (dark): the dark treatment extends to the elements
-   colored directly in sage-dark and sage-deep, which the
-   dark block's class list never reached. The established
-   dark light-sage #A4AEA0 carries them (5.68:1 on the dark
-   card #2B332A; the feel level 0 pill measures 4.72:1 on
-   the dark sage-soft #37402F). The inline-colored lines
-   (the welcome tagline and the weekly and monthly digest
-   closing lines) take the same color with !important. */
-html[data-theme="dark"] .welcome-tagline { color: var(--tone-a4aea0) !important; }
 html[data-theme="dark"] #digest-body p { color: var(--tone-a4aea0) !important; }
 html[data-theme="dark"] #review-body p { color: var(--tone-a4aea0) !important; }
 html[data-theme="dark"] .fitness-row-label,
@@ -3172,15 +3034,6 @@ html[data-theme="dark"] .btn.routine-pick-active { background: var(--gold); bord
    sage ground (5.55:1); the dark link color no longer
    overrides it in the focused state. */
 html[data-theme="dark"] .skip-link { color: var(--tone-fdfbf7); }
-/* Fix A (dark): two controls that kept light grounds in
-   dark take dark grounds with light text: the macro center
-   button (cream text was 1.02:1 on #EFEFEF; the dark ink on
-   the dark card is 11.56:1) and the week-day buttons (the
-   dark muted letters were 2.07:1 on white; on the dark card
-   the letters measure 6.29:1, the day numbers 5.68:1 in the
-   light sage, and today's number 6.92:1 in gold). The
-   viewed day keeps its sage ground and cream text (5.55:1). */
-html[data-theme="dark"] #macro-center-btn { background: var(--tone-2b332a); }
 html[data-theme="dark"] .week-day { background: var(--tone-2b332a); }
 html[data-theme="dark"] .week-day .week-num { color: var(--tone-a4aea0); }
 html[data-theme="dark"] .week-day.today .week-num { color: var(--gold); }
@@ -3339,12 +3192,12 @@ fieldset { min-width: 0; max-width: 100%; box-sizing: border-box; }
 input, select, textarea { max-width: 100%; min-width: 0; box-sizing: border-box; }
 .btn { max-width: 100%; white-space: normal; overflow-wrap: break-word; }
 #backup-nudge > div, #backup-reminder > div, .form-actions { flex-wrap: wrap; }
-#set-allergens > div, #set-planner-prefs > div { max-width: 100%; }
-#set-allergens label, #set-planner-prefs label { overflow-wrap: break-word; min-width: 0; }
+#set-allergens > div { max-width: 100%; }
+#set-allergens label { overflow-wrap: break-word; min-width: 0; }
 summary { min-height: var(--target-48px); box-sizing: border-box; }
 details.card > summary { min-height: var(--target-48px); align-items: flex-start; }
 .help-fold > summary, .kitchen-nutrition > summary, .chat-privacy > summary, .pantry-fold > summary { padding-top: var(--sp-12px); padding-bottom: var(--sp-12px); }
-.section-toggle, #meal-planner-toggle { min-height: var(--target-48px); }
+.section-toggle { min-height: var(--target-48px); }
 
 /* v041 Android harness pass: the backup reminder buttons wrap,
    summary segments wrap, photo tags stay inside the photo, and the
@@ -3352,8 +3205,6 @@ details.card > summary { min-height: var(--target-48px); align-items: flex-start
 #backup-nudge { flex-wrap: wrap; }
 #backup-nudge > div { flex-wrap: wrap !important; flex: 1 1 auto; min-width: 0; max-width: 100%; }
 .sum-seg { white-space: normal; }
-.kitchen-chip-tag { max-width: calc(100% - var(--sp-16px)); overflow-wrap: break-word; box-sizing: border-box; }
-.demo-banner a { display: inline-flex; align-items: center; min-height: var(--target-44px); }
 
 /* v041 independent review fixes (December 10, 2026). The video
    fallback words stand in the fixed cream token on the deep sage
@@ -3373,8 +3224,7 @@ video { color: var(--tone-fdfbf7); }
 :root { --kitchen-card-basis: 9.5rem; --row-label-basis: 10rem; }
 .row-label { flex: 1 1 var(--row-label-basis); min-width: 0; overflow-wrap: break-word; }
 .kitchen-hidden-row { flex-wrap: wrap; }
-.kitchen-hidden-row span, .companion-known-row span { flex: 1 1 var(--row-label-basis); }
-.food-item, .today-entry { flex-wrap: wrap; }
+.kitchen-hidden-row span, .companion-known-row span { flex: 1 1 var(--row-label-basis); }.food-item { flex-wrap: wrap; }
 .modal-card { max-height: calc(100vh - 4vh - 48px); max-height: calc(100dvh - 4vh - 48px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
 .modal-card > h2, #doctor-title { padding-right: var(--sp-44px); }
 #doctor-modal .modal-card > div, #doctor-modal .modal-card > p { flex: none; }
@@ -3396,3 +3246,227 @@ video { color: var(--tone-fdfbf7); }
 #scan-modal h2 { margin-bottom: var(--sp-8px); }
 #scan-disclosure { margin: var(--sp-10px) 0 0; }
 #scan-status { margin: var(--sp-8px) 0 0; }
+
+/* v043 Kitchen segments, tokens only. (c) 2026 Jessica A. Miller */
+.kitchen-segments{display:flex;flex-wrap:wrap;gap:var(--sp-8px);margin:0 0 var(--sp-12px)}
+.kitchen-segments button{flex:1 1 8rem;min-height:44px;padding:var(--sp-10px);border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card-bg);color:var(--ink);font:inherit;font-weight:600;overflow-wrap:normal;word-break:normal}
+.kitchen-segments button[aria-selected="true"]{background:var(--gold);color:var(--tone-2d2d2d);border-color:var(--gold-dark);text-decoration:underline;text-underline-offset:3px}
+.kitchen-segments button:focus-visible{outline:3px solid var(--gold-deep);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.kitchen-segments *{transition:none}}
+
+/* v043 Fitness rows (Jessica's phone, December 11, 2026): label and
+   chevron lead, the summary stacks under the label at full card
+   width, left aligned, balanced. A grid the engine cannot stretch:
+   no right-aligned sliver, no orphan day, no Full-body split. The
+   v041 .sum-seg normal override that undid v026 and v028 ends here;
+   segments stay whole where the card can hold them and balance
+   where raised text cannot. Tokens only. */
+.section-toggle, .fitness-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-10px); row-gap: var(--sp-2px); align-items: baseline; }
+.section-toggle-title, .fitness-row-label { grid-column: 1; grid-row: 1; min-width: 0; }
+.section-toggle .section-toggle-chevron, .fitness-row .section-toggle-chevron { grid-column: 2; grid-row: 1; }
+.section-toggle-summary, .fitness-row-status { grid-column: 1 / -1; grid-row: 2; text-align: left; min-width: 0; max-width: 100%; text-wrap: balance; hyphens: none; overflow-wrap: normal; word-break: normal; }
+.sum-seg { white-space: normal; overflow-wrap: break-word; } /* v044 review fix: combined large text wraps inside the card at every width; nowrap spilled 480px past the card */
+@media (max-width: 300px) { .sum-seg { white-space: normal; } }
+
+/* v044 first paint: reserved space, min-height only, so Large and
+   combined large text grow every surface and nothing clips. The date,
+   affirmation, and greeting lines each hold one line before app.js
+   writes the words; the tab buttons hold their floor before the font
+   lands. Card shells hold no reserved height: held height under short
+   content is the gap defect class, and the closed-card wave owns the
+   shells. */
+#today-date, #affirmation-text, #greeting-line { min-height: var(--reserve-line); }
+.tab-btn { min-height: var(--tab-btn-min); }
+html.app-loading main { visibility: hidden; }
+.week-strip { min-height: var(--week-strip-min); }
+
+/* v044 Wave 2, the quiet doorway. Tokens only, calm spa register:
+   one greeting line, closed cards that still answer the day, and a
+   feel chooser where None is an outline and a word, never a color. */
+.v044-doorway { margin: var(--sp-12px) 0 0; }
+.v044-line { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: var(--sp-12px); margin: 0 0 var(--sp-12px); display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; }
+.v044-line p { margin: 0; flex: 1 1 100%; }
+.v044-line .btn, .v044-card-actions .btn, .v044-toggle, .v044-tender-row .btn { min-height: var(--target-44px); }
+.v044-tender-row { display: flex; flex-wrap: wrap; gap: var(--sp-10px); align-items: center; margin: 0; }
+.v044-card-summary { margin: 0 0 var(--sp-8px); color: var(--muted); font-size: var(--fs-0_9rem); }
+.v044-card-actions { display: flex; flex-wrap: wrap; gap: var(--sp-8px); margin: 0 0 var(--sp-8px); }
+.v044-card-body[hidden], .v044-details-body[hidden] { display: none; }
+.v044-feel-status { margin: 0 0 var(--sp-8px); font-size: var(--fs-0_9rem); color: var(--sage-dark); }
+html[data-theme="dark"] .v044-feel-status { color: var(--ink); }
+.v044-feel-status:empty { display: none; }
+.v044-chooser { grid-column: 1 / -1; border: 1px solid var(--border); border-radius: 12px; padding: var(--sp-12px); margin: var(--sp-8px) 0; background: var(--card-bg); }
+.v044-chooser-title { margin: 0 0 var(--sp-8px); font-weight: 600; }
+.v044-refill { border-top: 1px solid var(--border); padding: var(--sp-10px) var(--sp-4px) 0; }
+/* None distinct in shape and words: an outline pill reading Not
+   logged, where Mild stands filled. Color is never the only cue. */
+.feel-level-0 { background: transparent; color: var(--muted); border: 1px dashed var(--muted); }
+.feel-level-1 { background: var(--sage-soft); color: var(--sage-dark); border: 1px solid var(--sage-soft); }
+html[data-theme="dark"] .feel-level-0 { color: var(--muted); }
+html[data-theme="dark"] .feel-level-1 { color: var(--ink); }
+/* The BMI gap, December 11 diagnosis, three spacing rules: center
+   the disclosure in its 48 pixel target, stop paying padding twice,
+   and let the one card margin govern the seam. */
+.bmi-healthy summary { padding: var(--sp-10px) 0; cursor: pointer; font-weight: 600; }
+.bmi-healthy { padding: var(--sp-10px) var(--sp-14px) 0; }
+.bmi-healthy details[open] { padding-bottom: var(--sp-10px); }
+.weight-hero { padding: var(--sp-16px) 0 0; }
+.help-video > summary, .help-video-transcript > summary { padding: var(--sp-10px) 0; }
+#portal-msg:empty, #reset-personalization-msg:empty, .stat-date-line:empty, .custom-list-msg:empty { display: none; }
+
+/* v044 Wave 3: Kitchen card category inside the padded body, symptoms
+   history search. Copyright (c) 2026 Jessica A. Miller. Tokens only. */
+.kitchen-card-category { font-size: var(--fs-0_75rem); font-weight: 700; color: var(--sage-dark); line-height: 1.4; overflow-wrap: break-word; }
+.kitchen-photo-body .kitchen-source { padding: 0; }
+.history-filter { display: flex; flex-direction: column; gap: var(--sp-10px); margin-bottom: var(--sp-12px); }
+.history-filter label { font-weight: 700; color: var(--sage-dark); }
+.history-filter input[type="search"] { width: 100%; min-height: 48px; box-sizing: border-box; }
+.v044-se-chips { display: flex; flex-wrap: wrap; gap: var(--sp-8px); }
+.history-filter-chip, .kitchen-filter-chip { min-height: 44px; }
+.history-filter-chip[aria-pressed="true"] { background: var(--sage); color: var(--tone-fdfbf7); font-weight: 700; border-color: var(--sage-dark); }
+.v044-se-choice { display: flex; flex-direction: column; gap: var(--sp-6px); }
+.v044-se-choice > span { font-weight: 700; color: var(--sage-dark); }
+.v044-se-countrow { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; justify-content: space-between; }
+.v044-se-countrow p { margin: 0; }
+.v044-se-head { flex-wrap: wrap; min-height: 48px; box-sizing: border-box; }
+.v044-se-main { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+.v044-se-row .entry-row-sub { flex: 1 1 100%; }
+.v044-se-more { width: 100%; margin-top: var(--sp-8px); }
+.v044-fiber-line { font-weight: 700; color: var(--sage-dark); margin: 0 0 var(--sp-8px); }
+
+/* v044 Wave 4: Movement rooms, quiet room, Shots hierarchy.
+   Copyright (c) 2026 Jessica A. Miller. Tokens only. Easy reading:
+   no fixed scroll box clips a move, rows wrap, controls keep house
+   targets, and nothing stands wider than the phone. */
+#movement-plan-list { max-height: none; overflow: visible; }
+.plan-row { flex-wrap: wrap; row-gap: var(--sp-8px); line-height: 1.5; }
+.plan-row .plan-name { flex: 1 1 12rem; min-width: 0; overflow-wrap: break-word; line-height: 1.5; }
+.plan-row .plan-detail { flex: 1 1 8rem; width: auto; min-width: 0; min-height: 44px; box-sizing: border-box; }
+.v044-move-room { margin: var(--sp-16px) 0 var(--sp-6px); color: var(--sage-dark); font-size: var(--fs-1_125rem); line-height: 1.4; }
+.v044-move-tags { display: block; font-size: var(--fs-0_85rem); color: var(--sage-dark); font-weight: 700; }
+.v044-fav-btn { min-height: 44px; flex: none; font: inherit; font-size: var(--fs-0_9rem); font-weight: 700; color: var(--sage-dark); background: var(--sage-soft); border: 1px solid var(--sage); border-radius: 999px; padding: var(--sp-8px) var(--sp-12px); cursor: pointer; }
+.v044-fav-btn[aria-pressed="true"] { background: var(--sage); color: var(--tone-fdfbf7); }
+.v044-move-controls { display: flex; flex-direction: column; gap: var(--sp-10px); margin: var(--sp-12px) 0; }
+.v044-move-controls label { font-weight: 700; color: var(--sage-dark); }
+.v044-move-controls input[type="search"] { width: 100%; min-height: 48px; box-sizing: border-box; margin-top: var(--sp-6px); }
+.v044-move-controls p { margin: 0; line-height: 1.6; }
+.v044-chiprow { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; }
+.v044-chiprow .btn { min-height: 44px; }
+.v044-move-chip[aria-pressed="true"] { background: var(--sage); color: var(--tone-fdfbf7); font-weight: 700; }
+.v044-room { margin: 0 0 var(--sp-8px); }
+.v044-room-panel { padding: var(--sp-12px) var(--sp-4px); line-height: 1.6; }
+.v044-room-panel p { line-height: 1.6; }
+.v044-rest-btn { width: 100%; min-height: 52px; font-weight: 700; }
+.v044-cardlist { display: flex; flex-direction: column; gap: var(--sp-12px); margin: var(--sp-12px) 0; }
+.v044-session-card { border: 1px solid var(--border); border-radius: 16px; padding: var(--sp-16px); background: var(--card-bg); }
+.v044-session-card h4 { margin: 0 0 var(--sp-6px); color: var(--sage-dark); line-height: 1.4; }
+.v044-session-card .btn { min-height: 44px; }
+.v044-stage { border: 1px solid var(--sage); border-radius: 16px; padding: var(--sp-16px); margin: var(--sp-12px) 0; background: var(--card-bg); line-height: 1.7; }
+.v044-stage h4 { color: var(--sage-dark); line-height: 1.4; }
+.v044-quiet-caption { font-size: var(--fs-1_125rem); line-height: 1.7; overflow-wrap: break-word; }
+.v044-kinder { background: var(--sage-soft); border-radius: 12px; padding: var(--sp-12px); line-height: 1.6; }
+.v044-quiet-shape { width: 96px; height: 96px; max-width: 40vw; aspect-ratio: 1; border-radius: 50%; margin: var(--sp-16px) auto; background: var(--sage-soft); border: 3px solid var(--sage); }
+.v044-quiet-shape.v044-still { transform: none; }
+.v044-quiet-count { text-align: center; font-size: var(--fs-1_125rem); font-weight: 700; color: var(--sage-dark); min-height: 1.5em; margin: 0; }
+.v044-quiet-bar { height: 6px; border-radius: 999px; background: var(--sage-soft); overflow: hidden; margin: var(--sp-10px) 0; }
+.v044-quiet-bar i { display: block; height: 100%; width: 0; background: var(--gold); }
+.v044-quiet-prefs { display: flex; flex-direction: column; gap: var(--sp-10px); margin: var(--sp-12px) 0; }
+.v044-quiet-prefs label { display: flex; gap: var(--sp-10px); align-items: center; min-height: 44px; line-height: 1.5; }
+.v044-quiet-prefs input { width: 24px; height: 24px; flex: none; accent-color: var(--sage); }
+.v044-shots-lead { line-height: 1.6; }
+.v044-lead-line { font-size: var(--fs-1_125rem) !important; font-weight: 700; color: var(--sage-dark); line-height: 1.6; margin: 0 !important; }
+.v044-log-primary { width: 100%; min-height: 56px; font-size: var(--fs-1_125rem); font-weight: 700; margin: var(--sp-12px) 0; }
+.v044-refill-row { display: flex; flex-wrap: wrap; gap: var(--sp-10px); align-items: center; justify-content: space-between; margin: var(--sp-12px) 0; line-height: 1.6; }
+.v044-refill-row p { flex: 1 1 14rem; min-width: 0; margin: 0; overflow-wrap: break-word; }
+.v044-refill-row .btn { min-height: 48px; flex: none; }
+.v044-refill-sheet label { display: block; font-weight: 700; color: var(--sage-dark); margin: var(--sp-12px) 0; }
+.v044-refill-sheet input[type="date"] { display: block; width: 100%; min-height: 48px; box-sizing: border-box; margin-top: var(--sp-6px); }
+#v044-shots-more { margin: var(--sp-12px) 0; line-height: 1.6; }
+#v044-shots-more summary { min-height: 44px; font-weight: 700; color: var(--sage-dark); cursor: pointer; }
+#v044-shots-both .btn { min-height: 48px; margin: 0 0 var(--sp-8px); }
+@media (prefers-reduced-motion: reduce) { .v044-quiet-shape { transform: none !important; transition: none !important; } }
+/* v044 Wave 5: easy reading, gating dignity, feedback, empty rooms.
+   (c) 2026 Jessica A. Miller. New Chapter GLP-1 Tracker(TM). Tokens only. */
+.help-fold p, .help-video-transcript p, #tab-settings p, .v044-read { line-height: 1.7; max-width: 68ch; }
+.help-fold p + p, .v044-read + .v044-read { margin-top: var(--sp-12px); }
+.help-fold h4 { color: var(--sage-dark); font-size: var(--fs-1_125rem); line-height: 1.4; margin: var(--sp-18px) 0 var(--sp-6px); }
+.help-fold h4:first-of-type { margin-top: var(--sp-12px); }
+.v044-gate-banner { border-left: 4px solid var(--gold); line-height: 1.7; }
+.v044-gate-banner h3 { color: var(--sage-dark); line-height: 1.4; margin: 0 0 var(--sp-8px); }
+.v044-gate-banner p { margin: 0 0 var(--paragraph-gap); max-width: 68ch; }
+.v044-gate-note:empty { display: none; }
+.v044-gate-note { font-weight: 700; color: var(--sage-dark); }
+.v044-gate-actions { display: flex; flex-wrap: wrap; gap: var(--sp-10px); align-items: center; margin-top: var(--sp-12px); }
+.v044-gate-actions .btn { min-height: 48px; flex: 1 1 10rem; }
+.v044-feedback p, .v044-feedback-quiet p { line-height: 1.7; max-width: 68ch; }
+.v044-feedback-form { display: flex; flex-direction: column; gap: var(--sp-14px); margin-top: var(--sp-16px); }
+.v044-feedback-form[hidden] { display: none; }
+.v044-feedback-form label { display: block; font-weight: 700; color: var(--sage-dark); line-height: 1.5; }
+.v044-feedback-form select, .v044-feedback-form textarea, .v044-feedback-form input[type="email"], .v044-feedback-form input[type="file"] { display: block; width: 100%; min-height: 48px; box-sizing: border-box; margin-top: var(--sp-6px); font: inherit; font-weight: 400; color: var(--ink); }
+.v044-fb-check { display: flex !important; gap: var(--sp-10px); align-items: flex-start; font-weight: 400 !important; color: var(--ink) !important; }
+.v044-fb-check input { width: 24px; height: 24px; flex: none; accent-color: var(--sage); }
+.v044-fb-preview { display: block; max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.v044-fb-preview[hidden] { display: none; }
+.v044-fb-msg:empty { display: none; }
+/* Empty rooms are kind and small, never a screen of nothing (Dec 11 void
+   audit: the founding screenshot held an empty photos card over a vast
+   empty grid, with feedback buried below). */
+.empty-state { padding: var(--sp-12px) var(--sp-16px); line-height: 1.6; }
+#photo-grid:empty, #photo-compare:empty, .entry-list:empty { display: none; }
+#photo-grid > .empty-state { grid-column: 1 / -1; margin: 0; }
+.v044-empty-slim { margin: 0; }
+.chat-messages:empty { min-height: 0; padding: 0; }.header-lotus, .chat-header-avatar { border: 0; box-shadow: none; }/* Dark: every v044 sage-dark word takes the established dark light-sage,
+   measured in the Wave 5 gate (sage-dark on the dark card was 1.53:1). */
+html[data-theme="dark"] .help-fold h4, html[data-theme="dark"] .v044-gate-banner h3,
+html[data-theme="dark"] .v044-gate-note, html[data-theme="dark"] .v044-feedback-form label, html[data-theme="dark"] .v044-feel-status,
+html[data-theme="dark"] .kitchen-card-category, html[data-theme="dark"] .history-filter label,
+html[data-theme="dark"] .v044-se-choice > span, html[data-theme="dark"] .v044-fiber-line,
+html[data-theme="dark"] .v044-move-room, html[data-theme="dark"] .v044-move-tags,
+html[data-theme="dark"] .v044-move-controls label, html[data-theme="dark"] .v044-session-card h4,
+html[data-theme="dark"] .v044-stage h4, html[data-theme="dark"] .v044-quiet-count,
+html[data-theme="dark"] .v044-refill-sheet label, html[data-theme="dark"] #v044-shots-more summary { color: var(--tone-a4aea0); }
+html[data-theme="dark"] .v044-lead-line { color: var(--tone-a4aea0) !important; }
+html[data-theme="dark"] .v044-fav-btn { color: var(--tone-a4aea0); }
+html[data-theme="dark"] .feel-level-1 { color: var(--tone-a4aea0); }
+
+/* v044 Wave 6: portion, undo, chart contrast, easy-reading chunks. */
+:root { --chart-axis: #6e6a5e; --chart-grid: #e5e0d5; --chart-sage: #5A6B52; --chart-gold: #87692B; --chart-fat: #A78235; }
+html[data-theme="dark"] { --chart-axis: #B9B4A4; --chart-grid: #41503F; --chart-sage: #A4AEA0; --chart-gold: #E8B54A; --chart-fat: #DCC9A3; }
+.v044-portion { flex: 1 1 100%; }
+.v044-portion > p { font-weight: 700; color: var(--sage-dark); margin: 0 0 var(--sp-6px); }
+html[data-theme="dark"] .v044-portion > p { color: var(--tone-a4aea0); }
+.v044-portion-row { display: flex; flex-wrap: wrap; gap: var(--sp-8px); }
+.v044-portion-row .btn { min-height: 48px; flex: 1 1 7rem; }
+.v044-portion-grams { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: flex-end; margin-top: var(--sp-10px); }
+.v044-portion-grams label { flex: 1 1 9rem; font-weight: 700; }
+.v044-portion-grams input { display: block; width: 100%; min-height: 48px; box-sizing: border-box; margin-top: var(--sp-4px); font: inherit; color: var(--ink); }
+.v044-portion-grams .btn { min-height: 48px; }
+.v044-portion-msg:empty { display: none; }
+.v044-undo-toast { position: fixed; left: 12px; right: 12px; bottom: 88px; z-index: 300; max-width: 520px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; background: var(--card-bg); color: var(--ink); border: 1px solid var(--input-border); border-radius: var(--radius-sm); box-shadow: var(--shadow); padding: var(--sp-12px); }
+.v044-undo-toast p { flex: 1 1 12rem; margin: 0; line-height: 1.5; }
+.v044-undo-toast .btn { min-height: 48px; }
+.v044-read-chunk { display: block; }
+.v044-read-chunk + .v044-read-chunk { margin-top: var(--sp-8px); }
+
+/* v044 Wave 7: host line, red flags, glasses, repeat chips, folds.
+   Tokens only; every control at house target size, words on controls. */
+.v044-host { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; }
+.v044-host p { flex: 1 1 14rem; margin: 0; line-height: 1.5; }
+.v044-host .btn, .v044-glasses .btn, .v044-repeat .btn, .v044-tender-doors .btn, .v044-setup-sizes .btn { min-height: 48px; }
+.v044-glasses, .v044-tender-doors, .v044-setup-sizes { display: flex; flex-wrap: wrap; gap: var(--sp-8px); margin: var(--sp-10px) 0; }
+.v044-glasses .btn, .v044-setup-sizes .btn { flex: 1 1 7rem; }
+.v044-red-flags { border: 2px solid var(--sage-dark); border-radius: var(--radius-sm); padding: var(--sp-12px); margin-top: var(--sp-10px); background: var(--card-bg); color: var(--ink); }
+.v044-red-flags h3 { margin: 0 0 var(--sp-8px); }
+.v044-red-flags p, .v044-care-door p { margin: 0; line-height: 1.55; }
+.v044-care-door, .v044-water-fold, .v044-macros-fold { margin-top: var(--sp-10px); }
+.v044-care-door summary, .v044-water-fold summary, .v044-macros-fold summary { cursor: pointer; font-weight: 700; min-height: 48px; display: flex; align-items: center; color: var(--sage-dark); }
+html[data-theme="dark"] .v044-care-door summary, html[data-theme="dark"] .v044-water-fold summary, html[data-theme="dark"] .v044-macros-fold summary { color: var(--tone-a4aea0); }
+.v044-repeat { margin-top: var(--sp-8px); }
+.v044-offline { line-height: 1.5; }
+
+
+/* v044 review fix block. Tokens only. One paragraph step for prose,
+   summary segments that wrap inside their card under combined large
+   text, and summary containers an engine cannot stretch. */
+p { margin: var(--paragraph-gap) 0; }
+.section-toggle-summary, .fitness-row-status { min-width: 0; max-width: 100%; overflow-wrap: break-word; }
+.sum-seg { white-space: normal; overflow-wrap: break-word; max-width: 100%; }

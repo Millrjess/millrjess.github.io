@@ -16,7 +16,7 @@
     var codeEntry = document.querySelector("#tab-settings #coach-code-entry");
     if (codeEntry) codeEntry.style.display = "none";
     var settingsAccess = document.querySelector("#tab-settings h3");
-    if (settingsAccess && settingsAccess.textContent.indexOf("AI Wellness Companion access") !== -1 && !document.querySelector("#tab-settings .demo-settings-note")) {
+    if (settingsAccess && settingsAccess.textContent.indexOf("Wellness Companion access") !== -1 && !document.querySelector("#tab-settings .demo-settings-note")) {
       var p = document.createElement("p");
       p.className = "demo-sample-note demo-settings-note";
       p.textContent = "Sample demo: Companion access is disabled here. No code is needed to try this demo.";

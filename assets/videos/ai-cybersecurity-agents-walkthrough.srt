@@ -91,16 +91,16 @@ No page limit, no tier that cuts you off.
 Predict checks versions daily.
 
 24
-00:01:44,250 --> 00:01:46,100
-I pre-authorize seven actions:
+00:01:44,250 --> 00:01:46,150
+I pre-authorize eight actions:
 
 25
-00:01:46,800 --> 00:01:52,550
+00:01:46,810 --> 00:01:53,290
 restore a known malware file from backup, quarantine it first, block one attacking address,
 
 26
-00:01:53,000 --> 00:02:01,030
-block a SQL injection request, apply a virtual patch, roll back a fix that broke the site, and learn a new attack pattern and block it.
+00:01:53,990 --> 00:02:01,030
+block a SQL injection request, apply a virtual patch, and roll back a fix that broke the site.
 
 27
 00:02:01,040 --> 00:02:06,590
@@ -159,8 +159,8 @@ It is your strategy.
 It monitors your site day and night, blocks attacks as they happen, scans every page with no tier and no page limit, and restores a hacked file in about 3 seconds.
 
 41
-00:03:16,700 --> 00:03:19,050
-One avoided hack pays for the build.
+00:03:16,570 --> 00:03:18,890
+One avoided hack pays for it.
 
 42
 00:03:19,470 --> 00:03:21,150

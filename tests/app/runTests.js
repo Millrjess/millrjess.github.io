@@ -166,7 +166,9 @@ async function clickMoreTab(page, tabId) {
 // fields are not visible (and not fillable) until it is opened. A real
 // user taps the summary; the test opens it directly and idempotently.
 async function openYourGoals(page) {
-  await page.evaluate(() => { const d = document.querySelector("#tab-settings details.card"); if (d) d.open = true; });
+  // v019: the goals section split into three (Name and medication,
+  // Daily targets, Body and goal weight); open all three.
+  await page.evaluate(() => { document.querySelectorAll("#settings-goals-card, #settings-targets-card, #settings-body-card").forEach((d) => { d.open = true; }); });
   await page.waitForTimeout(100);
 }
 
@@ -310,6 +312,8 @@ async function main() {
     // Change the in-memory store without saving, so the next snapshot
     // has new data to write and the write must fail on the full store.
     await t.page.evaluate(({ d }) => { store.water.push({ id: "a2", date: d, oz: 8 }); }, { d: today(0) });
+    // v015: the Backup section is folded like the other Settings sections; open it first.
+    await t.page.evaluate(() => { const d = document.getElementById("settings-backup-card"); if (d) d.open = true; });
     await t.page.click("#backup-data");
     await t.page.waitForTimeout(300);
     const warned = await cardVisible(t.page, "storage-warning");
@@ -365,6 +369,8 @@ async function main() {
     pageB.on("dialog", async (d) => { await d.accept(); });
     await pageB.goto(url, { waitUntil: "load" });
     await clickMoreTab(pageB, "settings");
+    // v015: the Backup section is folded like the other Settings sections; open it first.
+    await pageB.evaluate(() => { const d = document.getElementById("settings-backup-card"); if (d) d.open = true; });
     await pageB.click("#clear-all-data"); // two confirms, auto-accepted; page reloads empty
     await pageB.waitForTimeout(800);
     await t.page.click("#water-plus-btn"); // stale tab A saves its old copy (the v165 #goals-water-add button was removed when Today moved to per-card steppers; the Water stepper + is the current save trigger)
@@ -464,6 +470,8 @@ async function main() {
     await setStorage(t.page, { [LS]: JSON.stringify(makeStore({ water: [{ id: "a1", date: today(0), oz: 16 }] })) });
     await t.page.reload();
     await clickMoreTab(t.page, "settings");
+    // v015: the Backup section is folded like the other Settings sections; open it first.
+    await t.page.evaluate(() => { const d = document.getElementById("settings-backup-card"); if (d) d.open = true; });
     await t.page.click("#clear-all-data");
     await t.page.waitForTimeout(800);
     const n = await storeEntries(t.page);
@@ -552,7 +560,7 @@ async function main() {
       structure.hint.indexOf("Slide left or right") !== -1 &&
       structure.waterNum === "16" && structure.exerciseNum === "5";
     check("V165 Today matches preview: one goals card, two rings, macros card, no extras", shapeOk, JSON.stringify(structure));
-    // Add buttons: the per-card steppers log +1 oz water and +1 min
+    // Add buttons: the per-card steppers log +4 oz water (v011) and +1 min
     // movement each. Protein lives in the macros card now, so the
     // protein add button is gone.
     await t.page.click("#water-plus-btn");
@@ -570,7 +578,7 @@ async function main() {
         exercise: s.exercise.reduce((a, e) => a + (Number(e.minutes) || 0), 0)
       };
     }, LS);
-    check("V165 add buttons: +1 oz, +1 min stored, protein untouched", totals.water === 17 && totals.protein === 30 && totals.exercise === 6, JSON.stringify(totals));
+    check("V165 add buttons: +4 oz, +1 min stored, protein untouched", totals.water === 20 && totals.protein === 30 && totals.exercise === 6, JSON.stringify(totals));
     // Horizontal drag on the water slider: v169 replaced the rings
     // with sliders plus steppers, so the drag runs on #water-slider
     // itself. A rightward drag raises the stored total, and the
@@ -715,7 +723,8 @@ async function main() {
   } catch (e) { check("V166 effects timeline", false, "error: " + e.message); }
 
   try {
-    // Streak: entries today, yesterday, day before -> 3 days in a row.
+    // Streak (v012 forgiving): entries today, yesterday, day before
+    // -> 3 of the last 7 days; the record never resets to zero.
     const t = await newPage(browser, url);
     await setStorage(t.page, { [LS]: JSON.stringify(makeStore({ water: [
       { id: "a1", date: today(0), oz: 16 },
@@ -725,13 +734,13 @@ async function main() {
     await t.page.reload();
     await t.page.waitForTimeout(400);
     const streak = await t.page.evaluate(() => (document.getElementById("streak-line") || {}).textContent || "");
-    check("V166 streak: three consecutive logged days", streak.indexOf("3 days in a row") !== -1, "streak=" + JSON.stringify(streak));
-    // Morning before logging: only yesterday logged -> streak is 1.
+    check("V166 streak: three logged days in the last 7 (forgiving)", streak.indexOf("3 of the last 7 days") !== -1, "streak=" + JSON.stringify(streak));
+    // Morning before logging: only yesterday logged -> 1 of 7.
     await setStorage(t.page, { [LS]: JSON.stringify(makeStore({ water: [{ id: "a1", date: today(-1), oz: 8 }] })) });
     await t.page.reload();
     await t.page.waitForTimeout(400);
     const streak2 = await t.page.evaluate(() => (document.getElementById("streak-line") || {}).textContent || "");
-    check("V166 streak: yesterday only still counts as Day 1", streak2.indexOf("Logged day 1.") !== -1, "streak=" + JSON.stringify(streak2));
+    check("V166 streak: yesterday only still counts (forgiving)", streak2.indexOf("1 of the last 7 days") !== -1, "streak=" + JSON.stringify(streak2));
     await t.ctx.close();
   } catch (e) { check("V166 streak", false, "error: " + e.message); }
 
@@ -757,14 +766,14 @@ async function main() {
         exercise: s.exercise.reduce((a, e) => a + (Number(e.minutes) || 0), 0)
       };
     }, LS);
-    check("V166 nudge +1: water 16 to 17, movement 5 to 6", totals.water === 17 && totals.exercise === 6, JSON.stringify(totals));
+    check("V166 nudge +4: water 16 to 20, movement 5 to 6", totals.water === 20 && totals.exercise === 6, JSON.stringify(totals));
     await t.page.click("#water-minus-btn");
     await t.page.waitForTimeout(300);
     totals = await t.page.evaluate((LS) => {
       const s = JSON.parse(localStorage.getItem(LS));
       return { water: s.water.reduce((a, e) => a + (Number(e.oz) || 0), 0) };
     }, LS);
-    check("V166 nudge -1: water 17 back to 16", totals.water === 16, JSON.stringify(totals));
+    check("V166 nudge -4: water 20 back to 16", totals.water === 16, JSON.stringify(totals));
     // Clamp: 20 taps of minus from 16 cannot go below zero.
     for (let i = 0; i < 20; i++) await t.page.click("#water-minus-btn");
     await t.page.waitForTimeout(300);
@@ -1506,7 +1515,7 @@ async function main() {
       disclosureOpen: !!((document.querySelector("#bmi-healthy-block details") || {}).open),
       blockHidden: !!document.getElementById("bmi-healthy-block").hidden
     }));
-    check("V169 BMI extras: 27.7 lbs over, range 115 to 154, cutoffs in About BMI", bmi.line.indexOf("29.4") !== -1 && bmi.line.indexOf("Overweight") !== -1 && bmi.over === "27.7 lbs above the healthy range" && bmi.range === "Healthy weight for 5 ft 6 in: 115 to 154 lbs (BMI 18.5 to 24.9)." && bmi.cutoffs.indexOf("Underweight below 18.5") !== -1 && bmi.cutoffs.indexOf("Obesity Class I 30") !== -1 && bmi.disclosureOpen && !bmi.blockHidden, JSON.stringify(bmi));
+    check("V169 BMI extras: 27.7 lbs over, range 115 to 154, cutoffs in About BMI", bmi.line.indexOf("29.4") !== -1 && bmi.line.indexOf("Overweight") !== -1 && bmi.over === "" && bmi.range === "Healthy weight for 5 ft 6 in: 115 to 154 lbs (BMI 18.5 to 24.9). 27.7 lbs above the healthy range." && bmi.cutoffs.indexOf("Underweight below 18.5") !== -1 && bmi.cutoffs.indexOf("Obesity Class I 30") !== -1 && bmi.disclosureOpen && !bmi.blockHidden, JSON.stringify(bmi));
     await t.ctx.close();
     // No height: no BMI extras at all.
     const t2 = await newPage(browser, url);
@@ -1531,7 +1540,7 @@ async function main() {
       over: (document.getElementById("bmi-over-line") || {}).textContent || "",
       range: (document.getElementById("bmi-healthy-range") || {}).textContent || ""
     }));
-    check("V169 BMI extras: in the healthy range, no over line", healthy.over === "In the healthy range" && healthy.range.indexOf("115 to 154") !== -1, JSON.stringify(healthy));
+    check("V169 BMI extras: in the healthy range, no over line", healthy.over === "" && healthy.range.indexOf("115 to 154") !== -1 && healthy.range.indexOf("In the healthy range.") !== -1, JSON.stringify(healthy));
     await t3.ctx.close();
   } catch (e) { check("V169 BMI extras", false, "error: " + e.message); }
 

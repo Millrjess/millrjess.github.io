@@ -122,7 +122,9 @@ async function clickMoreTab(page, tabId) {
 // fields are not visible (and not fillable) until it is opened. A real
 // user taps the summary; the test opens it directly and idempotently.
 async function openYourGoals(page) {
-  await page.evaluate(() => { const d = document.querySelector("#tab-settings details.card"); if (d) d.open = true; });
+  // v019: the goals section split into three (Name and medication,
+  // Daily targets, Body and goal weight); open all three.
+  await page.evaluate(() => { document.querySelectorAll("#settings-goals-card, #settings-targets-card, #settings-body-card").forEach((d) => { d.open = true; }); });
   await page.waitForTimeout(100);
 }
 
@@ -299,6 +301,8 @@ async function main() {
     await setStorage(page, { [MARK]: "1", [LS]: JSON.stringify(s), [SNAP]: JSON.stringify([snap]) });
     await page.reload();
     await clickMoreTab(page, "settings");
+    // v015: the Backup section is folded like the other Settings sections; open it first.
+    await page.evaluate(() => { const d = document.getElementById("settings-backup-card"); if (d) d.open = true; });
     await page.click("#clear-all-data");
     await page.waitForTimeout(200);
     await page.reload();
@@ -407,7 +411,7 @@ async function main() {
         exercise: st.exercise.reduce((a, e) => a + (Number(e.minutes) || 0), 0)
       };
     }, LS);
-    check("V165 add buttons: +1 oz, +1 min stored, protein untouched", totals.water === 17 && totals.protein === 30 && totals.exercise === 6, JSON.stringify(totals));
+    check("V165 add buttons: +4 oz, +1 min stored, protein untouched", totals.water === 20 && totals.protein === 30 && totals.exercise === 6, JSON.stringify(totals));
     await ctx.close();
   } catch (e) { check("V165 Today matches preview", false, "error: " + e.message); }
 
@@ -530,7 +534,8 @@ async function main() {
   } catch (e) { check("V166 effects timeline", false, "error: " + e.message); }
 
   try {
-    // Streak: entries today, yesterday, day before -> 3 days in a row.
+    // Streak (v012 forgiving): entries today, yesterday, day before
+    // -> 3 of the last 7 days; the record never resets to zero.
     const { ctx, page } = await newPage(browser, url);
     await setStorage(page, { [MARK]: "1", [LS]: JSON.stringify(makeStore({ water: [
       { id: "a1", date: today(0), oz: 16 },
@@ -540,13 +545,13 @@ async function main() {
     await page.reload();
     await page.waitForTimeout(400);
     const streak = await page.evaluate(() => (document.getElementById("streak-line") || {}).textContent || "");
-    check("V166 streak: three consecutive logged days", streak.indexOf("3 days in a row") !== -1, "streak=" + JSON.stringify(streak));
-    // Morning before logging: only yesterday logged -> streak is 1.
+    check("V166 streak: three logged days in the last 7 (forgiving)", streak.indexOf("3 of the last 7 days") !== -1, "streak=" + JSON.stringify(streak));
+    // Morning before logging: only yesterday logged -> 1 of 7.
     await setStorage(page, { [MARK]: "1", [LS]: JSON.stringify(makeStore({ water: [{ id: "a1", date: today(-1), oz: 8 }] })) });
     await page.reload();
     await page.waitForTimeout(400);
     const streak2 = await page.evaluate(() => (document.getElementById("streak-line") || {}).textContent || "");
-    check("V166 streak: yesterday only still counts as Day 1", streak2.indexOf("Logged day 1.") !== -1, "streak=" + JSON.stringify(streak2));
+    check("V166 streak: yesterday only still counts (forgiving)", streak2.indexOf("1 of the last 7 days") !== -1, "streak=" + JSON.stringify(streak2));
     await ctx.close();
   } catch (e) { check("V166 streak", false, "error: " + e.message); }
 
@@ -572,14 +577,14 @@ async function main() {
         exercise: s.exercise.reduce((a, e) => a + (Number(e.minutes) || 0), 0)
       };
     }, LS);
-    check("V166 nudge +1: water 16 to 17, movement 5 to 6", totals.water === 17 && totals.exercise === 6, JSON.stringify(totals));
+    check("V166 nudge +4: water 16 to 20, movement 5 to 6", totals.water === 20 && totals.exercise === 6, JSON.stringify(totals));
     await page.click("#water-minus-btn");
     await page.waitForTimeout(300);
     totals = await page.evaluate((LS) => {
       const s = JSON.parse(localStorage.getItem(LS));
       return { water: s.water.reduce((a, e) => a + (Number(e.oz) || 0), 0) };
     }, LS);
-    check("V166 nudge -1: water 17 back to 16", totals.water === 16, JSON.stringify(totals));
+    check("V166 nudge -4: water 20 back to 16", totals.water === 16, JSON.stringify(totals));
     // Clamp: 20 taps of minus from 16 cannot go below zero.
     for (let i = 0; i < 20; i++) await page.click("#water-minus-btn");
     await page.waitForTimeout(300);
@@ -1091,11 +1096,10 @@ async function main() {
     }));
     check("V169 calorie target: no target shows the plain section", plainBefore.today === "350" && plainBefore.target === "", JSON.stringify(plainBefore));
     await clickMoreTab(page, "settings");
-    // The goals fields live inside the closed "Your goals" details.
+    // The goals fields live inside the closed "Name, medication, and goals" details (renamed in v014: the summary duplicated the "Your goals" group heading).
     await page.evaluate(() => {
-      document.querySelectorAll("#tab-settings details").forEach((d) => {
-        if (((d.querySelector("summary") || {}).textContent || "").indexOf("Your goals") !== -1) d.open = true;
-      });
+      // v019: the goals section split into three cards; open them all.
+      document.querySelectorAll("#settings-goals-card, #settings-targets-card, #settings-body-card").forEach((d) => { d.open = true; });
     });
     await page.waitForTimeout(200);
     await page.fill("#set-calorie-target", "1400");
@@ -1256,7 +1260,7 @@ async function main() {
       cutoffs: (document.querySelector("#bmi-healthy-block .bmi-cutoffs") || {}).textContent || "",
       disclosureOpen: !!((document.querySelector("#bmi-healthy-block details") || {}).open)
     }));
-    check("V169 BMI extras: 182 lbs at 5 ft 6 in, 27.7 lbs above the healthy range, 115 to 154", bmi.line.indexOf("29.4") !== -1 && bmi.over === "27.7 lbs above the healthy range" && bmi.range.indexOf("115 to 154 lbs") !== -1 && !bmi.blockHidden && bmi.cutoffs.indexOf("Underweight below 18.5") !== -1 && bmi.disclosureOpen, JSON.stringify(bmi));
+    check("V169 BMI extras: 182 lbs at 5 ft 6 in, 27.7 lbs above the healthy range, 115 to 154", bmi.line.indexOf("29.4") !== -1 && bmi.over === "" && bmi.range.indexOf("115 to 154 lbs") !== -1 && bmi.range.indexOf("27.7 lbs above the healthy range.") !== -1 && !bmi.blockHidden && bmi.cutoffs.indexOf("Underweight below 18.5") !== -1 && bmi.disclosureOpen, JSON.stringify(bmi));
     await setStorage(page, { [MARK]: "1", [LS]: JSON.stringify(makeStore({ weight: [{ id: "w1", date: today(0), value: 182 }] })) });
     await page.reload();
     await clickTab(page, "weight");
@@ -1270,8 +1274,8 @@ async function main() {
     await page.reload();
     await clickTab(page, "weight");
     await page.waitForTimeout(400);
-    const healthy = await page.evaluate(() => (document.getElementById("bmi-over-line") || {}).textContent || "");
-    check("V169 BMI extras: in-range weight says In the healthy range, no over line", healthy === "In the healthy range", JSON.stringify(healthy));
+    const healthy = await page.evaluate(() => (document.getElementById("bmi-healthy-range") || {}).textContent || "");
+    check("V169 BMI extras: in-range weight says In the healthy range, no over line", healthy.indexOf("In the healthy range.") !== -1, JSON.stringify(healthy));
     await ctx.close();
   } catch (e) { check("V169 BMI extras", false, "error: " + e.message); }
 

@@ -1,11 +1,11 @@
-# New Chapter: GLP-1 Tracker
+# New Chapter GLP-1 Tracker
 
 Your GLP-1 wellness journey, beautifully tracked. A private, installable web app designed for people on Zepbound, Wegovy, Ozempic, Mounjaro, and other GLP-1 medications.
 
-**Live app:** https://millrjess.github.io/tracker-app/
-**Sales page:** https://millrjess.github.io/tracker/
+**Live app:** https://millerwebcare.com/tracker-app/
+**Sales page:** https://millerwebcare.com/tracker/
 
-![New Chapter: GLP-1 Tracker screenshot](screenshot.png)
+![New Chapter GLP-1 Tracker screenshot](screenshot.png)
 
 ## Features
 
@@ -30,7 +30,7 @@ Pure HTML, CSS, and JavaScript. No frameworks, no build step. Installable as a P
 
 ## Pricing
 
-$3.99/month or $29.99/year via Stripe.
+$5.99/month or $39.99/year, sold only in the app stores (Google Play and the Apple App Store). Website subscriptions through Stripe ended on December 4, 2026, when sales moved to the stores only.
 
 ## Medical disclaimer
 

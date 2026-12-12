@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Optical Engineering Bench | Miller Web Care</title>
+<meta name="description" content="An interactive optical engineering bench from Miller Web Care: design a lens from its glass and curves, set an object before it, and watch the lensmaker's equation and the thin lens equation trace the rays to the image." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#e9edf0; --panel:#f7f8f7; --panel2:#ffffff; --ink:#14243e; --muted:#5a6b84;
+    --line:#c3cedb; --line-strong:#8ea0b8; --accent:#9a741f; --accent-ink:#7a5c14;
+    --teal:#0f766e; --amber:#b45309; --slate-ray:#475569;
+    --glass:rgba(56,130,190,.20); --glass-edge:#2b5f8a;
+    --bench-bg:#101f38; --bench-grid:rgba(147,180,220,.16); --bench-axis:rgba(220,232,245,.55);
+    --good:#166534; --warn:#9a3412; --chip:#e2e8f0;
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b1524; --panel:#111e33; --panel2:#15253f; --ink:#e6edf6; --muted:#9db0c8;
+      --line:#2b405f; --line-strong:#46628a; --accent:#d9a92f; --accent-ink:#eec95e;
+      --teal:#2dd4bf; --amber:#fbbf24; --slate-ray:#94a3b8;
+      --glass:rgba(96,165,250,.22); --glass-edge:#7db3e8;
+      --bench-bg:#0a1830; --bench-grid:rgba(147,180,220,.14); --bench-axis:rgba(220,232,245,.5);
+      --good:#4ade80; --warn:#fb923c; --chip:#1e3353;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  button,select,input{font:inherit}
+  button,[role="button"],select,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
+  .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+  /* header */
+  .kicker{font-family:"IBM Plex Mono",monospace;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-ink);font-weight:600;margin:0 0 8px}
+  h1{font-family:"Source Serif 4",Georgia,serif;font-size:clamp(1.9rem,5vw,3rem);line-height:1.02;margin:0 0 10px;font-weight:700}
+  .lede{font-size:1.02rem;line-height:1.6;color:var(--muted);max-width:44rem;margin:0}
+  .lede strong{color:var(--ink)}
+  .plate{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+  .plate span{font-family:"IBM Plex Mono",monospace;font-size:.72rem;border:1px solid var(--line-strong);border-radius:999px;padding:7px 11px;background:var(--panel);color:var(--ink)}
+  /* bench */
+  .bench-card{margin-top:20px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .bench-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .bench-head h2{font-size:.95rem;margin:0;font-weight:700}
+  .bench-head p{margin:2px 0 0;font-size:.82rem;color:var(--muted)}
+  .verdict{font-family:"IBM Plex Mono",monospace;font-size:.78rem;font-weight:600;border-radius:999px;padding:8px 12px;background:var(--chip);white-space:nowrap}
+  .verdict.good{color:var(--good)} .verdict.warn{color:var(--warn)}
+  .canvas-wrap{background:var(--bench-bg);position:relative}
+  canvas{display:block;width:100%;height:340px}
+  @media (max-width:640px){canvas{height:300px}}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;padding:10px 14px;border-top:1px solid var(--line);font-size:.78rem;color:var(--muted)}
+  .legend i{display:inline-block;width:22px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+  .readout-strip{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}
+  .readout-strip>div{padding:12px 14px;border-right:1px solid var(--line)}
+  .readout-strip>div:last-child{border-right:0}
+  .readout-strip .lab{font-family:"IBM Plex Mono",monospace;font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .readout-strip .val{font-family:"IBM Plex Mono",monospace;font-size:1.18rem;font-weight:600;margin-top:3px}
+  .readout-strip .sub{font-size:.76rem;color:var(--muted);margin-top:1px}
+  @media (max-width:700px){.readout-strip{grid-template-columns:1fr 1fr}.readout-strip>div{border-bottom:1px solid var(--line)}}
+  /* presets */
+  .presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center}
+  .presets .plabel{font-family:"IBM Plex Mono",monospace;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+  .preset-btn{border:1px solid var(--line-strong);background:var(--panel2);color:var(--ink);border-radius:999px;padding:9px 14px;cursor:pointer;font-weight:600;font-size:.86rem;min-height:2.5rem}
+  .preset-btn:hover{border-color:var(--accent)} .preset-btn.active{border-color:var(--accent);color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent)}
+  /* controls grid */
+  .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:14px}
+  @media (max-width:960px){.grid{grid-template-columns:1fr 1fr}}
+  @media (max-width:640px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .card h3{margin:0 0 4px;font-size:.98rem}
+  .card .hint{margin:0 0 12px;font-size:.82rem;color:var(--muted);line-height:1.5}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .seg button{flex:1 1 auto;border:1px solid var(--line-strong);background:var(--panel2);color:var(--ink);border-radius:9px;padding:8px 8px;cursor:pointer;font-size:.8rem;font-weight:600;min-height:2.5rem}
+  .seg button.active{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+  @media (prefers-color-scheme: dark){.seg button.active{background:#e6edf6;color:#0b1524;border-color:#e6edf6}}
+  .ctl{margin:13px 0}
+  .ctl-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .ctl label{font-size:.86rem;font-weight:600}
+  .ctl .unit{color:var(--muted);font-weight:400;font-size:.78rem}
+  .ctl output{font-family:"IBM Plex Mono",monospace;font-size:.86rem;font-weight:600;color:var(--accent-ink);white-space:nowrap}
+  input[type="range"]{width:100%;accent-color:var(--accent);min-height:2.25rem;cursor:pointer}
+  .formula{font-family:"IBM Plex Mono",monospace;font-size:.78rem;background:var(--chip);border-radius:9px;padding:10px 11px;line-height:1.6;word-break:break-word}
+  /* results table */
+  .results{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .results h3{margin:0 0 10px;font-size:.98rem}
+  .rows{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+  @media (max-width:640px){.rows{grid-template-columns:1fr}}
+  .row{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:.9rem}
+  .row b{font-family:"IBM Plex Mono",monospace;font-weight:600;text-align:right}
+  .row span{color:var(--muted)}
+  /* notes */
+  .notes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  @media (max-width:760px){.notes{grid-template-columns:1fr}}
+  .note{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .note h3{margin:0 0 8px;font-size:.95rem}
+  .note p,.note li{font-size:.9rem;line-height:1.65;color:var(--muted)}
+  .note p{margin:0 0 8px}.note ul{margin:0;padding-left:18px}
+  .note .eq{font-family:"IBM Plex Mono",monospace;color:var(--ink);font-size:.84rem;background:var(--chip);border-radius:8px;padding:9px 10px;display:block;margin:8px 0;line-height:1.6}
+  footer{margin-top:22px;border-top:1px solid var(--line);padding-top:14px;font-size:.84rem;line-height:1.65;color:var(--muted)}
+  footer strong{color:var(--ink)}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="kicker">Optical Bench · Thin-Lens &amp; Lensmaker Model</p>
+  <h1>Something my grandfather<br>would have designed.</h1>
+  <p class="lede">A working optical bench, drawn the way a handbook engineer would insist on: <strong>you design the lens from its glass and its curves, set an object in front of it, and the image falls where the equations put it</strong> — traced ray by ray, with nothing animated that the math did not earn.</p>
+  <div class="plate" aria-label="Provenance">
+    <span>After Dr. Jack Mauro</span>
+    <span>General Electric · Pittsfield</span>
+    <span>Editor, Optical Engineering Handbook, 1963</span>
+    <span>U.S. Patent 3,206,603</span>
+  </div>
+
+  <!-- BENCH -->
+  <section class="bench-card" aria-label="Optical bench">
+    <div class="bench-head">
+      <div>
+        <h2>The bench</h2>
+        <p>Object on the left, lens at centre, image where the three principal rays meet.</p>
+      </div>
+      <div class="verdict good" id="verdict">—</div>
+    </div>
+    <div class="canvas-wrap">
+      <canvas id="bench" aria-label="Ray diagram: object, lens, focal points and traced rays"></canvas>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:var(--amber)"></i>Parallel ray</span>
+      <span><i style="background:var(--teal)"></i>Focal ray</span>
+      <span><i style="background:var(--slate-ray)"></i>Centre ray</span>
+      <span><i style="background:repeating-linear-gradient(90deg,var(--muted) 0 5px,transparent 5px 9px)"></i>Virtual extension</span>
+    </div>
+    <div class="readout-strip">
+      <div><div class="lab">Focal length f</div><div class="val" id="rF">—</div><div class="sub" id="rPower">—</div></div>
+      <div><div class="lab">Image distance</div><div class="val" id="rDi">—</div><div class="sub" id="rDiType">—</div></div>
+      <div><div class="lab">Magnification</div><div class="val" id="rMag">—</div><div class="sub" id="rMagType">—</div></div>
+      <div><div class="lab">f-number</div><div class="val" id="rFnum">—</div><div class="sub" id="rAiry">—</div></div>
+    </div>
+  </section>
+
+  <!-- PRESETS -->
+  <div class="presets" role="group" aria-label="Bench presets">
+    <span class="plabel">Presets</span>
+    <button class="preset-btn active" data-preset="camera" type="button">Camera lens · 50 mm</button>
+    <button class="preset-btn" data-preset="magnifier" type="button">Magnifying glass</button>
+    <button class="preset-btn" data-preset="telescope" type="button">Telescope objective</button>
+    <button class="preset-btn" data-preset="projector" type="button">Projector lens</button>
+    <button class="preset-btn" data-preset="diverging" type="button">Diverging lens</button>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="grid">
+
+    <section class="card" aria-label="Lens design">
+      <h3>1 · Design the lens</h3>
+      <p class="hint">Focal length is not typed in. It comes out of the glass and the two surface curves, by the lensmaker's equation — exactly as a lens is specified on a drawing.</p>
+      <div class="seg" id="shapeSeg" role="group" aria-label="Lens shape">
+        <button type="button" data-shape="biconvex" class="active">Biconvex</button>
+        <button type="button" data-shape="planoconvex">Plano-convex</button>
+        <button type="button" data-shape="biconcave">Biconcave</button>
+        <button type="button" data-shape="meniscus">Meniscus</button>
+      </div>
+      <div class="ctl">
+        <div class="ctl-top"><label for="nIdx">Refractive index <span class="unit">n — glass</span></label><output id="oN">1.52</output></div>
+        <input type="range" id="nIdx" min="1.30" max="1.90" step="0.01" value="1.52">
+      </div>
+      <div class="ctl">
+        <div class="ctl-top"><label for="r1">Front radius <span class="unit">|R₁| mm</span></label><output id="oR1">55 mm</output></div>
+        <input type="range" id="r1" min="30" max="320" step="1" value="55">
+      </div>
+      <div class="ctl">
+        <div class="ctl-top"><label for="r2">Back radius <span class="unit">|R₂| mm</span></label><output id="oR2">55 mm</output></div>
+        <input type="range" id="r2" min="30" max="320" step="1" value="55">
+      </div>
+      <div class="ctl">
+        <div class="ctl-top"><label for="thick">Centre thickness <span class="unit">d mm</span></label><output id="oT">4.0 mm</output></div>
+        <input type="range" id="thick" min="0" max="12" step="0.5" value="4">
+      </div>
+      <div class="formula" id="lensmakerOut">1/f = (n−1)[ 1/R₁ − 1/R₂ + … ]</div>
+      <div class="seg" style="margin-top:12px" role="group" aria-label="Focal length source">
+        <button type="button" id="srcLens" class="active">f from lensmaker</button>
+        <button type="button" id="srcDirect">Set f directly</button>
+      </div>
+      <div class="ctl hidden" id="directWrap">
+        <div class="ctl-top"><label for="fDirect">Focal length <span class="unit">f mm</span></label><output id="oF">53 mm</output></div>
+        <input type="range" id="fDirect" min="-200" max="320" step="1" value="53">
+      </div>
+    </section>
+
+    <section class="card" aria-label="Object setup">
+      <h3>2 · Place the object</h3>
+      <p class="hint">Move the object and the image moves with it. Put the object inside the focal length of a converging lens and the image turns virtual — the magnifying glass case.</p>
+      <div class="ctl">
+        <div class="ctl-top"><label for="do">Object distance <span class="unit">dₒ mm</span></label><output id="oDo">180 mm</output></div>
+        <input type="range" id="do" min="25" max="700" step="1" value="180">
+      </div>
+      <div class="ctl">
+        <div class="ctl-top"><label for="ho">Object height <span class="unit">hₒ mm</span></label><output id="oHo">38 mm</output></div>
+        <input type="range" id="ho" min="10" max="70" step="1" value="38">
+      </div>
+      <div class="ctl">
+        <div class="ctl-top"><label for="diam">Lens diameter <span class="unit">D mm — aperture</span></label><output id="oD">25 mm</output></div>
+        <input type="range" id="diam" min="8" max="80" step="1" value="25">
+      </div>
+      <div class="formula" id="thinOut">1/f = 1/dₒ + 1/dᵢ</div>
+      <p class="hint" style="margin-top:12px">Sign convention, as in the handbook: light travels left to right; distances to real images are positive; a radius is positive when its centre lies to the right of the surface.</p>
+    </section>
+
+    <section class="card" aria-label="Reading the result">
+      <h3>3 · Read the bench</h3>
+      <p class="hint">Every number below is computed live from the two equations. Change any slider and the whole plate updates — lens, rays, and readings together.</p>
+      <div class="formula" id="checkOut">Check: 1/f − (1/dₒ + 1/dᵢ) = 0</div>
+      <div class="ctl" style="margin-top:14px">
+        <div class="ctl-top"><label for="wave">Wavelength <span class="unit">λ nm — for diffraction</span></label><output id="oW">550 nm</output></div>
+        <input type="range" id="wave" min="400" max="700" step="10" value="550">
+      </div>
+      <p class="hint">The Airy disc is the smallest spot this aperture can form: 2.44 · λ · N. No lens, however well corrected, focuses light tighter than diffraction allows.</p>
+    </section>
+  </div>
+
+  <!-- RESULTS -->
+  <section class="results" aria-label="Computed results">
+    <h3>Specification plate — computed values</h3>
+    <div class="rows">
+      <div class="row"><span>Signed radii R₁ / R₂</span><b id="tRadii">—</b></div>
+      <div class="row"><span>Lens power</span><b id="tPower">—</b></div>
+      <div class="row"><span>Image height hᵢ</span><b id="tHi">—</b></div>
+      <div class="row"><span>Image character</span><b id="tChar">—</b></div>
+      <div class="row"><span>Object position</span><b id="tObjPos">—</b></div>
+      <div class="row"><span>Airy disc diameter</span><b id="tAiry">—</b></div>
+      <div class="row"><span>Entrance aperture D</span><b id="tD">—</b></div>
+      <div class="row"><span>Equation residual</span><b id="tResid">—</b></div>
+    </div>
+  </section>
+
+  <!-- NOTES -->
+  <div class="notes">
+    <section class="note">
+      <h3>The two equations that run the bench</h3>
+      <span class="eq">Thin lens:&nbsp; 1/f = 1/dₒ + 1/dᵢ&nbsp;&nbsp;·&nbsp;&nbsp; m = −dᵢ/dₒ</span>
+      <span class="eq">Lensmaker:&nbsp; 1/f = (n−1)[ 1/R₁ − 1/R₂ + (n−1)d / (n·R₁·R₂) ]</span>
+      <p>The thin-lens equation places the image once the focal length is known. The lensmaker's equation is the designer's side of the bench: it says what focal length a piece of glass will have before it is ever ground, from its index and its two radii alone.</p>
+    </section>
+    <section class="note">
+      <h3>How to read the diagram</h3>
+      <ul>
+        <li><strong>Parallel ray</strong> — leaves the object tip parallel to the axis, bends at the lens, and passes through the far focal point.</li>
+        <li><strong>Focal ray</strong> — passes through the near focal point, then leaves the lens parallel to the axis.</li>
+        <li><strong>Centre ray</strong> — passes straight through the centre of a thin lens, undeviated.</li>
+        <li>Where the three meet is the image tip. Dashed lines are virtual extensions — the eye sees the image there, but no light reaches it.</li>
+      </ul>
+    </section>
+  </div>
+
+  <footer>
+    <p><strong>Provenance.</strong> Built in the tradition of Dr. Jack Mauro — GE optical engineer in Pittsfield, sole inventor on U.S. Patent 3,206,603, and editor of the 1963 <em>Optical Engineering Handbook</em>. The discipline carried over is his era's: name the system honestly, state the assumptions on the page, and let the computed result carry the claim.</p>
+    <p>Assumptions, stated plainly: thin-lens, paraxial approximation; a single element in air; monochromatic light at the wavelength set above. Spherical aberration, chromatic aberration, and thick-lens principal-plane shifts are outside this model — a real design bench would carry them next.</p>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var canvas = $("bench"), ctx = canvas.getContext("2d");
+  var state = { shape:"biconvex", source:"lensmaker" };
+
+  var PRESETS = {
+    camera:    { shape:"biconvex",    n:1.52, r1:55,  r2:55,  t:4,  do:180, ho:38, D:25 },
+    magnifier: { shape:"biconvex",    n:1.52, r1:68,  r2:68,  t:6,  do:45,  ho:22, D:40 },
+    telescope: { shape:"planoconvex", n:1.52, r1:310, r2:310, t:5,  do:700, ho:60, D:60 },
+    projector: { shape:"biconvex",    n:1.62, r1:70,  r2:70,  t:5,  do:95,  ho:24, D:45 },
+    diverging: { shape:"biconcave",   n:1.52, r1:55,  r2:55,  t:2,  do:160, ho:38, D:30 }
+  };
+
+  function signedRadii(){
+    var r1 = parseFloat($("r1").value), r2 = parseFloat($("r2").value);
+    switch(state.shape){
+      case "biconvex":    return { R1: r1,        R2: -r2 };
+      case "planoconvex": return { R1: r1,        R2: Infinity };
+      case "biconcave":   return { R1: -r1,       R2: r2 };
+      case "meniscus":    return { R1: r1,        R2: r2 };
+    }
+    return { R1:r1, R2:-r2 };
+  }
+
+  function lensmakerF(){
+    var n = parseFloat($("nIdx").value), d = parseFloat($("thick").value);
+    var s = signedRadii(), R1 = s.R1, R2 = s.R2;
+    var invR1 = isFinite(R1) ? 1/R1 : 0;
+    var invR2 = isFinite(R2) ? 1/R2 : 0;
+    var thickTerm = 0;
+    if (isFinite(R1) && isFinite(R2)) thickTerm = ((n-1)*d)/(n*R1*R2);
+    var invF = (n-1)*(invR1 - invR2 + thickTerm);
+    return { f: invF === 0 ? Infinity : 1/invF, invF: invF, R1:R1, R2:R2, n:n, d:d };
+  }
+
+  function currentF(){
+    if (state.source === "direct"){
+      var f = parseFloat($("fDirect").value);
+      if (f === 0) f = 0.001;
+      return { f:f, fromDirect:true };
+    }
+    var lm = lensmakerF();
+    return { f: lm.f, lm: lm };
+  }
+
+  function fmt(x, dec){
+    if (!isFinite(x)) return "∞";
+    return x.toFixed(dec === undefined ? 1 : dec);
+  }
+  function fmtSigned(x, dec){
+    if (!isFinite(x)) return "∞";
+    return (x > 0 ? "+" : "") + x.toFixed(dec === undefined ? 1 : dec);
+  }
+
+  function compute(){
+    var cf = currentF(), f = cf.f;
+    var d_o = parseFloat($("do").value), ho = parseFloat($("ho").value);
+    var D = parseFloat($("diam").value), lambda = parseFloat($("wave").value);
+    var di, m, hi, atInfinity = false;
+    if (!isFinite(f)){ di = Infinity; m = 0; hi = 0; }
+    else {
+      var denom = (1/f) - (1/d_o);
+      if (Math.abs(denom) < 1e-9 || Math.abs(d_o - f) < 0.6){ atInfinity = true; di = Infinity; m = -Infinity; hi = Infinity; }
+      else { di = 1/denom; m = -di/d_o; hi = m*ho; }
+    }
+    var N = (isFinite(f) && f > 0) ? f/D : NaN;
+    var airy = isFinite(N) ? 2.44 * (lambda/1e6) * N * 1000 : NaN; // µm: 2.44*lambda(mm)*N -> mm, x1000 = µm
+    airy = isFinite(N) ? 2.44 * lambda * N / 1000 : NaN; // µm directly: lambda in nm -> 2.44*lambda*N nm /1000
+    return { f:f, cf:cf, do:d_o, ho:ho, D:D, lambda:lambda, di:di, m:m, hi:hi, atInfinity:atInfinity, N:N, airy:airy };
+  }
+
+  /* ---------- drawing ---------- */
+  function resizeCanvas(){
+    var r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  function draw(c){
+    var W = canvas.getBoundingClientRect().width, H = canvas.getBoundingClientRect().height;
+    ctx.clearRect(0,0,W,H);
+    var axisY = H/2, lensX = W/2;
+    var f = c.f;
+    // scales
+    var reach = Math.max(c.do, isFinite(c.di) ? Math.abs(c.di) : 0, isFinite(f) ? Math.abs(f)*2.2 : 200, 220);
+    reach = Math.min(reach, 1400);
+    var sx = (W/2 - 46) / reach;
+    var maxH = Math.max(c.ho, isFinite(c.hi) ? Math.abs(c.hi) : 0, 34);
+    var sy = (H*0.36) / maxH;
+    var objX = lensX - c.do*sx;
+    var imgX = isFinite(c.di) ? lensX + c.di*sx : null;
+    var lensHalfH = Math.min(H*0.40, Math.max(46, (c.D/2)*sy*1.5));
+
+    // grid
+    ctx.strokeStyle = cssVar("--bench-grid"); ctx.lineWidth = 1;
+    for (var gx = lensX % 50; gx < W; gx += 50){ ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,H); ctx.stroke(); }
+    for (var gy = axisY % 50; gy < H; gy += 50){ ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(W,gy); ctx.stroke(); }
+    // distance ticks every 100mm
+    ctx.fillStyle = "rgba(200,216,235,.75)"; ctx.font = "10px 'IBM Plex Mono', monospace"; ctx.textAlign = "center";
+    ctx.strokeStyle = "rgba(200,216,235,.4)";
+    for (var mm = -600; mm <= 600; mm += 100){
+      if (mm === 0) continue;
+      var tx = lensX + mm*sx; if (tx < 14 || tx > W-14) continue;
+      ctx.beginPath(); ctx.moveTo(tx, axisY-5); ctx.lineTo(tx, axisY+5); ctx.stroke();
+      ctx.fillText(Math.abs(mm) + "", tx, axisY + 20);
+    }
+    // axis
+    ctx.strokeStyle = cssVar("--bench-axis"); ctx.lineWidth = 1.2; ctx.setLineDash([7,5]);
+    ctx.beginPath(); ctx.moveTo(8, axisY); ctx.lineTo(W-8, axisY); ctx.stroke(); ctx.setLineDash([]);
+
+    // focal + 2F points
+    function markF(dist, label){
+      if (!isFinite(dist)) return;
+      [-1,1].forEach(function(sgn){
+        var x = lensX + sgn*dist*sx; if (x < 10 || x > W-10) return;
+        ctx.fillStyle = "#e8c766"; ctx.beginPath(); ctx.arc(x, axisY, 3.4, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = "rgba(232,199,102,.95)"; ctx.font = "600 11px 'IBM Plex Mono', monospace";
+        ctx.fillText(label, x, axisY - 12);
+      });
+    }
+    if (isFinite(f) && f !== 0){ markF(Math.abs(f), f > 0 ? "F" : "F (virtual)"); markF(Math.abs(f)*2, "2F"); }
+
+    // lens shape
+    var s = signedRadii();
+    function bulge(R, isBack){
+      if (!isFinite(R)) return 0;
+      var mag = Math.max(4, Math.min(30, 900/Math.abs(R)));
+      if (!isBack) return R > 0 ? -mag : mag;   // front surface: R>0 bulges left
+      return R < 0 ? mag : -mag;                // back surface: R<0 bulges right
+    }
+    var bL = bulge(s.R1,false), bR = bulge(s.R2,true);
+    var tVis = 5 + parseFloat($("thick").value)*0.7;
+    ctx.beginPath();
+    ctx.moveTo(lensX, axisY - lensHalfH);
+    ctx.quadraticCurveTo(lensX + bL - tVis/2, axisY, lensX, axisY + lensHalfH);
+    ctx.quadraticCurveTo(lensX + bR + tVis/2, axisY, lensX, axisY - lensHalfH);
+    ctx.closePath();
+    ctx.fillStyle = cssVar("--glass"); ctx.fill();
+    ctx.strokeStyle = cssVar("--glass-edge"); ctx.lineWidth = 1.8; ctx.stroke();
+    // aperture stops
+    ctx.fillStyle = "rgba(226,232,240,.9)";
+    ctx.fillRect(lensX-13, axisY - lensHalfH - 12, 26, 5);
+    ctx.fillRect(lensX-13, axisY + lensHalfH + 7, 26, 5);
+    ctx.fillStyle = "rgba(200,216,235,.8)"; ctx.font = "10px 'IBM Plex Mono', monospace";
+    ctx.fillText("D = " + c.D + " mm", lensX, axisY - lensHalfH - 18);
+
+    // object arrow
+    var oTipY = axisY - c.ho*sy;
+    function arrow(x, yTip, color, dashed, label, hLabel){
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.4;
+      ctx.setLineDash(dashed ? [5,4] : []);
+      ctx.beginPath(); ctx.moveTo(x, axisY); ctx.lineTo(x, yTip); ctx.stroke(); ctx.setLineDash([]);
+      var dir = yTip < axisY ? -1 : 1;
+      ctx.beginPath(); ctx.moveTo(x, yTip); ctx.lineTo(x-5, yTip - dir*9); ctx.lineTo(x+5, yTip - dir*9); ctx.closePath(); ctx.fill();
+      ctx.font = "600 11px 'IBM Plex Mono', monospace"; ctx.textAlign = "center";
+      ctx.fillText(label, x, yTip + (dir < 0 ? -14 : 22));
+      ctx.font = "10px 'IBM Plex Mono', monospace";
+      ctx.fillText(hLabel, x, axisY + (dir < 0 ? 32 : -26));
+    }
+    arrow(objX, oTipY, "#f1f5f9", false, "OBJECT", c.ho.toFixed(0) + " mm");
+
+    if (c.atInfinity){
+      // emergent parallel rays
+      ctx.font = "600 11px 'IBM Plex Mono', monospace"; ctx.fillStyle = "#fbbf24"; ctx.textAlign = "left";
+      ctx.fillText("IMAGE AT ∞ — emergent rays parallel", lensX + 18, 26);
+    } else if (imgX !== null){
+      var iTipY = axisY - c.hi*sy;
+      var virtual = c.di < 0;
+      arrow(Math.max(12, Math.min(W-12, imgX)), iTipY, virtual ? "#fda4af" : "#7dd3fc", virtual, virtual ? "VIRTUAL IMAGE" : "IMAGE", Math.abs(c.hi).toFixed(0) + " mm");
+    }
+
+    // rays
+    if (imgX !== null && !c.atInfinity){
+      var iX = Math.max(12, Math.min(W-12, imgX)), iY = axisY - c.hi*sy;
+      var C = { x: lensX, y: axisY };
+      function ray(points, color, dashedAfterLens){
+        ctx.strokeStyle = color; ctx.lineWidth = 1.7;
+        // solid part up to lens
+        ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(points[0].x, points[0].y);
+        for (var i=1;i<points.length;i++) ctx.lineTo(points[i].x, points[i].y);
+        ctx.stroke();
+        if (dashedAfterLens){
+          ctx.setLineDash([5,5]); ctx.beginPath();
+          ctx.moveTo(C.x, dashedAfterLens.y); ctx.lineTo(iX, iY); ctx.stroke(); ctx.setLineDash([]);
+        }
+      }
+      var O = { x: objX, y: oTipY };
+      var lensAtObjY = { x: lensX, y: oTipY };
+      // parallel ray: O -> lens at same height -> image tip (extend past lens if image off-canvas left for virtual)
+      var endP = { x: iX, y: iY };
+      if (c.di < 0){ // virtual: real segment goes lens -> diverging direction away; draw lens->right extrapolated + dashed to image
+        var slopeP = (iY - oTipY) / (iX - lensX || 1);
+        var extX = W - 10, extY = oTipY + slopeP*(extX - lensX);
+        ray([O, lensAtObjY, {x:extX, y:extY}], "#f59e0b", { y: oTipY });
+      } else {
+        ray([O, lensAtObjY, endP], "#f59e0b", null);
+      }
+      // centre ray
+      ray([O, C, { x: iX, y: iY }], "#94a3b8", null);
+      // focal ray: through near focal point
+      if (isFinite(f) && f !== 0){
+        var Fx = lensX - f*sx;
+        var yAtLens = oTipY + (axisY - oTipY) * ((lensX - objX) / ((Fx - objX) || 1));
+        if (isFinite(yAtLens) && Math.abs(yAtLens - axisY) < H){
+          var lensPt = { x: lensX, y: yAtLens };
+          if (c.di < 0){
+            var slopeF = (iY - yAtLens) / (iX - lensX || 1);
+            var extX2 = W - 10, extY2 = yAtLens + slopeF*(extX2 - lensX);
+            ray([O, lensPt, {x:extX2, y:extY2}], "#14b8a6", { y: yAtLens });
+          } else {
+            ray([O, lensPt, { x: iX, y: iY }], "#14b8a6", null);
+          }
+        }
+      }
+    } else if (c.atInfinity && isFinite(f)){
+      var O2 = { x: objX, y: oTipY };
+      var slope = (axisY - oTipY) / (f*sx || 1); // emergent direction
+      ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 1.7;
+      ctx.beginPath(); ctx.moveTo(O2.x, O2.y); ctx.lineTo(lensX, oTipY); ctx.lineTo(W-10, oTipY + slope*(W-10-lensX)); ctx.stroke();
+      ctx.strokeStyle = "#94a3b8";
+      ctx.beginPath(); ctx.moveTo(O2.x, O2.y); ctx.lineTo(W-10, oTipY + (axisY-oTipY)*((W-10-objX)/((lensX-objX)||1)) - (axisY-oTipY) + (axisY - oTipY)*((W-10-objX)/(lensX-objX||1))*0 + ( (axisY-oTipY) )); ctx.stroke();
+    }
+    // lens label
+    ctx.fillStyle = "rgba(200,216,235,.85)"; ctx.font = "10px 'IBM Plex Mono', monospace"; ctx.textAlign = "center";
+    ctx.fillText("f = " + (isFinite(f) ? fmt(f,1) + " mm" : "∞"), lensX, H - 10);
+  }
+
+  /* ---------- readouts ---------- */
+  function update(){
+    var c = compute();
+    // outputs
+    $("oN").textContent = parseFloat($("nIdx").value).toFixed(2);
+    $("oR1").textContent = $("r1").value + " mm";
+    $("oR2").textContent = $("r2").value + " mm";
+    $("oT").textContent = parseFloat($("thick").value).toFixed(1) + " mm";
+    $("oDo").textContent = $("do").value + " mm";
+    $("oHo").textContent = $("ho").value + " mm";
+    $("oD").textContent = $("diam").value + " mm";
+    $("oW").textContent = $("wave").value + " nm";
+    $("oF").textContent = $("fDirect").value + " mm";
+
+    var lm = lensmakerF();
+    var s = signedRadii();
+    var r1s = isFinite(s.R1) ? fmtSigned(s.R1,0) : "∞ (plano)";
+    var r2s = isFinite(s.R2) ? fmtSigned(s.R2,0) : "∞ (plano)";
+    $("lensmakerOut").textContent = "R₁ " + r1s + " · R₂ " + r2s + " · n " + lm.n.toFixed(2) + "  →  f = " + (isFinite(lm.f) ? fmt(lm.f,1) + " mm" : "∞");
+    $("thinOut").textContent = c.atInfinity
+      ? "Object at the focal point — image at infinity."
+      : "1/" + fmt(c.f,1) + " = 1/" + c.do.toFixed(0) + " + 1/" + fmt(c.di,1) + "   (mm⁻¹ check below)";
+
+    var power = isFinite(c.f) && c.f !== 0 ? 1000/c.f : 0;
+    $("rF").textContent = isFinite(c.f) ? fmt(c.f,1) + " mm" : "∞";
+    $("rPower").textContent = isFinite(c.f) ? fmt(power,2) + " dioptres" + (c.f < 0 ? " · diverging" : " · converging") : "afocal";
+    $("rDi").textContent = c.atInfinity ? "∞" : fmt(c.di,1) + " mm";
+    $("rDiType").textContent = c.atInfinity ? "object at focal point" : (c.di > 0 ? "real — light reaches it" : "virtual — same side as object");
+    $("rMag").textContent = c.atInfinity ? "—" : fmtSigned(c.m,2) + "×";
+    $("rMagType").textContent = c.atInfinity ? "collimated output" : (c.m < 0 ? "inverted" : "upright") + " · " + (Math.abs(c.m) >= 1 ? "enlarged" : "reduced");
+    $("rFnum").textContent = isFinite(c.N) ? "f/" + fmt(c.N,1) : "—";
+    $("rAiry").textContent = isFinite(c.airy) ? "Airy Ø " + fmt(c.airy,2) + " µm" : "converging lenses only";
+
+    var v = $("verdict");
+    if (c.atInfinity){ v.textContent = "Image at infinity"; v.className = "verdict warn"; }
+    else if (c.di > 0){ v.textContent = "Real image · " + (c.m < 0 ? "inverted" : "upright"); v.className = "verdict good"; }
+    else { v.textContent = "Virtual image · upright — the magnifier case"; v.className = "verdict warn"; }
+
+    $("tRadii").textContent = r1s + " / " + r2s + " mm";
+    $("tPower").textContent = isFinite(c.f) ? fmt(power,2) + " D" : "0 D";
+    $("tHi").textContent = c.atInfinity ? "∞" : fmt(c.hi,1) + " mm (" + fmtSigned(c.m,2) + "×)";
+    $("tChar").textContent = c.atInfinity ? "At infinity" : (c.di > 0 ? "Real, " : "Virtual, ") + (c.m < 0 ? "inverted" : "upright");
+    var rel = !isFinite(c.f) ? "—" : (Math.abs(c.do - Math.abs(c.f)) < 1 ? "at F" : (c.do < Math.abs(c.f) ? "inside F" : (c.do < 2*Math.abs(c.f) ? "between F and 2F" : (Math.abs(c.do - 2*Math.abs(c.f)) < 2 ? "at 2F" : "beyond 2F"))));
+    $("tObjPos").textContent = c.do.toFixed(0) + " mm — " + rel;
+    $("tAiry").textContent = isFinite(c.airy) ? fmt(c.airy,2) + " µm at " + c.lambda + " nm" : "—";
+    $("tD").textContent = c.D.toFixed(0) + " mm" + (isFinite(c.N) ? " · f/" + fmt(c.N,1) : "");
+    var resid = (isFinite(c.f) && isFinite(c.di)) ? (1/c.f - (1/c.do + 1/c.di)) : 0;
+    $("tResid").textContent = c.atInfinity ? "— (dᵢ = ∞)" : resid.toExponential(1) + " mm⁻¹ ≈ 0";
+    $("checkOut").textContent = c.atInfinity ? "Check: dₒ = f, so 1/dᵢ = 0 — the emergent beam is collimated." :
+      "Check: 1/f − (1/dₒ + 1/dᵢ) = " + resid.toExponential(1) + " ≈ 0 · m = −dᵢ/dₒ = " + fmtSigned(c.m,3);
+
+    draw(c);
+  }
+
+  /* ---------- wiring ---------- */
+  ["nIdx","r1","r2","thick","do","ho","diam","wave","fDirect"].forEach(function(id){
+    $(id).addEventListener("input", function(){ clearPresets(); update(); });
+  });
+  function clearPresets(){ document.querySelectorAll(".preset-btn").forEach(function(b){ b.classList.remove("active"); }); }
+
+  document.querySelectorAll("#shapeSeg button").forEach(function(b){
+    b.addEventListener("click", function(){
+      document.querySelectorAll("#shapeSeg button").forEach(function(x){ x.classList.remove("active"); });
+      b.classList.add("active"); state.shape = b.getAttribute("data-shape"); clearPresets(); update();
+    });
+  });
+  $("srcLens").addEventListener("click", function(){
+    state.source = "lensmaker"; $("srcLens").classList.add("active"); $("srcDirect").classList.remove("active");
+    $("directWrap").classList.add("hidden"); update();
+  });
+  $("srcDirect").addEventListener("click", function(){
+    state.source = "direct"; $("srcDirect").classList.add("active"); $("srcLens").classList.remove("active");
+    $("directWrap").classList.remove("hidden");
+    var lm = lensmakerF(); if (isFinite(lm.f)) $("fDirect").value = Math.max(-200, Math.min(320, Math.round(lm.f)));
+    update();
+  });
+
+  document.querySelectorAll(".preset-btn").forEach(function(b){
+    b.addEventListener("click", function(){
+      var p = PRESETS[b.getAttribute("data-preset")]; if (!p) return;
+      clearPresets(); b.classList.add("active");
+      state.shape = p.shape; state.source = "lensmaker";
+      $("srcLens").classList.add("active"); $("srcDirect").classList.remove("active"); $("directWrap").classList.add("hidden");
+      document.querySelectorAll("#shapeSeg button").forEach(function(x){ x.classList.toggle("active", x.getAttribute("data-shape") === p.shape); });
+      $("nIdx").value = p.n; $("r1").value = p.r1; $("r2").value = p.r2; $("thick").value = p.t;
+      $("do").value = p.do; $("ho").value = p.ho; $("diam").value = p.D;
+      update();
+    });
+  });
+
+  var darkMq = window.matchMedia("(prefers-color-scheme: dark)");
+  if (darkMq.addEventListener) darkMq.addEventListener("change", update);
+  window.addEventListener("resize", function(){ resizeCanvas(); update(); });
+
+  resizeCanvas(); update();
+})();
+</script>
+</body>
+</html>

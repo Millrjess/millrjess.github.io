@@ -8,6 +8,29 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
+// v033: native selects are hidden behind the app's own dropdown
+// control, so Playwright's selectOption (which needs a visible
+// select) drives the dropdown instead: open the button, click the
+// row for the option whose value or label matches.
+async function ddSelect(page, sel, value) {
+  const ok = await page.evaluate(([s, v]) => {
+    const el = document.querySelector(s);
+    if (!el) return false;
+    const wrap = el.closest('.dd-wrap');
+    const btn = wrap && wrap.querySelector('.dd-btn');
+    if (btn) btn.click();
+    const list = wrap && wrap.querySelector('.dd-list');
+    if (!list) return false;
+    const idx = [...el.options].findIndex((o) => o.value === v || o.textContent === v);
+    const row = [...list.querySelectorAll('.dd-option')][idx];
+    if (row) { row.click(); return true; }
+    return false;
+  }, [sel, value]);
+  await page.waitForTimeout(200);
+  return ok;
+}
+
+
 const APP_DIR = process.argv[2];
 const LS_KEY = process.argv[3] || "newChapterTracker.v1";
 const LABEL = process.argv[4] || "app";
@@ -108,7 +131,7 @@ async function main() {
     };
 
     // 1. Today is Saturday Nov 14, 2026: rest day in both plans.
-    check("rest day title", (await txt("#strength-routine-title")) === "Today's routine: Rest day", await txt("#strength-routine-title"));
+    check("rest day title", (await txt("#strength-routine-title")) === "Rest day", await txt("#strength-routine-title"));
     check("rest day message", (await txt("#strength-routine-list")).indexOf("Rest day. Walking counts today.") !== -1);
     check("rest day has no Log buttons", (await count("#strength-routine-list [data-log-routine]")) === 0);
 
@@ -116,10 +139,10 @@ async function main() {
     await page.click("#day-prev");
     await sleep(300);
     await ensureRoutineOpen();
-    check("Friday title is Lower B", (await txt("#strength-routine-title")) === "Today's routine: Lower B", await txt("#strength-routine-title"));
+    check("Friday title is Lower B", (await txt("#strength-routine-title")) === "Lower B", await txt("#strength-routine-title"));
     check("Lower B has 6 exercises", (await count("#strength-routine-list .entry")) === 6);
     check("warmup line shown", (await txt("#strength-routine-warmup")).indexOf("Warm up: 5-minute walk") === 0);
-    check("medical advice line shown", (await txt("#strength-routine-note")).indexOf("General fitness information, not medical advice.") === 0);
+    check("medical advice line shown", (await txt("#fitness-disclaimer")).indexOf("General fitness information, not medical advice.") === 0);
     check("shot day line shown", (await txt("#strength-routine-shot")).indexOf("On shot day, if you feel nauseated or tired") === 0);
     check("Bulgarian Split Squat present", (await txt("#strength-routine-list")).indexOf("Bulgarian Split Squat") !== -1);
 
@@ -232,16 +255,16 @@ async function main() {
     await page.evaluate(() => { const sel = document.getElementById("set-strength-plan"); if (sel) { const d = sel.closest("details"); if (d) d.open = true; } });
     await sleep(200);
     check("plan select defaults to 4day", await page.evaluate(() => document.getElementById("set-strength-plan").value === "4day"));
-    await page.selectOption("#set-strength-plan", "3day");
+    await ddSelect(page, "#set-strength-plan", "3day");
     await sleep(900); // autosave debounce
     const st4 = await store();
     check("plan saved as 3day", st4 && st4.settings && st4.settings.strengthPlan === "3day");
     await page.click('.tab-btn[data-tab="today"]');
     await sleep(300);
     // The Today tab may reset to today (Saturday, rest day); step back to Friday if so.
-    if ((await txt("#strength-routine-title")) === "Today's routine: Rest day") { await page.click("#day-prev"); await sleep(300); }
+    if ((await txt("#strength-routine-title")) === "Rest day") { await page.click("#day-prev"); await sleep(300); }
     await ensureRoutineOpen();
-    check("Friday title is Full-body on 3-day plan", (await txt("#strength-routine-title")) === "Today's routine: Full-body", await txt("#strength-routine-title"));
+    check("Friday title is Full-body on 3-day plan", (await txt("#strength-routine-title")) === "Full-body", await txt("#strength-routine-title"));
     check("Full-body has 6 exercises", (await count("#strength-routine-list .entry")) === 6);
 
     // 9. Settings reset-all clears every customization.
@@ -265,7 +288,7 @@ async function main() {
     check("reset-all status shown", (await txt("#strength-reset-msg")) === "Routine changes reset.");
     await page.click('.tab-btn[data-tab="today"]');
     await sleep(300);
-    if ((await txt("#strength-routine-title")) === "Today's routine: Rest day") { await page.click("#day-prev"); await sleep(300); }
+    if ((await txt("#strength-routine-title")) === "Rest day") { await page.click("#day-prev"); await sleep(300); }
     await ensureRoutineOpen();
     check("after reset-all: Goblet Squat back", (await txt("#strength-routine-list")).indexOf("Goblet Squat, 3 x 10") !== -1);
 
@@ -276,7 +299,7 @@ async function main() {
     await sleep(300);
     await page.evaluate(() => { const sel = document.getElementById("set-strength-plan"); if (sel) { const d = sel.closest("details"); if (d) d.open = true; } });
     await sleep(200);
-    await page.selectOption("#set-strength-plan", "4day");
+    await ddSelect(page, "#set-strength-plan", "4day");
     await sleep(900);
     await page.click('.tab-btn[data-tab="today"]');
     await sleep(300);
@@ -315,7 +338,7 @@ async function main() {
     // 10c. Add Dead Bug to Monday.
     await page.click("#strength-week-add-open");
     await sleep(200);
-    await page.selectOption("#strength-week-add-select", "Dead Bug");
+    await ddSelect(page, "#strength-week-add-select", "Dead Bug");
     await page.click("#strength-week-add-btn");
     await sleep(300);
     check("Dead Bug added to Monday", (await txt("#strength-week-day-list")).indexOf("Dead Bug, 2 x 10 each side") !== -1);
@@ -350,7 +373,7 @@ async function main() {
     await sleep(300);
     await page.evaluate(() => { const sel = document.getElementById("set-strength-plan"); if (sel) { const d = sel.closest("details"); if (d) d.open = true; } });
     await sleep(200);
-    await page.selectOption("#set-strength-plan", "3day");
+    await ddSelect(page, "#set-strength-plan", "3day");
     await sleep(900);
     await page.click('.tab-btn[data-tab="today"]');
     await sleep(300);
@@ -377,7 +400,7 @@ async function main() {
     await sleep(300);
     await page.evaluate(() => { const sel = document.getElementById("set-strength-plan"); if (sel) { const d = sel.closest("details"); if (d) d.open = true; } });
     await sleep(200);
-    await page.selectOption("#set-strength-plan", "4day");
+    await ddSelect(page, "#set-strength-plan", "4day");
     await sleep(900);
     await page.click('.tab-btn[data-tab="today"]');
     await sleep(300);
@@ -411,7 +434,7 @@ async function main() {
     check("Movement row label", (await txt("#movement-row .fitness-row-label")) === "Movement");
     check("Strength row label", (await txt("#strength-row .fitness-row-label")) === "Strength");
     check("Plan the week row label", (await txt("#strength-week-row .fitness-row-label")) === "Plan the week");
-    check("Movement row status shows minutes of 30", /^\d+ of 30 min/.test((await txt("#movement-row-status")) || ""), await txt("#movement-row-status"));
+    check("Movement row status shows moves progress only (v023 item 2)", /^\d+ of \d+ moves done$/.test((await txt("#movement-row-status")) || ""), await txt("#movement-row-status"));
     check("Strength row status is Lower B, 6 exercises, 1 logged", (await txt("#strength-row-status")) === "Lower B · 6 exercises · 1 logged");
     check("Plan the week row status is 4 workouts", (await txt("#strength-week-row-status")) === "4 workouts · Mon, Tue, Thu, Fri");
     check("strength detail hidden on first view", await page.evaluate(() => document.getElementById("strength-detail").hidden));
@@ -429,7 +452,7 @@ async function main() {
     check("My Exercises tab selected", await page.evaluate(() => document.getElementById("strength-tab-mine").getAttribute("aria-selected") === "true"));
     check("History tab present", (await count("#strength-tab-history")) === 1);
     check("All Exercises tab present", (await count("#strength-tab-all")) === 1);
-    check("routine shows Lower B", (await txt("#strength-routine-title")) === "Today's routine: Lower B");
+    check("routine shows Lower B", (await txt("#strength-routine-title")) === "Lower B");
     check("Undo button visible after opening the row", await page.evaluate(() => {
       const b = document.querySelector('[data-unlog-routine="Dumbbell Deadlift"]');
       return b && b.offsetParent !== null;
@@ -693,7 +716,7 @@ async function main() {
     await page.click("#day-prev");
     await sleep(300);
     await ensureRoutineOpen();
-    check("Friday title is Lower B for weight check", (await txt("#strength-routine-title")) === "Today's routine: Lower B");
+    check("Friday title is Lower B for weight check", (await txt("#strength-routine-title")) === "Lower B");
     check("Hip Thrust weight input starts blank", (await page.inputValue('.routine-weight-input[data-weight-for="Hip Thrust"]')) === "");
     check("Deadlift weight input prefilled with last weight 30", (await page.inputValue('.routine-weight-input[data-weight-for="Dumbbell Deadlift"]')) === "30");
     await page.fill('.routine-weight-input[data-weight-for="Hip Thrust"]', "40");
@@ -861,7 +884,7 @@ async function main() {
     check("picker visible with no shot day", await page.evaluate(() => { const p = document.getElementById("next-shot-day-picker"); return !!p && !p.classList.contains("hidden"); }));
     check("empty-state line points at the picker", (await txt("#next-injection-line")) === "Set your shot day below.");
     check("Set shot day button stays hidden", await page.evaluate(() => document.getElementById("goto-shot-day-btn").classList.contains("hidden")));
-    await page.selectOption("#next-shot-day-select", "Wednesday");
+    await ddSelect(page, "#next-shot-day-select", "Wednesday");
     await sleep(300);
     const stShot = await store();
     check("picker writes shot day to settings", !!(stShot && stShot.settings && stShot.settings.shotDay === "Wednesday"));
@@ -893,16 +916,16 @@ async function main() {
     await page.evaluate(() => { const sel = document.getElementById("set-strength-plan"); if (sel) { const d = sel.closest("details"); if (d) d.open = true; } });
     await sleep(200);
     check("plan select offers ymca", await page.evaluate(() => Array.from(document.getElementById("set-strength-plan").options).some((o) => o.value === "ymca")));
-    await page.selectOption("#set-strength-plan", "ymca");
+    await ddSelect(page, "#set-strength-plan", "ymca");
     await sleep(900);
     const stYmca = await store();
     check("plan saved as ymca", stYmca && stYmca.settings && stYmca.settings.strengthPlan === "ymca");
     await page.click('.tab-btn[data-tab="today"]');
     await sleep(300);
     check("Plan the week row is 3 workouts Mon Wed Fri", (await txt("#strength-week-row-status")) === "3 workouts · Mon, Wed, Fri");
-    if ((await txt("#strength-routine-title")) === "Today's routine: Rest day") { await page.click("#day-prev"); await sleep(300); }
+    if ((await txt("#strength-routine-title")) === "Rest day") { await page.click("#day-prev"); await sleep(300); }
     await ensureRoutineOpen();
-    check("Friday title is Full-body on ymca plan", (await txt("#strength-routine-title")) === "Today's routine: Full-body", await txt("#strength-routine-title"));
+    check("Friday title is Full-body on ymca plan", (await txt("#strength-routine-title")) === "Full-body", await txt("#strength-routine-title"));
     check("Friday Full-body has 7 exercises", (await count("#strength-routine-list .entry")) === 7);
     check("Friday Leg Press shows planned 50 lbs", (await txt("#strength-routine-list")).indexOf("Leg Press, 2 x 12, 50 lbs") !== -1);
     check("Friday Lat Pulldown shows planned 25 lbs", (await txt("#strength-routine-list")).indexOf("Lat Pulldown, 2 x 12, 25 lbs") !== -1);
@@ -914,7 +937,7 @@ async function main() {
     await page.click("#day-prev");
     await sleep(300);
     await ensureRoutineOpen();
-    check("Wednesday title is Lower", (await txt("#strength-routine-title")) === "Today's routine: Lower", await txt("#strength-routine-title"));
+    check("Wednesday title is Lower", (await txt("#strength-routine-title")) === "Lower", await txt("#strength-routine-title"));
     check("Wednesday Lower has 7 exercises", (await count("#strength-routine-list .entry")) === 7);
     check("Wednesday Leg Press shows planned 60 lbs", (await txt("#strength-routine-list")).indexOf("Leg Press, 3 x 12, 60 lbs") !== -1);
     check("Wednesday Hip Abduction shows 3 x 15, 30 lbs", (await txt("#strength-routine-list")).indexOf("Hip Abduction, 3 x 15, 30 lbs") !== -1);
@@ -938,7 +961,7 @@ async function main() {
     await page.click("#day-prev");
     await sleep(300);
     await ensureRoutineOpen();
-    check("Monday title is Upper", (await txt("#strength-routine-title")) === "Today's routine: Upper", await txt("#strength-routine-title"));
+    check("Monday title is Upper", (await txt("#strength-routine-title")) === "Upper", await txt("#strength-routine-title"));
     check("Monday Upper has 7 exercises", (await count("#strength-routine-list .entry")) === 7);
     check("Monday Chest Press shows planned 20 lbs", (await txt("#strength-routine-list")).indexOf("Chest Press machine, 3 x 12, 20 lbs") !== -1);
     check("Monday Lat Pulldown shows planned 30 lbs", (await txt("#strength-routine-list")).indexOf("Lat Pulldown, 3 x 12, 30 lbs") !== -1);
@@ -990,7 +1013,7 @@ async function main() {
     // Add Dead Bug to Monday in the week view, then reset the day.
     await page.click("#strength-week-add-open");
     await sleep(200);
-    await page.selectOption("#strength-week-add-select", "Dead Bug");
+    await ddSelect(page, "#strength-week-add-select", "Dead Bug");
     await page.click("#strength-week-add-btn");
     await sleep(300);
     check("Dead Bug added to Monday in week view", (await txt("#strength-week-day-list")).indexOf("Dead Bug, 2 x 10 each side") !== -1);
@@ -1021,15 +1044,15 @@ async function main() {
     await sleep(300);
     await page.evaluate(() => { const sel = document.getElementById("set-strength-plan"); if (sel) { const d = sel.closest("details"); if (d) d.open = true; } });
     await sleep(200);
-    await page.selectOption("#set-strength-plan", "4day");
+    await ddSelect(page, "#set-strength-plan", "4day");
     await sleep(900);
     const stBack = await store();
     check("plan switched back to 4day", !!(stBack && stBack.settings && stBack.settings.strengthPlan === "4day"));
     await page.click('.tab-btn[data-tab="today"]');
     await sleep(300);
-    if ((await txt("#strength-routine-title")) === "Today's routine: Rest day") { await page.click("#day-prev"); await sleep(300); }
+    if ((await txt("#strength-routine-title")) === "Rest day") { await page.click("#day-prev"); await sleep(300); }
     await ensureRoutineOpen();
-    check("Friday title is Lower B on 4-day plan", (await txt("#strength-routine-title")) === "Today's routine: Lower B", await txt("#strength-routine-title"));
+    check("Friday title is Lower B on 4-day plan", (await txt("#strength-routine-title")) === "Lower B", await txt("#strength-routine-title"));
 
     // 21b. v099 checkmarks: a logged exercise shows a checkmark, the
     // whole day logged shows Workout complete, and a new day starts
@@ -1057,7 +1080,7 @@ async function main() {
     await page.evaluate(() => document.getElementById("day-prev").click());
     await sleep(300);
     await ensureRoutineOpen();
-    check("Tuesday Nov 10 title is Lower A", (await txt("#strength-routine-title")) === "Today's routine: Lower A", await txt("#strength-routine-title"));
+    check("Tuesday Nov 10 title is Lower A", (await txt("#strength-routine-title")) === "Lower A", await txt("#strength-routine-title"));
     check("Tuesday Nov 10 has no checkmarks", (await count("#strength-routine-list .routine-done")) === 0);
     check("Tuesday Nov 10 not complete", (await txt("#strength-routine-list")).indexOf("Workout complete") === -1);
     // The week view derives the same checkmarks from the store: seed
@@ -1145,7 +1168,7 @@ async function main() {
     await page.evaluate(() => document.getElementById("day-prev").click());
     await sleep(300);
     await ensureRoutineOpen();
-    check("Friday Nov 13 title is Lower B", (await txt("#strength-routine-title")) === "Today's routine: Lower B", await txt("#strength-routine-title"));
+    check("Friday Nov 13 title is Lower B", (await txt("#strength-routine-title")) === "Lower B", await txt("#strength-routine-title"));
     await page.click("#strength-tab-all");
     await sleep(300);
     check("All Exercises lists Cable Crossover", (await txt("#strength-all-exercises")).indexOf("Cable Crossover, 3 x 12") !== -1);
@@ -1187,7 +1210,7 @@ async function main() {
     }));
     await page.click('[data-routine-pick="Upper A"]');
     await sleep(300);
-    check("picker loads Upper A for Friday only", (await txt("#strength-routine-title")) === "Today's routine: Upper A", await txt("#strength-routine-title"));
+    check("picker loads Upper A for Friday only", (await txt("#strength-routine-title")) === "Upper A", await txt("#strength-routine-title"));
     check("picker shows Bench Press on Friday", (await txt("#strength-routine-list")).indexOf("Dumbbell Bench Press, 3 x 10") !== -1);
     const stPick = await store();
     check("override stored for the date only", !!(stPick && stPick.settings.strengthDateRoutine && stPick.settings.strengthDateRoutine["2026-11-13"] === "Upper A"));
@@ -1207,7 +1230,7 @@ async function main() {
     // Picking the weekday routine clears the override.
     await page.click('[data-routine-pick="Lower B"]');
     await sleep(300);
-    check("picker back to Lower B", (await txt("#strength-routine-title")) === "Today's routine: Lower B");
+    check("picker back to Lower B", (await txt("#strength-routine-title")) === "Lower B");
     const stPick2 = await store();
     check("override cleared", !(stPick2 && stPick2.settings.strengthDateRoutine && stPick2.settings.strengthDateRoutine["2026-11-13"]));
     // Compact rows: all six logged, so none is expanded by itself.
@@ -1348,7 +1371,7 @@ async function main() {
     check("every cardio entry carries an intensity tag", cardio25.allTagged);
     check("run, spin, jump rope are Vigorous", cardio25.vigorous.every((v) => v === "Vigorous"), cardio25.vigorous.join(", "));
     check("yoga and tai chi stay balance moves", !!(cardio25.yoga && cardio25.yoga.intensity === "Balance") && !!(cardio25.taiChi && cardio25.taiChi.intensity === "Balance"));
-    check("weekly movement total line present", (await txt("#movement-total")).indexOf("This week:") !== -1 && (await txt("#movement-total")).indexOf("of 150 minutes.") !== -1, await txt("#movement-total"));
+    check("weekly movement total line carries the weekly figure only (v023 item 2)", /^\d+ of 150 min this week\.$/.test((await txt("#movement-total")) || ""), await txt("#movement-total"));
     const moveHidden25 = await page.evaluate(() => { const d = document.getElementById("movement-detail"); return d ? d.hidden : false; });
     if (moveHidden25) { await page.click("#movement-row"); await sleep(200); }
     await page.click("#movement-customize");
@@ -1466,14 +1489,14 @@ async function main() {
     check("Lighter day link present on a workout day", (await count("#strength-lighter-day-btn")) === 1);
     await page.click("#strength-lighter-day-btn");
     await sleep(300);
-    check("Lighter day loads for Friday only", (await txt("#strength-routine-title")) === "Today's routine: Lighter day", await txt("#strength-routine-title"));
+    check("Lighter day loads for Friday only", (await txt("#strength-routine-title")) === "Lighter day", await txt("#strength-routine-title"));
     check("Lighter day has the walk and the chair moves", (await txt("#strength-routine-list")).indexOf("5-minute walk") !== -1 && (await txt("#strength-routine-list")).indexOf("Sit-to-stand") !== -1 && (await txt("#strength-routine-list")).indexOf("Gentle full-body stretch") !== -1);
     check("Lighter day offers a way back", (await count("#strength-lighter-day-back")) === 1);
     const lighterStore25 = await store();
     check("lighter day stored as a date routine", !!(lighterStore25 && lighterStore25.settings.strengthDateRoutine && lighterStore25.settings.strengthDateRoutine["2026-11-13"] === "Lighter day"));
     await page.click("#strength-routine-reset-btn");
     await sleep(300);
-    check("reset restores Lower B", (await txt("#strength-routine-title")) === "Today's routine: Lower B", await txt("#strength-routine-title"));
+    check("reset restores Lower B", (await txt("#strength-routine-title")) === "Lower B", await txt("#strength-routine-title"));
 
     // 25f. Reset week clears the week's changes and only shows when
     // there are changes. The week view opens on the next workout day
@@ -1577,7 +1600,7 @@ async function main() {
     check("custom plan saved with Monday reordered", !!(planStore25 && planStore25.settings.strengthCustomPlan && planStore25.settings.strengthCustomPlan.days["1"] && planStore25.settings.strengthCustomPlan.days["1"].exercises.length === 8 && planStore25.settings.strengthCustomPlan.days["1"].exercises[6].name === "Glute Bridge" && planStore25.settings.strengthCustomPlan.days["1"].exercises[7].name === "Bodyweight Squat"));
     check("custom plan Friday has the push-up last", !!(planStore25 && planStore25.settings.strengthCustomPlan && planStore25.settings.strengthCustomPlan.days["5"] && planStore25.settings.strengthCustomPlan.days["5"].exercises.length === 7 && planStore25.settings.strengthCustomPlan.days["5"].exercises[6].name === "Push-up, or knee push-up"));
     check("custom plan active after save", !!(planStore25 && planStore25.settings.strengthCustomPlanActive));
-    check("Today shows Full-body", (await txt("#strength-routine-title")) === "Today's routine: Full-body · My plan", await txt("#strength-routine-title"));
+    check("Today shows Full-body", (await txt("#strength-routine-title")) === "Full-body · My plan", await txt("#strength-routine-title"));
     check("Friday routine shows the added push-up", (await txt("#strength-routine-list")).indexOf("Push-up, or knee push-up, 2 x 10") !== -1);
     check("routine picker lists the three custom routines", (await count("#strength-routine-picker [data-routine-pick]")) === 3);
     check("routine picker lists Full-body", (await count('[data-routine-pick="Full-body"]')) === 1);
@@ -1586,28 +1609,28 @@ async function main() {
     await sleep(300);
     await page.evaluate(() => { const sel = document.getElementById("set-strength-plan"); if (sel) { const d = sel.closest("details"); if (d) d.open = true; } });
     await sleep(200);
-    await page.selectOption("#set-strength-plan", "4day");
+    await ddSelect(page, "#set-strength-plan", "4day");
     await sleep(900);
     const backStore25 = await store();
     check("switching back deactivates the custom plan", !!(backStore25 && !backStore25.settings.strengthCustomPlanActive));
     check("custom plan kept after switching back", !!(backStore25 && backStore25.settings.strengthCustomPlan));
     await page.click('.tab-btn[data-tab="today"]');
     await sleep(300);
-    if ((await txt("#strength-routine-title")) === "Today's routine: Rest day") { await page.click("#day-prev"); await sleep(300); }
+    if ((await txt("#strength-routine-title")) === "Rest day") { await page.click("#day-prev"); await sleep(300); }
     await ensureRoutineOpen();
-    check("Today is Lower B again", (await txt("#strength-routine-title")) === "Today's routine: Lower B", await txt("#strength-routine-title"));
+    check("Today is Lower B again", (await txt("#strength-routine-title")) === "Lower B", await txt("#strength-routine-title"));
     await page.click('.tab-btn[data-tab="more"]');
     await page.click('.more-item[data-more-goto="settings"]');
     await sleep(300);
     await page.evaluate(() => { const sel = document.getElementById("set-strength-plan"); if (sel) { const d = sel.closest("details"); if (d) d.open = true; } });
     await sleep(200);
-    await page.selectOption("#set-strength-plan", "custom");
+    await ddSelect(page, "#set-strength-plan", "custom");
     await sleep(900);
     await page.click('.tab-btn[data-tab="today"]');
     await sleep(300);
-    if ((await txt("#strength-routine-title")) === "Today's routine: Rest day") { await page.click("#day-prev"); await sleep(300); }
+    if ((await txt("#strength-routine-title")) === "Rest day") { await page.click("#day-prev"); await sleep(300); }
     await ensureRoutineOpen();
-    check("custom plan reactivates from Settings", (await txt("#strength-routine-title")) === "Today's routine: Full-body · My plan", await txt("#strength-routine-title"));
+    check("custom plan reactivates from Settings", (await txt("#strength-routine-title")) === "Full-body · My plan", await txt("#strength-routine-title"));
     const customSwap25 = await page.evaluate((k) => {
       let st = null;
       try { st = JSON.parse(localStorage.getItem(k)); } catch {}
@@ -1643,21 +1666,21 @@ async function main() {
     check("Reset all status shown", (await txt("#strength-reset-msg")) === "Routine changes reset.");
     await page.click('.tab-btn[data-tab="today"]');
     await sleep(300);
-    if ((await txt("#strength-routine-title")) === "Today's routine: Rest day") { await page.click("#day-prev"); await sleep(300); }
+    if ((await txt("#strength-routine-title")) === "Rest day") { await page.click("#day-prev"); await sleep(300); }
     await ensureRoutineOpen();
-    check("Today is Lower B after Reset all", (await txt("#strength-routine-title")) === "Today's routine: Lower B", await txt("#strength-routine-title"));
+    check("Today is Lower B after Reset all", (await txt("#strength-routine-title")) === "Lower B", await txt("#strength-routine-title"));
     await page.click('.tab-btn[data-tab="more"]');
     await page.click('.more-item[data-more-goto="settings"]');
     await sleep(300);
     await page.evaluate(() => { const sel = document.getElementById("set-strength-plan"); if (sel) { const d = sel.closest("details"); if (d) d.open = true; } });
     await sleep(200);
-    await page.selectOption("#set-strength-plan", "custom");
+    await ddSelect(page, "#set-strength-plan", "custom");
     await sleep(900);
     await page.click('.tab-btn[data-tab="today"]');
     await sleep(300);
-    if ((await txt("#strength-routine-title")) === "Today's routine: Rest day") { await page.click("#day-prev"); await sleep(300); }
+    if ((await txt("#strength-routine-title")) === "Rest day") { await page.click("#day-prev"); await sleep(300); }
     await ensureRoutineOpen();
-    check("custom plan restores after Reset all", (await txt("#strength-routine-title")) === "Today's routine: Full-body · My plan", await txt("#strength-routine-title"));
+    check("custom plan restores after Reset all", (await txt("#strength-routine-title")) === "Full-body · My plan", await txt("#strength-routine-title"));
 
     await freshCtx.close();
 

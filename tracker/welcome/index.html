@@ -13,7 +13,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Welcome to New Chapter GLP-1 Tracker™</title>
-<meta name="description" content="Welcome to New Chapter GLP-1 Tracker™. Get your access code and start tracking shots, protein, water, and movement.">
+<meta name="description" content="Welcome to New Chapter GLP-1 Tracker™. Connect your AI Wellness Companion and start tracking shots, protein, water, and movement.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="canonical" href="https://millerwebcare.com/tracker/welcome/">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/dm-sans-latin.woff2" crossorigin>
@@ -31,6 +31,7 @@
 body { font-family: var(--sans); background: var(--surface); color: var(--ink); line-height: 1.6; font-size: 1.125rem; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .card { background: #fff; border-radius: 24px; padding: 48px 40px; max-width: 520px; width: 100%; text-align: center; box-shadow: 0 24px 60px -20px rgba(0,0,0,.15); }
 h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(1.8rem, 5vw, 2.4rem); margin-bottom: 12px; }
+h2 { font-family: var(--serif); font-weight: 400; font-size: 1.3rem; margin: 28px 0 12px; text-align: left; }
 p { color: var(--muted); margin-bottom: 16px; }
 .app-link { display: inline-block; margin: 20px 0; padding: 16px 36px; background: var(--gold); color: #2D2D2D; font-weight: 700; font-size: 1.1rem; border-radius: 100px; text-decoration: none; }
 .app-link:hover { transform: translateY(-2px); }
@@ -54,94 +55,39 @@ body{overflow-wrap:break-word}
 <main id="main" tabindex="-1">
 <div class="card">
   <h1>You're in. Welcome.</h1>
-  <p>Completed your purchase? Here is how to connect your AI Wellness Companion in the app, using the email address from your receipt:</p>
+  <p>Your subscription connects your AI Wellness Companion inside the app. Here is how:</p>
+  <h2>Connect the Companion</h2>
   <ul class="steps">
-    <li><span class="step-num">1</span><span><strong>Get your access code</strong> below, using your purchase email. Your code appears on this page.</span></li>
-    <li><span class="step-num">2</span><span><strong>Open the app</strong> from its home-screen icon, then tap More → Settings → AI Wellness Companion access.</span></li>
-    <li><span class="step-num">3</span><span><strong>Enter the 6-digit code and select Connect.</strong> When it works, you will see 'Your AI Wellness Companion is connected and ready.'</span></li>
+    <li><span class="step-num">1</span><span><strong>Subscribe in the app</strong> (Google Play, with the Apple App Store release planned for February 2027).</span></li>
+    <li><span class="step-num">2</span><span><strong>Open the app</strong> from its home-screen icon, then tap More → Settings.</span></li>
+    <li><span class="step-num">3</span><span><strong>Tap Connect Companion.</strong> Your store subscription links itself, and you will see 'Your AI Wellness Companion is connected and ready.'</span></li>
   </ul>
 
-  <div class="note" id="recover-box" style="margin-top:16px">
-    <strong>Your access code.</strong> Enter the email address you used for your purchase.
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
-      <input type="email" id="recover-email" placeholder="you@example.com" style="flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:1rem" aria-label="Purchase email">
-      <button id="recover-btn" class="app-link" style="margin:0;padding:10px 20px;font-size:1rem;border:none;cursor:pointer">Get code</button>
-    </div>
-    <p id="recover-msg" style="margin:10px 0 0;font-size:.9rem"></p>
-    <p id="code-display" style="display:none;margin:16px 0 0;font-size:clamp(1.6rem,9vw,2.5rem);font-weight:700;letter-spacing:.22em;margin-right:-.22em;white-space:nowrap;overflow-wrap:normal;word-break:keep-all;text-align:center;color:var(--sage-dark)"></p>
-    <p id="code-hint" class="muted" style="display:none;margin:12px 0 0;font-size:.95rem;line-height:1.6;text-align:center">This code expires in 24 hours. If it expires, enter your email again for a fresh one. No charge and no new purchase.</p>
-  </div>
 
   <div class="note" style="margin-top:16px">
     <strong>New to the app?</strong><br>
     <a href="../../tracker-app/" class="app-link" style="margin:10px 0 0">Open My Tracker</a>
-    <p class="muted" style="margin:10px 0 0">On iPhone: open the tracker in Safari, then Share &rarr; Add to Home Screen. Install the app first, then activate the Companion inside it.</p>
+    <p class="muted" style="margin:10px 0 0">On iPhone: open the tracker in Safari, then Share &rarr; Add to Home Screen. Install the app first, then connect the Companion inside it.</p>
     <p class="muted" style="margin:10px 0 0">Your entries live only in this app on this phone. Always open it from its home-screen icon. Safari or a link shows a separate, empty copy.</p>
   </div>
 
-  <div class="note">Questions? Email jessica@millerwebcare.com, or reply to your receipt email. If you chat with the AI Wellness Companion, your messages are sent to Cloudflare Workers AI for a reply; they are not stored or used to train AI models. Companion Memory is off unless you turn it on, and you can delete what it remembers at any time from the Companion tab.</div>
+  <div class="note">Questions? Email help@millerwebcare.com. If you chat with the AI Wellness Companion, your messages are sent to Cloudflare Workers AI for a reply; they are not stored or used to train AI models. Companion Memory is off unless you turn it on, and you can delete what it remembers at any time from the Companion tab.</div>
 
+  <h2>If a step does not work</h2>
   <details style="margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:14px 16px">
     <summary style="font-weight:600;cursor:pointer">Running into trouble? Start here.</summary>
     <div style="margin-top:12px;font-size:.95rem;line-height:1.7">
-      <p><strong>My code says expired.</strong><br>Codes last 24 hours. Enter your email above again for a fresh one.</p>
-      <p><strong>My code does not work.</strong><br>Check each digit and try again. If the code expired, enter your email above for a fresh one.</p>
-      <p><strong>I do not see the access settings.</strong><br>Refresh the page. On iPhone, pull down on the screen to reload.</p>
+      <p><strong>I do not see Connect Companion.</strong><br>Open Settings in the app (More at the bottom, then Settings) and look under Subscription. If the app does not show your purchase yet, wait a moment and tap Refresh status.</p>
       <p><strong>I can't find Settings.</strong><br>Tap More at the bottom of the app, then Settings.</p>
-      <p><strong>It says no purchase found.</strong><br>Check your email spelling. Use the same email from your Stripe receipt. Still stuck? Reply to your receipt email.</p>
-      <p><strong>The Companion does not reply.</strong><br>Check your connection and try again. Still stuck? Email jessica@millerwebcare.com.</p>
-      <p><strong>How do I manage or cancel my subscription?</strong><br>Email jessica@millerwebcare.com.</p>
+      <p><strong>It says no purchase found.</strong><br>Check your email spelling. Use the same email as the account you subscribed with in the store. Still stuck? Email help@millerwebcare.com.</p>
+      <p><strong>The Companion does not reply.</strong><br>Check your connection and try again. Still stuck? Email help@millerwebcare.com.</p>
+      <p><strong>How do I manage or cancel my subscription?</strong><br>Your subscription lives in the store where you subscribed. In Google Play, open your profile picture, then Payments and subscriptions, then Subscriptions.</p>
     </div>
   </details>
-  <script>
-  (function(){
-    var btn = document.getElementById('recover-btn');
-    var input = document.getElementById('recover-email');
-    var msg = document.getElementById('recover-msg');
-    var codeEl = document.getElementById('code-display');
-    var hintEl = document.getElementById('code-hint');
-    btn.addEventListener('click', async function(){
-      var email = input.value.trim();
-      if (!email) { msg.textContent = 'Enter your email first.'; return; }
-      msg.textContent = 'Looking...';
-      codeEl.style.display = 'none';
-      hintEl.style.display = 'none';
-      btn.disabled = true;
-      try {
-        var res = await fetch('https://github-fetcher.millrjess.workers.dev/api/recover', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email })
-        });
-        var data = await res.json();
-        if (data.found) {
-          // Email is valid, now request the access code
-          var res2 = await fetch('https://github-fetcher.millrjess.workers.dev/api/code/request', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: email })
-          });
-          var data2 = await res2.json();
-          if (data2.found && data2.code) {
-            msg.textContent = 'Your access code:';
-            codeEl.textContent = data2.code;
-            codeEl.style.display = 'block';
-            hintEl.style.display = 'block';
-          } else {
-            msg.textContent = data2.error || 'Something went wrong. Try again.';
-          }
-        } else if (data.found === false) {
-          msg.textContent = 'Something went wrong. Try again.';
-        } else {
-          msg.textContent = data.error || 'Something went wrong. Try again.';
-        }
-      } catch (e) {
-        msg.textContent = 'Could not reach the service. Check your connection.';
-      }
-      btn.disabled = false;
-    });
-  })();
-  </script>
+  <h2>Manage or cancel your subscription</h2>
+  <div class="note" style="margin-top:16px">
+    <p>Your plan is $5.99 a month or $39.99 a year, sold only in the store where you subscribed, with a 30-day free trial where the store offers the trial on the purchase sheet. Cancel in that store at any time; records stay on your device and stay readable and exportable after cancellation.</p>
+  </div>
 </div>
 </main>
 </body>
