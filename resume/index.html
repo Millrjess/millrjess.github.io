@@ -143,6 +143,14 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 .skip-link:focus{left:8px}
 .site-footer a:focus-visible{outline:3px solid #f0dfae; outline-offset:3px; border-radius:4px}
 
+
+@media (max-width:640px){
+.hero-cta{flex-direction:column; align-items:stretch; display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:1fr}
+.hero-cta .btn{width:100%; height:100%}
+.btn{font-size:.95rem; padding:.7em 1em; text-wrap:balance; box-sizing:border-box}
+.btn-book{font-size:.9rem; padding:.7em .8em}
+.hero-cta .btn-book{font-size:.9rem; padding:.7em .8em}
+}
 </style>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebPage","name":"Resume","url":"https://millerwebcare.com/resume/","description":"Resume of Jessica A. Miller, Website Operations Consultant: website maintenance, UX, accessibility, SEO, analytics, and AI-enabled website workflows.","author":{"@type":"Person","name":"Jessica A. Miller","url":"https://millerwebcare.com/about/"}}
@@ -180,7 +188,7 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 <ul>
 <li><strong>User experience:</strong> Make your site accessible, easy to navigate, and useful to visitors.</li>
 
-<li><strong>Cybersecurity:</strong> I build AI Autonomous Cybersecurity Agents™ that monitor a website day and night, block requests that match known attack patterns, restore known-malware files from backup, and report every action for human review. In a controlled demonstration on a test site on November 24, 2026, the agent restored a known-malware file in about 3 seconds. The agent learns a new attack pattern from a single sighting. The agent refreshes its threat watch list every hour from ThreatView, OpenPhish, and the CISA Known Exploited Vulnerabilities Catalog. Eight actions are pre-authorized, every action is reversible, logged, and reported, and the named person in the playbook reviews the record. On my own site, and for clients I run, the named person is me.</li>
+<li><strong>Cybersecurity:</strong> I build AI Autonomous Cybersecurity Agents™ that monitor a website day and night, block requests that match known attack patterns, restore known-malware files from backup, and report every action for human review. In a controlled demonstration on a test site on November 24, 2026, the agent restored a known-malware file in about 3 seconds. The agent learns a new attack pattern from a single sighting. The agent refreshes its threat watch list every hour from ThreatView, OpenPhish, and the CISA Known Exploited Vulnerabilities Catalog. Eight actions are pre-authorized, every action is reversible, logged, and reported, and the named person in the playbook reviews the record. On my own site, and for clients I run, the named person is Jessica A. Miller.</li>
 
 <li><strong>AI and automation:</strong> I build rule-based Website Agents and workflows that automate repetitive tasks on your website. They answer, qualify, and book, day or night.</li>
 
@@ -410,7 +418,7 @@ document.addEventListener("keydown", function(e){
   }
 });
 </script>
-<script defer src="../assets/js/help-chat.js?v=28"></script>
+<script defer src="../assets/js/help-chat.js?v=29"></script>
 <script defer src="../assets/js/a11y-live.js?v=1"></script>
 <script defer src="../assets/js/ga-events.js?v=1"></script>
 </body>

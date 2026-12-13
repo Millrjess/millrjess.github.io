@@ -195,6 +195,14 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 .hero .btn:not(.btn-book){border:2px solid #f0dfae}
 button.btn{font:inherit; cursor:pointer}
 
+
+@media (max-width:640px){
+.hero-cta{flex-direction:column; align-items:stretch; display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:1fr}
+.hero-cta .btn{width:100%; height:100%}
+.btn{font-size:.95rem; padding:.7em 1em; text-wrap:balance; box-sizing:border-box}
+.btn-book{font-size:.9rem; padding:.7em .8em}
+.hero-cta .btn-book{font-size:.9rem; padding:.7em .8em}
+}
 </style>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"ProfessionalService","name":"Jessica A. Miller | Website Operations Consultant","url":"https://millerwebcare.com/","description":"Website operations consultant keeping business websites fast, secure, and online. WordPress, Drupal, and Joomla management, custom database websites built with SQL, malware removal, technical SEO, and GA4 reporting.","founder":{"@type":"Person","name":"Jessica A. Miller","url":"https://millerwebcare.com/about/","sameAs":["https://www.linkedin.com/in/millrjess","https://github.com/Millrjess","https://www.amazon.com/author/millrjess"]},"areaServed":["North Andover MA","Andover MA","Lawrence MA","Haverhill MA"],"priceRange":"$$","telephone":"+1-978-267-5304","email":"jessica@millerwebcare.com","address":{"@type":"PostalAddress","addressLocality":"North Andover","addressRegion":"MA","postalCode":"01845","addressCountry":"US"},"sameAs":["https://www.linkedin.com/in/millrjess","https://share.google/GILQ5br754xXLVYOg"]}
@@ -245,7 +253,7 @@ button.btn{font:inherit; cursor:pointer}
 <section><h2>What I bring to your website</h2>
 <ul>
 <li><strong>User experience:</strong> Make your site accessible, easy to navigate, and useful to visitors.</li>
-<li><strong>Cybersecurity:</strong> I build AI Cybersecurity Agents™ that monitor your website day and night, act on eight pre-authorized reversible actions inside your playbook, and restore known-malware files from backup. The agent refreshes its threat watch list every hour from ThreatView, OpenPhish, and the CISA Known Exploited Vulnerabilities Catalog. The agent reports every action, and the named person in the playbook reviews the record. On my own site, and for Run for you clients, the named person is me.</li>
+<li><strong>Cybersecurity:</strong> I build AI Cybersecurity Agents™ that monitor your website day and night, act on eight pre-authorized reversible actions inside your playbook, and restore known-malware files from backup. The agent refreshes its threat watch list every hour from ThreatView, OpenPhish, and the CISA Known Exploited Vulnerabilities Catalog. The agent reports every action, and the named person in the playbook reviews the record. On my own site, and for Run for you clients, the named person is Jessica A. Miller.</li>
 <li><strong>AI and automation:</strong> I build rule-based Website Agents and workflows that automate repetitive tasks on your website. They answer, qualify, and book, day or night. Rule-based by design, for exactness. The agents run around the clock. I do not.</li>
 <li><strong>Analytics:</strong> Turn website data into clear reports and informed decisions.</li>
 </ul>
@@ -309,7 +317,7 @@ document.addEventListener("keydown", function(e){
   }
 });
 </script>
-<script defer src="assets/js/help-chat.js?v=28"></script>
+<script defer src="assets/js/help-chat.js?v=29"></script>
 <script defer src="assets/js/a11y-live.js?v=1"></script>
 <script defer src="assets/js/ga-events.js?v=1"></script>
 </body>
