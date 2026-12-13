@@ -929,6 +929,11 @@ html[data-theme="dark"] .feel-level-1 { color: var(--tone-a4aea0); }
   box-shadow: 0 -2px 16px var(--alpha-shadow-6);
 }
 
+/* v046: while the software keyboard stands (the kb-open state rides
+   visualViewport in app.js), the tab bar leaves the visible area
+   whole, so the bar can never float mid-screen over a sheet. */
+html.kb-open .tab-bar { display: none; }
+
 .tab-list {
   display: flex;
   flex: 1 1 0;
@@ -2623,9 +2628,19 @@ details.card summary { line-height: 1.35; }
 .macro-actions .btn { white-space: normal; overflow-wrap: break-word; padding-left: var(--sp-10px); padding-right: var(--sp-10px); }
 /* v045: the Browse recipes row spaces its controls with margins, so
    the seam holds on engines without flex gap support. */
-.macro-links { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 var(--sp-12px); }
+/* v046: the row also stands clear of the macro actions grid above
+   it by its top margin. v045 spaced the controls inside each row
+   but left the two rows sharing one border line (the owner's
+   December 13, 2026 phone finding); the top margin is the seam
+   between the rows, on the same margin discipline. */
+.macro-links { display: flex; flex-wrap: wrap; align-items: center; margin: var(--sp-10px) 0 var(--sp-12px); }
 .macro-links > * { margin: 0 var(--sp-8px) var(--sp-8px) 0; }
 .macro-links > :last-child { margin-right: 0; }
+/* v046: the Log food search row spaces its controls with margins on
+   the same discipline as the macro links row, never flex gap. */
+.food-search-row { display: flex; align-items: center; margin-top: var(--sp-8px); }
+.food-search-row > * { margin-right: var(--sp-8px); }
+.food-search-row > :last-child { margin-right: 0; }
 @media (max-width: 300px) { .macro-actions { grid-template-columns: 1fr; } }
 
 

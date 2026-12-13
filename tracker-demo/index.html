@@ -33,7 +33,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/lotus-icon-192.png">
 <style>html{background:#EBEDEA}html[data-theme="dark"]{background:#20261F}html[data-theme="cream"]{background:#F1EDE3}@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('assets/fonts/inter-latin.woff2') format('woff2')}</style>
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/inter-latin.woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=045">
+<link rel="stylesheet" href="styles.css?v=046">
     <style>
       .demo-banner{background:#5A6B52;color:#FDFBF7;padding:14px 16px;text-align:left;font-size:1rem;line-height:1.5;position:sticky;top:0;z-index:100}
       .demo-banner strong{color:#FDFBF7}
@@ -503,7 +503,7 @@
         <label>Food
           <input type="text" enterkeyhint="search" id="macro-food-name" maxlength="120" placeholder="e.g. Greek yogurt">
         </label>
-        <div style="display:flex;gap:var(--sp-8px);align-items:center;margin-top:var(--sp-8px)">
+        <div class="food-search-row">
           <button type="button" class="btn btn-small" id="macro-food-search-btn">Search foods</button>
           <button type="button" class="btn btn-small hidden" id="macro-food-voice-btn" aria-label="Speak the food name"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false" style="vertical-align:-0.12em"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 18v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> Speak</button>
           <span class="muted" id="macro-food-search-status" role="status" style="font-size:var(--fs-0_9rem)"></span>
@@ -2077,9 +2077,9 @@
 </div>
 
 
-<script src="demo-seed.js?v=045" defer></script>
-<script src="app.js?v=045" defer></script>
-<script src="support-agent.js?v=045" defer></script>
+<script src="demo-seed.js?v=046" defer></script>
+<script src="app.js?v=046" defer></script>
+<script src="support-agent.js?v=046" defer></script>
 <script src="demo-labels.js" defer></script>
     <div id="date-pick-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="date-pick-title">
       <div class="modal-card" style="max-width:340px">

@@ -14,7 +14,7 @@
    phone can be checked at a glance. Bump with every tracker-app change,
    together with CACHE_NAME in sw.js, the ?v= tokens in index.html, and
    version.json (the staleness check compares against this value). */
-const APP_VERSION = "v045";
+const APP_VERSION = "v046";
 
 const LS_KEY = "newChapterTracker.v1";
 /* v044: the mirrored appearance key, up here with LS_KEY because
@@ -439,7 +439,7 @@ function v044WrapCard(id, actionLabel) {
   var sum = v044El("p", "v044-card-summary"); sum.id = id + "-v044-summary"; sum.setAttribute("aria-live", "off");
   var row = v044El("p", "v044-card-actions");
   if (actionLabel) { var act = v044El("button", "btn btn-primary btn-small", actionLabel); act.type = "button"; act.id = id + "-v044-action";
-    act.addEventListener("click", function () { v044SetCard(id, true); if (id === "foods-card") { var fm = document.getElementById("macro-food-form"); if (fm) fm.classList.remove("hidden"); var nm = document.getElementById("macro-food-name"); if (nm) nm.focus(); } });
+    act.addEventListener("click", function () { v044SetCard(id, true); if (id === "foods-card") { var fm = document.getElementById("macro-food-form"); if (fm) fm.classList.remove("hidden"); } });
     row.appendChild(act); }
   var btn = v044El("button", "btn btn-small v044-toggle"); btn.type = "button"; btn.id = id + "-v044-toggle";
   btn.setAttribute("aria-controls", body.id);
@@ -3053,8 +3053,6 @@ function openFoodFormForMeal(meal) {
   openFoodLibraryIfAny();
   syncFormCalories();
   form.scrollIntoView({ behavior: "smooth", block: "start" });
-  const nameInput = document.getElementById("macro-food-name");
-  if (nameInput) nameInput.focus();
 }
 
 function renderToday() {
@@ -3652,7 +3650,6 @@ document.getElementById("food-list").addEventListener("click", (e) => {
     if (mealSel) mealSel.value = mealOf(entry);
     document.getElementById("macro-food-form").classList.remove("hidden");
     document.getElementById("macro-food-form").scrollIntoView({ behavior: "smooth", block: "start" });
-    document.getElementById("macro-food-name").focus();
     return;
   }
   if (delBtn) {
@@ -3896,6 +3893,9 @@ function openFoodLibraryIfAny() {
   if (!list) return;
   if (Object.keys(foodLibrary()).length > 0) { renderFoodLibrary(); list.classList.remove("hidden"); }
 }
+/* v046 (owner phone finding, December 13, 2026): the Log food form
+   opens settled on every path in. No open path focuses the Food
+   field, so the keyboard rises only when the person taps the field. */
 const v044MacroLogBtn = document.getElementById("macro-log-food");
 if (v044MacroLogBtn) v044MacroLogBtn.addEventListener("click", () => {
   const form = document.getElementById("macro-food-form");
@@ -3908,7 +3908,6 @@ if (v044MacroLogBtn) v044MacroLogBtn.addEventListener("click", () => {
     openFoodLibraryIfAny();
     syncFormCalories();
     form.scrollIntoView({ behavior: "smooth", block: "start" });
-    document.getElementById("macro-food-name").focus();
   }
 });
 document.getElementById("macro-food-cancel").addEventListener("click", () => {
@@ -10072,7 +10071,6 @@ function renderStrength() {
     const saveBtn = document.getElementById("strength-save-btn");
     if (saveBtn) saveBtn.textContent = "Update";
     setStrengthFormOpen(true);
-    document.getElementById("strength-name").focus();
   }));
   updateCopyYesterdayButton();
   renderStrengthRoutine();
@@ -32542,3 +32540,24 @@ function v044SevereReply() {
 }
 /* First render can run before late constants (red flags, gate tree) stand; sync once more with the script whole, so the host, chips, and care door stand on the first screen. */
 try { v044RenderTodayExtras(); } catch (e) {}
+
+/* v046 (owner phone finding, December 13, 2026): while the software
+   keyboard stands, the fixed tab bar leaves the visible area whole.
+   iOS reflows fixed bars against the visual viewport, which floated
+   the bar mid-screen over the Log Food sheet with a blank band under
+   it. The state rides visualViewport, a signal no layout can stretch:
+   when the visible height falls well short of the window height, the
+   keyboard stands and the bar hides; when the heights meet again,
+   the bar returns to the foot of the screen. */
+(function v046KeyboardState() {
+  var vv = window.visualViewport;
+  if (!vv) return;
+  var root = document.documentElement;
+  var update = function () {
+    var keyboardUp = (window.innerHeight - vv.height) > 120;
+    root.classList.toggle("kb-open", keyboardUp);
+  };
+  vv.addEventListener("resize", update);
+  vv.addEventListener("scroll", update);
+  update();
+})();
