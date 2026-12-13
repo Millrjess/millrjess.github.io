@@ -1,6 +1,11 @@
 /*
  * A New Chapter Tracker - AI Wellness Companion Worker
  * Copyright (c) 2026 Jessica A. Miller. All rights reserved.
+ * Title: New Chapter GLP-1 Tracker™ AI Wellness Companion Worker. Author: Jessica A. Miller.
+ * Description: Cloudflare Worker that proxies Companion chat requests to Workers AI,
+ * validates per-user access tokens, and stores opt-in Companion memory. The API key
+ * never touches the client.
+ * Keywords: New Chapter GLP-1 Tracker, GLP-1 tracker, wellness companion, AI coach, Cloudflare Worker, Jessica A. Miller
  *
  * Cloudflare Worker that proxies chat requests to Workers AI,
  * validates per-user access tokens, and stores opt-in companion memory.

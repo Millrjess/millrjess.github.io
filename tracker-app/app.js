@@ -14,7 +14,7 @@
    phone can be checked at a glance. Bump with every tracker-app change,
    together with CACHE_NAME in sw.js, the ?v= tokens in index.html, and
    version.json (the staleness check compares against this value). */
-const APP_VERSION = "v044";
+const APP_VERSION = "v045";
 
 const LS_KEY = "newChapterTracker.v1";
 /* v044: the mirrored appearance key, up here with LS_KEY because
@@ -121,7 +121,6 @@ const DEFAULTS = {
     cardStatesDay: null, // v044: null, or { date, open: { card id: true or false } }, the explicit Show and Hide taps for one local day only. A stored date that is not the local today reads empty, and the next tap overwrites the map whole. A view, never a diary.
     cardStatesRoom: {}, // v044: explicit open and closed taps for the standing rooms (charts, calendars, Body details, the maintenance workshop), { surface id: true or false }. fitnessRows keeps its own name and meaning.
     movementFavorites: [], // v044: move names the person favorited in Edit moves; personalisation only, never a record
-    tenderDayDate: null, // v044: one local date string, or null. Tender day is on only where the string equals the local today. No history field exists anywhere; a hard day is not data.
     whatYouCanDoSeen: false, // v044: the one time What you can do sheet was seen. The doorway wave sets the flag for a person who predates the sheet; the data layer only holds the shape.
     hostLineHidden: false, // v044 Wave 7: the one host line, hidden in place by the person; Edit layout brings the line back
     todayLayoutVersion: 0, // v044: 0 names a store that predates the quiet doorway. todayCards null keeps the v043 meaning until the doorway wave maps the layout once, with the notice.
@@ -214,7 +213,7 @@ const TODAY_CORE_IDS = TODAY_CARDS.filter((c) => c.core).map((c) => c.id);
 
 
 /* ---------- v044 data layer: optional nutrients, card states,
-   tender day, the thirty minute doorway, and drafts ----------
+   the thirty minute doorway, and drafts ----------
    Unknown is absent, never zero. A nutrient figure stands only where a
    source carried the figure; null, blank, damaged, and out of range
    values delete the field, and a real measured 0 stays 0. One cleaner
@@ -270,7 +269,6 @@ function setCardRoomOpen(id, open) {
   store.settings.cardStatesRoom[id] = open === true;
   return true;
 }
-function tenderDayOn(localDate) { return store.settings.tenderDayDate === localDate; }
 
 /* The thirty minute doorway, resume-doorway design. Two device keys
    beside the store, never inside the store: a place is a moment and a
@@ -379,8 +377,7 @@ function writeDrafts(drafts) {
 
 /* ---------- v044 Wave 2: the quiet doorway ----------
    Six cards for a new person, an existing layout preserved with one
-   kind offer, growing cards closed each local morning, one Tender
-   day tap, the feel card naming its day with a direct chooser, the
+   kind offer, growing cards closed each local morning, the feel card naming its day with a direct chooser, the
    thirty minute doorway with named drafts, and quiet Weight details.
    Records are never mapped, reset, or reinterpreted here. */
 var V044_SIX = ["next-shot-card", "feel-card", "foods-card", "water-card", "fitness-card", "weight-today-card"];
@@ -406,8 +403,9 @@ function v044LayoutInit() {
   var fresh = !V044_HAD_STORE; /* a store that exists is a person, however quiet: no silent write ever */
   if (fresh) { v044ApplySix(); saveStore(); }
   /* An existing person, customized or not, keeps the exact layout.
-     The offer below is the only door to the six, and keeping is the
-     outcome of every path except the explicit tap. */
+     v045: the quiet six offer card is removed at Jessica's direction.
+     The six stands as the fresh-store and reset default, and the
+     layout controls remain the way a person changes the layout. */
 }
 function v044EnsureDoorwayDom() {
   var tab = document.getElementById("tab-today"); if (!tab || document.getElementById("v044-doorway")) return;
@@ -415,25 +413,11 @@ function v044EnsureDoorwayDom() {
   box.innerHTML = '<p class="greeting-line" id="greeting-line" aria-live="off"></p>' +
     '<div class="v044-host" id="v044-host"><p id="affirmation-text" aria-live="off"></p><button type="button" class="btn btn-small" id="v044-host-hide">Hide</button></div>' +
     '<p class="v044-offline" id="v044-offline-line" role="status" hidden></p>' +
-    '<div class="v044-line hidden" id="v044-return-line" role="status"></div>' +
-    '<div class="v044-line hidden" id="v044-layout-offer"></div>' +
-    '<p class="v044-tender-row"><button type="button" class="btn btn-small" id="v044-tender-btn" aria-pressed="false">Tender day</button>' +
-    '<span class="muted hidden" id="v044-tender-line" role="status">Tender day is on. Gentle counts today. Rest is part of the work, and nothing here is behind.</span></p>' +
-    '<div class="v044-tender-doors" id="v044-tender-doors" hidden><button type="button" class="btn" id="v044-tender-breathe">Breathe</button><button type="button" class="btn" id="v044-tender-plates">Small and cool plates</button><button type="button" class="btn" id="v044-tender-rest">Rest</button></div>';
+    '<div class="v044-line hidden" id="v044-return-line" role="status"></div>';
   var strip = document.getElementById("week-strip");
   if (strip && strip.parentNode === tab) strip.after(box); else tab.prepend(box);
   document.getElementById("v044-host-hide").addEventListener("click", function () { store.settings.hostLineHidden = true; saveStore(); v044HostSync(); });
   window.addEventListener("online", v044OfflineSync); window.addEventListener("offline", v044OfflineSync);
-  document.getElementById("v044-tender-btn").addEventListener("click", function () {
-    /* Mercy open (Jessica, Dec 11, 2026): tender day is not logging.
-       The quiet stands open under lapse; the ledger stays gated at
-       the save path. A hard day is not data, and kindness is never
-       behind a paywall. */
-    var today = todayStr();
-    if (tenderDayOn(today)) store.settings.tenderDayDate = null;
-    else { store.settings.tenderDayDate = today; V044_CLOSED.forEach(function (id) { setCardDayOpen(id, false, today); }); }
-    saveStore(); renderToday();
-  });
 }
 function v044CardSummary(id) {
   var t = viewedDateStr(), foods = (store.protein || []).filter(function (e) { return e.date === t; });
@@ -441,7 +425,7 @@ function v044CardSummary(id) {
   var fiber = f.grams === null ? "fiber not known yet" : "about " + f.grams + " g fiber" + (f.unknown ? " (some foods carry no fiber figure, so the true total may be higher)" : "");
   if (id === "foods-card") { var goal = Number(store.settings.proteinGoal) || 0; var face = Math.round(m.protein) + (goal > 0 ? " of " + goal : "") + " g protein, " + fiber + ".";
     return foods.length ? face + " " + foods.length + (foods.length === 1 ? " food" : " foods") + " logged." : face + " Nothing logged yet, whenever you are ready."; }
-  if (id === "feel-card") { var n = (store.sideEffects || []).filter(function (e) { return e.date === t; }).length;
+  if (id === "feel-card") { var seenK = {}; var n = (store.sideEffects || []).filter(function (e) { return e.date === t; }).filter(function (e) { var k = String(e.symptom || "").trim().toLowerCase(); if (!k || seenK[k]) return false; seenK[k] = 1; return true; }).length;
     return n ? n + (n === 1 ? " symptom" : " symptoms") + " logged for " + v044DayName(t) + "." : "No symptoms logged for " + v044DayName(t) + "."; }
   if (id === "nutrient-week-card") return "The week in nutrients, one tap away.";
   return "";
@@ -478,9 +462,10 @@ function v044SyncCards() {
     if (sum) sum.textContent = v044CardSummary(id);
   });
   var st = document.getElementById("feel-status");
-  if (st) { st.textContent = v044FeelStatus;
-    if (v044FeelUndo) { var u = v044El("button", "btn btn-small", "Undo"); u.type = "button"; u.id = "feel-undo";
-      u.addEventListener("click", v044UndoFeel); st.appendChild(document.createTextNode(" ")); st.appendChild(u); } }
+  if (st) { st.textContent = "";
+    if (v044FeelStatus) { st.appendChild(v044El("span", "v044-feel-saved", v044FeelStatus)); }
+    if (v044FeelUndo) { var u = v044El("button", "btn btn-small v044-feel-undo", "Undo"); u.type = "button"; u.id = "feel-undo";
+      u.addEventListener("click", v044UndoFeel); st.appendChild(u); } }
   var ret = document.getElementById("feel-return-today"); if (ret) ret.classList.toggle("hidden", viewOffset === 0);
   try { v044RedFlagsSync(); v044HostSync(); } catch (e) { /* late constants on first paint; final sync covers */ }
 }
@@ -503,21 +488,7 @@ function v044RenderTodayExtras() {
     v044LayoutInit(); applyTodayLayout(); v044EnsureDoorwayDom();
     v044WrapCard("feel-card", "Check in"); v044WrapCard("foods-card", "Log food"); v044WrapCard("nutrient-week-card", "");
     v044NameDays(); v044SyncCards(); v044WeightDetails();
-    var today = todayStr(), on = tenderDayOn(today);
-    var tb = document.getElementById("v044-tender-btn"), tl = document.getElementById("v044-tender-line");
-    if (tb) { tb.setAttribute("aria-pressed", on ? "true" : "false"); tb.textContent = on ? "Tender day is on" : "Tender day"; tb.classList.toggle("hidden", viewOffset !== 0); }
-    if (tl) tl.classList.toggle("hidden", !on || viewOffset !== 0);
     v044Wave7Today();
-    var offer = document.getElementById("v044-layout-offer");
-    if (offer) { var show = store.settings.todayLayoutVersion < 1 && !storeLoadBlocked;
-      offer.classList.toggle("hidden", !show);
-      if (show && !offer.dataset.built) { offer.dataset.built = "1";
-        offer.appendChild(v044El("p", "", "Today can be quieter now: six cards, with every room still one tap away. Your layout and your records stay exactly as they are unless you choose the quiet six."));
-        var keep = v044El("button", "btn btn-small", "Keep my layout"); keep.type = "button"; keep.id = "v044-keep-layout";
-        var six = v044El("button", "btn btn-small", "Use the quiet six"); six.type = "button"; six.id = "v044-use-six";
-        keep.addEventListener("click", function () { store.settings.todayLayoutVersion = 2; saveStore(); renderToday(); });
-        six.addEventListener("click", function () { v044ApplySix(); saveStore(); renderToday(); });
-        offer.append(keep, six); } }
     v044RenderDoorwayLine();
   } catch (e) { /* the doorway never tears Today */ }
 }
@@ -542,8 +513,8 @@ function v044FeelWrite(symptom, level) {
   if (typeof guardLocked === "function" && guardLocked()) return;
   var t = viewedDateStr(), e = feelEntryFor(t, symptom);
   v044FeelUndo = { date: t, symptom: symptom, prior: e ? JSON.parse(JSON.stringify(e)) : null };
-  if (!level) { if (e) { markDeliberateShrink(); store.sideEffects = store.sideEffects.filter(function (x) { return x.id !== e.id; }); } }
-  else if (e) e.severity = level;
+  if (!level) { clearSideEffect(t, symptom); }
+  else if (e) upsertSideEffect({ id: e.id, date: t, symptom: symptom, severity: level, notes: e.notes || "" });
   else store.sideEffects.push({ id: uid(), date: t, symptom: symptom, severity: level, notes: "" });
   saveStore();
   v044FeelStatus = level ? "Saved: " + symptom + ", " + level + ", for " + v044DayName(t) + "." : "Saved: " + symptom + " cleared for " + v044DayName(t) + ".";
@@ -1257,7 +1228,6 @@ function validateStore(parsed, strict) {
         if (/^[a-z0-9][a-z0-9-]{0,63}$/.test(id) && typeof v === "boolean") out.settings.cardStatesRoom[id] = v;
     }
     out.settings.movementFavorites = Array.isArray(out.settings.movementFavorites) ? [...new Set(out.settings.movementFavorites.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 80)))].slice(0, 80) : [];
-    out.settings.tenderDayDate = isValidDateStr(out.settings.tenderDayDate) ? out.settings.tenderDayDate : null;
     out.settings.whatYouCanDoSeen = out.settings.whatYouCanDoSeen === true;
     out.settings.hostLineHidden = out.settings.hostLineHidden === true;
     out.settings.todayLayoutVersion = Number.isInteger(out.settings.todayLayoutVersion) && out.settings.todayLayoutVersion >= 0 && out.settings.todayLayoutVersion <= 99 ? out.settings.todayLayoutVersion : 0;
@@ -1429,7 +1399,7 @@ function validateStore(parsed, strict) {
     lastValidateDropped.push("hiddenKitchen");
   } else if (Array.isArray(parsed.hiddenKitchen)) {
     const seen = new Set();
-    out.hiddenKitchen = parsed.hiddenKitchen.filter((id) => typeof id === "string" && id.trim() !== "" && !seen.has(id) && seen.add(id)).slice(0, 500); // v044: the library passes 200 recipes
+    out.hiddenKitchen = parsed.hiddenKitchen.filter((id) => typeof id === "string" && id.trim() !== "" && !seen.has(id) && seen.add(id)).slice(0, 500); // v044: the library passes 210 meals and snacks
   }
   // Kitchen favorites: the same ids-only shape as hiddenKitchen,
   // validated the same way.
@@ -1437,7 +1407,7 @@ function validateStore(parsed, strict) {
     lastValidateDropped.push("favoriteKitchen");
   } else if (Array.isArray(parsed.favoriteKitchen)) {
     const seen = new Set();
-    out.favoriteKitchen = parsed.favoriteKitchen.filter((id) => typeof id === "string" && id.trim() !== "" && !seen.has(id) && seen.add(id)).slice(0, 500); // v044: the library passes 200 recipes
+    out.favoriteKitchen = parsed.favoriteKitchen.filter((id) => typeof id === "string" && id.trim() !== "" && !seen.has(id) && seen.add(id)).slice(0, 500); // v044: the library passes 210 meals and snacks
   }
   // Saved online recipes (v008): FatSecret recipe IDs only, the one
   // value FatSecret's terms allow the app to store. Same ids-only
@@ -2503,6 +2473,11 @@ tabButtons.forEach((b, i) => b.addEventListener("keydown", (e) => {
 document.querySelectorAll("[data-goto]").forEach((el) => {
   el.addEventListener("click", () => showTab(el.dataset.goto));
 });
+
+/* Log weight on Today (v045): one tap lands on My Body Profile, the
+   Weight tab at the top, where the weigh-in control stands. */
+var todayLogWeightBtn = document.getElementById("today-log-weight");
+if (todayLogWeightBtn) todayLogWeightBtn.addEventListener("click", () => { showTab("weight"); window.scrollTo(0, 0); });
 
 /* Open Settings scrolled to one card. A closed details card opens
    first. Used by the BMI button and the Companion banner. */
@@ -9515,16 +9490,17 @@ function latestWeighIn() {
   const w = [...(store.weight || [])].sort(byDate);
   return w.length ? w[w.length - 1] : null;
 }
-/* The program's protein range, from the latest weigh-in: 1.2 to 1.6
-   grams per kilogram of body weight a day (Morton et al., British
-   Journal of Sports Medicine, 2018). Null until a weigh-in exists. */
+/* The program's protein range, from the latest weigh-in: 1.0 to 1.2
+   grams per kilogram of body weight a day, the canonical sheet's
+   standard (PROT-AGE Study Group, Journal of the American Medical
+   Directors Association, 2013). Null until a weigh-in exists. */
 function strengthProteinRange() {
   const last = latestWeighIn();
   if (!last || !(Number(last.value) > 0)) return null;
   const lbs = Number(last.value);
   const kg = lbs / 2.20462;
-  const low = Math.round(kg * 1.2);
-  const high = Math.round(kg * 1.6);
+  const low = Math.round(kg * 1.0);
+  const high = Math.round(kg * 1.2);
   return { lbs, low, high, mid: Math.round((low + high) / 2) };
 }
 function renderStrengthProgram() {
@@ -9539,7 +9515,7 @@ function renderStrengthProgram() {
     html += '<p style="margin:0 0 var(--sp-8px)">Protect your muscle while the medicine works: a protein target from your weight, and a home resistance routine.</p>';
   }
   if (r) {
-    html += '<p style="margin:0 0 var(--sp-8px)">At ' + Math.round(r.lbs) + ' lbs, your strength protein range is ' + r.low + ' to ' + r.high + ' g a day (1.2 to 1.6 g per kg of body weight).</p>';
+    html += '<p style="margin:0 0 var(--sp-8px)">At ' + Math.round(r.lbs) + ' lbs, your strength protein range is ' + r.low + ' to ' + r.high + ' g a day (1.0 to 1.2 g per kg of body weight).</p>';
     if (Number(store.settings.proteinGoal) === r.mid) {
       html += '<p class="muted" style="margin:0 0 var(--sp-8px);font-size:var(--fs-0_9rem)">Your protein goal is set to ' + r.mid + ' g, the middle of your range.</p>';
     } else {
@@ -9737,13 +9713,13 @@ function renderMaintenanceBand() {
   line.textContent = avgTxt + " " + st.state + " your band of " + fmtBandLbs(band.low) + " to " + fmtBandLbs(band.high) + " lbs.";
 }
 /* The protein floor: the low end of the strength program range
-   (1.2 g per kg, Morton et al. 2018) figured from the goal weight,
-   the Ellie Muscle Floor and OffRamp pattern. Null until a goal
-   weight exists. */
+   (1.0 g per kg, PROT-AGE Study Group, 2013) figured from the goal
+   weight, the Ellie Muscle Floor and OffRamp pattern. Null until a
+   goal weight exists. */
 function maintenanceProteinFloor() {
   const goal = Number(store.settings.goalWeight) || 0;
   if (!(goal > 0)) return null;
-  return { goal: goal, floor: Math.round(goal / 2.20462 * 1.2) };
+  return { goal: goal, floor: Math.round(goal / 2.20462 * 1.0) };
 }
 function renderMaintenanceFloor() {
   const line = document.getElementById("maintenance-floor-line");
@@ -9755,7 +9731,7 @@ function renderMaintenanceFloor() {
     if (action) action.innerHTML = "";
     return;
   }
-  line.textContent = "Protein floor: about " + f.floor + " g a day, figured from your goal weight of " + fmtBandLbs(f.goal) + " lbs at 1.2 g per kg, the low end of your strength program range.";
+  line.textContent = "Protein floor: about " + f.floor + " g a day, figured from your goal weight of " + fmtBandLbs(f.goal) + " lbs at 1.0 g per kg, the low end of your strength program range.";
   if (!action) return;
   if (Number(store.settings.proteinGoal) === f.floor) {
     action.innerHTML = '<span class="muted" style="font-size:var(--fs-0_9rem)">Your protein goal is set to the floor.</span>';
@@ -10014,7 +9990,7 @@ function renderV025Settings() {
   const basis = document.getElementById("set-protein-basis");
   if (basis) {
     const r = strengthProteinRange();
-    basis.textContent = r ? "From your latest weigh-in, " + Math.round(r.lbs) + " lbs: the Strength preservation program range is " + r.low + " to " + r.high + " g a day (1.2 to 1.6 g per kg of body weight)." : "";
+    basis.textContent = r ? "From your latest weigh-in, " + Math.round(r.lbs) + " lbs: the Strength preservation program range is " + r.low + " to " + r.high + " g a day (1.0 to 1.2 g per kg of body weight)." : "";
   }
   const line = document.getElementById("set-program-line");
   const toggle = document.getElementById("set-program-toggle");
@@ -10408,7 +10384,7 @@ function renderNextInjection() {
   // advice: nothing here says when or how much to take.
   const missedDate = missedThisWeekShotDateStr();
   if (missedDate) {
-    el.textContent = "It looks like this week's shot was missed. It was due " + formatDateShort(missedDate) + ". That happens, no judgment. You can log it on the Shots tab, and if you're unsure, check with your prescribing doctor.";
+    el.textContent = "This week's shot was due " + formatDateShort(missedDate) + " and no shot stands logged for the week. That happens, no judgment. You can log the shot on the Shots tab, and if you're unsure, check with your prescribing doctor.";
     gotoBtn.textContent = "Log shot";
     return;
   }
@@ -13648,8 +13624,12 @@ seForm.addEventListener("submit", (e) => {
       return;
     }
     store.sideEffects[i] = entry;
+    /* v045: an edit that lands on another entry's day and symptom
+       folds the pair into the edited entry, so the day holds one. */
+    const clash = store.sideEffects.filter((x) => x.id !== entry.id && x.date === entry.date && (x.symptom || "").trim().toLowerCase() === entry.symptom.trim().toLowerCase());
+    if (clash.length) { markDeliberateShrink(); const dropIds = new Set(clash.map((x) => x.id)); store.sideEffects = store.sideEffects.filter((x) => !dropIds.has(x.id)); }
   } else {
-    store.sideEffects.push(entry);
+    upsertSideEffect(entry);
   }
   editingSeId = null;
   saveStore();
@@ -13840,7 +13820,7 @@ function v044RenderSeList() {
     <div class="v044-se-choice"><span id="se-sev-label">Severity</span><div class="v044-se-chips" role="group" aria-labelledby="se-sev-label">${[["", "All"], ["Mild", "Mild"], ["Moderate", "Moderate"], ["Severe", "Severe"]].map(([v, l]) => choice("severity", v, l, st.severity === v)).join("")}</div></div>
     <div class="v044-se-choice"><span id="se-when-label">When</span><div class="v044-se-chips" role="group" aria-labelledby="se-when-label">${[["month", "This month"], ["90", "Last 90 days"], ["all", "All time"]].map(([v, l]) => choice("when", v, l, st.when === v)).join("")}</div></div>
     <div class="v044-se-countrow"><p id="se-count" class="muted" aria-live="polite" tabindex="-1"></p><button type="button" class="btn btn-small" id="se-clear-all" hidden>Clear all</button></div>
-    <p id="se-severe-line" class="muted" hidden>Severe symptoms are a reason to contact your prescriber. <button type="button" class="btn btn-small" id="se-care-door">When to get care now</button></p>
+    <p id="se-severe-line" class="muted" hidden><span class="v044-line-text">Severe symptoms are a reason to contact your prescriber.</span> <button type="button" class="btn btn-small v044-line-btn" id="se-care-door">When to get care now</button></p>
     </div><div id="se-results"></div>`;
   const input = document.getElementById("se-search");
   input.addEventListener("input", () => { v044SeState.q = input.value; v044SeResetPage(); v044RenderSeResults(); });
@@ -13972,11 +13952,42 @@ const FEEL_LEVELS = ["", "Mild", "Moderate", "Severe"];
    readable size shows a shorter display label. */
 const FEEL_DISPLAY_LABELS = { "Injection site reaction": "Site reaction" };
 
+/* v045: one standing entry per symptom per day, by construction.
+   Every symptom write funnels through these two helpers: a save
+   updates the standing entry (folding any older duplicates into it),
+   and a clear removes every copy for the day, so a cleared symptom
+   never resurfaces at an old severity. */
+function seKeyOf(e) { return (e && e.date ? e.date : "") + "|" + String((e && e.symptom) || "").trim().toLowerCase(); }
+function upsertSideEffect(entry) {
+  var key = seKeyOf(entry);
+  var hits = (store.sideEffects || []).filter(function (x) { return x && seKeyOf(x) === key; });
+  if (!hits.length) { store.sideEffects.push(entry); return entry; }
+  var keep = hits[hits.length - 1];
+  if (hits.length > 1) { markDeliberateShrink(); var drop = {}; hits.slice(0, -1).forEach(function (x) { drop[x.id] = 1; }); store.sideEffects = store.sideEffects.filter(function (x) { return !drop[x.id]; }); }
+  keep.severity = entry.severity; keep.notes = entry.notes;
+  return keep;
+}
+function clearSideEffect(date, symptom) {
+  var key = date + "|" + String(symptom || "").trim().toLowerCase();
+  var hits = (store.sideEffects || []).filter(function (x) { return x && seKeyOf(x) === key; });
+  if (!hits.length) return;
+  /* The deliberate-shrink mark is recorded before the removal, the
+     order every delete path in this file keeps: the save honors the
+     flag only where the counted total actually fell after the mark,
+     so a mark taken after the filter could never authorize the
+     smaller copy and the shrink guard would merge the cleared
+     entries back from the saved copy. */
+  markDeliberateShrink();
+  var drop = {};
+  hits.forEach(function (x) { drop[x.id] = 1; });
+  store.sideEffects = store.sideEffects.filter(function (x) { return !drop[x.id]; });
+}
 function feelEntryFor(date, symptom) {
   const key = String(symptom || "").trim().toLowerCase();
-  /* v044 Wave 6: the last written same-day entry speaks on the card,
-     so a form entry after a check-in is never masked by the first.
-     History still shows every record; nothing is merged or deleted. */
+  /* v045: one standing entry per symptom per day. The write paths
+     (upsertSideEffect, clearSideEffect) keep the day to one entry, so
+     the last-match read here and the History list agree by
+     construction. */
   const hits = (store.sideEffects || []).filter((e) => e && e.date === date && (e.symptom || "").trim().toLowerCase() === key);
   return hits.length ? hits[hits.length - 1] : null;
 }
@@ -23405,6 +23416,93 @@ const KITCHEN_RECIPES = [
     "displayPosition": 39
   },
   {
+    "id": "baked-apple-cinnamon-oats",
+    "image": "kitchen/baked-apple-cinnamon-oats.jpg",
+    "credit": "",
+    "name": "Baked Apple Cinnamon Oats",
+    "category": "Breakfast",
+    "time": 35,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 17,
+    "carbs": 44,
+    "fat": 18,
+    "saturatedFat": 2.5,
+    "calories": 390,
+    "sodium": 80,
+    "fiber": 7.6,
+    "sugar": 11.9,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 300,
+    "tags": [
+      "breakfast",
+      "vegetarian",
+      "dairy-free"
+    ],
+    "ingredients": [
+      "80 g rolled oats",
+      "200 g apple, half grated and half sliced",
+      "240 g unsweetened soy milk",
+      "50 g egg, 1 large",
+      "30 g walnuts, chopped",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Heat the oven to 375°F and brush a small baking dish with oil.",
+      "Stir the oats, soy milk, grated apple and a teaspoon of cinnamon together and rest the mix for 10 minutes.",
+      "Fold in the beaten egg and the walnuts, pour the mix into the dish, and lay the apple slices over the top.",
+      "Bake until the center is set and the edges turn golden, 25 to 30 minutes. Rest 5 minutes before serving."
+    ],
+    "visualFamily": "plate-baked-apple-cinnamon-oats",
+    "proteinGroup": "other-baked-apple-cinnamon-oats",
+    "displayPosition": 40
+  },
+  {
+    "id": "sweet-potato-breakfast-hash-with-egg",
+    "image": "kitchen/sweet-potato-breakfast-hash-with-egg.jpg",
+    "credit": "",
+    "name": "Sweet Potato Breakfast Hash with Egg",
+    "category": "Breakfast",
+    "time": 25,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 18,
+    "carbs": 52,
+    "fat": 20,
+    "saturatedFat": 4.5,
+    "calories": 460,
+    "sodium": 220,
+    "fiber": 9.3,
+    "sugar": 19.3,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 450,
+    "tags": [
+      "breakfast",
+      "vegetarian",
+      "gluten-free",
+      "dairy-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "200 g sweet potato, diced small",
+      "100 g eggs, 2 large",
+      "80 g red bell pepper, diced",
+      "60 g onion, diced",
+      "10 g olive oil",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Crisp the sweet potato in the oil over medium heat until the edges brown, about 10 minutes.",
+      "Add the pepper and onion and cook until soft, about 5 minutes.",
+      "Make two wells, crack in the eggs, cover the pan, and cook until the whites set and the yolks still shine, 3 to 4 minutes."
+    ],
+    "visualFamily": "omelet-scramble",
+    "proteinGroup": "egg",
+    "displayPosition": 41
+  },
+  {
     "id": "small-shrimp-avocado-cucumber",
     "image": "kitchen/small-shrimp-avocado-cucumber.jpg",
     "credit": "",
@@ -23715,6 +23813,54 @@ const KITCHEN_RECIPES = [
     "visualFamily": "bowl",
     "proteinGroup": "legume",
     "displayPosition": 31
+  },
+  {
+    "id": "grilled-chicken-chopped-salad",
+    "image": "kitchen/grilled-chicken-chopped-salad.jpg",
+    "credit": "",
+    "name": "Grilled Chicken Chopped Salad",
+    "category": "Lunch",
+    "time": 20,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 45,
+    "carbs": 25,
+    "fat": 20,
+    "saturatedFat": 4.0,
+    "calories": 455,
+    "sodium": 210,
+    "fiber": 5.9,
+    "sugar": 10.3,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 625,
+    "tags": [
+      "lunch",
+      "high-protein",
+      "gluten-free",
+      "dairy-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "150 g chicken breast, raw, no added solution",
+      "120 g romaine, chopped",
+      "120 g tomatoes, chopped",
+      "100 g cucumber, diced",
+      "60 g sweet corn kernels",
+      "50 g egg, 1 large, hard-boiled",
+      "10 g olive oil",
+      "15 g apple cider vinegar",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Grill or sear the chicken until the center reaches 165°F, then rest the chicken 5 minutes and slice the chicken.",
+      "Boil the egg, cool the egg, and chop the egg.",
+      "Whisk the oil and vinegar with black pepper. Toss the romaine, tomato, cucumber and corn with the dressing.",
+      "Lay the chicken and egg over the salad and serve the bowl at once."
+    ],
+    "visualFamily": "bowl",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 33
   },
   {
     "id": "small-cod-sweet-potato-green-beans",
@@ -24123,6 +24269,198 @@ const KITCHEN_RECIPES = [
     "displayPosition": 85
   },
   {
+    "id": "new-england-fish-chowder",
+    "image": "kitchen/new-england-fish-chowder.jpg",
+    "credit": "",
+    "name": "New England Fish Chowder",
+    "category": "Dinner",
+    "time": 35,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 40,
+    "carbs": 52,
+    "fat": 11,
+    "saturatedFat": 1.6,
+    "calories": 465,
+    "sodium": 180,
+    "fiber": 5.8,
+    "sugar": 8.7,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 620,
+    "tags": [
+      "dinner",
+      "high-protein",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "300 g cod fillets, raw",
+      "300 g potatoes, diced",
+      "400 g unsweetened soy milk",
+      "120 g sweet corn kernels",
+      "100 g onion, chopped",
+      "10 g olive oil",
+      "10 g parsley, chopped",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Soften the onion in the oil for 4 minutes.",
+      "Add the potato and 2 cups of water, cover, and simmer until the potato is tender, about 12 minutes.",
+      "Lay the cod over the potato, scatter the corn, and pour in the soy milk. Cover and cook on low until the cod flakes, 6 to 8 minutes. Warm the chowder through without a hard boil.",
+      "Break the cod into large flakes, scatter the parsley, and serve the chowder in warm bowls."
+    ],
+    "visualFamily": "bowl",
+    "proteinGroup": "seafood",
+    "displayPosition": 86
+  },
+  {
+    "id": "classic-meatloaf-with-oats",
+    "image": "kitchen/classic-meatloaf-with-oats.jpg",
+    "credit": "",
+    "name": "Classic Meatloaf with Oats",
+    "category": "Dinner",
+    "time": 55,
+    "difficulty": "Easy",
+    "servings": 4,
+    "protein": 25,
+    "carbs": 17,
+    "fat": 12,
+    "saturatedFat": 4.5,
+    "calories": 280,
+    "sodium": 95,
+    "fiber": 4.0,
+    "sugar": 3.5,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 231,
+    "tags": [
+      "dinner",
+      "high-protein",
+      "dairy-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "400 g ground beef, 90% lean, raw",
+      "60 g rolled oats",
+      "50 g egg, 1 large",
+      "80 g onion, finely chopped",
+      "120 g tomatoes, crushed, for the glaze",
+      "15 g apple cider vinegar, for the glaze",
+      "200 g green beans, to serve",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Heat the oven to 350°F. Stir the crushed tomato and vinegar together for the glaze.",
+      "Mix the beef, oats, egg and onion with black pepper until the mix just holds together. Shape the mix into a small loaf in a baking dish.",
+      "Spread half the glaze over the loaf and bake for 35 minutes. Spread the rest of the glaze over the loaf and bake until the center reaches 160°F, about 15 minutes more.",
+      "Rest the loaf 10 minutes, slice the loaf, and serve the slices with the steamed green beans."
+    ],
+    "visualFamily": "plate-classic-meatloaf-with-oats",
+    "proteinGroup": "meat",
+    "displayPosition": 87
+  },
+  {
+    "id": "barbecue-pulled-chicken",
+    "image": "kitchen/barbecue-pulled-chicken.jpg",
+    "credit": "",
+    "name": "Barbecue Pulled Chicken",
+    "category": "Dinner",
+    "time": 30,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 48,
+    "carbs": 15,
+    "fat": 11,
+    "saturatedFat": 1.9,
+    "calories": 355,
+    "sodium": 170,
+    "fiber": 4.5,
+    "sugar": 8.2,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 493,
+    "tags": [
+      "dinner",
+      "high-protein",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "400 g chicken breast, raw, no added solution",
+      "300 g tomatoes, crushed",
+      "80 g onion, finely chopped",
+      "30 g apple cider vinegar",
+      "160 g cabbage, finely shredded, for the slaw",
+      "6 g garlic, minced",
+      "10 g olive oil",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Soften the onion and garlic in the oil for 3 minutes. Add the tomato, half the vinegar, smoked paprika and black pepper, and simmer 5 minutes.",
+      "Lay the chicken in the sauce, cover, and cook on low until the center reaches 165°F, 12 to 15 minutes.",
+      "Lift out the chicken, shred the chicken with two forks, and return the chicken to the sauce. Simmer 3 minutes so the chicken drinks the sauce.",
+      "Toss the cabbage with the rest of the vinegar and serve the slaw beside the chicken."
+    ],
+    "visualFamily": "bowl",
+    "proteinGroup": "chicken-turkey",
+    "displayPosition": 88
+  },
+  {
+    "id": "corn-and-sweet-potato-chowder",
+    "image": "kitchen/corn-and-sweet-potato-chowder.jpg",
+    "credit": "",
+    "name": "Corn and Sweet Potato Chowder",
+    "category": "Dinner",
+    "time": 30,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 17,
+    "carbs": 76,
+    "fat": 12,
+    "saturatedFat": 1.5,
+    "calories": 450,
+    "sodium": 140,
+    "fiber": 10.2,
+    "sugar": 20.7,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 608,
+    "tags": [
+      "dinner",
+      "vegan",
+      "vegetarian",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free"
+    ],
+    "ingredients": [
+      "240 g sweet corn kernels",
+      "240 g sweet potato, diced",
+      "160 g potatoes, diced",
+      "400 g unsweetened soy milk",
+      "80 g red bell pepper, diced",
+      "80 g onion, chopped",
+      "10 g olive oil",
+      "6 g parsley, chopped",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Soften the onion and pepper in the oil for 4 minutes.",
+      "Add the sweet potato, potato and 2 cups of water, cover, and simmer until the potatoes are tender, about 12 minutes.",
+      "Stir in the corn and soy milk and warm the chowder through on low for 4 minutes, without a hard boil.",
+      "Scatter the parsley and serve the chowder in warm bowls."
+    ],
+    "visualFamily": "plate-corn-and-sweet-potato-chowder",
+    "proteinGroup": "other-corn-and-sweet-potato-chowder",
+    "displayPosition": 89
+  },
+  {
     "id": "small-chicken-potato-carrot-mash",
     "image": "kitchen/small-chicken-potato-carrot-mash.jpg",
     "credit": "",
@@ -24322,6 +24660,57 @@ const KITCHEN_RECIPES = [
     "displayPosition": 20
   },
   {
+    "id": "summer-succotash",
+    "image": "kitchen/summer-succotash.jpg",
+    "credit": "",
+    "name": "Summer Succotash",
+    "category": "Light Meals",
+    "time": 15,
+    "difficulty": "Easy",
+    "servings": 1,
+    "protein": 21,
+    "carbs": 49,
+    "fat": 17,
+    "saturatedFat": 2.2,
+    "calories": 400,
+    "sodium": 45,
+    "fiber": 13.3,
+    "sugar": 19.6,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 563,
+    "tags": [
+      "small-portions",
+      "high-protein",
+      "vegan",
+      "vegetarian",
+      "gluten-free",
+      "dairy-free",
+      "egg-free",
+      "nut-free",
+      "easy-prep"
+    ],
+    "ingredients": [
+      "120 g sweet corn kernels",
+      "120 g shelled edamame",
+      "80 g red bell pepper, diced",
+      "100 g zucchini, diced",
+      "120 g cherry tomatoes, halved",
+      "8 g olive oil",
+      "15 g lemon juice",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Soften the pepper and zucchini in the oil for 4 minutes.",
+      "Add the corn and edamame and cook until the edamame is tender, about 4 minutes.",
+      "Fold in the tomatoes off the heat, finish with the lemon juice, and serve the succotash warm.",
+      "The fiber in the plate is real, so half now and half later is a sound portion, with fluids across the day."
+    ],
+    "visualFamily": "bowl",
+    "proteinGroup": "soy",
+    "displayPosition": 21
+  },
+  {
     "id": "small-edamame-cucumber-cup",
     "image": "kitchen/small-edamame-cucumber-cup.jpg",
     "credit": "",
@@ -24518,6 +24907,51 @@ const KITCHEN_RECIPES = [
     "visualFamily": "plate-small-cottage-apple-walnut",
     "proteinGroup": "dairy",
     "displayPosition": 20
+  },
+  {
+    "id": "mixed-berry-crisp",
+    "image": "kitchen/mixed-berry-crisp.jpg",
+    "credit": "",
+    "name": "Mixed Berry Crisp",
+    "category": "Snacks",
+    "time": 35,
+    "difficulty": "Easy",
+    "servings": 2,
+    "protein": 9,
+    "carbs": 45,
+    "fat": 19,
+    "saturatedFat": 2.2,
+    "calories": 365,
+    "sodium": 5,
+    "fiber": 8.6,
+    "sugar": 15.8,
+    "fiberConfidence": "high",
+    "nutritionSource": "USDA FoodData Central values in nutrition-calculation.json, calculated from listed grams",
+    "portionGrams": 260,
+    "tags": [
+      "snacks-smoothies",
+      "vegan",
+      "vegetarian",
+      "dairy-free",
+      "egg-free"
+    ],
+    "ingredients": [
+      "200 g blueberries",
+      "200 g strawberries, hulled and halved",
+      "60 g rolled oats",
+      "30 g walnuts, chopped",
+      "14 g olive oil",
+      "15 g lemon juice",
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+    ],
+    "steps": [
+      "Heat the oven to 350°F. Toss the berries with the lemon juice in a small baking dish.",
+      "Rub the oats, walnuts and oil together into coarse crumbs and scatter the crumbs over the berries.",
+      "Bake until the berries bubble at the edges and the topping turns golden, about 25 minutes. Rest 10 minutes and serve the crisp warm."
+    ],
+    "visualFamily": "plate-mixed-berry-crisp",
+    "proteinGroup": "other-mixed-berry-crisp",
+    "displayPosition": 21
   }
 ];
 /* v018 (Kitchen filter redesign, December 5, 2026): the chip
@@ -31110,7 +31544,7 @@ function submitChatForm() {
 
 /* v044 Wave 4: Movement rooms, the quiet room, Shots hierarchy.
    Copyright (c) 2026 Jessica A. Miller. New Chapter GLP-1 Tracker(TM).
-   Keywords: GLP-1 movement, strength at home, Pilates, tender day,
+   Keywords: GLP-1 movement, strength at home, Pilates,
    breathing, meditation, deterministic timer, refill, WCAG 2.2 AA.
    The Companion is the host, never the clock: every count here runs
    in deterministic local code from a fixed table, with no network,
@@ -31198,7 +31632,7 @@ function v044EnsureMoveControls() {
     '<div class="v044-chiprow" role="group" aria-label="Show moves">' +
     ["all|All moves", "recent|Recent", "favorites|Favorites"].map((s) => { const [v, l] = s.split("|"); return '<button type="button" class="btn btn-small v044-move-chip" data-move-filter="' + v + '" aria-pressed="' + (v === "all") + '">' + l + "</button>"; }).join("") + "</div>" +
     '<p class="muted" id="v044-move-count" role="status"></p>' +
-    '<p class="muted">Intensity is yours to name, day by day. The app sets no pace and promises no calories. On a tender day, gentle counts, and stopping is listening.</p>' +
+    '<p class="muted">Intensity is yours to name, day by day. The app sets no pace and promises no calories. Gentle counts, and stopping is listening.</p>' +
     '<p class="muted" id="v044-move-empty" hidden>No move matches that yet. Clear the search, or add your own move below. Your checked moves are safe.</p>';
   list.before(box);
   document.getElementById("v044-move-search").addEventListener("input", v044ApplyMoveQuestion);
@@ -31220,362 +31654,11 @@ function v044EnsureMoveControls() {
   });
 }
 
-/* ---------- The written tender library, exact from the reviewed
-   record, and the quiet room spine ---------- */
-const V044_TENDER = [
- {
-  "name": "Tender Morning Chair",
-  "minutes": 7,
-  "card": "A soft start when the morning feels heavy.",
-  "close": "Seven gentle minutes, done with care. The morning is yours to take slowly.",
-  "steps": [
-   {
-    "name": "Arrive",
-    "cue": "Sit tall in a way that feels easy, not stiff. Feet flat, hands resting on your thighs. Take five slow breaths. The day does not need anything from you yet.",
-    "kinder": "lean back against the chair for the whole session."
-   },
-   {
-    "name": "Neck, gently",
-    "cue": "Let your right ear drift toward your right shoulder. Stay for three breaths. Come back to center, then the left side for three breaths. The head stays up and the movement stays small.",
-    "kinder": "skip the tilt and simply drop your shoulders on each out breath."
-   },
-   {
-    "name": "Shoulders",
-    "cue": "Roll your shoulders up, back, and down, five slow circles. Then five circles the other way. Let the last circle end with a sigh if a sigh feels good.",
-    "kinder": ""
-   },
-   {
-    "name": "Round and lengthen",
-    "cue": "Hands on knees. Breathing out, round your back a little and let your chin lower slightly. Breathing in, sit tall and open your chest a little. Move between the two shapes six to eight times, small and slow. The belly stays soft and uncompressed.",
-    "kinder": "make the movement half the size."
-   },
-   {
-    "name": "Side reach",
-    "cue": "Right hand rests on the chair seat. Left arm reaches up and over a little, like the start of a yawn. Three breaths. Change sides for three breaths. Tall first, lean second, and only a little.",
-    "kinder": ""
-   },
-   {
-    "name": "Ankles",
-    "cue": "Press the balls of your feet down, then your heels, like slow pedals, ten times. Then circle each ankle five times each way.",
-    "kinder": "one foot at a time, resting between."
-   },
-   {
-    "name": "Low march",
-    "cue": "Lift your right knee a few inches, set the foot down, lift the left. Slow and low, about one lift per breath. Hands hold the chair sides if balance wants company.",
-    "kinder": "heel taps only, knees stay down."
-   },
-   {
-    "name": "Hand on heart",
-    "cue": "One hand on your heart, one on your belly. Four slow breaths. Say quietly, in your own words or these: I am doing enough. Today can be gentle.",
-    "kinder": ""
-   }
-  ]
- },
- {
-  "name": "Queasy Day, Head Up",
-  "minutes": 5,
-  "card": "Small, slow, and upright. Nothing here bends you over.",
-  "close": "You stayed kind to yourself on a hard morning. Rest, small sips if sips feel good, and no demands.",
-  "steps": [
-   {
-    "name": "Settle and look",
-    "cue": "Sit tall with support behind your back. Feet flat and a little apart. Rest your eyes on one still point across the room. Breathe naturally. Queasy days ask for stillness first, and stillness is a real step.",
-    "kinder": ""
-   },
-   {
-    "name": "Shoulders up and drop",
-    "cue": "Breathing in, lift your shoulders toward your ears. Breathing out, let the shoulders drop all at once. Six slow rounds. The drop is the point.",
-    "kinder": ""
-   },
-   {
-    "name": "Hands",
-    "cue": "Open your hands wide, then close the hands into soft fists, ten slow times. Circle the wrists five times each way. Small movements, far from the belly, often feel safest on a queasy day.",
-    "kinder": ""
-   },
-   {
-    "name": "Feet",
-    "cue": "Press your right heel down and lift the toes, then press the toes down and lift the heel. Change feet. Slow pedals for one minute, gaze still steady.",
-    "kinder": "press both feet flat into the floor and simply feel the floor hold you."
-   },
-   {
-    "name": "Longer out breath, only if welcome",
-    "cue": "Breathe in for a count of 4 and out for a count of 6, or in for 3 and out for 4. If counting feels like work, drop the count and breathe naturally. Natural breathing is a complete practice.",
-    "kinder": ""
-   }
-  ]
- },
- {
-  "name": "Upright and Easy",
-  "minutes": 6,
-  "card": "Tall torso, easy pace, nothing folded or squeezed.",
-  "close": "Upright, easy, done. The evening can stay slow.",
-  "steps": [
-   {
-    "name": "Stand tall",
-    "cue": "Feet under your hips, one hand on the chair back. Grow tall through the crown of your head. Four slow breaths. Seated version: sit tall, feet flat.",
-    "kinder": ""
-   },
-   {
-    "name": "Slow march",
-    "cue": "March in place, knees low, arms quiet or swinging a little. A pace for conversation. Seated version: low seated march.",
-    "kinder": ""
-   },
-   {
-    "name": "Heel lifts",
-    "cue": "Holding the chair, lift both heels, pause one breath, lower slowly. Eight to ten rounds. Seated version: heel lifts with toes pressed down.",
-    "kinder": ""
-   },
-   {
-    "name": "Arms open",
-    "cue": "Breathing in, float both arms out to the sides, shoulder height or lower. Breathing out, lower the arms. Eight slow rounds. Shoulders stay away from ears.",
-    "kinder": ""
-   },
-   {
-    "name": "Shoulder blades",
-    "cue": "Bend your elbows, palms up. Gently squeeze your shoulder blades together, hold two breaths, release. Six rounds. The chest opens, the belly stays soft.",
-    "kinder": ""
-   },
-   {
-    "name": "Easy steps",
-    "cue": "Step right, bring the left foot to meet the right. Step left, meet again. Slow side steps, support nearby. Seated version: tap one foot out to the side, return, change sides.",
-    "kinder": ""
-   },
-   {
-    "name": "Stand and breathe",
-    "cue": "Still, tall, three slow breaths. Notice the simple fact of standing. Standing is work your body does beautifully.",
-    "kinder": ""
-   }
-  ]
- },
- {
-  "name": "Tired to the Bone",
-  "minutes": 10,
-  "card": "Mostly rest, with small movements tucked inside.",
-  "close": "Ten minutes of care on an empty tank. Your body noticed.",
-  "steps": [
-   {
-    "name": "Build the nest",
-    "cue": "Pillows under your head and shoulders, a pillow under your knees if knees like the support. Blanket on or off. Comfort is the first exercise, and comfort counts.",
-    "kinder": ""
-   },
-   {
-    "name": "Natural breath",
-    "cue": "Hands resting wherever hands land. Breathe without improving the breath. Tired bodies do not need assignments.",
-    "kinder": ""
-   },
-   {
-    "name": "Fingers and hands",
-    "cue": "Open and close your hands slowly, eight times. Circle the wrists if circles feel good. Rest the hands again.",
-    "kinder": ""
-   },
-   {
-    "name": "Ankle pedals",
-    "cue": "Press the balls of your feet away, then draw the toes back toward you. Slow pedals, both feet or one at a time. Pause whenever pausing sounds better.",
-    "kinder": ""
-   },
-   {
-    "name": "Heel slides",
-    "cue": "Slide your right heel toward you until the knee bends a little, then slide the leg long again. Four slow rounds, then the left leg. Chair version: slide one foot forward and back on the floor.",
-    "kinder": ""
-   },
-   {
-    "name": "Arms open, small",
-    "cue": "Breathing in, float one arm out to the side, low and easy. Breathing out, bring the arm home. Alternate arms, six rounds total. The chest gets a little more room, nothing more.",
-    "kinder": ""
-   },
-   {
-    "name": "Supported stillness",
-    "cue": "Full rest. Eyes open or closed. The timer, if the timer is on, will keep the time so your mind does not have to. Rest is part of the work, and the work is happening now.",
-    "kinder": ""
-   },
-   {
-    "name": "Come back slowly",
-    "cue": "Wiggle fingers and toes. If you are in bed and getting up, sit first and pause for several breaths before standing. If staying in bed is the right answer, staying is the right answer.",
-    "kinder": ""
-   }
-  ]
- },
- {
-  "name": "Easy Walk, No Strain",
-  "minutes": 10,
-  "card": "A gentle walk is a kind thing to try. No strain, no pace to prove.",
-  "close": "A walk, taken kindly. Whatever the day does next, the walk is already yours.",
-  "steps": [
-   {
-    "name": "Begin easy",
-    "cue": "Slower than feels necessary. Shoulders down, jaw unclenched, hands loose.",
-    "kinder": ""
-   },
-   {
-    "name": "Find the pace",
-    "cue": "A pace where full sentences come easily. If the route is out and back, the turn comes at five minutes for the full walk, or at two and a half minutes for the short walk.",
-    "kinder": ""
-   },
-   {
-    "name": "Walk and notice",
-    "cue": "Five steady minutes. Notice five things you can see, four you can hear, three you can feel, like air, fabric, and ground. Attention gives the mind a soft job.",
-    "kinder": ""
-   },
-   {
-    "name": "Ease down",
-    "cue": "Slower steps, longer out breaths if longer feels natural.",
-    "kinder": ""
-   },
-   {
-    "name": "Stand and breathe",
-    "cue": "Three slow breaths before the next thing. You moved your whole self through the world today.",
-    "kinder": ""
-   }
-  ]
- },
- {
-  "name": "Stiff Day Mobility",
-  "minutes": 8,
-  "card": "Joints in order, small ranges, no forcing.",
-  "close": "Every joint, greeted kindly. Stiff days deserve exactly this much patience.",
-  "steps": [
-   {
-    "name": "Arrive",
-    "cue": "Feet flat, hands on thighs, five slow breaths.",
-    "kinder": ""
-   },
-   {
-    "name": "Neck and shoulders",
-    "cue": "Ear toward shoulder, three breaths each side. Then five slow shoulder circles each way.",
-    "kinder": ""
-   },
-   {
-    "name": "Wrists and elbows",
-    "cue": "Circle the wrists five times each way. Bend and straighten the elbows slowly, eight times, like slow wings.",
-    "kinder": ""
-   },
-   {
-    "name": "Round and lengthen",
-    "cue": "Hands on knees. Breathing out, round a little. Breathing in, sit tall. Six to eight small rounds.",
-    "kinder": ""
-   },
-   {
-    "name": "Hips",
-    "cue": "Low seated march, knees lifting a few inches, about one lift per breath.",
-    "kinder": "press one foot down, then the other, knees staying quiet."
-   },
-   {
-    "name": "Knees",
-    "cue": "Straighten your right knee as far as ease allows, hold two breaths, lower slowly. Four rounds, then the left. The leg does not need to reach straight to count.",
-    "kinder": ""
-   },
-   {
-    "name": "Ankles",
-    "cue": "Slow pedals ten times, then five circles each ankle, each way.",
-    "kinder": ""
-   },
-   {
-    "name": "Side reach",
-    "cue": "One arm up and over a little, three breaths, change sides. Tall first, lean second.",
-    "kinder": ""
-   },
-   {
-    "name": "Rest and notice",
-    "cue": "Hands in your lap. Three breaths. Notice any joint that feels a degree easier. A degree is a real thing.",
-    "kinder": ""
-   }
-  ]
- },
- {
-  "name": "Before You Rise",
-  "minutes": 5,
-  "card": "Slow stages for lightheaded mornings.",
-  "close": "Up slowly, on your own terms. The day can wait the extra minute. The day always could.",
-  "steps": [
-   {
-    "name": "Wake and breathe",
-    "cue": "Prop yourself a little higher on the pillows. Five natural breaths. No phone yet, if no phone feels possible.",
-    "kinder": ""
-   },
-   {
-    "name": "Ankle pedals",
-    "cue": "Press the balls of your feet away, draw the toes back. Slow and steady. Legs waking up first helps the whole morning.",
-    "kinder": ""
-   },
-   {
-    "name": "Heel slides",
-    "cue": "One heel slides toward you, knee bending a little, then long again. Three rounds each leg.",
-    "kinder": ""
-   },
-   {
-    "name": "Hands and shoulders",
-    "cue": "Open and close the hands eight times. Shrug the shoulders up and drop the shoulders, four rounds.",
-    "kinder": ""
-   },
-   {
-    "name": "Sit up slowly",
-    "cue": "Use your arms to help. Legs over the side of the bed, feet finding the floor. Move like the morning is made of glass, because some mornings are.",
-    "kinder": ""
-   },
-   {
-    "name": "The seated pause",
-    "cue": "Sit on the edge of the bed, feet flat, hands holding the mattress. Several slow breaths. Check in honestly: steady, or not yet?",
-    "kinder": ""
-   },
-   {
-    "name": "Stand, if steady",
-    "cue": "Hold sturdy furniture. Stand and pause again before the first step. Not steady means sit back down with zero apology.",
-    "kinder": ""
-   }
-  ]
- },
- {
-  "name": "Evening Unwind",
-  "minutes": 7,
-  "card": "Shoulders, hands, feet, breath. Then done.",
-  "close": "The day is done, and you ended the day kindly. Sleep well when sleep comes.",
-  "steps": [
-   {
-    "name": "Arrive",
-    "cue": "Feet flat, hands in your lap. Five slow breaths. The day is allowed to be over.",
-    "kinder": ""
-   },
-   {
-    "name": "Shoulder circles",
-    "cue": "Five slow circles each way, then shoulders up on a breath in and dropped on a long breath out, three times.",
-    "kinder": ""
-   },
-   {
-    "name": "Neck, gently",
-    "cue": "Ear toward shoulder, three breaths each side. Chin lowers a little for two breaths, then center. Small the whole time.",
-    "kinder": ""
-   },
-   {
-    "name": "Hands and wrists",
-    "cue": "Wide hands, soft fists, ten slow times. Wrist circles five each way. Shake the hands out lightly if shaking feels good.",
-    "kinder": ""
-   },
-   {
-    "name": "Round and lengthen, smaller",
-    "cue": "Hands on knees, six slow rounds, half the morning size. Evening movements can be whispers.",
-    "kinder": ""
-   },
-   {
-    "name": "Feet",
-    "cue": "Slow pedals, then ankle circles. Feet carried the whole day. Thank the feet by moving the feet gently.",
-    "kinder": ""
-   },
-   {
-    "name": "Self hug",
-    "cue": "Cross your arms and rest your hands on opposite shoulders. Breathe into your back for four breaths. Change which arm is on top if you like. A hug from yourself is still a hug.",
-    "kinder": ""
-   },
-   {
-    "name": "Last breaths",
-    "cue": "Hands in your lap. Three slow breaths. Enough for today. Enough is a complete sentence.",
-    "kinder": ""
-   }
-  ]
- }
-];
+/* ---------- The quiet room spine ---------- */
 const V044_STOP_COPY = "Stop and rest if you feel pain, dizziness, chest pain or pressure, trouble breathing, a racing or pounding heart, nausea getting worse, or anything that feels wrong. A gentle stretch should feel like mild tension, never sharp pain. You know your body. The app trusts you.";
 const V044_QUIET_SAFETY = "Stop and breathe naturally if you feel dizzy, lightheaded, short of breath, in pain, or more uneasy than when you began. Normal breathing is always allowed. Eyes open is always allowed. Never practice while driving. You know your body. The app trusts you.";
-const V044_RED_FLAGS = "Call your prescriber promptly, or seek urgent care, for severe or persistent stomach pain, pain that spreads to your back, vomiting or diarrhea that does not go away, trouble keeping fluids down, fainting, chest pain, trouble breathing, blood in stool or vomit, inability to pass stool or gas with pain, or symptoms that keep getting worse. Breathing and meditation are general wellness content. The rooms do not diagnose, treat, or replace your prescriber's guidance. The tracker is not a medical device.";
+const V044_RED_FLAGS = "Call your prescriber promptly, or seek urgent care, for severe or persistent stomach pain, pain that spreads to your back, vomiting or diarrhea that does not go away, trouble keeping fluids down, fainting, chest pain, trouble breathing, blood in stool or vomit, inability to pass stool or gas with pain, or symptoms that keep getting worse.";
+const V044_RED_FLAGS_NOTE = "Breathing and meditation are general wellness content. The rooms do not diagnose, treat, or replace your prescriber's guidance. The tracker is not a medical device.";
 const V044_GROUNDING = "Feet on the floor. Eyes open. Name five things you can see. Feel the chair holding you and the floor under your feet. Breathe naturally, no counts. Sip water where water is near. You are in a still room, and the moment is passing. Where distress stays high or feels unsafe, call a trusted person, your prescriber, or urgent care. You deserve real support, not only an app.";
 function v044Seg(text, seconds, kind) { return { text, seconds, kind: kind || "words" }; }
 const V044_QUIET_PIECES = [
@@ -31625,19 +31708,6 @@ const V044_QUIET_PIECES = [
         "Bring to mind why you began. Not a number. A life. Energy for the people you love. Strength for the years ahead. A body you are tending the way a gardener tends something precious and slow. The reason is still true on a nervous day. The reason does not need you to feel calm to stay true.",
         "Say quietly: I am a person who shows up for my own health. One small careful act at a time. I do not have to love the act to be proud of the showing up."];
       return [v044Seg(core[0], 45), v044Seg(core[1], 45), v044Seg(core[2], 60), v044Seg(long[0], 60), v044Seg(long[1], 45), v044Seg(close, 45)];
-    } },
-  { id: "compassion-tender-day", name: "Compassion for a Tender Day", line: "The voice you would use with a friend, turned gently toward yourself.", lengths: [5],
-    roomLine: "Hard feelings can visit quiet rooms. Opening your eyes and stopping is always allowed, and stopping is the practice working, not the practice failing.",
-    build() {
-      const t = [
-        ["Settle in, chair or bed, propped or upright, eyes open or closed. Let your hands rest. For the next few minutes, your body is not a project. Your body is a companion who has carried you through every single day so far, including the days nobody applauded.", 40],
-        ["Bring to mind a part of your body that has had a hard week. A queasy stomach. Tired legs. A back that complains by evening. You do not need to fix the part, or even like the part today. Simply notice: this part of me is working hard, and the work is real.", 45],
-        ["Where reaching feels easy, rest a hand near the place that needs kindness. Where reaching is work, send attention instead. Attention travels fine. Say quietly: thank you for carrying me. I know the week has been heavy. I am on your side.", 45],
-        ["The words may feel true, or the words may feel borrowed. Borrowed words still count. Kindness practiced becomes kindness felt, slowly, the way everything real happens. A lotus does not open on a schedule, and nobody stands over a lotus with a chart. Your body is allowed the same courtesy.", 50],
-        ["Think of a friend having your exact week. Hear the voice you would use with the friend. Warm. Unhurried. Certain the friend deserves rest, food that sits well, and a slower morning. Now turn the voice, gently, toward yourself. The voice already knows the way. The voice has just been facing outward for a long time.", 50],
-        ["Some seasons the flower stays closed, and closed is not failed. Closed is gathering. Closed is roots doing quiet work. Where today is a closed day, today still counts in the life of the flower. Today still counts in yours.", 40],
-        ["Before you open your eyes or lift your gaze, choose one small kindness for the next hour. Water. A slower pace. A kind sentence, or no mirror at all. Small is the right size. Wiggle your fingers. Come back slowly. Nothing here asked you to earn rest. Rest was already yours.", 30]];
-      return t.map(([x, s]) => v044Seg(x, s));
     } },
 ];
 function v044QuietTimeline(piece, min, smaller) {
@@ -31773,39 +31843,6 @@ function v044QuietBegin(piece, min, manual) {
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden && v044Player.running && !v044Player.manual) v044PlayerPause(); });
 
-/* Guided tender sessions: one movement a card, the kinder version
-   on the same card, tap Next at the person's own pace, no timer by
-   default, partial practice honored. Logging happens only on a tap,
-   at the minutes the person chooses, through the one movement path. */
-const v044Guided = { session: null, idx: 0 };
-function v044GuidedShow() {
-  const stage = document.getElementById("v044-guided-stage"), s = v044Guided.session;
-  if (!stage || !s) return;
-  stage.hidden = false;
-  if (v044Guided.idx >= s.steps.length) {
-    stage.innerHTML = '<h4 tabindex="-1">' + escapeHtml(s.name) + '</h4><p>' + escapeHtml(s.close) + "</p>" +
-      '<label>Minutes to log, only where you want the record<input type="number" id="v044-guided-minutes" min="1" max="120" value="' + s.minutes + '"></label>' +
-      '<div class="v044-chiprow"><button type="button" class="btn btn-primary" id="v044-guided-log">Log this movement</button><button type="button" class="btn" id="v044-guided-done">Done, no log</button></div>';
-  } else {
-    const st = s.steps[v044Guided.idx];
-    stage.innerHTML = '<p class="muted">' + escapeHtml(s.name) + " · card " + (v044Guided.idx + 1) + " of " + s.steps.length + "</p>" +
-      '<h4 tabindex="-1">' + escapeHtml(st.name) + '</h4><p class="v044-quiet-caption">' + escapeHtml(st.cue) + "</p>" +
-      (st.kinder ? '<p class="v044-kinder"><strong>Gentler version.</strong> ' + escapeHtml(st.kinder) + "</p>" : "") +
-      '<div class="v044-chiprow"><button type="button" class="btn" id="v044-guided-back"' + (v044Guided.idx ? "" : " disabled") + '>Back</button>' +
-      '<button type="button" class="btn btn-primary" id="v044-guided-next">Next</button>' +
-      '<button type="button" class="btn" id="v044-guided-stop">Stop here</button></div>' +
-      '<details><summary>Stop copy and when to get care</summary><p>' + escapeHtml(V044_STOP_COPY) + "</p><p>" + escapeHtml(V044_RED_FLAGS) + "</p></details>";
-    document.getElementById("v044-guided-next").addEventListener("click", () => { v044Guided.idx++; v044GuidedShow(); });
-    document.getElementById("v044-guided-back").addEventListener("click", () => { v044Guided.idx = Math.max(0, v044Guided.idx - 1); v044GuidedShow(); });
-    document.getElementById("v044-guided-stop").addEventListener("click", () => { v044Guided.idx = s.steps.length; v044GuidedShow(); });
-  }
-  const log = document.getElementById("v044-guided-log"), done = document.getElementById("v044-guided-done");
-  if (log) log.addEventListener("click", () => { const m = Math.max(1, Math.min(120, Math.round(Number(document.getElementById("v044-guided-minutes").value) || s.minutes)));
-    stage.hidden = true; logMovementPreset(s.name, m); });
-  if (done) done.addEventListener("click", () => { stage.hidden = true; stage.innerHTML = ""; });
-  stage.querySelector("h4")?.focus();
-}
-
 /* ---------- Movement rooms, inside the one Movement card ---------- */
 function v044EnsureMovementRooms() {
   const body = document.getElementById("movement-body");
@@ -31817,7 +31854,6 @@ function v044EnsureMovementRooms() {
     [["strength", "Strength at home", "A chair, a band, dumbbells, or free weights. Your workout cards stay kept, whole."],
      ["walk", "Walk", "Near 10 minutes most days, and short walks add up. No pace to prove."],
      ["core", "Core and balance", "Yoga or Pilates, mat, wall, or reformer, tai chi, and balance, once or twice a week. Either one."],
-     ["tender", "Tender day", "Written gentle sessions, one movement a card, at your own pace."],
      ["quiet", "Breathing and meditation", "A quiet room. Exact local time, silence first, nothing to prove."]]
     .map(([id, name, line]) => '<div class="v044-room"><button type="button" class="fitness-row v044-room-door" data-room-door="' + id + '" aria-expanded="false" aria-controls="v044-room-' + id + '"><span class="fitness-row-label">' + name + '</span><span class="section-toggle-chevron" aria-hidden="true">▸</span></button>' +
       '<div id="v044-room-' + id + '" class="v044-room-panel" hidden><p class="muted">' + line + "</p><div data-room-body=\"" + id + '"></div></div></div>').join("") +
@@ -31844,7 +31880,7 @@ function v044EnsureMovementRooms() {
   roomBody("walk").querySelectorAll("[data-walk-minutes]").forEach((b) => b.addEventListener("click", () => logMovementPreset("Walk", Number(b.dataset.walkMinutes))));
   roomBody("core").innerHTML =
     '<p>Yoga, chair yoga, Pilates mat, Pilates wall, Pilates reformer, tai chi, and balance practice stand in Edit moves under their true names, never under Other. Pick the moves your body knows, and the minutes are yours.</p>' +
-    '<p class="muted">No inversions and no deep twists are asked here. Nausea and reflux are ordinary company on GLP-1 medicine, and a queasy day deserves the tender room.</p>' +
+    '<p class="muted">No inversions and no deep twists are asked here. Nausea and reflux are ordinary company on GLP-1 medicine, and a queasy day deserves gentleness.</p>' +
     '<div class="v044-chiprow"><button type="button" class="btn btn-primary" id="v044-core-edit">Choose yoga, Pilates, and balance moves</button></div>';
   document.getElementById("v044-core-edit").addEventListener("click", () => {
     setFitnessRow("movement", true);
@@ -31852,17 +31888,8 @@ function v044EnsureMovementRooms() {
     if (ed && ed.classList.contains("hidden")) openMovementPlanEditor();
     ed?.scrollIntoView({ block: "start" });
   });
-  roomBody("tender").innerHTML = '<p>' + escapeHtml(V044_STOP_COPY) + '</p><div class="v044-cardlist">' +
-    V044_TENDER.map((s, i) => '<div class="v044-session-card"><h4>' + escapeHtml(s.name) + '</h4><p class="muted">' + escapeHtml(s.card) + " " + v044MinutesWords(s.minutes) + ", tap Next at your own pace.</p>" +
-      '<button type="button" class="btn" data-tender="' + i + '">Begin ' + escapeHtml(s.name) + "</button></div>").join("") +
-    '</div><div id="v044-guided-stage" class="v044-stage" hidden></div>' +
-    '<p class="muted">Breathing and meditation are here too, for the days when stillness is the kind choice.</p>';
-  roomBody("tender").querySelectorAll("[data-tender]").forEach((b) => b.addEventListener("click", () => {
-    v044Guided.session = V044_TENDER[Number(b.dataset.tender)]; v044Guided.idx = 0; v044GuidedShow();
-    document.getElementById("v044-guided-stage")?.scrollIntoView({ block: "start" });
-  }));
   roomBody("quiet").innerHTML = '<div id="v044-quiet-room"><p>' + escapeHtml(V044_QUIET_SAFETY) + "</p>" +
-    '<details><summary>When to get care now</summary><p>' + escapeHtml(V044_RED_FLAGS) + "</p></details>" +
+    '<details><summary>When to get care now</summary><p>' + escapeHtml(V044_RED_FLAGS) + "</p><p>" + escapeHtml(V044_RED_FLAGS_NOTE) + "</p></details>" +
     '<div class="v044-quiet-prefs">' +
     [["tones", "Soft tones, made on this device"], ["stillScreen", "Still screen"], ["smallerCounts", "Smaller counts"]].map(([k, l]) =>
       '<label><input type="checkbox" data-quiet-pref="' + k + '"' + (prefs[k] ? " checked" : "") + "> " + l + "</label>").join("") +
@@ -32006,7 +32033,7 @@ const V044_LOGGING_MANIFEST = {
   collections: {
     water: "Today water slider, quick adds, inline add, entry edit",
     protein: "food form, search, barcode, Kitchen add, saved meals, copy day, inline adds, entry edit",
-    exercise: "Movement presets and slider, walk one-taps, tender sessions, entry edit",
+    exercise: "Movement presets and slider, walk one-taps, entry edit",
     strength: "workout cards, routines, Log an exercise, entry edit",
     injections: "Log shot, Log pill, calendar day, entry edit",
     weight: "weigh-in form, Today weight, entry edit",
@@ -32028,7 +32055,7 @@ const V044_LOGGING_MANIFEST = {
   /* Forever open, subscribed or not. Named here so the gate can prove it. */
   forever: ["records", "archive and Seasons view", "history search", "export in all forms",
     "backup", "restore and import of your own backup", "delete", "Settings",
-    "Kitchen browsing", "tender day", "rest today", "breathing and meditation", "Help and support"],
+    "Kitchen browsing", "rest today", "breathing and meditation", "Help and support"],
   companion: "chat form, gated with logging; support chat never gated"
 };
 let v044GateBypassUntil = 0;
@@ -32204,7 +32231,7 @@ function v044GateMap(now, before) {
 
 /* ---------- Feedback, with dignity (Jessica, Dec 11, 2026, 10:37 AM) ----------
    A warm door in More and Help, one quiet invitation at most once a month,
-   never during logging, a severe symptom, a tender day, or payment. No
+   never during logging, a severe symptom, or payment. No
    health records leave by default, ever. No incentive, no sentiment gating,
    and the store review ask is never routed by how a person answered here:
    this form knows nothing about store reviews at all. */
@@ -32222,7 +32249,7 @@ function v044FeedbackState() {
 function v044FeedbackSave(s) { try { localStorage.setItem(V044_FEEDBACK_KEY, JSON.stringify(s)); } catch {} }
 function v044FeedbackEligible(s, c) {
   if (!s || s.dismissedForever) return false;
-  if (c.tender || c.severeToday || c.gated || c.modalOpen || c.logging) return false;
+  if (c.severeToday || c.gated || c.modalOpen || c.logging) return false;
   const last = Math.max(s.lastShown || 0, s.lastSent || 0);
   if (last && c.now - last < 30 * V044_DAY) return false; /* the frequency cap */
   const age = c.now - (s.firstSeen || c.now);
@@ -32234,7 +32261,6 @@ function v044FeedbackContext() {
   const today = typeof todayStr === "function" ? todayStr() : "";
   return {
     now: Date.now(),
-    tender: !!(store.settings && store.settings.tenderDayDate === today),
     severeToday: (store.sideEffects || []).some((e) => e.date === today && e.severity === "Severe"),
     gated: v044GateState().gated,
     modalOpen: !!document.querySelector(".modal-overlay:not(.hidden), .more-sheet:not(.hidden)"),
@@ -32411,9 +32437,9 @@ function v044EasyReading(root) {
    Five voices became one host line. The greeting names the person;
    the host line carries at most one thing: a dated shot errand, a
    return welcome with no denominator, or the day's affirmation.
-   Tender day, a Severe symptom, lapse, and a past day silence the
-   host whole, because the tender line, the red flags, and the one
-   banner already speak. Hide stands in place; Edit layout brings
+   A Severe symptom, lapse, and a past day silence the host
+   whole, because the red flags and the one banner already
+   speak. Hide stands in place; Edit layout brings
    the line back. No streak, score, target nag, or insight card. */
 function v044SevereOn(date) { return (store.sideEffects || []).some((e) => e && e.date === date && v044FeelLevel(e) === "Severe"); }
 function v044HostSync() {
@@ -32422,7 +32448,7 @@ function v044HostSync() {
   if (typeof renderGreeting === "function") renderGreeting();
   const today = todayStr();
   const gated = typeof v044GateState === "function" && v044GateState().gated;
-  const silent = viewOffset !== 0 || store.settings.hostLineHidden === true || tenderDayOn(today) || v044SevereOn(today) || gated;
+  const silent = viewOffset !== 0 || store.settings.hostLineHidden === true || v044SevereOn(today) || gated;
   wrap.hidden = silent;
   if (silent) { line.textContent = ""; return; }
   const maint = store.settings.maintenanceMode;
@@ -32443,11 +32469,14 @@ function v044RedFlagsSync() {
   if (!box) {
     box = document.createElement("section"); box.id = "feel-red-flags"; box.className = "v044-red-flags";
     box.setAttribute("aria-label", "When to get care now");
+    /* v045: the breathing and meditation note paragraph is off Today
+       at Jessica's direction; the red flags stand alone here. The note
+       stays in the rooms where the feature lives. */
     box.innerHTML = "<h3>When to get care now</h3><p></p>";
-    box.querySelector("p").textContent = V044_RED_FLAGS;
+    var bp = box.querySelectorAll("p"); if (bp[0]) bp[0].textContent = V044_RED_FLAGS;
     const door = document.createElement("details"); door.id = "feel-care-door"; door.className = "v044-care-door";
     door.innerHTML = "<summary>When to get care now</summary><p></p>";
-    door.querySelector("p").textContent = V044_RED_FLAGS;
+    var dp = door.querySelectorAll("p"); if (dp[0]) dp[0].textContent = V044_RED_FLAGS;
     head.append(box, door);
   }
   const severe = v044SevereOn(viewedDateStr());
@@ -32494,30 +32523,12 @@ function v044OpenRoom(id) {
   if (door && panel && panel.hidden) door.click();
   if (panel) { panel.scrollIntoView({ block: "start" }); door.focus(); }
 }
-function v044TenderDoorsSync() {
-  const row = document.getElementById("v044-tender-doors"); if (!row) return;
-  row.hidden = !(tenderDayOn(todayStr()) && viewOffset === 0);
-  if (row.dataset.bound) return; row.dataset.bound = "1";
-  document.getElementById("v044-tender-breathe").addEventListener("click", () => v044OpenRoom("quiet"));
-  document.getElementById("v044-tender-rest").addEventListener("click", () => {
-    if (typeof v044EnsureMovementRooms === "function") v044EnsureMovementRooms();
-    if (typeof setMovementSectionOpen === "function") setMovementSectionOpen(true);
-    const b = document.getElementById("v044-rest-today"); if (b) { b.click(); b.scrollIntoView({ block: "center" }); b.focus(); }
-  });
-  document.getElementById("v044-tender-plates").addEventListener("click", () => {
-    /* Her tap applies the shelves. The GLP-1 Tracker never reads a
-       symptom and answers with food. Restrictions already chosen stay. */
-    ["small-plates", "cool-and-gentle"].forEach((v) => { kitchenDietary.add(v);
-      document.querySelectorAll("#kitchen-dietary-panel [data-dietary]").forEach((x) => { if (x.dataset.dietary === v) x.checked = true; }); });
-    showTab("recipes"); if (typeof updateKitchenFilterSummary === "function") updateKitchenFilterSummary(); renderKitchen();
-  });
-}
 function v044OfflineSync() {
   const el = document.getElementById("v044-offline-line"); if (!el) return;
   el.hidden = navigator.onLine !== false;
   el.textContent = "Offline. Your records are here, logging by hand works, and the Kitchen pages already on this device stand. Food search and the Companion need a connection.";
 }
-function v044Wave7Today() { v044HostSync(); v044RedFlagsSync(); v044RepeatChipsSync(); v044TenderDoorsSync(); v044OfflineSync(); }
+function v044Wave7Today() { v044HostSync(); v044RedFlagsSync(); v044RepeatChipsSync(); v044OfflineSync(); }
 /* Severe words to the Companion answer on this device first: the
    reviewed red flag list and a human path, no network, no token, no
    paywall, no reassurance, and no triage. The app never decides

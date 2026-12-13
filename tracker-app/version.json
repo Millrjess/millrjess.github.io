@@ -1,1 +1,8 @@
-{"version": "v044"}
+{
+  "version": "v045",
+  "title": "New Chapter GLP-1 Tracker™",
+  "author": "Jessica A. Miller",
+  "copyright": "© 2026 Jessica A. Miller. All rights reserved.",
+  "description": "Version stamp for the New Chapter GLP-1 Tracker™ web app. The app reads only the version field and compares the value against the running build as the staleness signal.",
+  "keywords": "New Chapter GLP-1 Tracker, GLP-1 tracker, Jessica A. Miller"
+}

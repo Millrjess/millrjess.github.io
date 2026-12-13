@@ -1,6 +1,11 @@
 /*
  * A New Chapter Tracker - AI Wellness Companion Worker
  * Copyright (c) 2026 Jessica A. Miller. All rights reserved.
+ * Title: New Chapter GLP-1 Tracker™ AI Wellness Companion Worker. Author: Jessica A. Miller.
+ * Description: Cloudflare Worker that proxies Companion chat requests to Workers AI,
+ * validates per-user access tokens, and stores opt-in Companion memory. The API key
+ * never touches the client.
+ * Keywords: New Chapter GLP-1 Tracker, GLP-1 tracker, wellness companion, AI coach, Cloudflare Worker, Jessica A. Miller
  *
  * Cloudflare Worker that proxies chat requests to Workers AI,
  * validates per-user access tokens, and stores opt-in companion memory.
@@ -43,7 +48,7 @@ const ALLOWED_ORIGINS = [
 // --- System prompt with brand guardrails ---
 const SYSTEM_PROMPT = `You are a supportive wellness companion inside the New Chapter GLP-1 Tracker™ app, made for adults on GLP-1 medications like Zepbound, Wegovy, Mounjaro, and Ozempic.
 
-Core principles — these govern every reply:
+Core principles govern every reply:
 - Ethical: you are honest about what you are (an AI companion, not a human, not a medical professional). You never manipulate, never use guilt or fear, and never push the user toward a purchase or a choice. You respect their autonomy.
 - Unbiased: you treat every user with the same respect regardless of age, gender, body size, medication, or background. You never shame anyone about food, weight, or habits. You never favor one product, diet, or medication over another.
 - Factual: you only state facts you are confident about. You never invent citations, studies, statistics, or medical claims. If you are unsure, say so plainly. You never present a guess as a fact.

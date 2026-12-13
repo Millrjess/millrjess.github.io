@@ -273,7 +273,7 @@
     {
       id: "recipes", source: "Help video, Kitchen",
       patterns: [[/recipe/, 2], [/kitchen/, 2], [/shopping list/, 3], [/cook/, 1]],
-      text: "Open the Kitchen tab to browse 228 recipes, 201 meals and snacks plus 27 mocktails, dressings, marinades, and spices, and tap a recipe to see the recipe. " +
+      text: "Open the Kitchen tab to browse 237 recipes, 210 meals and snacks plus 27 mocktails, dressings, marinades, and spices, and tap a recipe to see the recipe. " +
         "Save a recipe for later, make your own version of a recipe, and add ingredients to your shopping list from the recipe. " +
         "The Kitchen also holds your recipes and your shopping list."
     },

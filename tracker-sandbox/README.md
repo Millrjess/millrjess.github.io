@@ -1,5 +1,10 @@
 # New Chapter GLP-1 Tracker
 
+© 2026 Jessica A. Miller. New Chapter GLP-1 Tracker™
+Author: Jessica A. Miller
+Description: A private, installable web app for adults on GLP-1 medication: protein, water, movement, shots, weight, side effects, and journal in one place, with records stored on the user's own device.
+Keywords: New Chapter GLP-1 Tracker, GLP-1 tracker, Zepbound tracker, Wegovy tracker, Mounjaro tracker, Ozempic tracker, protein tracker, records on your device, Jessica A. Miller
+
 Your GLP-1 wellness journey, beautifully tracked. A private, installable web app designed for people on Zepbound, Wegovy, Ozempic, Mounjaro, and other GLP-1 medications.
 
 **Live app:** https://millerwebcare.com/tracker-app/

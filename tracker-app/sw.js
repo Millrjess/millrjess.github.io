@@ -1,10 +1,15 @@
 /*
  * A New Chapter Tracker
  * Copyright (c) 2026 Jessica A. Miller. All rights reserved.
+ * Title: New Chapter GLP-1 Tracker™ Service Worker. Author: Jessica A. Miller.
+ * Description: Service worker for the New Chapter GLP-1 Tracker™: precaches the app
+ * shell, serves app shell files network-first with a cache fallback, keeps version.json
+ * uncached as the staleness signal, and runtime-caches static assets on first view.
+ * Keywords: New Chapter GLP-1 Tracker, GLP-1 tracker, service worker, offline app, Jessica A. Miller
  * https://millerwebcare.com/tracker/
  *
  * Freshness strategy (S16/S17/S18/S19):
- * - The page requests styles.css?v=001 and app.js?v=001, so the precache
+ * - The page requests styles.css?v=045 and app.js?v=045, so the precache
  *   lists those exact versioned URLs; a bare "./app.js" would never match.
  * - App shell files (HTML, JS, CSS) are network-first with a cache fallback,
  *   so an installed app picks up new code instead of serving old code forever.
@@ -34,13 +39,13 @@
  *   a waiting worker to take over, then reloads; it never unregisters.
  */
 
-const CACHE_NAME = "new-chapter-tracker-v044";
+const CACHE_NAME = "new-chapter-tracker-v045";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=044",
-  "./app.js?v=044",
-  "./support-agent.js?v=044",
+  "./styles.css?v=045",
+  "./app.js?v=045",
+  "./support-agent.js?v=045",
   "./assets/js/html5-qrcode.min.js",
   "./assets/js/zxing-browser.min.js",
   "./manifest.json",

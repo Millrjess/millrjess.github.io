@@ -24,7 +24,7 @@
   --ink: #2B2B28;
   --ink-soft: #4A4840;
   --muted: #606053;
-  --border: #E8E2D4;
+  --border: #838F7B; /* v045: brand sage #5A6B52 mixed with 25 percent brand cream #FDFBF7; 3.40 to 1 on white and 3.29 to 1 on cream, so secondary button boundaries clear the WCAG 3 to 1 floor */
   --input-border: #51604A; /* v154: uniform 90% shade of brand sage #5A6B52, about 6.4:1 on white, so field boundaries clear WCAG 1.4.11 (3:1) */
   --sage-border: #DEE1DC;
   --danger: #87692B;
@@ -1748,7 +1748,6 @@ html[data-theme="cream"] {
   --cream: #FFFDF8;
   --sage-soft: #EDEFEA;
   --sage-tint: #F1EDE3;
-  --border: #EDE6D6;
 }
 
 /* Text size. The root font size scales every rem value; the body
@@ -2618,7 +2617,12 @@ details.card summary { line-height: 1.35; }
    width. Labels never wrap (the item 42 wrap rule above is retired
    for this set), and the set stacks to one column on narrow screens
    so every button is one line tall. */
-.macro-actions .btn { white-space: nowrap; overflow-wrap: normal; padding-left: var(--sp-8px); padding-right: var(--sp-8px); }
+.macro-actions .btn { white-space: normal; overflow-wrap: break-word; padding-left: var(--sp-10px); padding-right: var(--sp-10px); }
+/* v045: the Browse recipes row spaces its controls with margins, so
+   the seam holds on engines without flex gap support. */
+.macro-links { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 var(--sp-12px); }
+.macro-links > * { margin: 0 var(--sp-8px) var(--sp-8px) 0; }
+.macro-links > :last-child { margin-right: 0; }
 @media (max-width: 300px) { .macro-actions { grid-template-columns: 1fr; } }
 
 
@@ -2955,6 +2959,10 @@ select.dd-native { display: none !important; }
 .help-fold > summary { font-family: var(--font-heading); font-size: var(--fs-1_125rem); }
 details.card > summary { font-family: var(--font-heading); font-size: var(--fs-1_125rem); }
 .help-video > summary { font-family: var(--font-heading); font-size: var(--fs-1_125rem); font-weight: 600; }
+/* v045: the poster panel rests on the brand cream, the poster's own
+   ground, so no dark card stands under the poster and no rectangle
+   edge shows around it. */
+.help-video video { display: block; width: 100%; max-width: 300px; margin: var(--sp-10px) auto; border-radius: 12px; background: var(--cream); }
 .help-video-transcript > summary { font-family: var(--font-heading); font-size: var(--fs-1rem); font-weight: 600; }
 /* v042 video install: each transcript paragraph stands as its own element with token spacing, never one block. */
 .help-video-transcript p { margin: var(--paragraph-gap) 0; line-height: 1.55; }
@@ -3208,7 +3216,11 @@ details.card > summary { min-height: var(--target-48px); align-items: flex-start
    video ground, 10.5 to 1, never dark text on black. A link that
    stands alone, in the footer or on a card, carries a 44px target;
    links inside sentences keep the sentence line. */
-video { color: var(--tone-fdfbf7); }
+#scan-video { color: var(--tone-fdfbf7); }
+/* v045: the help videos rest on the brand cream now, so their
+   fallback words take the ink; the scanner keeps the deep sage
+   ground and the cream fallback words the v041 fix set. */
+.help-video video { color: var(--ink); }
 .app-footer a, .standalone-link { display: inline-flex; align-items: center; min-height: var(--target-44px); }
 
 /* v042 video-unblock patch (December 10, 2026). One row-label
@@ -3282,13 +3294,22 @@ html.app-loading main { visibility: hidden; }
    feel chooser where None is an outline and a word, never a color. */
 .v044-doorway { margin: var(--sp-12px) 0 0; }
 .v044-line { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: var(--sp-12px); margin: 0 0 var(--sp-12px); display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; }
+/* v045: the hidden state wins over the flex display, so an empty
+   doorway line leaves no blank bar under the greeting. */
+.v044-line.hidden { display: none; }
 .v044-line p { margin: 0; flex: 1 1 100%; }
-.v044-line .btn, .v044-card-actions .btn, .v044-toggle, .v044-tender-row .btn { min-height: var(--target-44px); }
-.v044-tender-row { display: flex; flex-wrap: wrap; gap: var(--sp-10px); align-items: center; margin: 0; }
+.v044-line .btn, .v044-card-actions .btn, .v044-toggle { min-height: var(--target-44px); }
 .v044-card-summary { margin: 0 0 var(--sp-8px); color: var(--muted); font-size: var(--fs-0_9rem); }
 .v044-card-actions { display: flex; flex-wrap: wrap; gap: var(--sp-8px); margin: 0 0 var(--sp-8px); }
 .v044-card-body[hidden], .v044-details-body[hidden] { display: none; }
 .v044-feel-status { margin: 0 0 var(--sp-8px); font-size: var(--fs-0_9rem); color: var(--sage-dark); }
+/* v045: the saved sentence reads whole on its own line; the Undo
+   control sits under the sentence in a consistent place. */
+.v044-feel-saved { display: block; }
+.v044-feel-undo { margin-top: var(--sp-6px); }
+/* v045: a door button under a status sentence takes its own line. */
+.v044-line-text { display: block; }
+.v044-line-btn { margin-top: var(--sp-6px); }
 html[data-theme="dark"] .v044-feel-status { color: var(--ink); }
 .v044-feel-status:empty { display: none; }
 .v044-chooser { grid-column: 1 / -1; border: 1px solid var(--border); border-radius: 12px; padding: var(--sp-12px); margin: var(--sp-8px) 0; background: var(--card-bg); }
@@ -3448,8 +3469,8 @@ html[data-theme="dark"] .v044-portion > p { color: var(--tone-a4aea0); }
    Tokens only; every control at house target size, words on controls. */
 .v044-host { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; }
 .v044-host p { flex: 1 1 14rem; margin: 0; line-height: 1.5; }
-.v044-host .btn, .v044-glasses .btn, .v044-repeat .btn, .v044-tender-doors .btn, .v044-setup-sizes .btn { min-height: 48px; }
-.v044-glasses, .v044-tender-doors, .v044-setup-sizes { display: flex; flex-wrap: wrap; gap: var(--sp-8px); margin: var(--sp-10px) 0; }
+.v044-host .btn, .v044-glasses .btn, .v044-repeat .btn, .v044-setup-sizes .btn { min-height: 48px; }
+.v044-glasses, .v044-setup-sizes { display: flex; flex-wrap: wrap; gap: var(--sp-8px); margin: var(--sp-10px) 0; }
 .v044-glasses .btn, .v044-setup-sizes .btn { flex: 1 1 7rem; }
 .v044-red-flags { border: 2px solid var(--sage-dark); border-radius: var(--radius-sm); padding: var(--sp-12px); margin-top: var(--sp-10px); background: var(--card-bg); color: var(--ink); }
 .v044-red-flags h3 { margin: 0 0 var(--sp-8px); }

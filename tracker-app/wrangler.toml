@@ -1,3 +1,10 @@
+# Title: New Chapter GLP-1 Tracker™ Companion Worker configuration. Author: Jessica A. Miller.
+# Copyright: © 2026 Jessica A. Miller. All rights reserved.
+# Description: Wrangler configuration for the Companion Worker: the AI binding and the
+# RATE_LIMITS and USERS KV namespaces. Deploy from the Cloudflare dashboard only; do not
+# run wrangler deploy from this config, because the deploy spins up a duplicate worker.
+# Keywords: New Chapter GLP-1 Tracker, GLP-1 tracker, Cloudflare Worker, Wrangler, Jessica A. Miller
+
 name = "new-chapter-companion"
 main = "worker.js"
 compatibility_date = "2026-10-12"

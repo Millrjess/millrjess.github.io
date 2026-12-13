@@ -1,6 +1,11 @@
 /*
  * A New Chapter Tracker
  * Copyright (c) 2026 Jessica A. Miller. All rights reserved.
+ * Title: New Chapter GLP-1 Tracker™ Service Worker. Author: Jessica A. Miller.
+ * Description: Service worker for the New Chapter GLP-1 Tracker™: precaches the app
+ * shell, serves app shell files network-first with a cache fallback, keeps version.json
+ * uncached as the staleness signal, and runtime-caches static assets on first view.
+ * Keywords: New Chapter GLP-1 Tracker, GLP-1 tracker, service worker, offline app, Jessica A. Miller
  * https://millerwebcare.com/tracker/
  *
  * Freshness strategy (S16/S17/S18/S19):
@@ -34,7 +39,7 @@
  *   a waiting worker to take over, then reloads; it never unregisters.
  */
 
-const CACHE_NAME = "new-chapter-tracker-v000-features-044";
+const CACHE_NAME = "new-chapter-tracker-v000-features-045";
 const ASSETS = [
   "./",
   "./index.html",

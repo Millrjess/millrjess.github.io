@@ -1,3 +1,10 @@
+# Title: GitHub Fetcher Worker Deploy Script. Author: Jessica A. Miller.
+# Copyright: © 2026 Jessica A. Miller. All rights reserved.
+# Description: Deploys the live github-fetcher Worker code through the system Cloudflare
+# connector, with bindings named explicitly in the upload metadata so the AI binding and
+# the RATE_LIMITS and USERS KV namespaces survive the upload.
+# Keywords: New Chapter GLP-1 Tracker, GLP-1 tracker, Cloudflare Worker, deploy, github-fetcher, Jessica A. Miller
+
 """Deploy the LIVE github-fetcher Worker code (worker.live-current.js)
 through the system Cloudflare connector (/opt/hatch/bin/cloudflare
 execute), the same route as the cybersecurity-agent and notify-worker
