@@ -192,7 +192,7 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 
 <h2>What this report is</h2>
 
-<p>A record of a controlled demonstration. An attack pattern was planted on a test site, the agent detected it, contained it, logged every step, and I reviewed it. This report shows the record.</p>
+<p>A record of a controlled demonstration. An attack pattern was planted on a test site. The agent detected the pattern, contained the pattern, and logged every step; I reviewed the record. This report shows the record.</p>
 
 <h2>The test site</h2>
 
@@ -226,7 +226,7 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 
 <h2>What the agent did, and what I did</h2>
 
-<p>The agent detected the file, proposed the restore, applied the restore at once under the playbook rule that pre-authorizes it, and verified the site was clean. The agent logged every step with timestamps and hashes.</p>
+<p>The agent detected the file, proposed the restore, and applied the restore at once under the playbook rule that pre-authorizes the restore; the agent then verified the site was clean. The agent logged every step with timestamps and hashes.</p>
 
 <p>This run applied the restore at once, because restoring a known-malware file from backup is one of the six pre-authorized actions. I reviewed the record after the run. That is the rule the agent runs under: Monitor. Detect. Respond. I review.</p>
 
