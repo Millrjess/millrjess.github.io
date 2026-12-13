@@ -195,6 +195,14 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 .skip-link:focus{left:8px}
 .site-footer a:focus-visible{outline:3px solid #f0dfae; outline-offset:3px; border-radius:4px}
 
+
+@media (max-width:640px){
+.hero-cta{flex-direction:column; align-items:stretch; display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:1fr}
+.hero-cta .btn{width:100%; height:100%}
+.btn{font-size:.95rem; padding:.7em 1em; text-wrap:balance; box-sizing:border-box}
+.btn-book{font-size:.9rem; padding:.7em .8em}
+.hero-cta .btn-book{font-size:.9rem; padding:.7em .8em}
+}
 </style>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Book","name":"The Ledger Series","author":{"@type":"Person","name":"Jessica A. Miller","url":"https://www.amazon.com/author/millrjess"},"url":"https://millerwebcare.com/books/","description":"A science fiction series about an automated civic system that edits memory for the sake of stability. Nothing in it is done out of malice. Every step is efficient, authorized, and defensible.","bookFormat":"https://schema.org/EBook","inLanguage":"en"}

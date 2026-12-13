@@ -201,6 +201,14 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 .site-footer a:focus-visible{outline:3px solid #f0dfae; outline-offset:3px; border-radius:4px}
 
 .btn-book{background:#f0dfae !important; color:#0b1a30 !important; border:2px solid #f0dfae; box-shadow:0 10px 22px -8px rgba(15,35,64,.35)}
+
+@media (max-width:640px){
+.hero-cta{flex-direction:column; align-items:stretch; display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:1fr}
+.hero-cta .btn{width:100%; height:100%}
+.btn{font-size:.95rem; padding:.7em 1em; text-wrap:balance; box-sizing:border-box}
+.btn-book{font-size:.9rem; padding:.7em .8em}
+.hero-cta .btn-book{font-size:.9rem; padding:.7em .8em}
+}
 </style>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"Service","name":"Website Agents","serviceType":"Website agent development","provider":{"@type":"ProfessionalService","name":"Jessica A. Miller | Website Operations Consultant","url":"https://millerwebcare.com/"},"url":"https://millerwebcare.com/services/website-agents/","description":"Custom rule-based Website Agents that answer questions, qualify leads, and book meetings on your website, built from your approved content and rules.","areaServed":["North Andover MA","Andover MA","Lawrence MA","Haverhill MA"]}

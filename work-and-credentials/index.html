@@ -206,6 +206,14 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 .expand-all:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
 @media print{ .entry-panel[hidden]{display:block} .expand-all{display:none} }
 
+
+@media (max-width:640px){
+.hero-cta{flex-direction:column; align-items:stretch; display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:1fr}
+.hero-cta .btn{width:100%; height:100%}
+.btn{font-size:.95rem; padding:.7em 1em; text-wrap:balance; box-sizing:border-box}
+.btn-book{font-size:.9rem; padding:.7em .8em}
+.hero-cta .btn-book{font-size:.9rem; padding:.7em .8em}
+}
 </style>
 <noscript><style>.entry-panel[hidden]{display:block}</style></noscript>
 <script type="application/ld+json">
