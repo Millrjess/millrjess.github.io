@@ -7,18 +7,19 @@
 <link rel="icon" href="data:,"/>
 <title>Quantum Computing Model | Miller Web Care</title>
 <meta name="description" content="An interactive quantum computing model from Miller Web Care: build circuits gate by gate and watch real state-vector mathematics produce superposition, entanglement, and measurement probabilities live in the browser."/>
+<meta name="keywords" content="quantum computing model, state vector simulation, qubits, superposition, entanglement, interactive, Jessica A. Miller">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#eef0ff; --bg2:#e6e9ff; --surface:#ffffff; --surface2:#f3f4ff; --ink:#13132e; --muted:#5b5e7d; --line:#d8daef;
-  --violet:#5b21b6; --violet2:#7c3aed; --cyan:#0e7490; --cyan-bright:#0891b2; --magenta:#be185d; --gold:#b45309; --green:#047857;
+  --violet:#5b21b6; --violet2:#7c3aed; --cyan:#0e7490; --cyan-bright:#0e7490; --magenta:#be185d; --gold:#b45309; --green:#047857;
   --bar:#7c3aed; --bar2:#06b6d4; --chip:#eef2ff;
   --shadow:0 12px 32px rgba(30,27,75,.10);
 }
 @media (prefers-color-scheme: dark){
-  :root{ --bg:#080816; --bg2:#0e0e26; --surface:#121228; --surface2:#1a1a36; --ink:#eceaff; --muted:#a2a3c7; --line:#2a2a52; --violet:#a78bfa; --violet2:#8b5cf6; --cyan:#67e8f9; --cyan-bright:#22d3ee; --magenta:#f472b6; --gold:#fbbf24; --green:#34d399; --bar:#a78bfa; --bar2:#22d3ee; --chip:#1e1e42; --shadow:0 12px 32px rgba(0,0,0,.45); }
+  :root{ --bg:#080816; --bg2:#0e0e26; --surface:#121228; --surface2:#1a1a36; --ink:#eceaff; --muted:#a2a3c7; --line:#2a2a52; --violet:#a78bfa; --violet2:#8b5cf6; --cyan:#67e8f9; --cyan-bright:#0e7490; --magenta:#f472b6; --gold:#fbbf24; --green:#34d399; --bar:#a78bfa; --bar2:#22d3ee; --chip:#1e1e42; --shadow:0 12px 32px rgba(0,0,0,.45); }
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -77,7 +78,7 @@ input[type=range]{width:100%;accent-color:var(--violet2);min-height:36px}
 .circuit-area{padding:18px}
 .diagram{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 6px}
 .step{flex:1 1 92px;max-width:150px;border:1px solid var(--line);border-radius:16px;padding:10px;background:var(--surface2)}
-.step h4{margin:0 0 8px;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:center}
+.step h3{margin:0 0 8px;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:center}
 .wire{display:flex;align-items:center;gap:6px;margin:7px 0;font-family:"IBM Plex Mono",monospace;font-size:.85rem}
 .wire .line{flex:1;height:2px;background:var(--line)}
 .qsym{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;font-weight:700;background:var(--surface);border:1.5px solid var(--line);flex:0 0 auto}
@@ -122,11 +123,11 @@ footer{color:var(--muted);font-size:.9rem;text-align:center;padding:26px 10px 0}
 <div class="wrap">
   <header class="hero">
     <div class="hero-top">
-      <span class="pill"><span class="dot"></span> Live state-vector simulation — no backend</span>
+      <span class="pill"><span class="dot"></span> Live state-vector simulation, no backend</span>
       <span class="pill mono">|ψ⟩ ∈ ℂ⁸ &nbsp;·&nbsp; up to 3 qubits</span>
     </div>
     <h1>A quantum computer,<br><em>you can touch.</em></h1>
-    <p class="lede">This is a working model, not an illustration. Every probability below is computed from the <strong>real state-vector mathematics</strong> — complex amplitudes, unitary gates, and tensor products — running in your browser. Build a circuit, watch superposition form, entangle qubits, then measure.</p>
+    <p class="lede">This is a working model, not an illustration. Every probability below is computed from the <strong>real state-vector mathematics</strong>, complex amplitudes, unitary gates, and tensor products, running in your browser. Build a circuit, watch superposition form, entangle qubits, then measure.</p>
     <div class="kpis">
       <div class="kpi"><b>2ⁿ</b><span>amplitudes for n qubits</span></div>
       <div class="kpi"><b>8</b><span>basis states at 3 qubits</span></div>
@@ -164,14 +165,14 @@ footer{color:var(--muted);font-size:.9rem;text-align:center;padding:26px 10px 0}
         <div class="prob-track"><div class="prob-fill" id="p0bar" style="width:100%;background:var(--violet2)"></div></div>
         <div style="display:flex;justify-content:space-between" class="mono"><span>P(|1⟩)</span><b id="p1t">0%</b></div>
         <div class="prob-track"><div class="prob-fill" id="p1bar" style="width:0%;background:var(--cyan-bright)"></div></div>
-        <p style="color:var(--muted);font-size:.92rem;margin:10px 0 0">Try this: press <b>H</b>. θ jumps to 90° — the vector sits on the equator and measurement becomes a perfect coin flip. Press <b>H</b> again and interference returns it exactly to |0⟩. That second part is what classical probability can never do.</p>
+        <p style="color:var(--muted);font-size:.92rem;margin:10px 0 0">Try this: press <b>H</b>. θ jumps to 90°: the vector sits on the equator and measurement becomes a perfect coin flip. Press <b>H</b> again and interference returns it exactly to |0⟩. That second part is what classical probability can never do.</p>
       </div>
     </div></div>
   </section>
 
   <!-- 2 CIRCUIT -->
   <section id="circuit">
-    <div class="sec-head"><div class="num">02</div><div><h2>Circuit builder — superposition &amp; entanglement</h2><p>Add gates step by step. The full state vector updates live underneath, with every amplitude and probability. Two-qubit gates are where entanglement appears.</p></div></div>
+    <div class="sec-head"><div class="num">02</div><div><h2>Circuit builder: superposition &amp; entanglement</h2><p>Add gates step by step. The full state vector updates live underneath, with every amplitude and probability. Two-qubit gates are where entanglement appears.</p></div></div>
     <div class="panel">
       <div class="toolbar">
         <div><label style="display:block;margin-bottom:6px">Qubits</label><div class="seg" id="qubitSeg"><button data-n="1">1 qubit</button><button data-n="2" class="on">2 qubits</button><button data-n="3">3 qubits</button></div></div>
@@ -205,7 +206,7 @@ footer{color:var(--muted);font-size:.9rem;text-align:center;padding:26px 10px 0}
           <div class="insight"><b id="entropyVal">0.00 bits</b><span>Shannon entropy of the outcome distribution</span></div>
         </div>
         <div id="shotsBox"></div>
-        <details><summary>Show the full state vector — every complex amplitude</summary><div style="overflow-x:auto"><table><thead><tr><th>Basis state</th><th>Amplitude α</th><th>|α|²</th><th>Phase</th></tr></thead><tbody id="ampTable"></tbody></table></div><p style="color:var(--muted);font-size:.9rem">Probabilities are |α|². Phases look invisible here — until gates make amplitudes interfere. That interference is the engine of quantum speedups.</p></details>
+        <details><summary>Show the full state vector — every complex amplitude</summary><div style="overflow-x:auto"><table><thead><tr><th>Basis state</th><th>Amplitude α</th><th>|α|²</th><th>Phase</th></tr></thead><tbody id="ampTable"></tbody></table></div><p style="color:var(--muted);font-size:.9rem">Probabilities are |α|². Phases look invisible here, until gates make amplitudes interfere. That interference is the engine of quantum speedups.</p></details>
       </div>
     </div>
   </section>
@@ -214,8 +215,8 @@ footer{color:var(--muted);font-size:.9rem;text-align:center;padding:26px 10px 0}
   <section id="concepts">
     <div class="sec-head"><div class="num">03</div><div><h2>The three ideas that make it quantum</h2><p>Everything above runs on these. Each one is visible in the lab if you know where to look.</p></div></div>
     <div class="concepts">
-      <article class="concept"><div class="num" style="background:var(--violet2);color:#fff">a</div><div><h3>Superposition — being in a weighted blend</h3><p>A qubit before measurement isn't secretly 0 or 1. It holds both amplitudes at once, and the weights — including their phases — are real physical facts that later gates can act on. One H gate puts a qubit exactly halfway: 50 / 50, but with a phase a coin doesn't have.</p></div><div class="viz">H|0⟩ = (|0⟩ + |1⟩) / √2<br>P(0) = 50% · P(1) = 50%<br><span style="color:var(--muted)">Try: H, then H again → back to |0⟩ with certainty.</span></div></article>
-      <article class="concept"><div class="num" style="background:var(--cyan-bright);color:#fff">b</div><div><h3>Entanglement — one state, not two</h3><p>Apply H to qubit 0, then CNOT into qubit 1, and the pair can no longer be described separately. Measure one and the other is instantly determined — not because a signal travelled, but because there was only ever one joint state. The Bell preset builds exactly this.</p></div><div class="viz">|Φ⁺⟩ = (|00⟩ + |11⟩) / √2<br>P(00) = 50% · P(11) = 50%<br>P(01) = P(10) = 0% — always.</div></article>
+      <article class="concept"><div class="num" style="background:var(--violet2);color:#fff">a</div><div><h3>Superposition — being in a weighted blend</h3><p>A qubit before measurement isn't secretly 0 or 1. It holds both amplitudes at once, and the weights, including their phases, are real physical facts that later gates can act on. One H gate puts a qubit exactly halfway: 50 / 50, but with a phase a coin doesn't have.</p></div><div class="viz">H|0⟩ = (|0⟩ + |1⟩) / √2<br>P(0) = 50% · P(1) = 50%<br><span style="color:var(--muted)">Try: H, then H again → back to |0⟩ with certainty.</span></div></article>
+      <article class="concept"><div class="num" style="background:var(--cyan-bright);color:#fff">b</div><div><h3>Entanglement — one state, not two</h3><p>Apply H to qubit 0, then CNOT into qubit 1, and the pair can no longer be described separately. Measure one and the other is instantly determined, not because a signal travelled, but because there was only ever one joint state. The Bell preset builds exactly this.</p></div><div class="viz">|Φ⁺⟩ = (|00⟩ + |11⟩) / √2<br>P(00) = 50% · P(11) = 50%<br>P(01) = P(10) = 0% — always.</div></article>
       <article class="concept"><div class="num" style="background:var(--magenta);color:#fff">c</div><div><h3>Interference — amplitudes can cancel</h3><p>Amplitudes are complex numbers, so paths to the same outcome can add up or wipe out. Quantum algorithms are choreography: arrange for wrong answers to cancel and right answers to reinforce, then measure. Grover's circuit above does this to amplify |11⟩ toward certainty.</p></div><div class="viz">Grover on 2 qubits:<br>start 25% on |11⟩ →<br>after diffusion ≈ 100% on |11⟩</div></article>
     </div>
   </section>
@@ -223,11 +224,11 @@ footer{color:var(--muted);font-size:.9rem;text-align:center;padding:26px 10px 0}
   <section>
     <div class="panel" style="padding:22px">
       <h2 style="margin:0 0 8px;font-size:1.4rem">How to read this model honestly</h2>
-      <p style="color:var(--muted);margin:0;max-width:820px">This simulator uses the exact linear algebra of an ideal, noiseless quantum computer — the same state-vector method real frameworks use for small systems. What it leaves out is also real: physical qubits decohere, gates carry errors, and scaling past a few dozen perfect simulated qubits is impossible classically because the state vector doubles with every qubit added. That exponential wall — 3 qubits need 8 numbers, 50 would need over a quadrillion — is precisely why building the hardware matters.</p>
+      <p style="color:var(--muted);margin:0;max-width:820px">This simulator uses the exact linear algebra of an ideal, noiseless quantum computer — the same state-vector method real frameworks use for small systems. What it leaves out is also real: physical qubits decohere, gates carry errors, and scaling past a few dozen perfect simulated qubits is impossible classically because the state vector doubles with every qubit added. That exponential wall is precisely why building the hardware matters: 3 qubits need 8 numbers, and 50 would need over a quadrillion.</p>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px"><a class="btn small" href="#qubit" style="text-decoration:none;display:inline-grid;place-items:center">Back to the Bloch sphere ↑</a><a class="btn small" href="#circuit" style="text-decoration:none;display:inline-grid;place-items:center">Build a Bell state →</a></div>
     </div>
   </section>
-  <footer>Quantum Computing Model · State vector computed live in your browser with complex-number arithmetic · No data leaves this page.</footer>
+  <footer>Quantum Computing Model · State vector computed live in your browser with complex-number arithmetic · No data leaves this page. · © 2026 Jessica A. Miller</footer>
 </div>
 
 <script>
@@ -364,7 +365,7 @@ function renderCircuit(){
   var dia=document.getElementById('diagram'); dia.innerHTML='';
   if(ops.length===0){ dia.innerHTML='<div class="empty" style="flex:1">All qubits start in |0⟩. Add a gate below — H on q0 is the classic first move.</div>'; }
   ops.forEach(function(op,si){
-    var step=document.createElement('div'); step.className='step'; step.innerHTML='<h4>Step '+(si+1)+'</h4>';
+    var step=document.createElement('div'); step.className='step'; step.innerHTML='<h3>Step '+(si+1)+'</h3>';
     for(var r=0;r<nQ;r++){
       var wire=document.createElement('div'); wire.className='wire';
       var sym='·', cls='qsym';

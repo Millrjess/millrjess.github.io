@@ -7,6 +7,7 @@
 <link rel="icon" href="data:," />
 <title>Optical Engineering Bench | Miller Web Care</title>
 <meta name="description" content="An interactive optical engineering bench from Miller Web Care: design a lens from its glass and curves, set an object before it, and watch the lensmaker's equation and the thin lens equation trace the rays to the image." />
+<meta name="keywords" content="optical engineering bench, lensmaker equation, thin lens, Dr. Jack Mauro, interactive optics model, Jessica A. Miller">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
@@ -111,7 +112,7 @@
 
   <p class="kicker">Optical Bench · Thin-Lens &amp; Lensmaker Model</p>
   <h1>Something my grandfather<br>would have designed.</h1>
-  <p class="lede">A working optical bench, drawn the way a handbook engineer would insist on: <strong>you design the lens from its glass and its curves, set an object in front of it, and the image falls where the equations put it</strong> — traced ray by ray, with nothing animated that the math did not earn.</p>
+  <p class="lede">A working optical bench, drawn the way a handbook engineer would insist on: <strong>you design the lens from its glass and its curves, set an object in front of it, and the image falls where the equations put it</strong>, traced ray by ray, with nothing animated that the math did not earn.</p>
   <div class="plate" aria-label="Provenance">
     <span>After Dr. Jack Mauro</span>
     <span>General Electric · Pittsfield</span>
@@ -160,7 +161,7 @@
 
     <section class="card" aria-label="Lens design">
       <h3>1 · Design the lens</h3>
-      <p class="hint">Focal length is not typed in. It comes out of the glass and the two surface curves, by the lensmaker's equation — exactly as a lens is specified on a drawing.</p>
+      <p class="hint">Focal length is not typed in. It comes out of the glass and the two surface curves, by the lensmaker's equation, exactly as a lens is specified on a drawing.</p>
       <div class="seg" id="shapeSeg" role="group" aria-label="Lens shape">
         <button type="button" data-shape="biconvex" class="active">Biconvex</button>
         <button type="button" data-shape="planoconvex">Plano-convex</button>
@@ -196,7 +197,7 @@
 
     <section class="card" aria-label="Object setup">
       <h3>2 · Place the object</h3>
-      <p class="hint">Move the object and the image moves with it. Put the object inside the focal length of a converging lens and the image turns virtual — the magnifying glass case.</p>
+      <p class="hint">Move the object and the image moves with it. Put the object inside the focal length of a converging lens and the image turns virtual: the magnifying glass case.</p>
       <div class="ctl">
         <div class="ctl-top"><label for="do">Object distance <span class="unit">dₒ mm</span></label><output id="oDo">180 mm</output></div>
         <input type="range" id="do" min="25" max="700" step="1" value="180">
@@ -215,7 +216,7 @@
 
     <section class="card" aria-label="Reading the result">
       <h3>3 · Read the bench</h3>
-      <p class="hint">Every number below is computed live from the two equations. Change any slider and the whole plate updates — lens, rays, and readings together.</p>
+      <p class="hint">Every number below is computed live from the two equations. Change any slider and the whole plate updates: lens, rays, and readings together.</p>
       <div class="formula" id="checkOut">Check: 1/f − (1/dₒ + 1/dᵢ) = 0</div>
       <div class="ctl" style="margin-top:14px">
         <div class="ctl-top"><label for="wave">Wavelength <span class="unit">λ nm — for diffraction</span></label><output id="oW">550 nm</output></div>
@@ -227,7 +228,7 @@
 
   <!-- RESULTS -->
   <section class="results" aria-label="Computed results">
-    <h3>Specification plate — computed values</h3>
+    <h3>Specification plate: computed values</h3>
     <div class="rows">
       <div class="row"><span>Signed radii R₁ / R₂</span><b id="tRadii">—</b></div>
       <div class="row"><span>Lens power</span><b id="tPower">—</b></div>
@@ -260,8 +261,9 @@
   </div>
 
   <footer>
-    <p><strong>Provenance.</strong> Built in the tradition of Dr. Jack Mauro — GE optical engineer in Pittsfield, sole inventor on U.S. Patent 3,206,603, and editor of the 1963 <em>Optical Engineering Handbook</em>. The discipline carried over is his era's: name the system honestly, state the assumptions on the page, and let the computed result carry the claim.</p>
-    <p>Assumptions, stated plainly: thin-lens, paraxial approximation; a single element in air; monochromatic light at the wavelength set above. Spherical aberration, chromatic aberration, and thick-lens principal-plane shifts are outside this model — a real design bench would carry them next.</p>
+    <p><strong>Provenance.</strong> Built in the tradition of Dr. Jack Mauro, GE optical engineer in Pittsfield, sole inventor on U.S. Patent 3,206,603, and editor of the 1963 <em>Optical Engineering Handbook</em>. The discipline carried over is his era's: name the system honestly, state the assumptions on the page, and let the computed result carry the claim.</p>
+    <p>Assumptions, stated plainly: thin-lens, paraxial approximation; a single element in air; monochromatic light at the wavelength set above. Spherical aberration, chromatic aberration, and thick-lens principal-plane shifts are outside this model. A real design bench would carry them next.</p>
+    <p>© 2026 Jessica A. Miller</p>
   </footer>
 </div>
 
