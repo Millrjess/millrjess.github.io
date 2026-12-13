@@ -2014,8 +2014,7 @@ canvas { max-width: 100%; height: auto; display: block; }
 
 /* Compact macro rows: name and numbers on one line, a thin bar below,
    and the detail (why line and percent) only on the selected row. */
-.macro-detail { grid-column: 1 / -1; display: none; justify-content: space-between; align-items: baseline; gap: var(--sp-8px); flex-wrap: wrap; margin-top: var(--sp-0_2rem); }
-.macro-row.selected .macro-detail { display: flex; }
+.macro-detail { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-8px); flex-wrap: wrap; margin-top: var(--sp-0_2rem); }
 .macro-detail .macro-why { font-size: var(--fs-0_9rem); }
 .macro-detail .macro-pct { font-size: var(--fs-0_85rem); color: var(--muted); }
 
@@ -2078,8 +2077,15 @@ canvas { max-width: 100%; height: auto; display: block; }
    glyph, no fill. 32px hit area, above the 24px WCAG minimum. */
 .slider-stepper-row { display: flex; align-items: center; gap: var(--sp-8px); }
 .slider-stepper-row .goal-slider { flex: 1; min-width: 0; }
-.macro-stepper-row { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--sp-8px); }
-.macro-stepper-row .macro-bar { flex: 1; min-width: 0; margin: 0; }
+.macro-stepper-row { display: flex; align-items: center; gap: var(--sp-8px); }
+/* v048: the macro figures stand on the card face (Jessica's phone walk,
+   Dec 13, 2026); the fold below the figures keeps the steppers and the
+   quick adjustments. */
+.macro-face-title { font-size: var(--fs-1rem); font-weight: 700; color: var(--ink); margin: var(--sp-10px) 0 0; }
+.macro-adjust-row { padding: var(--sp-0_7rem) var(--sp-0_35rem); border-bottom: 1px solid var(--tone-efe9d6); }
+.macro-adjust-row:last-child { border-bottom: none; }
+.macro-adjust-line { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8px); }
+.macro-adjust-name { font-weight: 700; font-size: var(--fs-1rem); }
 .stepper-btn {
   flex: none; width: 44px; height: 44px; border-radius: 50%;
   border: 1px solid var(--border); background: transparent; color: var(--sage);
@@ -3400,7 +3406,12 @@ html[data-theme="dark"] .feel-level-1 { color: var(--ink); }
 .v044-stage h4 { color: var(--sage-dark); line-height: 1.4; }
 .v044-quiet-caption { font-size: var(--fs-1_125rem); line-height: 1.7; overflow-wrap: break-word; }
 .v044-kinder { background: var(--sage-soft); border-radius: 12px; padding: var(--sp-12px); line-height: 1.6; }
-.v044-quiet-shape { width: 96px; height: 96px; max-width: 40vw; aspect-ratio: 1; border-radius: 50%; margin: var(--sp-16px) auto; background: var(--sage-soft); border: 3px solid var(--sage); }
+.v044-quiet-shape { width: 96px; height: 96px; max-width: 40vw; aspect-ratio: 1; border-radius: 50%; margin: var(--sp-16px) auto; background: var(--sage-soft); border: 3px solid var(--sage); display: flex; align-items: center; justify-content: center; }
+/* v048: the painted gold lotus stands centered in the breathing circle
+   (Jessica's phone walk, Dec 13, 2026: the empty circle). The shipped
+   mark asset, sized as a share of the circle so the mark never
+   touches the ring at any width or text size. */
+.v044-quiet-shape .v044-quiet-lotus { width: 62%; height: auto; display: block; }
 .v044-quiet-shape.v044-still { transform: none; }
 .v044-quiet-count { text-align: center; font-size: var(--fs-1_125rem); font-weight: 700; color: var(--sage-dark); min-height: 1.5em; margin: 0; }
 .v044-quiet-bar { height: 6px; border-radius: 999px; background: var(--sage-soft); overflow: hidden; margin: var(--sp-10px) 0; }

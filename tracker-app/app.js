@@ -14,7 +14,7 @@
    phone can be checked at a glance. Bump with every tracker-app change,
    together with CACHE_NAME in sw.js, the ?v= tokens in index.html, and
    version.json (the staleness check compares against this value). */
-const APP_VERSION = "v047";
+const APP_VERSION = "v048";
 
 const LS_KEY = "newChapterTracker.v1";
 /* v044: the mirrored appearance key, up here with LS_KEY because
@@ -3455,7 +3455,7 @@ function syncMacroAddLabels(totals, targets) {
   });
 }
 function renderMacros() {
-  const card = document.getElementById("food-macros-fold"); /* Wave 7: the card is out, the fold keeps the exact figures */
+  const card = document.getElementById("food-macros-fold"); /* Wave 7: the card is out. v048: the figures stand on the card face; the fold keeps the steppers and the quick adjustments. */
   if (!card) return;
   const t = viewedDateStr();
   const totals = macroTotals(t);
@@ -32152,7 +32152,7 @@ function v044QuietBegin(piece, min, manual) {
   const stage = document.getElementById("v044-quiet-stage"); if (!stage) return;
   stage.hidden = false;
   stage.innerHTML = '<h4 tabindex="-1" id="v044-quiet-title">' + escapeHtml(piece.name) + "</h4>" +
-    '<div class="v044-quiet-shape" id="v044-quiet-shape" aria-hidden="true"></div>' +
+    '<div class="v044-quiet-shape" id="v044-quiet-shape" aria-hidden="true"><img class="v044-quiet-lotus" src="icons/lotus-gold-only-transparent.png" alt=""></div>' +
     '<p class="v044-quiet-caption" id="v044-quiet-caption" aria-live="polite"></p>' +
     '<p class="v044-quiet-count" id="v044-quiet-count" aria-hidden="true"></p>' +
     '<div class="v044-quiet-bar" aria-hidden="true"><i id="v044-quiet-bar-fill"></i></div>' +
