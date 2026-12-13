@@ -344,44 +344,49 @@ document.getElementById('consult-form').addEventListener('submit', function(e){
     return;
   }
   btn.disabled = true; btn.textContent = 'Sending\u2026';
-  var iframe = document.getElementById('consult-iframe');
-  if (!iframe) {
-    iframe = document.createElement('iframe');
-    iframe.id = 'consult-iframe'; iframe.name = 'consult-iframe';
-    iframe.style.display = 'none'; iframe.setAttribute('aria-hidden', 'true'); iframe.tabIndex = -1;
-    document.body.appendChild(iframe);
-  }
-  var submitted = true; var timedOut = false;
-  var onReply = function(ev){
-    if (!submitted || timedOut) return;
-    if (typeof ev.origin !== 'string' || ev.origin.indexOf('https://script.google') !== 0) return;
-    var data = ev.data;
-    if (!data || typeof data.success !== 'boolean') return;
-    submitted = false; clearTimeout(timer);
-    window.removeEventListener('message', onReply);
-    if (data.success) {
+  var body = new URLSearchParams();
+  body.append('name', f.name.value);
+  body.append('email', f.email.value);
+  body.append('website', f.website.value);
+  body.append('service', f.service.value);
+  body.append('budget', f.budget.value);
+  body.append('timeline', f.timeline.value);
+  body.append('details', f.details.value);
+  body.append('_honey', f._honey ? f._honey.value : '');
+  var finished = false;
+  var finish = function(state){
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    if (state === 'sent') {
       if (typeof window.gtag === 'function') { window.gtag('event', 'contact_submitted'); }
       f.reset();
       fields.forEach(function(item){ item.el.removeAttribute('aria-invalid'); item.el.removeAttribute('aria-describedby'); });
       f.website.removeAttribute('aria-invalid'); f.website.removeAttribute('aria-describedby');
       note.innerHTML = 'Thanks. Your message is on its way. I personally read and reply to every inquiry.';
-    } else {
+    } else if (state === 'refused') {
       note.innerHTML = 'The form did not send your message. Please email me directly at <a href="mailto:jessica@millerwebcare.com">jessica@millerwebcare.com</a>. Your form entries are kept above, so you can copy them if you prefer.';
+    } else {
+      note.innerHTML = 'The form did not respond. Please email me directly at <a href="mailto:jessica@millerwebcare.com">jessica@millerwebcare.com</a>. Your form entries are kept above, so you can copy them if you prefer.';
     }
     btn.disabled = false; btn.textContent = 'Send My Request';
   };
+  var controller = ('AbortController' in window) ? new AbortController() : null;
   var timer = setTimeout(function(){
-    if (submitted) {
-      timedOut = true; submitted = false;
-      window.removeEventListener('message', onReply);
-      note.innerHTML = 'The form did not respond. Please email me directly at <a href="mailto:jessica@millerwebcare.com">jessica@millerwebcare.com</a>. Your form entries are kept above, so you can copy them if you prefer.';
-      btn.disabled = false; btn.textContent = 'Send My Request';
-    }
+    if (controller) controller.abort();
+    finish('noresponse');
   }, 30000);
-  window.addEventListener('message', onReply);
-  f.action = 'https://script.google.com/macros/s/AKfycbyu_GwuNpfzdxiG210DDZ-m-UgdqJaFrXwey61Cpx1Cl72DuhMttNNLsBb3JvLoXWJX/exec';
-  f.method = 'POST'; f.target = 'consult-iframe';
-  f.submit();
+  fetch('/api/contact', {
+    method: 'POST',
+    body: body,
+    signal: controller ? controller.signal : undefined
+  }).then(function(response){
+    return response.json();
+  }).then(function(data){
+    finish(data && data.success ? 'sent' : 'refused');
+  }, function(){
+    finish('noresponse');
+  });
 });
 ['budget', 'service', 'details'].forEach(function(name){
   var el = document.getElementById('consult-form').elements[name];
