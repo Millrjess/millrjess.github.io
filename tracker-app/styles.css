@@ -1126,7 +1126,7 @@ html.kb-open .tab-bar { display: none; }
    reads as one clean baseline. The container's align-items: flex-end
    keeps them pinned to the bottom as the input grows. */
 .chat-form .btn {
-  height: 48px;
+  min-height: 48px;
   flex: none;
 }
 
@@ -3506,3 +3506,27 @@ html[data-theme="dark"] .v044-care-door summary, html[data-theme="dark"] .v044-w
 p { margin: var(--paragraph-gap) 0; }
 .section-toggle-summary, .fitness-row-status { min-width: 0; max-width: 100%; overflow-wrap: break-word; }
 .sum-seg { white-space: normal; overflow-wrap: break-word; max-width: 100%; }
+
+/* v047: Your seasons room. Tokens only. */
+.seasons-toggle { display: flex; flex-wrap: wrap; margin: var(--sp-4px) 0; }
+.seasons-toggle .btn { margin-right: var(--sp-8px); }
+.season-card { border: 1px solid var(--border); border-radius: 12px; padding: var(--sp-10px) var(--sp-12px); margin: 0 0 var(--sp-10px); background: var(--card-bg); }
+.season-summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; min-height: 44px; }
+.season-summary > * { margin-right: var(--sp-8px); }
+.season-name { font-weight: 700; font-size: var(--fs-1rem); }
+.season-now { color: var(--sage-deep); font-weight: 700; font-size: var(--fs-0_85rem); }
+.season-span { color: var(--muted); font-size: var(--fs-0_9rem); flex-basis: 100%; margin-top: var(--sp-2px); }
+.season-meta { color: var(--muted); font-size: var(--fs-0_9rem); flex-basis: 100%; }
+.season-body { margin-top: var(--sp-6px); }
+
+/* v047 button sweep: balanced label wrapping, so a wrapped label never
+   strands one word on its last line where balancing can prevent the
+   stranding; designed pair rows share width and height. Tokens only. */
+.btn { text-wrap: balance; }
+.form-actions .btn { flex: 1 1 0; }
+.seasons-toggle .btn { flex: 1 1 0; margin-right: 0; }
+.seasons-toggle .btn + .btn { margin-left: var(--sp-8px); }
+
+/* v047 contrast fix: the season Now marker reads in the dark theme
+   token the house dark surfaces already use for sage-deep text. */
+html[data-theme="dark"] .season-now { color: var(--tone-a4aea0); }

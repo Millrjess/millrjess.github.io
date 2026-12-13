@@ -14,7 +14,7 @@
    phone can be checked at a glance. Bump with every tracker-app change,
    together with CACHE_NAME in sw.js, the ?v= tokens in index.html, and
    version.json (the staleness check compares against this value). */
-const APP_VERSION = "v046";
+const APP_VERSION = "v047";
 
 const LS_KEY = "newChapterTracker.v1";
 /* v044: the mirrored appearance key, up here with LS_KEY because
@@ -505,8 +505,8 @@ function v044FoldWords(cardId, roomId, label, ids) {
   card.append(btn, body); sync();
 }
 function v044WeightDetails() {
-  v044FoldWords("weight-chart-card", "progress-details", "progress details", ["weight-milestones", "weight-per-week", "weight-goal-date", "weight-band-block"]);
-  v044FoldWords("med-level-card", "medication-details", "medication details", ["med-level-note", "med-level-more"]);
+  v044FoldWords("weight-chart-card", "progress-details", "progress details", ["weight-milestones", "weight-per-week", "weight-goal-date", "weight-band-block"]);
+  v044FoldWords("med-level-card", "medication-details", "medication details", ["med-level-note", "med-level-more"]);
 }
 /* ----- the feel chooser: direct choice, clear never passes Severe ----- */
 function v044FeelWrite(symptom, level) {
@@ -2114,7 +2114,8 @@ function buildSnapshotRaw(s) {
       return copy;
     })
   });
-  const raw = JSON.stringify(stripped);
+  const withExtras = Object.assign({}, stripped, { nctExtras: { shoppingList: loadShoppingList(), pantry: loadPantryStaples() } });
+  const raw = JSON.stringify(withExtras);
   return { raw, photosOmitted: (Array.isArray(s.photos) ? s.photos.length : 0) > 0, nearCap: raw.length > SNAPSHOT_WARN_BYTES };
 }
 
@@ -2424,7 +2425,7 @@ function showTab(name, opts) {
   } else {
     window.scrollTo(0, 0);
   }
-  if (name === "weight") { renderWeight(); drawWeightChart(); renderMedLevelChart(); renderWeightCalendar(); }
+  if (name === "weight") { renderWeight(); drawWeightChart(); renderMedLevelChart(); renderWeightCalendar(); renderSeasons(); }
   if (name === "shots") { renderInjectionCalendar(); renderRefillCountdown(); renderPillNextLine(); renderShotNextLine(); renderLeadForm(); }
   if (name === "journal") renderMood();
   if (name === "side-effects") renderSideEffects(); /* v044: history never stale behind a tab tap */
@@ -2529,6 +2530,9 @@ document.querySelectorAll("[data-more-goto]").forEach((el) => {
   });
 });
 document.getElementById("more-sheet-close").addEventListener("click", closeMoreSheet);
+/* v047: the Doctor visit summary door stands at the top of the More sheet. */
+const moreDoctorBtn = document.getElementById("more-doctor-summary");
+if (moreDoctorBtn) moreDoctorBtn.addEventListener("click", () => { closeMoreSheet(); openDoctorModal(); });
 document.getElementById("more-sheet-backdrop").addEventListener("click", closeMoreSheet);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
@@ -9525,7 +9529,7 @@ function renderStrengthProgram() {
   }
   html += joined
     ? '<button type="button" class="btn btn-small" id="program-leave">Leave the program</button>'
-    : '<button type="button" class="btn btn-primary" id="program-join">Start the program</button>';
+    : '<button type="button" class="btn btn-primary" id="program-join">Start the program</button>';
   html += '<p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--sp-8px) 0 0">The full explanation is in Help, under The Strength preservation program.</p>';
   box.innerHTML = html;
   const joinBtn = document.getElementById("program-join");
@@ -9999,7 +10003,7 @@ function renderV025Settings() {
       toggle.textContent = "Leave the program";
     } else {
       line.textContent = "Not joined. Joining sets the Home resistance routine as your strength plan.";
-      toggle.textContent = "Start the program";
+      toggle.textContent = "Start the program";
     }
   }
   const mBlock = document.getElementById("set-maintenance-block");
@@ -10013,7 +10017,7 @@ function renderV025Settings() {
       if (mToggle) mToggle.textContent = "Return to regular tracking";
     } else {
       if (mLine) mLine.textContent = "Off. The mode usually starts from a dose mark on a logged shot or pill. Nothing is lost either way. The full explanation is in Help, under Maintenance mode.";
-      if (mToggle) mToggle.textContent = "Turn on maintenance mode";
+      if (mToggle) mToggle.textContent = "Turn on maintenance mode";
     }
   }
 }
@@ -29250,6 +29254,7 @@ function renderSnapshots() {
     try {
       takeSafetySnapshot("Before restore"); // current data kept first (S6)
       store = snapStore;
+      try { const snapRaw = JSON.parse(snap.data); if (snapRaw && snapRaw.nctExtras) applyBackupExtras(snapRaw.nctExtras); } catch {}
       ensureEntryIds();
       syncStartingWeight(); // K3: freeze from the restored first weigh-in if the snapshot predates the freeze
       loadFailed = false; // deliberate restore: the save guard must not block it
@@ -29381,6 +29386,330 @@ if (backupReminderLaterBtn) backupReminderLaterBtn.addEventListener("click", () 
   if (reminder) reminder.classList.add("hidden");
 });
 
+
+/* ---------- Your seasons (v047, slice 1) ----------
+   Seasons is a view over the record, never a vault: no record moves,
+   no record is copied into a second store, and folding a season
+   changes nothing in the data. Groupings, folding, the season cards,
+   and the whole-record search ride the shipped v044SeNorm matching
+   law (every typed word required, case and accents folded). The slice
+   stores nothing: grouping, folding, and search are session state, so
+   a reload always opens the room in the same known shape. */
+let seasonsGrouping = "dose";
+let seasonsQuery = "";
+let seasonsScope = null;
+const seasonsFoldState = {};
+
+function seDayBefore(iso) {
+  const d = new Date(iso + "T12:00:00");
+  d.setDate(d.getDate() - 1);
+  return localDateStr(d);
+}
+function seEntryDates() {
+  const days = new Set();
+  COLLECTION_KEYS.forEach((k) => {
+    (store[k] || []).forEach((e) => { if (e && isValidDateStr(e.date)) days.add(e.date); });
+  });
+  Object.keys(store.moods || {}).forEach((d) => { if (isValidDateStr(d)) days.add(d); });
+  return [...days].sort();
+}
+function seInSpan(date, s) { return date >= s.from && date <= s.to; }
+function seDaysLogged(s) { return seEntryDates().filter((d) => seInSpan(d, s)).length; }
+function seTakenDoses() {
+  return (store.injections || []).filter((e) => e && isValidDateStr(e.date) && (e.status || "On time") !== "Missed").slice().sort(byDate);
+}
+function seDoseName(e) {
+  const med = (e.medication || "").trim();
+  const fig = e.dose === undefined || e.dose === null || e.dose === "" ? "" : String(Number(e.dose));
+  let name = med || "Dose";
+  if (fig) name += " " + fig + " mg";
+  else name += ", as logged";
+  if (e.form === "pill") name += " pill";
+  return name;
+}
+function seDoseSeasons() {
+  const today = todayStr();
+  const days = seEntryDates();
+  const taken = seTakenDoses().filter((e) => e.date <= today);
+  if (!taken.length) return [];
+  const seasons = [];
+  const firstDose = taken[0].date;
+  const before = days.filter((d) => d < firstDose);
+  if (before.length) seasons.push({ kind: "before", name: "Before your first dose", from: before[0], to: seDayBefore(firstDose) });
+  let cur = null;
+  taken.forEach((e) => {
+    const key = (e.medication || "") + "|" + (e.form === "pill" ? "pill" : "shot") + "|" + (e.dose === undefined || e.dose === null || e.dose === "" ? "" : String(Number(e.dose)));
+    if (!cur || cur.key !== key) {
+      cur = { kind: "dose", key, name: seDoseName(e), form: e.form === "pill" ? "pill" : "shot", from: e.date, to: today };
+      seasons.push(cur);
+    }
+  });
+  const doseSeasons = seasons.filter((s) => s.kind === "dose");
+  doseSeasons.forEach((s, i) => { if (i + 1 < doseSeasons.length) s.to = seDayBefore(doseSeasons[i + 1].from); });
+  const future = days.filter((d) => d > today);
+  if (future.length) seasons.push({ kind: "future", name: "Dated ahead", from: future[0], to: future[future.length - 1] });
+  return seasons;
+}
+function seMonthSeasons() {
+  const today = todayStr();
+  const days = seEntryDates();
+  const byMonth = {};
+  const future = [];
+  days.forEach((d) => {
+    if (d > today) future.push(d);
+    else { const m = d.slice(0, 7); (byMonth[m] = byMonth[m] || []).push(d); }
+  });
+  const seasons = Object.keys(byMonth).sort().reverse().map((m) => {
+    const ds = byMonth[m];
+    const d0 = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1);
+    return { kind: "month", name: d0.toLocaleDateString("en-US", { month: "long", year: "numeric" }), from: ds[0], to: ds[ds.length - 1] };
+  });
+  if (future.length) seasons.unshift({ kind: "future", name: "Dated ahead", from: future[0], to: future[future.length - 1] });
+  return seasons;
+}
+function seSeasonFigures(s) {
+  const lines = [];
+  const inS = (e) => e && isValidDateStr(e.date) && seInSpan(e.date, s);
+  const taken = seTakenDoses().filter(inS);
+  if (taken.length) {
+    const groups = {};
+    taken.forEach((e) => { const n = seDoseName(e); groups[n] = (groups[n] || 0) + 1; });
+    lines.push("Doses: " + Object.keys(groups).map((n) => n + ", " + groups[n] + (groups[n] === 1 ? " dose" : " doses")).join("; ") + ".");
+    const missed = (store.injections || []).filter((e) => inS(e) && (e.status || "On time") === "Missed").length;
+    if (missed) lines.push(missed + (missed === 1 ? " dose" : " doses") + " marked missed in this season.");
+    const limit = s.form === "pill" ? 14 : 28;
+    for (let i = 1; i < taken.length; i++) {
+      if (daysBetween(taken[i - 1].date, taken[i].date) > limit) lines.push("No dose logged from " + formatDate(taken[i - 1].date) + " to " + formatDate(taken[i].date) + ".");
+    }
+  }
+  const weights = (store.weight || []).filter(inS).slice().sort(byDate);
+  if (!weights.length) lines.push("No weigh-ins in this season.");
+  else if (weights.length === 1) lines.push("Weigh-in: " + Number(weights[0].value) + " lbs on " + formatDate(weights[0].date) + ".");
+  else {
+    const first = weights[0], last = weights[weights.length - 1];
+    const diff = Math.round((Number(first.value) - Number(last.value)) * 10) / 10;
+    const change = diff > 0 ? "down " + diff + " lbs" : diff < 0 ? "up " + Math.abs(diff) + " lbs" : "held steady";
+    lines.push("Weight: first weigh-in " + Number(first.value) + " lbs on " + formatDate(first.date) + "; last weigh-in " + Number(last.value) + " lbs on " + formatDate(last.date) + "; " + change + " across the season.");
+  }
+  const food = (store.protein || []).filter(inS);
+  if (food.length) {
+    const days = new Set(food.map((e) => e.date)).size;
+    const grams = food.reduce((t, e) => t + (Number(e.grams) || 0), 0);
+    lines.push("Protein averaged " + Math.round(grams / days) + " grams a day across the " + days + (days === 1 ? " day" : " days") + " you logged food.");
+  }
+  const effects = (store.sideEffects || []).filter(inS);
+  if (effects.length) {
+    const groups = {};
+    effects.forEach((e) => { const n = (e.symptom || "Side effect").trim(); if (!groups[n]) groups[n] = { count: 0, sev: [] }; groups[n].count++; if (e.severity && !groups[n].sev.includes(e.severity)) groups[n].sev.push(e.severity); });
+    lines.push("Symptoms: " + Object.keys(groups).map((n) => n + ", " + groups[n].count + (groups[n].count === 1 ? " entry" : " entries") + (groups[n].sev.length ? " (" + groups[n].sev.join(", ") + ")" : "")).join("; ") + ".");
+  }
+  const move = (store.exercise || []).filter(inS);
+  if (move.length) {
+    const days = new Set(move.map((e) => e.date)).size;
+    const mins = move.reduce((t, e) => t + (Number(e.minutes) || 0), 0);
+    lines.push("Movement: " + mins + " minutes across " + days + (days === 1 ? " day" : " days") + ".");
+  }
+  const strength = (store.strength || []).filter(inS).length;
+  if (strength) lines.push("Strength: " + strength + (strength === 1 ? " exercise" : " exercises") + " logged.");
+  const journals = (store.journal || []).filter(inS).length;
+  if (journals) lines.push("Journal: " + journals + (journals === 1 ? " entry" : " entries") + ".");
+  const meas = (store.measurements || []).filter(inS).length;
+  if (meas) lines.push("Measurements: " + meas + (meas === 1 ? " entry" : " entries") + ".");
+  const photos = (store.photos || []).filter(inS).length;
+  if (photos) lines.push("Photographs: " + photos + ", kept in your photo record.");
+  const maint = (store.maintCheckins || []).filter(inS).length;
+  if (maint) lines.push("Maintenance check-ins: " + maint + ".");
+  return lines;
+}
+function seSpanLabel(s) {
+  const today = todayStr();
+  const current = s.from <= today && s.to >= today;
+  if (s.from === s.to) return formatDate(s.from);
+  return formatDate(s.from) + " to " + (current ? "today" : formatDate(s.to));
+}
+function seLengthLabel(s) {
+  const d = daysBetween(s.from, s.to) + 1;
+  if (d >= 14) return Math.round(d / 7) + " weeks";
+  return d + (d === 1 ? " day" : " days");
+}
+function renderSeasons() {
+  const card = document.getElementById("seasons-card");
+  if (!card) return;
+  const days = seEntryDates();
+  const taken = seTakenDoses();
+  const doseSeasons = seDoseSeasons();
+  const monthSeasons = seMonthSeasons();
+  const standing = taken.length ? doseSeasons : monthSeasons;
+  const span = days.length > 1 ? daysBetween(days[0], days[days.length - 1]) : 0;
+  const show = days.length > 0 && (standing.length > 1 || span > 60);
+  card.classList.toggle("hidden", !show);
+  if (!show) return;
+  if (seasonsGrouping === "dose" && !taken.length) seasonsGrouping = "month";
+  const doseBtn = document.getElementById("seasons-by-dose");
+  const monthBtn = document.getElementById("seasons-by-month");
+  if (doseBtn) { doseBtn.setAttribute("aria-pressed", seasonsGrouping === "dose" ? "true" : "false"); doseBtn.classList.toggle("btn-primary", seasonsGrouping === "dose"); }
+  if (monthBtn) { monthBtn.setAttribute("aria-pressed", seasonsGrouping === "month" ? "true" : "false"); monthBtn.classList.toggle("btn-primary", seasonsGrouping === "month"); }
+  const list = seasonsGrouping === "dose" ? doseSeasons : monthSeasons;
+  const display = list.slice().sort((a, b) => b.from.localeCompare(a.from));
+  const today = todayStr();
+  const openOne = display.find((s) => s.from <= today && s.to >= today) || display.find((s) => s.kind !== "future") || display[0];
+  const box = document.getElementById("seasons-list");
+  if (box) {
+    box.innerHTML = display.map((s) => {
+      const doseCount = seTakenDoses().filter((e) => seInSpan(e.date, s)).length;
+      const isNow = s.from <= today && s.to >= today;
+      const foldKey = s.kind + "|" + s.from;
+      const open = foldKey in seasonsFoldState ? seasonsFoldState[foldKey] : s === openOne;
+      const figures = seSeasonFigures(s).map((l) => "<p style=\"margin:var(--sp-6px) 0\">" + escapeHtml(l) + "</p>").join("");
+      return "<details class=\"season-card\" data-season-card data-fold-key=\"" + escapeHtml(foldKey) + "\"" + (open ? " open" : "") + ">"
+        + "<summary class=\"season-summary\"><span class=\"season-name\">" + escapeHtml(s.name) + "</span>"
+        + (isNow ? "<span class=\"season-now\">Now</span>" : "")
+        + "<span class=\"season-span\">" + escapeHtml(seSpanLabel(s)) + " · " + escapeHtml(seLengthLabel(s)) + "</span>"
+        + "<span class=\"season-meta\">" + (doseCount ? doseCount + (doseCount === 1 ? " dose" : " doses") + " · " : "") + seDaysLogged(s) + " days logged</span></summary>"
+        + "<div class=\"season-body\">" + figures
+        + "<p style=\"margin:var(--sp-10px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-season-summary=\"" + s.from + "|" + s.to + "\">Prepare a prescriber summary for this season</button></p>"
+        + "<p style=\"margin:var(--sp-8px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-season-search=\"" + s.from + "|" + s.to + "|" + escapeHtml(s.name) + "\">Search inside this season</button></p>"
+        + "</div></details>";
+    }).join("");
+  }
+  renderSeasonsSearch();
+}
+function seMatchWords(hay, words) {
+  const h = v044SeNorm(hay);
+  return words.every((w) => h.includes(w));
+}
+function seSearchItems() {
+  const q = seasonsQuery.trim();
+  if (!q) return null;
+  const words = v044SeNorm(q).split(" ").filter(Boolean);
+  if (!words.length) return null;
+  const inScope = (d) => !seasonsScope || (isValidDateStr(d) && d >= seasonsScope.from && d <= seasonsScope.to);
+  const groups = [];
+  const add = (label, items) => { if (items.length) groups.push({ label, items }); };
+  add("Symptoms", (store.sideEffects || []).filter((e) => inScope(e.date) && seMatchWords((e.symptom || "") + " " + (e.notes || ""), words)).map((e) => ({ date: e.date, text: (e.symptom || "Side effect") + (e.severity ? " (" + e.severity + ")" : ""), tab: "side-effects" })));
+  add("Journal", (store.journal || []).filter((e) => inScope(e.date) && seMatchWords((e.notes || "") + " " + (e.mood || ""), words)).map((e) => ({ date: e.date, text: "Journal entry" + (e.mood ? ", mood " + e.mood : ""), tab: "journal" })));
+  add("Food", (store.protein || []).filter((e) => inScope(e.date) && seMatchWords(e.food || "", words)).map((e) => ({ date: e.date, text: e.food || "Food entry", tab: "today" })));
+  add("Doses", (store.injections || []).filter((e) => inScope(e.date) && seMatchWords((e.medication || "") + " " + (e.notes || ""), words)).map((e) => ({ date: e.date, text: seDoseName(e), tab: "shots" })));
+  const moveItems = [];
+  (store.exercise || []).forEach((e) => { if (inScope(e.date) && seMatchWords(e.label || "", words)) moveItems.push({ date: e.date, text: e.label || "Movement", tab: "today" }); });
+  (store.strength || []).forEach((e) => { if (inScope(e.date) && seMatchWords(e.name || "", words)) moveItems.push({ date: e.date, text: e.name || "Strength", tab: "today" }); });
+  add("Movement", moveItems);
+  add("Recipes", (store.recipes || []).filter((e) => inScope(e.date) && seMatchWords((e.title || "") + " " + (e.body || ""), words)).map((e) => ({ date: e.date, text: e.title || "Recipe", tab: "recipes" })));
+  const dateItems = [];
+  (store.weight || []).forEach((e) => { if (inScope(e.date) && seMatchWords(formatDate(e.date) + " " + e.date, words)) dateItems.push({ date: e.date, text: "Weigh-in, " + Number(e.value) + " lbs", tab: "weight" }); });
+  (store.measurements || []).forEach((e) => { if (inScope(e.date) && seMatchWords(formatDate(e.date) + " " + e.date, words)) dateItems.push({ date: e.date, text: "Measurements", tab: "weight" }); });
+  add("Dates", dateItems);
+  groups.forEach((g) => g.items.sort((a, b) => String(b.date).localeCompare(String(a.date))));
+  return groups;
+}
+function seTotalEntries() {
+  let total = 0;
+  COLLECTION_KEYS.forEach((k) => { if (Array.isArray(store[k])) total += store[k].length; });
+  total += Object.keys(store.moods || {}).length;
+  return total;
+}
+function renderSeasonsSearch() {
+  const box = document.getElementById("seasons-search-results");
+  if (!box) return;
+  const groups = seSearchItems();
+  if (!groups) {
+    box.innerHTML = seasonsScope ? "<p class=\"muted\" style=\"margin:var(--sp-8px) 0 0\">Searching inside " + escapeHtml(seasonsScope.name) + ". <button type=\"button\" class=\"btn btn-small\" data-seasons-widen>Widen to everything</button></p>" : "";
+    return;
+  }
+  const total = groups.reduce((t, g) => t + g.items.length, 0);
+  if (!total) {
+    box.innerHTML = "<p style=\"margin:var(--sp-10px) 0 0\">No record holds the word " + escapeHtml(seasonsQuery.trim()) + ". Your " + seTotalEntries() + " entries are unchanged.</p>"
+      + (seasonsScope ? "<p style=\"margin:var(--sp-8px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-seasons-widen>Widen to everything</button></p>" : "");
+    return;
+  }
+  let html = "<p style=\"margin:var(--sp-10px) 0 0\" role=\"status\">" + total + (total === 1 ? " record holds" : " records hold") + " &quot;" + escapeHtml(seasonsQuery.trim()) + "&quot;" + (seasonsScope ? " inside " + escapeHtml(seasonsScope.name) : "") + ".</p>";
+  groups.forEach((g) => {
+    html += "<h4 style=\"margin:var(--sp-12px) 0 var(--sp-4px)\">" + g.label + " (" + g.items.length + ")</h4>"
+      + g.items.slice(0, 10).map((it) => "<p style=\"margin:var(--sp-4px) 0\"><button type=\"button\" class=\"btn btn-small\" data-se-goto=\"" + it.tab + "\">" + escapeHtml(formatDate(it.date)) + "</button> " + escapeHtml(it.text) + "</p>").join("")
+      + (g.items.length > 10 ? "<p class=\"muted\" style=\"margin:var(--sp-4px) 0\">Showing the newest 10 of " + g.items.length + ".</p>" : "");
+  });
+  if (seasonsScope) html += "<p style=\"margin:var(--sp-8px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-seasons-widen>Widen to everything</button></p>";
+  box.innerHTML = html;
+}
+(function bindSeasons() {
+  const card = document.getElementById("seasons-card");
+  if (!card) return;
+  const doseBtn = document.getElementById("seasons-by-dose");
+  const monthBtn = document.getElementById("seasons-by-month");
+  if (doseBtn) doseBtn.addEventListener("click", () => { seasonsGrouping = "dose"; renderSeasons(); });
+  if (monthBtn) monthBtn.addEventListener("click", () => { seasonsGrouping = "month"; renderSeasons(); });
+  const input = document.getElementById("seasons-search");
+  if (input) input.addEventListener("input", () => { seasonsQuery = input.value; renderSeasonsSearch(); });
+  card.addEventListener("toggle", (ev) => {
+    const d = ev.target;
+    if (d && d.dataset && d.dataset.foldKey) seasonsFoldState[d.dataset.foldKey] = d.open;
+  }, true);
+  card.addEventListener("click", (ev) => {
+    const sum = ev.target.closest("[data-season-summary]");
+    if (sum) {
+      const parts = sum.dataset.seasonSummary.split("|");
+      const f = document.getElementById("doctor-from");
+      const t = document.getElementById("doctor-to");
+      if (f) f.value = parts[0];
+      if (t) t.value = parts[1] > todayStr() ? todayStr() : parts[1];
+      openDoctorModal();
+      return;
+    }
+    const sc = ev.target.closest("[data-season-search]");
+    if (sc) {
+      const parts = sc.dataset.seasonSearch.split("|");
+      seasonsScope = { from: parts[0], to: parts[1], name: parts.slice(2).join("|") };
+      renderSeasonsSearch();
+      if (input) input.focus();
+      return;
+    }
+    if (ev.target.closest("[data-seasons-widen]")) { seasonsScope = null; renderSeasonsSearch(); return; }
+    const go = ev.target.closest("[data-se-goto]");
+    if (go) showTab(go.dataset.seGoto);
+  });
+})();
+
+/* ---------- Backup envelope completion (v047) ----------
+   The shopping list and the pantry join the backup file and the
+   in-app copies, so the word "whole" covers them. The manifest
+   (counts by collection and the date span) and the checksum ride as
+   optional envelope fields: an older restore ignores both, and a
+   restore in this build verifies the checksum where one stands, so
+   a truncated file is caught as damaged rather than half believed. */
+function backupChecksumText(text) {
+  let h1 = 5381, h2 = 52711;
+  for (let i = 0; i < text.length; i++) { h1 = ((h1 * 33) ^ text.charCodeAt(i)) >>> 0; h2 = ((h2 * 31) + text.charCodeAt(i)) >>> 0; }
+  return "fnv-" + h1.toString(16) + "-" + h2.toString(16);
+}
+function backupCoreText(storeObj, shoppingList, pantry) {
+  return JSON.stringify({ store: storeObj, shoppingList: shoppingList, pantry: pantry });
+}
+function buildBackupEnvelope() {
+  const shoppingList = loadShoppingList();
+  const pantry = loadPantryStaples();
+  const counts = {};
+  let from = "", to = "";
+  COLLECTION_KEYS.forEach((k) => {
+    const arr = Array.isArray(store[k]) ? store[k] : [];
+    counts[k] = arr.length;
+    arr.forEach((e) => { if (e && isValidDateStr(e.date)) { if (!from || e.date < from) from = e.date; if (!to || e.date > to) to = e.date; } });
+  });
+  counts.shoppingList = shoppingList.length;
+  counts.pantry = pantry.length;
+  return {
+    app: "new-chapter-tracker", version: 1, appVersion: APP_VERSION, exported: new Date().toISOString(),
+    store, shoppingList, pantry,
+    manifest: { counts, from, to },
+    checksum: backupChecksumText(backupCoreText(store, shoppingList, pantry))
+  };
+}
+function applyBackupExtras(backup) {
+  if (!backup) return;
+  if (Array.isArray(backup.shoppingList)) saveShoppingList(backup.shoppingList.filter((x) => x && typeof x === "object"));
+  if (Array.isArray(backup.pantry)) savePantryStaples(backup.pantry.filter((x) => x && typeof x === "object" && x.name).map((x) => ({ name: String(x.name), have: x.have !== false })));
+  renderShoppingList();
+}
+
 /* ---------- Backup & restore (JSON) ---------- */
 
 document.getElementById("backup-data").addEventListener("click", async () => {
@@ -29388,7 +29717,7 @@ document.getElementById("backup-data").addEventListener("click", async () => {
   // backup sent in for help says which version it came from. It is
   // separate from version: 1, which is the backup file format version.
   // The restore check ignores it, so old files still restore.
-  const backup = { app: "new-chapter-tracker", version: 1, appVersion: APP_VERSION, exported: new Date().toISOString(), store };
+  const backup = buildBackupEnvelope();
   // The loud snapshot writer, not the old silent one: if the in-app
   // backup copy cannot be saved, the user is told instead of it failing
   // quietly while the file download looks like it worked.
@@ -29468,6 +29797,10 @@ document.getElementById("restore-input").addEventListener("change", (e) => {
       // Same per-key validation as a normal load: a malformed file is
       // rejected before anything is replaced (S11). Strict: any key with
       // the wrong shape rejects the whole file.
+      if (typeof backup.checksum === "string") {
+        const core = backupCoreText(backup.store, Array.isArray(backup.shoppingList) ? backup.shoppingList : [], Array.isArray(backup.pantry) ? backup.pantry : []);
+        if (backupChecksumText(core) !== backup.checksum) throw new Error("backup checksum mismatch");
+      }
       const validStore = validateStore(backup.store, true);
       if (!validStore) throw new Error("backup store has the wrong shape");
       const fileSummary = snapshotSummary(validStore);
@@ -29476,6 +29809,7 @@ document.getElementById("restore-input").addEventListener("change", (e) => {
       } else if (!confirm("Restore this backup file? It contains " + fileSummary + ". Your current data will be replaced. A safety copy of your current data will be kept first, just in case.")) return;
       takeSafetySnapshot("Before restore"); // current data kept first (S6)
       store = validStore;
+      applyBackupExtras(backup);
       ensureEntryIds();
       syncStartingWeight(); // K3: freeze from the restored first weigh-in if the backup predates the freeze
       loadFailed = false; // deliberate restore: the save guard must not block it

@@ -193,7 +193,7 @@
         <button type="button" class="btn btn-small" id="qa-reminders" style="flex:1 1 0;padding-left:var(--sp-6px);padding-right:var(--sp-6px);white-space:nowrap">Reminders</button>
         <button type="button" class="btn btn-small" id="qa-log-effect" style="flex:1 1 0;padding-left:var(--sp-6px);padding-right:var(--sp-6px);white-space:nowrap">Side effects</button>
       </div>
-      <p style="margin:var(--paragraph-gap) 0"><button type="button" class="btn btn-small hidden" id="next-shot-add-cal">Add to calendar</button></p>
+      <p style="margin:var(--paragraph-gap) 0"><button type="button" class="btn btn-small hidden" id="next-shot-add-cal">Add to&nbsp;calendar</button></p>
       <p class="muted hidden" id="today-refill-line" style="margin:var(--sp-8px) 0 0;font-size:var(--fs-0_9rem)"><span id="today-refill-text"></span> <button type="button" class="btn-link" id="today-refill-settings-btn">Change it in Settings</button></p>
     </div>
 
@@ -701,9 +701,10 @@
         <p style="margin:var(--paragraph-gap) 0"><button type="button" class="btn btn-primary btn-small" id="maintenance-plan-save">Save plan</button> <button type="button" class="btn btn-small" id="maintenance-plan-clear">Clear plan</button></p>
         <p class="muted" id="maintenance-plan-line" style="font-size:var(--fs-0_9rem);margin:0"></p>
       </div>
-      <p style="margin:var(--paragraph-gap) 0"><button type="button" class="btn btn-small" id="maintenance-summary-btn">Maintenance summary for your prescriber</button></p>
-      <p style="margin:var(--paragraph-gap) 0"><button type="button" class="btn btn-small" id="maintenance-explainer-open">What changes in maintenance mode</button></p>
-      <p style="margin:var(--paragraph-gap) 0"><button type="button" class="btn btn-small" id="maintenance-add-cal">Add to calendar</button></p>
+      <p style="margin:var(--paragraph-gap) 0"><button type="button" class="btn btn-small" id="maintenance-summary-btn">Maintenance summary for your&nbsp;prescriber</button></p>
+      <p style="margin:var(--paragraph-gap) 0"><button type="button" class="btn btn-small doctor-summary-btn">Doctor visit&nbsp;summary</button></p>
+      <p style="margin:var(--paragraph-gap) 0"><button type="button" class="btn btn-small" id="maintenance-explainer-open">What changes in maintenance&nbsp;mode</button></p>
+      <p style="margin:var(--paragraph-gap) 0"><button type="button" class="btn btn-small" id="maintenance-add-cal">Add to&nbsp;calendar</button></p>
       <button type="button" class="btn btn-small" id="maintenance-exit">Return to regular tracking</button>
     </div>
 
@@ -722,7 +723,7 @@
       <p style="margin:var(--sp-8px) 0 0;font-size:var(--fs-0_9rem)" id="inj-cal-detail" aria-live="polite"></p>
     </div>
 
-    <button class="btn btn-small doctor-summary-btn" id="doctor-summary-btn" type="button" style="margin:0 0 var(--sp-12px)">Doctor visit summary</button>
+    <button class="btn btn-small doctor-summary-btn" id="doctor-summary-btn" type="button" style="margin:0 0 var(--sp-12px)">Doctor visit&nbsp;summary</button>
 
     <div class="card" id="rotation-guide-card" style="border-left:4px solid var(--gold)">
       <p style="margin:0" id="rotation-guide"></p>
@@ -966,6 +967,21 @@
     <h3>Weigh-in history</h3>
     <p style="margin:var(--paragraph-gap) 0"><button type="button" class="btn btn-small hidden" id="weight-jump-clear">Show all dates</button></p>
     <div id="weight-list" class="entry-list"></div>
+
+    <div class="card hidden" id="seasons-card">
+      <h3>Your seasons</h3>
+      <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--paragraph-gap) 0">Nothing here is moved or hidden. Seasons are a way of looking at your record. Every chart, search, and backup always holds everything.</p>
+      <div class="seasons-toggle" role="group" aria-label="Group your seasons">
+        <button type="button" class="btn btn-small" id="seasons-by-dose" aria-pressed="true">By dose</button>
+        <button type="button" class="btn btn-small" id="seasons-by-month" aria-pressed="false">By month</button>
+      </div>
+      <label style="display:block;margin:var(--sp-12px) 0 var(--sp-6px);font-weight:600" for="seasons-search">Search all your records</label>
+      <input type="search" id="seasons-search" enterkeyhint="search" placeholder="A word in any record or note" style="width:100%;padding:var(--sp-10px);border:1px solid var(--input-border);border-radius:10px;font-size:var(--fs-16px)">
+      <div id="seasons-search-results"></div>
+      <div id="seasons-list" style="margin-top:var(--sp-12px)"></div>
+      <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--paragraph-gap) 0">Seasons follow your dose record, so an edited dose can move a boundary. Nothing was moved or deleted.</p>
+    </div>
+
 
     <div class="card" id="measurements-card">
       <h3 style="margin:0 0 var(--sp-4px)">Body Measurements</h3>
@@ -1370,7 +1386,7 @@
 <div class="hidden" id="set-maintenance-block" style="margin-bottom:var(--sp-16px)">
           <h4 style="margin:0 0 var(--sp-8px)">Maintenance mode</h4>
         <p class="muted" id="set-maintenance-line" style="font-size:var(--fs-0_9rem);margin:0 0 var(--sp-8px)"></p>
-        <button type="button" class="btn btn-small" id="set-maintenance-toggle">Turn on maintenance mode</button>
+        <button type="button" class="btn btn-small" id="set-maintenance-toggle">Turn on maintenance&nbsp;mode</button>
       </div>
 <div style="margin-bottom:var(--sp-16px)">
           <h4 style="margin:0 0 var(--sp-8px)">Prescription refill reminder</h4>
@@ -1470,7 +1486,7 @@
         </label>
         <p class="muted">Today's routine follows this plan. You can switch at any time.</p>
         <div style="display:flex;gap:var(--sp-8px);flex-wrap:wrap;margin-top:var(--sp-8px)">
-          <button type="button" class="btn btn-small" id="strength-reset-all">Reset all routine changes</button>
+          <button type="button" class="btn btn-small" id="strength-reset-all">Reset all routine&nbsp;changes</button>
         </div>
         <p class="code-msg" id="strength-reset-msg" style="min-height:1.2em"></p>
         <div id="strength-routines-block" style="margin-top:var(--sp-12px)">
@@ -1507,7 +1523,7 @@
 <div style="margin-bottom:var(--sp-16px)">
         <p style="font-weight:600;margin:var(--paragraph-gap) 0">Strength preservation program</p>
         <p class="muted" id="set-program-line" style="margin:0 0 var(--sp-8px);font-size:var(--fs-0_9rem)"></p>
-        <button type="button" class="btn btn-small" id="set-program-toggle">Start the program</button>
+        <button type="button" class="btn btn-small" id="set-program-toggle">Start the&nbsp;program</button>
       </div>
         <div style="margin-top:var(--sp-16px)">
           <p class="code-msg settings-save-msg" role="status" style="min-height:1.2em"></p>
@@ -1623,7 +1639,7 @@
         <p class="muted hidden" id="memory-saved-msg" style="font-size:var(--fs-0_9rem);margin-top:var(--sp-8px)">Your companion will remember you now.</p>
         <div style="margin-top:var(--sp-12px);border-top:1px solid var(--border);padding-top:var(--sp-12px)">
           <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--paragraph-gap) 0">Want your companion to forget everything it remembers about you?</p>
-          <button type="button" class="btn btn-small" id="forget-me">Forget me (delete companion memory)</button>
+          <button type="button" class="btn btn-small" id="forget-me">Forget me (delete companion&nbsp;memory)</button>
         </div>
         </div>
       </details>
@@ -1685,7 +1701,7 @@
 
     <div style="margin-top:var(--sp-16px);padding-top:var(--sp-16px);border-top:1px solid var(--border)">
       <h3>Backup &amp; restore</h3>
-      <p class="muted">Tap Download backup to save a file to this device and keep a copy inside the app. Restore opens a picker: choose your files or Downloads.</p>
+      <p class="muted">Tap Download backup to save a file to this device and keep a copy inside the app. The backup file and the copies inside the app hold your shopping list and your pantry staples too. Restore opens a picker: choose your files or Downloads.</p>
       <p class="muted">Your entries live only in this app on this phone. Always open it from its home-screen icon. Safari or a link shows a separate, empty copy.</p>
       <div style="display:flex;gap:var(--sp-10px);flex-wrap:wrap">
         <button type="button" class="btn btn-primary" id="backup-data">Download backup</button>
@@ -1761,7 +1777,7 @@
       <p><strong>Companion memory:</strong> Companion Memory is different. Companion Memory is optional, and the feature is off by default. If you turn Companion Memory on, Companion Memory stores your goals in your words and a note in your words.</p><p>Your name and allergens stay in your Settings on this device and never go with a Companion message.</p><p>Your medication, dose, and shot day go with a Companion message only where you turned that choice on in Settings, under Companion memory, and your saved goals and note are used only where the choice stands on.</p><p>That saved memory is kept until you delete it with Forget me in Settings, under Your Companion.</p>
       <div style="display:flex;gap:var(--sp-10px);flex-wrap:wrap;margin-top:var(--sp-8px)">
         <a class="btn btn-small" href="https://millerwebcare.com/tracker-app/privacy" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Privacy Policy</a>
-        <a class="btn btn-small" href="https://millerwebcare.com/tracker-app/terms" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Terms of Service</a>
+        <a class="btn btn-small" href="https://millerwebcare.com/tracker-app/terms" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Terms of&nbsp;Service</a>
       </div>
       <p><strong>Sent to Google, on the website only:</strong> usage statistics as neutral app screen views, without health tab names, entries, or values. The store app loads no analytics tag and sends no analytics request. Your entries, photos, and journal content are never included.</p>
       <p class="muted" id="app-version-line"></p>
@@ -2083,7 +2099,8 @@
       <details class="help-fold"><summary>How scanning works</summary><h4>What leaves your phone</h4><p class="muted" style="margin:var(--paragraph-gap) 0">Barcode scan: the barcode number goes to FatSecret through our service and to Open Food Facts directly, and the two records are cross-checked before anything logs, and the services return the product record. The values come from the product record and may be wrong.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Food search checks USDA FoodData Central, Open Food Facts, and FatSecret. Your search words go to Open Food Facts directly, and to USDA FoodData Central and FatSecret through our service, to run the lookup.</p><h4>When the app logs</h4><p class="muted" style="margin:var(--paragraph-gap) 0">Nothing logs on its own. A record the two databases agree on waits on the scan screen with the serving values filled in and any allergen warning standing with the record, and the record logs only after your label check and your tap on Log this food. Undo then stands on Today.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The barcode check also stands in short form on the scanner screen. Every record, agreeing or not, carries the check on the scan result, before you tap Log this food.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Every path asks first. Food search and Your foods fill the food form when you tap a result, and nothing logs until you check the values and tap Save. Food typed by hand follows the same form and the same Save, and a food name spoken aloud runs the same search.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The barcode follows the same rule: the cross-check and allergen warnings come first, your label check comes next, and your tap logs the food.</p><h4>When the app stops and asks</h4><p class="muted" style="margin:var(--paragraph-gap) 0">A disagreement between FatSecret and Open Food Facts, a missing macro, or an implausible record never logs on its own: the scan screen shows both records where both stand and asks for your label check.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A barcode already in Your foods is rechecked against FatSecret first, and a conflict holds for the same label check, so a bad first record cannot repeat in silence.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A record with only per 100 g values, a record carrying one of your allergens, or a record with nothing to log waits on the scan screen: check the food, scale or fill the grams, then tap Log this food.</p><h4>The label governs</h4><p class="muted" style="margin:var(--paragraph-gap) 0">Check every scanned record against the package label before you log the record, and edit or undo the entry where a record still proves wrong. When the record and the label disagree, the label governs.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The Wellness Companion answers with Meta&#x27;s Llama 3.3 70B model. The GLP-1 Tracker is continually refined with feedback, to make a better product and a better experience. Your chats are never used to train a model.</p></details>
       <details class="help-fold"><summary>Today, quieter: macros, water, and the host line</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Protein and food leads with protein against your target, where a target exists, and fiber. Calories, carbs, and fat stand in the fold inside the same card and in Your week. No record or target changed when the separate Macros card left.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Water starts with a small glass, a glass, or a bottle. The exact amount, the slider, and the entries stand in the fold below. Recent foods can be logged again in one tap from the closed food card, with Undo after the tap.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The water goal starts at 92 oz. The starting number is a personal starting goal, not a recommended amount, and no medical claim stands behind the number. Set any number in Settings, under Daily targets, and change the number whenever the goal stops suiting your day.</p><p class="muted" style="margin:var(--paragraph-gap) 0">One host line stands under the greeting: a shot errand, a welcome back, or the affirmation. Hide sits beside the line, and Edit layout brings the line back. Severe symptoms and a paused subscription silence the line.</p></details>
       <details class="help-fold"><summary>Unsaved drafts, exactly</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Some unfinished forms wait on this device when you leave. The waiting draft is named on Today, with Resume and Discard, and Discard asks first. Nothing unsaved leaves the device.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Drafts wait for these forms: food, shot, pill dose, weigh-in, measurements, journal, side effect, strength entry, your own recipe, a pasted recipe, and a message to the Companion you did not send.</p><p class="muted" style="margin:var(--paragraph-gap) 0">These do not wait yet, so finish or save them before you leave: recipe ingredient rows and a recipe photo, the custom strength plan and routine editor, and the maintenance check-in and written plan.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A barcode result waiting for your label check, an inline edit of a saved entry, steps and quick inline adds, first setup, and the support chat also do not wait yet.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Saved records are a different thing from drafts. A saved record stands until you edit or delete the record, and backups carry saved records, never drafts.</p></details>
-      <details class="help-fold"><summary>Back up</summary><p class="muted" style="margin:var(--paragraph-gap) 0">In Settings, under Backup &amp; restore, tap Download backup. The app also keeps a copy inside it, and makes automatic copies.</p></details>
+      <details class="help-fold"><summary>Back up</summary><p class="muted" style="margin:var(--paragraph-gap) 0">In Settings, under Backup &amp; restore, tap Download backup. The app also keeps a copy inside it, and makes automatic copies. The backup file and the copies inside the app hold your shopping list and your pantry staples too, so a restore brings them back with your records.</p></details>
+      <details class="help-fold"><summary>Your seasons</summary><p class="muted" style="margin:var(--paragraph-gap) 0">On the Weight tab, Your seasons folds your record into spans you can open one at a time: by dose, or by month. Nothing is moved or hidden. Every chart, search, and backup always holds everything, folded or open.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The search at the head of the room searches all your records on this device: symptoms, journal, food, doses, movement, your own recipes, and dates. Photographs, Companion chats, and the Kitchen library are not searched there. The Kitchen has its own search in the Kitchen.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Each open season carries a door that prepares a prescriber summary for that season alone.</p></details>
       <details class="help-fold"><summary>Restore</summary><p class="muted" style="margin:var(--paragraph-gap) 0">In Settings, under Backup &amp; restore, tap Restore backup, then pick On My iPhone or Downloads. Or restore from a copy inside the app.</p></details>
       <details class="help-fold"><summary>Archive</summary><p class="muted" style="margin:var(--paragraph-gap) 0">In Your foods, tap Archive to move a food out of the list. Tap Archived foods to see them, Restore to bring one back, or the x to delete one for good. Archiving never deletes a food.</p></details>
       <details class="help-fold"><summary>How weight works</summary><p class="muted" style="margin:var(--paragraph-gap) 0">A weigh-in is one reading on one day, and one reading is never a verdict. The trend across weeks is the record that means something, and the chart draws every weigh-in you logged, flat weeks included.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Day to day, the scale moves with water as much as with anything else. Salt, a larger meal, constipation, sore muscles, travel, and the menstrual cycle can all hold water for a few days.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Stored carbohydrate, glycogen, holds water with the glycogen. Eating less carbohydrate for a few days can drop water fast, and eating more again can bring the water back. Neither move is fat gained or lost overnight.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Weighing at the same time of day, on the same scale, in about the same clothing keeps readings comparable. Daily weighing suits some people and wears on other people; weekly readings draw the same trend.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The pace is the change between your first and last weigh-ins, divided by the weeks between those two weigh-ins. The goal date counts the weeks left at that pace, starting today, and the date shows only while the pace is a loss and the goal stands ahead.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Both figures are simple averages from your own weigh-ins, not a clinical measure and not a promise. Early weeks often move faster than later weeks, so a lifetime average can read kinder or harsher than this month.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Your goal weight is yours, set in Settings and changeable at any time. The healthy range beside BMI is a population range for your height, never an assignment, and the GLP-1 Tracker never sets your goal for you.</p><p class="muted" style="margin:var(--paragraph-gap) 0">In maintenance, a band replaces the single goal: a low and a high weight you choose. The Weight view reads your seven day average, the weigh-ins dated in the seven days ending today, against the band in clear words.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A week with no weigh-in reads the latest weigh-in instead, and the line says which reading stands. Inside, above, or below carries no alarm and no advice; your written plan decides what a move outside the band means.</p><p class="muted" style="margin:var(--paragraph-gap) 0">No daily verdict stands anywhere in the GLP-1 Tracker. A missed weigh-in is not going backwards, a higher reading is not a failure, and the record is complete at the pace you keep the record.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The pace, average, and band working stands in the open above, figured only from weigh-ins you logged.</p><h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Sources</h4><ul><li>Centers for Disease Control and Prevention, About Body Mass Index (BMI), cdc.gov/BMI/about.</li></ul></details>
@@ -2134,6 +2151,10 @@
 <div id="more-sheet" class="more-sheet hidden" role="dialog" aria-modal="true" aria-label="More">
   <div class="more-sheet-handle" aria-hidden="true"></div>
   <p class="more-sheet-title">More</p>
+    <button type="button" class="more-item" id="more-doctor-summary">
+    <span class="more-item-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0"/><path d="M9 11h6M9 15h4"/></svg></span>
+    <span class="more-item-label">Doctor visit summary</span><span class="more-item-chevron" aria-hidden="true">›</span>
+  </button>
   <button type="button" class="more-item" id="more-goto-journal" data-more-goto="journal">
     <span class="more-item-icon" aria-hidden="true"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M9 7h7M9 11h5"/></svg></span>
     <span class="more-item-label">Journal</span><span class="more-item-chevron" aria-hidden="true">›</span>
