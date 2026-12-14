@@ -125,7 +125,8 @@ const DEFAULTS = {
     hostLineHidden: false, // v044 Wave 7: the one host line, hidden in place by the person; Edit layout brings the line back
     todayLayoutVersion: 0, // v044: 0 names a store that predates the quiet doorway. todayCards null keeps the v043 meaning until the doorway wave maps the layout once, with the notice.
     fiberGoal: "", // v044: optional daily fiber goal in grams; blank means none, no default, no judgment. The fiber line stands without a target until the person asks for one.
-    quietPrefs: { smallerCounts: false, rests: false, tones: false, vibration: false, stillScreen: false, spokenCues: false, lengths: {} } // v044: breathing and meditation preferences. Silence is the default room: no tones, no vibration, no rests, no spoken cues until the person chooses each one. lengths holds the last chosen minutes per piece id.
+    quietPrefs: { smallerCounts: false, rests: false, tones: false, vibration: false, stillScreen: false, spokenCues: false, lengths: {} }, // v044: breathing and meditation preferences. Silence is the default room: no tones, no vibration, no rests, no spoken cues until the person chooses each one. lengths holds the last chosen minutes per piece id.
+    seasonBorrow: {} // v050: borrowed weigh-in choices by season fold key, { "dose|2026-10-07": true }; off by default. A stored reading choice over the same records, never a copy of a record.
   },
   water: [],        // { id, date: "YYYY-MM-DD", oz: number }
   protein: [],      // { id, date, grams, food, carbs, fat, calories } (carbs/fat added v168, calories v042; grams is protein)
@@ -412,12 +413,13 @@ function v044EnsureDoorwayDom() {
   var box = v044El("div", "v044-doorway"); box.id = "v044-doorway";
   box.innerHTML = '<p class="greeting-line" id="greeting-line" aria-live="off"></p>' +
     '<div class="v044-host" id="v044-host"><p id="affirmation-text" aria-live="off"></p><button type="button" class="btn btn-small" id="v044-host-hide">Hide</button></div>' +
+    '<p class="v044-affirmation-line" id="v050-host-hidden-note" hidden>Hidden. Edit layout brings the line back.</p>' +
     '<p class="v044-affirmation-line" id="v044-affirmation-line" hidden></p>' +
     '<p class="v044-offline" id="v044-offline-line" role="status" hidden></p>' +
     '<div class="v044-line hidden" id="v044-return-line" role="status"></div>';
   var strip = document.getElementById("week-strip");
   if (strip && strip.parentNode === tab) strip.after(box); else tab.prepend(box);
-  document.getElementById("v044-host-hide").addEventListener("click", function () { store.settings.hostLineHidden = true; saveStore(); v044HostSync(); });
+  document.getElementById("v044-host-hide").addEventListener("click", function () { store.settings.hostLineHidden = true; saveStore(); v044HostSync(); var note = document.getElementById("v050-host-hidden-note"); if (note) note.hidden = false; /* v050: the note stands in place of the host line until the next sync */ });
   window.addEventListener("online", v044OfflineSync); window.addEventListener("offline", v044OfflineSync);
 }
 function v044CardSummary(id) {
@@ -819,7 +821,11 @@ function validateStore(parsed, strict) {
     out.settings.movementRecentsDismissed = Array.isArray(out.settings.movementRecentsDismissed) ? [...new Set(out.settings.movementRecentsDismissed.filter((x) => typeof x === "string" && x).map((x) => x.slice(0, 64)))].slice(0, 100) : [];
     const tcv = out.settings.todayCards;
     if (tcv && typeof tcv === "object" && !Array.isArray(tcv)) {
-      if (Array.isArray(tcv.hidden) && tcv.hidden.includes("affirmation-card")) out.settings.hostLineHidden = true; /* Wave 7: a hidden affirmation stays hidden as the host line */
+      /* v050: the legacy "affirmation-card" hidden entry no longer sets
+         the host line silence on its own. An explicit hostLineHidden
+         choice in the person's own settings stands as copied above,
+         and a restore that cannot show the choice leaves the line
+         standing. */
       const known = TODAY_CARD_IDS;
       const core = TODAY_CORE_IDS;
       out.settings.todayCards = {
@@ -1259,6 +1265,23 @@ function validateStore(parsed, strict) {
       lengths: qpLengths,
     };
     out.settings.companionVoice = typeof out.settings.companionVoice === "string" ? out.settings.companionVoice.slice(0, 200) : "";
+    // v050: borrowed weigh-in choices. An object whose keys are short
+    // strings and whose values are exactly true survives, capped at
+    // 128 entries; anything else becomes an empty map, so a crafted
+    // restore can never switch a borrow on by itself.
+    const sbv = out.settings.seasonBorrow;
+    if (sbv && typeof sbv === "object" && !Array.isArray(sbv)) {
+      const cleanSb = {};
+      for (const [sbKey, sbVal] of Object.entries(sbv)) {
+        if (typeof sbKey === "string" && sbKey.length <= 48 && sbVal === true) {
+          cleanSb[sbKey] = true;
+          if (Object.keys(cleanSb).length >= 128) break;
+        }
+      }
+      out.settings.seasonBorrow = cleanSb;
+    } else {
+      out.settings.seasonBorrow = {};
+    }
     const gw = Number(out.settings.goalWeight);
     out.settings.goalWeight = Number.isFinite(gw) && gw > 0 ? gw : "";
     // Frozen starting weight (K3): null, or { value, date } with a positive
@@ -5464,7 +5487,8 @@ function renderFoodLog() {
   }
   if (mealEditMode) html = "<p class=\"muted\" id=\"meal-edit-note\" style=\"font-size:var(--fs-0_9rem);margin:0 0 var(--sp-8px)\">Edit meals: rename or remove a meal you added, or add a meal like Brunch. Foods you logged stay logged.</p>" + html;
   if (mealEditMode) html += "<div class=\"meal-row\" id=\"meal-edit-add\"><label>Add a meal<input type=\"text\" id=\"meal-edit-name\" maxlength=\"60\" placeholder=\"A meal name, like Brunch\"></label><div style=\"display:flex;gap:var(--sp-8px);flex-wrap:wrap;margin-top:var(--sp-8px)\"><button type=\"button\" class=\"btn btn-small btn-primary\" data-meal-add>Add a meal</button><button type=\"button\" class=\"btn btn-small\" data-meal-edit-done>Done</button></div><p class=\"muted\" style=\"font-size:var(--fs-0_9rem)\">A meal name, like Brunch. Foods go in the Food field when you log.</p></div>";
-  list.innerHTML = v044FiberLine + html;
+  list.innerHTML = v044FiberLine + html + foodHistoryHtml(t, itemHtml);
+  bindFoldState(list);
   renderSavedMeals();
   list.querySelectorAll("[data-meal-log]").forEach((b) => b.addEventListener("click", () => openFoodFormForMeal(b.dataset.mealLog)));
   list.querySelectorAll("[data-meal-save]").forEach((b) => b.addEventListener("click", () => { saveMealFor = b.dataset.mealSave; renderFoodLog(); const inp = document.getElementById("save-meal-name"); if (inp) { inp.focus(); inp.select(); } }));
@@ -7191,12 +7215,8 @@ function renderMovementEntries() {
   if (!box) return;
   const date = viewedDateStr();
   const entries = (store.exercise || []).filter((e) => e.date === date);
-  if (!entries.length) {
-    box.innerHTML = '<p class="muted" style="font-size:var(--fs-0_9rem);margin:0">Nothing logged yet for this day.</p>';
-    return;
-  }
-  box.innerHTML = "";
-  entries.forEach((e) => {
+  box.innerHTML = entries.length ? "" : '<p class="muted" style="font-size:var(--fs-0_9rem);margin:0">Nothing logged yet for this day.</p>';
+  const buildMovementRow = (e) => {
     const row = document.createElement("div");
     row.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-8px);padding:var(--sp-6px) 0;border-top:1px solid var(--border)";
     if (editingMovementId === e.id) {
@@ -7257,8 +7277,11 @@ function renderMovementEntries() {
       editBtn.addEventListener("click", () => { editingMovementId = e.id; renderMovementEntries(); });
       row.append(text, editBtn);
     }
-    box.appendChild(row);
-  });
+    return row;
+  };
+  entries.forEach((e) => { box.appendChild(buildMovementRow(e)); });
+  movementHistoryInto(box, buildMovementRow, date);
+  bindFoldState(box);
 }
 
 /* v016: water entries get the same per-entry editor as
@@ -10692,7 +10715,7 @@ function renderInjectionCalendar() {
       if (list.length) {
         detailEl.textContent =
           formatDate(el.dataset.calDate) + ": " +
-          list.map((j) => j.medication + (j.dose ? " " + j.dose + " mg" : "") + " (" + j.site + ", " + (j.status || "On time") + ")").join("; ");
+          list.map((j) => j.medication + (j.dose ? " " + j.dose + " mg" : "") + " (" + j.site + ", " + (j.status || "On time") + ")").join(" · ");
       } else if (el.dataset.calDate === nextShotDay || isProjectedDay(el.dataset.calDate)) {
         detailEl.textContent = formatDate(el.dataset.calDate) + ": shot day on your weekly pattern.";
       } else {
@@ -10797,7 +10820,7 @@ function renderWeightCalendar() {
       detail.textContent =
         list.length
           ? formatDate(el.dataset.weightDate) + ": " +
-            list.map((w) => w.value + " lbs").join("; ")
+            list.map((w) => w.value + " lbs").join(" · ")
           : "No weigh-in logged on " + formatDate(el.dataset.weightDate) + ".";
       if (hadFocus) {
         const cell = cal.querySelector('[data-weight-date="' + el.dataset.weightDate + '"]');
@@ -11440,6 +11463,157 @@ function renderRotationGuide() {
   }
 }
 
+
+/* v050: consistent folding. Every converted list folds the way Seasons
+   folds: recent records stand open, older records stand inside details
+   folds in the season-card language, one tap opens a fold, records
+   never move and never delete. Fold open state is session state only
+   (the Seasons pattern): a reload opens each list in its known shape,
+   recent records open, folds closed, the current month open where the
+   list law says so. All styling resolves through the shared tokens and
+   the season-card classes. */
+const foldOpenState = {};
+function foldMonthKey(date) { return String(date || "").slice(0, 7); }
+function foldMonthLabel(key) {
+  const d = new Date(key + "-01T00:00:00");
+  return d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+}
+function foldOpen(key, dflt) { return key in foldOpenState ? foldOpenState[key] : !!dflt; }
+function foldDetailsHtml(key, label, meta, inner, open) {
+  return "<details class=\"season-card fold-card\" data-fold-card data-fold-key=\"" + escapeHtml(key) + "\"" + (open ? " open" : "") + ">"
+    + "<summary class=\"season-summary\"><span class=\"season-name\">" + escapeHtml(label) + "</span>"
+    + (meta ? "<span class=\"season-meta\">" + escapeHtml(meta) + "</span>" : "") + "</summary>"
+    + "<div class=\"season-body\">" + inner + "</div></details>";
+}
+function foldDayHtml(key, label, inner, open) {
+  return "<details class=\"fold-day\" data-fold-card data-fold-key=\"" + escapeHtml(key) + "\"" + (open ? " open" : "") + ">"
+    + "<summary class=\"fold-day-summary\">" + escapeHtml(label) + "</summary>"
+    + "<div class=\"fold-day-body\">" + inner + "</div></details>";
+}
+function bindFoldState(root) {
+  if (!root || root.dataset.foldBound) return;
+  root.dataset.foldBound = "1";
+  root.addEventListener("toggle", (ev) => {
+    const d = ev.target;
+    if (d && d.dataset && d.dataset.foldKey) foldOpenState[d.dataset.foldKey] = d.open;
+  }, true);
+}
+function foldGroupByMonth(items) {
+  const g = {};
+  items.forEach((e) => { const k = foldMonthKey(e.date); (g[k] = g[k] || []).push(e); });
+  return Object.keys(g).sort().reverse().map((key) => ({ key, items: g[key] }));
+}
+/* Shots fold by dose season first (the seDoseSeasons grouping, the
+   "Before your first dose" group included when the season holds
+   shots), then by month inside the season. A shot no dose season
+   spans (for example every dose marked missed, so no season forms)
+   folds by month alone, so no shot is ever unreachable. */
+function foldShotsHtml(older, rowHtml) {
+  if (!older.length) return "";
+  const used = new Set();
+  const parts = [];
+  seDoseSeasons().slice().reverse().forEach((s) => {
+    const inS = older.filter((e) => e.date >= s.from && e.date <= s.to);
+    inS.forEach((e) => used.add(e.id));
+    if (!inS.length) return;
+    foldGroupByMonth(inS).forEach((g) => {
+      const key = "shots|" + s.from + "|" + g.key;
+      const open = foldOpen(key, false) || (injJumpDate && g.items.some((e) => e.date === injJumpDate));
+      parts.push(foldDetailsHtml(key, s.name + " · " + foldMonthLabel(g.key), g.items.length + (g.items.length === 1 ? " dose" : " doses"), g.items.map(rowHtml).join(""), open));
+    });
+  });
+  const rest = older.filter((e) => !used.has(e.id));
+  foldGroupByMonth(rest).forEach((g) => {
+    const key = "shots|none|" + g.key;
+    const open = foldOpen(key, false) || (injJumpDate && g.items.some((e) => e.date === injJumpDate));
+    parts.push(foldDetailsHtml(key, foldMonthLabel(g.key), g.items.length + (g.items.length === 1 ? " dose" : " doses"), g.items.map(rowHtml).join(""), open));
+  });
+  return parts.join("");
+}
+function foldWeightsHtml(older, rowHtml) {
+  return foldGroupByMonth(older).map((g) => {
+    const key = "weight|" + g.key;
+    const open = foldOpen(key, false) || (weightJumpDate && g.items.some((e) => e.date === weightJumpDate));
+    return foldDetailsHtml(key, foldMonthLabel(g.key), g.items.length + (g.items.length === 1 ? " weigh-in" : " weigh-ins"), g.items.map(rowHtml).join(""), open);
+  }).join("");
+}
+function mealHistoryRowHtml(meal, items, itemFn) {
+  return "<div class=\"meal-row\"><div class=\"meal-head\"><span class=\"meal-name\">" + escapeHtml(meal) + "</span>"
+    + "<span class=\"muted meal-total\">" + items.length + (items.length === 1 ? " food" : " foods") + "</span></div>"
+    + items.map(itemFn).join("") + "</div>";
+}
+/* Food history: every past day stands as one row inside its month
+   fold, the day row opening to that day's entries in the current row
+   format. The viewed day never appears in the history. */
+function foodHistoryHtml(viewed, itemFn) {
+  const past = [...(store.protein || [])].filter((e) => e.date && e.date !== viewed);
+  if (!past.length) return "";
+  const byDate = {};
+  past.forEach((e) => { (byDate[e.date] = byDate[e.date] || []).push(e); });
+  const byMonth = {};
+  Object.keys(byDate).forEach((d) => { const k = foldMonthKey(d); (byMonth[k] = byMonth[k] || []).push(d); });
+  return Object.keys(byMonth).sort().reverse().map((k) => {
+    const days = byMonth[k].slice().sort().reverse();
+    const inner = days.map((d) => {
+      const items = byDate[d];
+      let dayInner = allListOptions("meals").map((meal) => {
+        const mi = items.filter((e) => mealOf(e) === meal);
+        return mi.length ? mealHistoryRowHtml(meal, mi, itemFn) : "";
+      }).join("");
+      const un = items.filter((e) => mealOf(e) === "");
+      if (un.length) dayInner += "<div class=\"meal-row\"><div class=\"meal-head\"><span class=\"meal-name\">Other foods</span></div>" + un.map(itemFn).join("") + "</div>";
+      return foldDayHtml("food|" + d, formatDate(d), dayInner, foldOpen("food|" + d, false));
+    }).join("");
+    const count = days.reduce((t, d) => t + byDate[d].length, 0);
+    return foldDetailsHtml("food|" + k, foldMonthLabel(k), count + (count === 1 ? " food" : " foods"), inner, foldOpen("food|" + k, false));
+  }).join("");
+}
+/* Movement history: past days fold by month on the same law as food,
+   each day row opening to that day's entries, built by the same row
+   builder as the viewed day so Edit works inside a fold. */
+function movementHistoryInto(box, buildRow, viewed) {
+  const past = [...(store.exercise || [])].filter((e) => e.date && e.date !== viewed);
+  if (!past.length) return;
+  const byDate = {};
+  past.forEach((e) => { (byDate[e.date] = byDate[e.date] || []).push(e); });
+  const byMonth = {};
+  Object.keys(byDate).forEach((d) => { const k = foldMonthKey(d); (byMonth[k] = byMonth[k] || []).push(d); });
+  Object.keys(byMonth).sort().reverse().forEach((k) => {
+    const det = document.createElement("details");
+    det.className = "season-card fold-card";
+    det.setAttribute("data-fold-card", "");
+    det.dataset.foldKey = "movement|" + k;
+    det.open = foldOpen("movement|" + k, false);
+    const sum = document.createElement("summary");
+    sum.className = "season-summary";
+    const name = document.createElement("span");
+    name.className = "season-name";
+    name.textContent = foldMonthLabel(k);
+    sum.appendChild(name);
+    det.appendChild(sum);
+    const body = document.createElement("div");
+    body.className = "season-body";
+    byMonth[k].slice().sort().reverse().forEach((d) => {
+      const day = document.createElement("details");
+      day.className = "fold-day";
+      day.setAttribute("data-fold-card", "");
+      day.dataset.foldKey = "movement|" + d;
+      day.open = foldOpen("movement|" + d, false);
+      const ds = document.createElement("summary");
+      ds.className = "fold-day-summary";
+      ds.textContent = formatDate(d);
+      day.appendChild(ds);
+      const db = document.createElement("div");
+      db.className = "fold-day-body";
+      byDate[d].forEach((e) => db.appendChild(buildRow(e)));
+      day.appendChild(db);
+      body.appendChild(day);
+    });
+    det.appendChild(body);
+    box.appendChild(det);
+  });
+}
+
 function renderInjections() {
   renderMaintenanceCard();
   renderRotationGuide();
@@ -11452,16 +11626,13 @@ function renderInjections() {
     list.innerHTML = '<p class="empty-state empty-state-slim">No injections logged yet. Tap "Log shot" to add your first.</p>';
     return;
   }
-  const jumpFiltered = injJumpDate ? sorted.filter((inj) => inj.date === injJumpDate) : sorted;
-  const visible = injJumpDate ? jumpFiltered : jumpFiltered.slice(0, injectionLimit);
-  const remaining = injJumpDate ? 0 : jumpFiltered.length - visible.length;
   const jumpClear = document.getElementById("inj-jump-clear");
   if (jumpClear) jumpClear.classList.toggle("hidden", !injJumpDate);
-  if (injJumpDate && !jumpFiltered.length) {
-    list.innerHTML = '<p class="empty-state">No doses logged on ' + escapeHtml(formatDate(injJumpDate)) + '. Tap "Show all dates" to see the full history.</p>';
-    return;
-  }
-  list.innerHTML = visible.map((inj) => {
+  bindFoldState(list);
+  /* v050: the newest 10 shots stand open; every older shot stands
+     inside exactly one fold (dose season, then month). The calendar
+     date jump opens the fold holding the picked date. */
+  const injRow = (inj) => {
     const status = inj.status || "On time";
     const missedOrDelayed = status === "Missed" || status === "Delayed";
     return `
@@ -11480,10 +11651,9 @@ function renderInjections() {
       </div>
       </div>
     </div>`;
-  }).join("")
-    + (remaining > 0
-      ? `<button class="btn" id="more-injections" style="width:100%;margin-top:var(--sp-8px)">Show older (${remaining} more)</button>`
-      : "");
+  };
+  list.innerHTML = sorted.slice(0, 10).map(injRow).join("") + foldShotsHtml(sorted.slice(10), injRow)
+    + (injJumpDate && !sorted.some((inj) => inj.date === injJumpDate) ? '<p class="empty-state">No doses logged on ' + escapeHtml(formatDate(injJumpDate)) + '.</p>' : "");
 
   list.querySelectorAll("[data-edit-inj]").forEach((b) => b.addEventListener("click", () => {
     const inj = store.injections.find((x) => x.id === b.dataset.editInj);
@@ -11537,11 +11707,6 @@ function renderInjections() {
     head.setAttribute("aria-expanded", open ? "true" : "false");
   }));
 
-  const moreBtn = document.getElementById("more-injections");
-  if (moreBtn) moreBtn.addEventListener("click", () => {
-    injectionLimit += 10;
-    renderInjections();
-  });
 }
 
 /* v035: the Shots history date jump lives on the tab's own
@@ -11641,6 +11806,20 @@ function getStartingWeight() {
   return sorted.length ? { value: Number(sorted[0].value), date: sorted[0].date } : null;
 }
 
+function weightRowHtml(w) {
+  return `
+      <div class="entry entry-row">
+        <button type="button" class="entry-row-head" data-expand-row aria-expanded="false" aria-label="Weigh-in: ${escapeHtml(Number(w.value).toFixed(1))} lbs on ${escapeHtml(formatDate(w.date))}. Tap to show actions.">
+          <span class="entry-row-main">${escapeHtml(Number(w.value).toFixed(1))} lbs</span>
+          <span class="entry-row-sub">${escapeHtml(formatDate(w.date))}</span>
+          <span class="entry-row-chev" aria-hidden="true">▸</span>
+        </button>
+        <div class="entry-actions hidden">
+          <button class="btn btn-small" data-edit-w="${w.id}" aria-label="Edit weigh-in: ${escapeHtml(Number(w.value).toFixed(1))} lbs on ${escapeHtml(formatDate(w.date))}">Edit</button>
+          <button class="btn btn-small btn-danger" data-del-w="${w.id}" aria-label="Delete weigh-in: ${escapeHtml(Number(w.value).toFixed(1))} lbs on ${escapeHtml(formatDate(w.date))}">Delete</button>
+        </div>
+      </div>`;
+}
 function renderWeight() {
   const sorted = [...store.weight].sort(byDate);
   const noteEl = document.getElementById("weight-change-note");
@@ -11696,27 +11875,15 @@ function renderWeight() {
   // v015: with a jump date set, the list shows that date only and
   // paging does not apply; without one, the 10-at-a-time paging
   // stands as before.
-  const jumpFiltered = weightJumpDate ? desc.filter((w) => w.date === weightJumpDate) : desc;
-  const visibleWeight = weightJumpDate ? jumpFiltered : jumpFiltered.slice(0, weightLimit);
-  const remainingWeight = weightJumpDate ? 0 : jumpFiltered.length - visibleWeight.length;
+  /* v050: the newest 10 weigh-ins stand open; older weigh-ins fold
+     by month, and the date jump opens the fold holding the date. */
+  bindFoldState(list);
+  const visibleWeight = desc.slice(0, 10);
+  const olderWeights = desc.slice(10);
   const jumpClear = document.getElementById("weight-jump-clear");
   if (jumpClear) jumpClear.classList.toggle("hidden", !weightJumpDate);
   list.innerHTML = desc.length
-    ? (visibleWeight.length ? visibleWeight.map((w) => `
-      <div class="entry entry-row">
-        <button type="button" class="entry-row-head" data-expand-row aria-expanded="false" aria-label="Weigh-in: ${escapeHtml(Number(w.value).toFixed(1))} lbs on ${escapeHtml(formatDate(w.date))}. Tap to show actions.">
-          <span class="entry-row-main">${escapeHtml(Number(w.value).toFixed(1))} lbs</span>
-          <span class="entry-row-sub">${escapeHtml(formatDate(w.date))}</span>
-          <span class="entry-row-chev" aria-hidden="true">▸</span>
-        </button>
-        <div class="entry-actions hidden">
-          <button class="btn btn-small" data-edit-w="${w.id}" aria-label="Edit weigh-in: ${escapeHtml(Number(w.value).toFixed(1))} lbs on ${escapeHtml(formatDate(w.date))}">Edit</button>
-          <button class="btn btn-small btn-danger" data-del-w="${w.id}" aria-label="Delete weigh-in: ${escapeHtml(Number(w.value).toFixed(1))} lbs on ${escapeHtml(formatDate(w.date))}">Delete</button>
-        </div>
-      </div>`).join("") : `<p class="empty-state">No weigh-ins on ${escapeHtml(formatDate(weightJumpDate))}.</p>`)
-      + (remainingWeight > 0
-        ? `<button class="btn" id="more-weight" style="width:100%;margin-top:var(--sp-8px)">Show older (${remainingWeight} more)</button>`
-        : "")
+    ? (visibleWeight.map(weightRowHtml).join("") ) + foldWeightsHtml(olderWeights, weightRowHtml) + (weightJumpDate && !desc.some((w) => w.date === weightJumpDate) ? '<p class="empty-state">No weigh-ins on ' + escapeHtml(formatDate(weightJumpDate)) + '.</p>' : "")
     : '<p class="empty-state empty-state-slim">No weigh-ins yet.</p>';
 
   list.querySelectorAll("[data-edit-w]").forEach((b) => b.addEventListener("click", () => {
@@ -11743,11 +11910,6 @@ function renderWeight() {
     renderWeight();
   }));
 
-  const moreWeightBtn = document.getElementById("more-weight");
-  if (moreWeightBtn) moreWeightBtn.addEventListener("click", () => {
-    weightLimit += 10;
-    renderWeight();
-  });
 
   // v015: a compact row expands to its Edit and Delete.
   list.querySelectorAll("[data-expand-row]").forEach((head) => head.addEventListener("click", () => {
@@ -11904,6 +12066,17 @@ function buildDoctorSummary(fromDate, toDate) {
     lines.push("Last shot: " + formatDate(last.date) + " (" + (last.site || "site not recorded") + ", " + (last.medication || "medication not recorded") + (last.dose ? ", " + last.dose : "") + ").");
     const recent = sortedI.filter((s) => inRange(s.date));
     lines.push("Shots from " + rangeLabel + ": " + recent.length + ".");
+    // v050 slice 2: dose pauses whose later dose lands inside the
+    // chosen range, in the same wording the season fold prints.
+    // Taken doses only, in date order; the gap limit follows the
+    // later dose's form, 14 days for a pill and 28 otherwise.
+    const takenAsc = [...(store.injections || [])].filter((e) => e && isValidDateStr(e.date) && (e.status || "On time") !== "Missed").sort(byDate);
+    for (let i = 1; i < takenAsc.length; i++) {
+      const prevDose = takenAsc[i - 1], nextDose = takenAsc[i];
+      if (!inRange(nextDose.date)) continue;
+      const pauseLimit = nextDose.form === "pill" ? 14 : 28;
+      if (daysBetween(prevDose.date, nextDose.date) > pauseLimit) lines.push("Dose pause: no dose logged from " + formatDate(prevDose.date) + " to " + formatDate(nextDose.date) + ".");
+    }
     const missed = sortedI.filter((s) => s.status === "Missed").length;
     if (missed) lines.push("Missed shots on record: " + missed + ".");
   } else {
@@ -11948,7 +12121,7 @@ function buildDoctorSummary(fromDate, toDate) {
         const w = e.weight !== "" && e.weight !== undefined && e.weight !== null && Number(e.weight) !== 0 ? ", " + e.weight + " lbs" : "";
         return e.name + " " + (Number(e.sets) || 0) + "x" + (Number(e.reps) || 0) + w;
       });
-      lines.push(formatDate(d) + ": " + parts.join("; ") + ".");
+      lines.push(formatDate(d) + ": " + parts.join(" · ") + ".");
     });
   }
   lines.push("");
@@ -12033,11 +12206,11 @@ document.getElementById("doctor-copy").addEventListener("click", () => {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(done, () => {
       document.getElementById("doctor-text").select();
-      setFormStatus(msg, "Copy did not work here. The summary is selected; copy it yourself.", true);
+      setFormStatus(msg, "Copy did not work here. The summary is selected. Copy it yourself.", true);
     });
   } else {
     document.getElementById("doctor-text").select();
-    setFormStatus(msg, "Copy did not work here. The summary is selected; copy it yourself.", true);
+    setFormStatus(msg, "Copy did not work here. The summary is selected. Copy it yourself.", true);
   }
 });
 document.getElementById("doctor-download").addEventListener("click", () => {
@@ -12121,7 +12294,7 @@ function downloadDoctorPdf() {
   const msg = document.getElementById("doctor-msg");
   const jsPDFLib = window.jspdf && window.jspdf.jsPDF;
   if (!jsPDFLib) {
-    setFormStatus(msg, "The PDF library did not load. Opening the print view instead; choose Save as PDF.", false);
+    setFormStatus(msg, "The PDF library did not load. Opening the print view instead. Choose Save as PDF.", false);
     window.print();
     return;
   }
@@ -12189,7 +12362,7 @@ function downloadDoctorPdf() {
     doc.save("doctor-visit-summary-" + todayStr() + ".pdf");
     setFormStatus(msg, "Downloaded as a PDF.", false);
   } catch (e) {
-    setFormStatus(msg, "The PDF could not be built. Opening the print view instead; choose Save as PDF.", true);
+    setFormStatus(msg, "The PDF could not be built. Opening the print view instead. Choose Save as PDF.", true);
     window.print();
   }
 }
@@ -13025,8 +13198,7 @@ function renderJournal() {
     list.innerHTML = '<p class="empty-state">No journal entries yet.</p>';
     return;
   }
-  const visible = sorted.slice(0, journalLimit);
-  const remaining = sorted.length - visible.length;
+  const visible = sorted;
   /* Monthly chapters (v166): entries grouped by month under a chapter
      title, newest month first. Every entry and its date stay exactly
      as they are. */
@@ -13045,14 +13217,16 @@ function renderJournal() {
     const key = String(j.date || "").slice(0, 7);
     (groups[key] = groups[key] || []).push(j);
   });
-  list.innerHTML = Object.keys(groups).sort().reverse().map((key) => {
+  /* v050: the monthly chapters are true folds now: the newest month
+     stands open, older months stand closed, every entry one tap away. */
+  const monthKeys = Object.keys(groups).sort().reverse();
+  list.innerHTML = monthKeys.map((key, idx) => {
     const chapterDate = new Date(key + "-01T00:00:00");
     const title = chapterDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-    return `<h3 class="journal-chapter">${escapeHtml(title)}</h3>` + groups[key].map(entryHtml).join("");
-  }).join("")
-    + (remaining > 0
-      ? `<button class="btn" id="more-journal" style="width:100%;margin-top:var(--sp-8px)">Show older (${remaining} more)</button>`
-      : "");
+    const fkey = "journal|" + key;
+    return foldDetailsHtml(fkey, title, groups[key].length + (groups[key].length === 1 ? " entry" : " entries"), groups[key].map(entryHtml).join(""), foldOpen(fkey, idx === 0));
+  }).join("");
+  bindFoldState(list);
 
   list.querySelectorAll("[data-edit-j]").forEach((b) => b.addEventListener("click", () => {
     const j = store.journal.find((x) => x.id === b.dataset.editJ);
@@ -13078,11 +13252,6 @@ function renderJournal() {
     renderJournal();
   }));
 
-  const moreBtn = document.getElementById("more-journal");
-  if (moreBtn) moreBtn.addEventListener("click", () => {
-    journalLimit += 10;
-    renderJournal();
-  });
 }
 
 /* ---------- v152: your own entries ("Add your own") ---------- */
@@ -13796,7 +13965,6 @@ function v044SeWhenOk(d, when) {
 function v044SeMatches(s, st, skip) {
   if (skip !== "symptom" && st.symptom && v044SeKey(s) !== st.symptom) return false;
   if (skip !== "severity" && st.severity && s.severity !== st.severity) return false;
-  if (skip !== "when" && !v044SeWhenOk(s.date, st.when)) return false;
   if (skip !== "q" && st.q.trim()) {
     const hay = v044SeNorm(s.symptom) + " " + v044SeNorm(s.notes);
     if (!v044SeNorm(st.q).split(" ").filter(Boolean).every((w) => hay.includes(w))) return false;
@@ -13804,7 +13972,7 @@ function v044SeMatches(s, st, skip) {
   return true;
 }
 function v044SeFiltered(st, skip) { return [...(store.sideEffects || [])].filter((s) => v044SeMatches(s, st || v044SeState, skip)).sort(v044SeSort); }
-function v044SeActive(st) { st = st || v044SeState; return !!(st.q.trim() || st.symptom || st.severity || st.when !== "all"); }
+function v044SeActive(st) { st = st || v044SeState; return !!(st.q.trim() || st.symptom || st.severity); }
 function v044SeGroups() {
   const g = new Map();
   (store.sideEffects || []).forEach((s) => { const k = v044SeKey(s); if (!k) return;
@@ -13855,7 +14023,6 @@ function v044SeFilterLabel(st) {
   st = st || v044SeState; const parts = [];
   if (st.symptom) { const g = v044SeGroups().find((x) => x.key === st.symptom); parts.push(g ? g.name : st.symptom); }
   if (st.severity) parts.push(st.severity);
-  parts.push(st.when === "month" ? "this month" : st.when === "90" ? "last 90 days" : "all time");
   if (st.q.trim()) parts.push("the word " + st.q.trim() + " in symptoms or notes");
   return parts.join(", ");
 }
@@ -13878,28 +14045,32 @@ function v044RenderSeResults() {
   const box = document.getElementById("se-results"); if (!box) return;
   const all = store.sideEffects || [], rows = v044SeFiltered(), active = v044SeActive();
   const count = document.getElementById("se-count");
-  const shown = rows.slice(0, seLimit);
   if (count) count.textContent = !active ? all.length + (all.length === 1 ? " entry" : " entries") + ", newest first."
-    : shown.length < rows.length ? "Showing " + shown.length + " of " + rows.length + " matching entries, " + all.length + " in all."
     : rows.length + " of " + all.length + (all.length === 1 ? " entry." : " entries.");
   const clear = document.getElementById("se-clear-all"); if (clear) clear.hidden = !active;
   const severe = document.getElementById("se-severe-line"); if (severe) severe.hidden = v044SeState.severity !== "Severe";
   if (!rows.length) {
     const choices = [];
     if (v044SeState.q.trim()) choices.push(["q", "Remove the word " + v044SeState.q.trim()]);
-    if (v044SeState.symptom) choices.push(["symptom", "Remove " + v044SeFilterLabel({ q: "", symptom: v044SeState.symptom, severity: "", when: "all" }).replace(/, all time$/, "")]);
+    if (v044SeState.symptom) choices.push(["symptom", "Remove " + v044SeFilterLabel({ q: "", symptom: v044SeState.symptom, severity: "", when: "all" })]);
     if (v044SeState.severity) choices.push(["severity", "Remove " + v044SeState.severity]);
-    if (v044SeState.when !== "all") choices.push(["when", "Remove " + (v044SeState.when === "month" ? "This month" : "Last 90 days")]);
     box.innerHTML = `<div class="empty-state"><p>${v044SeState.q.trim() ? "No symptom or note holds the word " + escapeHtml(v044SeState.q.trim()) + ". Check the spelling, or pick a symptom above." : "No entries match " + escapeHtml(v044SeFilterLabel()) + " together."} Your ${all.length} entries are unchanged.</p>
       <div class="v044-se-chips">${choices.map(([k, label]) => { const n = v044SeFiltered(v044SeState, k).length; return `<button type="button" class="btn btn-small" data-se-remove="${k}">${escapeHtml(label)}, ${n} ${n === 1 ? "entry" : "entries"}</button>`; }).join("")}
       <button type="button" class="btn btn-small" data-se-remove="all">Clear all</button></div></div>`;
   } else {
-    const rem = rows.length - shown.length;
-    box.innerHTML = shown.map(v044SeRowHtml).join("")
-      + (rem > 0 ? `<button type="button" class="btn v044-se-more" id="more-se">Show older (${rem} more)</button>`
-        : rows.length > 10 ? `<p class="muted">All ${rows.length} shown.</p>` : "")
+    /* v050: the list folds by month. The current month stands open,
+       older months stand closed, and no record is gated by a range.
+       While a filter stands active, matching records show with their
+       folds open; clearing the filters restores the folded list. */
+    const curMonth = todayStr().slice(0, 7);
+    box.innerHTML = foldGroupByMonth(rows).map((g) => {
+      const key = "symptoms|" + g.key;
+      const open = active ? true : foldOpen(key, g.key === curMonth);
+      return foldDetailsHtml(key, foldMonthLabel(g.key), g.items.length + (g.items.length === 1 ? " entry" : " entries"), g.items.map(v044SeRowHtml).join(""), open);
+    }).join("")
       + (active ? `<button type="button" class="btn v044-se-more" id="se-prepare-summary">Prepare a summary with these ${rows.length} ${rows.length === 1 ? "entry" : "entries"}</button>` : "");
   }
+  bindFoldState(box);
   box.querySelectorAll("[data-se-expand]").forEach((h) => h.addEventListener("click", () => {
     const body = h.parentElement.querySelector(".v044-se-body"); const open = body.hidden;
     body.hidden = !open; h.setAttribute("aria-expanded", open ? "true" : "false");
@@ -13907,7 +14078,7 @@ function v044RenderSeResults() {
   box.querySelectorAll("[data-se-remove]").forEach((b) => b.addEventListener("click", () => {
     const k = b.dataset.seRemove;
     if (k === "all") v044SeState = { q: "", symptom: "", severity: "", when: "all", shown: true };
-    else if (k === "when") v044SeState.when = "all"; else v044SeState[k] = "";
+    else v044SeState[k] = "";
     v044SeResetPage(); v044RenderSeList();
   }));
   box.querySelectorAll("[data-se-edit]").forEach((b) => b.addEventListener("click", () => {
@@ -13924,14 +14095,11 @@ function v044RenderSeResults() {
     const before = v044SeFiltered().map((x) => x.id), at = before.indexOf(s.id);
     if (!confirm("Delete " + s.symptom + ", " + s.severity + ", " + formatDate(s.date) + "?")) return;
     markDeliberateShrink(); store.sideEffects = store.sideEffects.filter((x) => x.id !== s.id); saveStore();
-    v044RenderSeList(); renderFeelCheckin(); if (typeof v044SyncCards === "function") v044SyncCards(); /* seLimit holds: the page never collapses */
+    v044RenderSeList(); renderFeelCheckin(); if (typeof v044SyncCards === "function") v044SyncCards();
     const after = v044SeFiltered(); const target = after[Math.min(at, after.length - 1)];
     const el = target ? document.querySelector('[data-se-expand="' + target.id + '"]') : document.getElementById("se-count");
     if (el) el.focus();
   }));
-  const more = document.getElementById("more-se");
-  if (more) more.addEventListener("click", () => { const first = rows[seLimit]; seLimit += 10; v044RenderSeResults();
-    const el = first && document.querySelector('[data-se-expand="' + first.id + '"]'); if (el) el.focus(); });
   const prep = document.getElementById("se-prepare-summary");
   if (prep) prep.addEventListener("click", () => {
     v044DoctorSeFilter = { ids: rows.map((s) => s.id), label: v044SeFilterLabel(), total: all.length };
@@ -13948,7 +14116,7 @@ function v044RenderSeList() {
   if (all.length > 10) v044SeState.shown = true;
   if (!v044SeState.shown) { list.innerHTML = '<div id="se-results"></div>'; v044RenderSeResults(); return; }
   const st = v044SeState;
-  const base = [...all].filter((s) => (!st.severity || s.severity === st.severity) && v044SeWhenOk(s.date, st.when));
+  const base = [...all].filter((s) => (!st.severity || s.severity === st.severity));
   const chips = [{ key: "", name: "All", n: base.length }].concat(v044SeGroups().map((g) => ({ key: g.key, name: g.name, n: base.filter((s) => v044SeKey(s) === g.key).length }))
     .filter((c) => c.n > 0 || c.key === st.symptom));
   const choice = (kind, val, label, on) => `<button type="button" class="btn btn-small history-filter-chip" data-se-${kind}="${escapeHtml(val)}" aria-pressed="${on}">${escapeHtml(label)}</button>`;
@@ -13957,7 +14125,6 @@ function v044RenderSeList() {
     <input type="search" id="se-search" enterkeyhint="search" placeholder="A word in a symptom or your notes" value="${escapeHtml(st.q)}">
     <div class="v044-se-chips" role="group" aria-label="Symptom">${chips.map((c) => choice("chip", c.key, c.name + " · " + c.n, st.symptom === c.key)).join("")}</div>
     <div class="v044-se-choice"><span id="se-sev-label">Severity</span><div class="v044-se-chips" role="group" aria-labelledby="se-sev-label">${[["", "All"], ["Mild", "Mild"], ["Moderate", "Moderate"], ["Severe", "Severe"]].map(([v, l]) => choice("severity", v, l, st.severity === v)).join("")}</div></div>
-    <div class="v044-se-choice"><span id="se-when-label">When</span><div class="v044-se-chips" role="group" aria-labelledby="se-when-label">${[["month", "This month"], ["90", "Last 90 days"], ["all", "All time"]].map(([v, l]) => choice("when", v, l, st.when === v)).join("")}</div></div>
     <div class="v044-se-countrow"><p id="se-count" class="muted" aria-live="polite" tabindex="-1"></p><button type="button" class="btn btn-small" id="se-clear-all" hidden>Clear all</button></div>
     <p id="se-severe-line" class="muted" hidden><span class="v044-line-text">Severe symptoms are a reason to contact your prescriber.</span> <button type="button" class="btn btn-small v044-line-btn" id="se-care-door">When to get care now</button></p>
     </div><div id="se-results"></div>`;
@@ -13967,7 +14134,6 @@ function v044RenderSeList() {
     const again = [...document.querySelectorAll(sel)].find((x) => x.dataset[Object.keys(b.dataset)[0]] === b.dataset[Object.keys(b.dataset)[0]]); if (again) again.focus(); }));
   wire("[data-se-chip]", (b) => { v044SeState.symptom = v044SeState.symptom === b.dataset.seChip ? "" : b.dataset.seChip; });
   wire("[data-se-severity]", (b) => { v044SeState.severity = b.dataset.seSeverity; });
-  wire("[data-se-when]", (b) => { v044SeState.when = b.dataset.seWhen; });
   document.getElementById("se-clear-all").addEventListener("click", () => { v044SeState = { q: "", symptom: "", severity: "", when: "all", shown: true }; v044SeResetPage(); v044RenderSeList();
     const c = document.getElementById("se-count"); if (c) { c.textContent = "All " + all.length + " entries shown."; c.focus(); } });
   const door = document.getElementById("se-care-door");
@@ -18997,7 +19163,7 @@ const KITCHEN_RECIPES = [
       "1 teaspoon ground cumin",
       "1 teaspoon dried oregano",
       "A pinch of salt (optional) and pepper",
-      "Lime wedges and chopped cilantro, to serve; sliced avocado optional and not counted in the nutrition"
+      "Lime wedges and chopped cilantro, to serve, sliced avocado optional and not counted in the nutrition"
     ],
     "steps": [
       "Put the chicken, hominy, tomatoes, onion, garlic, and broth in the slow cooker.",
@@ -20597,7 +20763,7 @@ const KITCHEN_RECIPES = [
       "low-calorie"
     ],
     "ingredients": [
-      "2 tbsp (30 ml) 100% shikuwasa juice (check the label: 100% juice, no added sugar; avoid sweetened soda or syrup versions)",
+      "2 tbsp (30 ml) 100% shikuwasa juice (check the label: 100% juice, no added sugar, avoid sweetened soda or syrup versions)",
       "1/2 cup (120 ml) cold sparkling water",
       "A few fresh mint leaves",
       "Ice",
@@ -20882,12 +21048,12 @@ const KITCHEN_RECIPES = [
       "1/2 tsp dried rosemary",
       "1/2 tsp dried dill",
       "1/4 tsp red pepper flakes",
-      "No salt (salt is omitted entirely for the lowest sodium; salt the dish separately if needed)"
+      "No salt (salt is omitted entirely for the lowest sodium, salt the dish separately if needed)"
     ],
     "steps": [
       "Whisk everything together in a small bowl, breaking up any clumps.",
       "Use 1-2 tsp per 500 g chicken, fish, or vegetables.",
-      "Store the base blend airtight, cool and dry, up to 2 months. Use dried lemon peel (not fresh zest) if storing in the pantry; with fresh zest, refrigerate and use within 2-3 days."
+      "Store the base blend airtight, cool and dry, up to 2 months. Use dried lemon peel (not fresh zest) if storing in the pantry. With fresh zest, refrigerate and use within 2-3 days."
     ],
     "fiber": 0.2,
     "fiberConfidence": "medium",
@@ -20970,7 +21136,7 @@ const KITCHEN_RECIPES = [
       "1 tsp dried basil",
       "1 tsp dried rosemary, crumbled",
       "1 tsp dried sage",
-      "1/4 tsp dried lavender (optional; leave it out if it tastes soapy to you)",
+      "1/4 tsp dried lavender (optional, leave it out if it tastes soapy to you)",
       "1/8 tsp ground fennel"
     ],
     "steps": [
@@ -21013,8 +21179,8 @@ const KITCHEN_RECIPES = [
       "2 tsp wild fennel seeds, lightly crushed",
       "2 tsp dried thyme",
       "1 tsp dried rosemary, crushed",
-      "1 tsp dried myrtle berries, crushed (or 1 tsp dried myrtle leaves if berries are unavailable; if neither is available, use 1 tsp dried bay leaf, crumbled)",
-      "A pinch of saffron threads, crumbled (about 1/8 tsp, optional; omit and the blend still works)"
+      "1 tsp dried myrtle berries, crushed (or 1 tsp dried myrtle leaves if berries are unavailable, if neither is available, use 1 tsp dried bay leaf, crumbled)",
+      "A pinch of saffron threads, crumbled (about 1/8 tsp, optional, omit and the blend still works)"
     ],
     "steps": [
       "Mix everything in a small jar and shake before use.",
@@ -21151,7 +21317,7 @@ const KITCHEN_RECIPES = [
     "steps": [
       "Whisk everything in a bowl or shake in a jar or bag.",
       "Add the chicken, fish, or vegetables and coat.",
-      "Marinate: fish or seafood 20 minutes to 1 hour; chicken 4-6 hours; vegetables 20 minutes to 24 hours. Do not over-marinate in the lemon juice or the texture turns mushy.",
+      "Marinate: fish or seafood 20 minutes to 1 hour, chicken 4-6 hours, vegetables 20 minutes to 24 hours. Do not over-marinate in the lemon juice or the texture turns mushy.",
       "Grill or roast as usual. The marinade alone keeps in the fridge up to 5 days."
     ],
     "fiber": null,
@@ -21195,7 +21361,7 @@ const KITCHEN_RECIPES = [
     "steps": [
       "Mix the oil, lemon juice, Herbes de Provence, garlic, and pepper.",
       "Coat the chicken, fish, or vegetables and grill, roast, or barbecue.",
-      "For stronger flavour, refrigerate chicken in the marinade before cooking (30 minutes for fish, 2-4 hours for chicken; do not leave fish in citrus for hours)."
+      "For stronger flavour, refrigerate chicken in the marinade before cooking (30 minutes for fish, 2-4 hours for chicken, do not leave fish in citrus for hours)."
     ],
     "fiber": null,
     "fiberConfidence": "unknown",
@@ -21241,7 +21407,7 @@ const KITCHEN_RECIPES = [
       "Rub lightly with salt and pepper, rest 20 minutes, and pat dry again.",
       "Put 2 myrtle sprigs, 2 lemon slices, 1/2 crushed garlic clove, and 2 parsley stems in each cavity (for fillets, lay them on top). Brush the skin with oil.",
       "Grill over hot coals, turn once, 7-9 minutes per side for a 1 lb fish, to 131-135 F in the thickest part. Rest 3 minutes.",
-      "Dress at the table only with a spiral of olive oil and a squeeze of lemon. Do not wet-marinate fish before grilling; a marinade wets the surface and prevents browning."
+      "Dress at the table only with a spiral of olive oil and a squeeze of lemon. Do not wet-marinate fish before grilling. A marinade wets the surface and prevents browning."
     ],
     "fiber": null,
     "fiberConfidence": "unknown",
@@ -21284,7 +21450,7 @@ const KITCHEN_RECIPES = [
     ],
     "steps": [
       "Put the fish, tofu, or chicken in a glass dish.",
-      "Whisk the soy sauce, water, vinegar, orange and lime juice, sesame oil, and scallions (and sriracha if using); pour over and flip to coat.",
+      "Whisk the soy sauce, water, vinegar, orange and lime juice, sesame oil, and scallions (and sriracha if using). Pour over and flip to coat.",
       "Marinate 10-30 minutes for fish or tofu, up to 2 hours for chicken.",
       "Bake at 400 F for about 20 minutes until the fish flakes easily, or grill or pan-fry chicken or tofu to 165 F or heated through. Discard the used marinade."
     ],
@@ -21519,7 +21685,7 @@ const KITCHEN_RECIPES = [
       "Whisk the soy sauce, vinegar, sweetener if using, ginger, garlic, and pepper.",
       "While whisking vigorously, slowly drizzle in the sesame oil, then the neutral oil, to emulsify.",
       "Stir in the sesame seeds just before serving, if using.",
-      "Use only 1-2 tbsp per serving. Store airtight in the fridge up to 2 weeks; let it sit 10-15 minutes at room temperature and shake before use."
+      "Use only 1-2 tbsp per serving. Store airtight in the fridge up to 2 weeks. Let it sit 10-15 minutes at room temperature and shake before use."
     ],
     "fiber": 0.4,
     "fiberConfidence": "medium",
@@ -21750,7 +21916,7 @@ const KITCHEN_RECIPES = [
       "1 teaspoon ground cumin, 1/2 teaspoon turmeric, 1/2 teaspoon baking powder, black pepper"
     ],
     "steps": [
-      "Whisk the chickpea flour, cumin, turmeric, baking powder and black pepper with the water, lemon juice and 1 tablespoon of the olive oil. Rest the batter 10 minutes; the flour hydrates and the pancakes hold together.",
+      "Whisk the chickpea flour, cumin, turmeric, baking powder and black pepper with the water, lemon juice and 1 tablespoon of the olive oil. Rest the batter 10 minutes. The flour hydrates and the pancakes hold together.",
       "Fold in the spinach, onion and garlic. The batter should pour like thick cream. Add water a tablespoon at a time if the batter stands in peaks.",
       "Warm a nonstick skillet over medium heat with a little of the remaining oil. Pour in 1/3 cup of batter for each pancake and spread gently to about 5 inches.",
       "Cook 3 to 4 minutes, until the surface looks set and the edges lift. Flip once and cook 2 minutes more.",
@@ -21803,7 +21969,7 @@ const KITCHEN_RECIPES = [
       "Stir the mashed bananas, soy milk, chia seeds, cinnamon, vanilla and baking powder together and rest the mixture 5 minutes, until the chia thickens the liquid.",
       "Fold in the oats, then the blueberries and half the pumpkin seeds.",
       "Divide the mixture among the 8 cups and press the remaining pumpkin seeds on top. Bake 25 to 28 minutes, until the centers feel set.",
-      "Cool 10 minutes before lifting the cups out. A serving is 2 cups; one cup is a small, steady start on a low appetite morning, and the second keeps for later."
+      "Cool 10 minutes before lifting the cups out. A serving is 2 cups. One cup is a small, steady start on a low appetite morning, and the second keeps for later."
     ],
     "fiber": 11.3,
     "fiberConfidence": "high",
@@ -21844,10 +22010,10 @@ const KITCHEN_RECIPES = [
       "1 tablespoon snipped chives or dill, and black pepper"
     ],
     "steps": [
-      "Whisk the eggs and cottage cheese together until the curds break down a little. Add no salt; the cottage cheese carries plenty.",
+      "Whisk the eggs and cottage cheese together until the curds break down a little. Add no salt. The cottage cheese carries plenty.",
       "Warm the olive oil in a small nonstick pan over low heat. Low heat is the whole recipe.",
       "Pour in the eggs and stir slowly with a spatula, sweeping the bottom of the pan, for 3 to 4 minutes.",
-      "Fold in the spinach when the eggs still look glossy and loose. Take the pan off the heat while the eggs look slightly underdone; the pan finishes the cooking.",
+      "Fold in the spinach when the eggs still look glossy and loose. Take the pan off the heat while the eggs look slightly underdone. The pan finishes the cooking.",
       "Eat slowly, protein first. The soft curd is easier going than a firm omelet on a tender morning."
     ],
     "fiber": 0.7,
@@ -21997,7 +22163,7 @@ const KITCHEN_RECIPES = [
     "steps": [
       "Soak the diced onion in cold water for 10 minutes, then drain. The soak takes the raw bite away.",
       "Whisk the lime juice, olive oil, cumin, paprika and black pepper in a large bowl.",
-      "Fold in the beans, corn, tomatoes, pepper and onion. Rest the salad 10 minutes if time allows; the beans take on the lime.",
+      "Fold in the beans, corn, tomatoes, pepper and onion. Rest the salad 10 minutes if time allows. The beans take on the lime.",
       "Fold in the avocado last, gently, and scatter the pumpkin seeds and cilantro on top.",
       "Eat the beans and seeds first. The fiber in the bowl is substantial, so a smaller first portion with the rest saved is a sound plan on a slow stomach day."
     ],
@@ -22044,7 +22210,7 @@ const KITCHEN_RECIPES = [
       "1/2 cup chopped parsley and dill, 1 teaspoon dried oregano, black pepper"
     ],
     "steps": [
-      "Cover the chicken with cold water in a saucepan, bring the water to a bare simmer, then hold the simmer for 12 to 15 minutes, until the chicken reaches 165°F. A boil toughens breast meat; a simmer keeps the meat soft.",
+      "Cover the chicken with cold water in a saucepan, bring the water to a bare simmer, then hold the simmer for 12 to 15 minutes, until the chicken reaches 165°F. A boil toughens breast meat. A simmer keeps the meat soft.",
       "Rest the chicken in the warm liquid 5 minutes, then lift the chicken out and shred the meat in large pieces.",
       "Whisk the olive oil, lemon juice and zest, garlic, oregano and black pepper.",
       "Fold the warm chicken with the beans, cucumber, tomatoes, onion and herbs, then pour the dressing over.",
@@ -22193,7 +22359,7 @@ const KITCHEN_RECIPES = [
       "Add the ginger, water and bay leaves. Lower the chicken in whole and hold the pot at a gentle simmer, never a boil, for 15 minutes, until the chicken reaches 165°F.",
       "Lift the chicken out, shred the meat fine, and return the meat to the pot with the zucchini. Simmer 5 minutes, until the zucchini is very soft.",
       "Stir in the cooked rice and warm the soup through. Remove the bay leaves.",
-      "Finish with the lemon juice, parsley and black pepper. Water, ginger and lemon build the broth, so the soup carries none of the sodium a carton of broth brings. A small mug is a fair portion on a tender day, and the chicken is in every spoonful."
+      "Finish with the lemon juice, parsley and black pepper. Water, ginger and lemon build the broth, so the soup carries none of the sodium a carton of broth brings. A small mug is a fair portion when appetite is low, and the chicken is in every spoonful."
     ],
     "fiber": 2.3,
     "fiberConfidence": "high",
@@ -22393,7 +22559,7 @@ const KITCHEN_RECIPES = [
       "Add the garlic, ginger, cumin and turmeric and cook 30 seconds.",
       "Add the squash and water and simmer 18 to 20 minutes, until the squash collapses when pressed. Dry red lentils, if used, go in with the squash and cook in the same time.",
       "Stir in the cooked lentils, if using cooked, and warm through. Blend half the soup and stir the smooth half back in, or blend the whole pot on a day when smooth is the point.",
-      "Finish with the lime juice and black pepper and scatter the pumpkin seeds over each bowl. The seeds add protein and a little bite; leave the seeds off a very tender day and the soup still stands."
+      "Finish with the lime juice and black pepper and scatter the pumpkin seeds over each bowl. The seeds add protein and a little bite. Leave the seeds off on a low-appetite day and the soup still stands."
     ],
     "fiber": 14.8,
     "fiberConfidence": "high",
@@ -22434,11 +22600,11 @@ const KITCHEN_RECIPES = [
       "1 teaspoon garlic powder, 1/2 teaspoon ground cumin, black pepper"
     ],
     "steps": [
-      "Heat the oven to 400°F. Spread the chickpeas on a clean towel and roll gently until the surface is dry. Dry chickpeas crisp; wet chickpeas steam.",
+      "Heat the oven to 400°F. Spread the chickpeas on a clean towel and roll gently until the surface is dry. Dry chickpeas crisp. Wet chickpeas steam.",
       "Toss the chickpeas with the olive oil and spread the chickpeas in one layer on a rimmed baking sheet.",
       "Roast 25 to 30 minutes, shaking the pan twice, until the chickpeas are golden and crisp at the edges.",
       "Toss the hot chickpeas with the paprika, garlic powder, cumin and black pepper. Spices added at the end keep their flavor and never scorch.",
-      "Cool on the pan; the chickpeas crisp further as the chickpeas cool. A serving is about 1/2 cup, eaten slowly. The crunch answers the chip craving with protein and fiber in the bowl."
+      "Cool on the pan. The chickpeas crisp further as the chickpeas cool. A serving is about 1/2 cup, eaten slowly. The crunch answers the chip craving with protein and fiber in the bowl."
     ],
     "fiber": 6.1,
     "fiberConfidence": "high",
@@ -22534,7 +22700,7 @@ const KITCHEN_RECIPES = [
       "Stir the yogurt, peanut butter, cinnamon and vanilla together until the peanut butter ribbons through the yogurt. A few streaks are welcome.",
       "Slice the apple and fan the slices on a small plate.",
       "Spoon the yogurt mixture into a small bowl and scatter the chia seeds on top.",
-      "Dip the apple slices and eat the yogurt first if appetite is short. The yogurt carries the protein; the apple carries the crunch and the fiber."
+      "Dip the apple slices and eat the yogurt first if appetite is short. The yogurt carries the protein. The apple carries the crunch and the fiber."
     ],
     "fiber": 8.0,
     "fiberConfidence": "high",
@@ -22629,7 +22795,7 @@ const KITCHEN_RECIPES = [
     ],
     "steps": [
       "Blend the tofu, soy milk, strawberries, banana, chia seeds and vanilla for a full minute, until the smoothie pours completely smooth.",
-      "Rest the smoothie 3 minutes if time allows; the chia thickens the glass a little.",
+      "Rest the smoothie 3 minutes if time allows. The chia thickens the glass a little.",
       "Pour into a small glass and drink slowly, over 15 to 20 minutes rather than all at once.",
       "A drinkable portion earns its place on the day chewing a meal feels like too much. The protein is real food protein, tofu and soy milk, with no powder and no added sugar."
     ],
@@ -22677,7 +22843,7 @@ const KITCHEN_RECIPES = [
       "2 teaspoons smoked paprika, 1 teaspoon ground cumin, parsley, black pepper, water to thin the sauce"
     ],
     "steps": [
-      "Heat the oven to 425°F. Steam the tempeh cubes for 8 minutes while the oven heats; steaming removes the bitter edge.",
+      "Heat the oven to 425°F. Steam the tempeh cubes for 8 minutes while the oven heats. Steaming removes the bitter edge.",
       "Toss the sweet potato and onion with half the olive oil, the paprika, cumin and black pepper on a large rimmed baking sheet. Roast 15 minutes.",
       "Toss the tempeh and broccoli with the remaining oil and add both to the pan in one layer. Roast 15 to 18 minutes more, until the sweet potato is tender, the broccoli edges brown and the tempeh is golden.",
       "Whisk the tahini, lemon juice and garlic, then whisk in water a tablespoon at a time until the sauce pours.",
@@ -22775,8 +22941,8 @@ const KITCHEN_RECIPES = [
     "steps": [
       "Warm 1 tablespoon of the olive oil in a wide skillet over medium high heat. Cook the cauliflower in one layer for 6 to 8 minutes, stirring twice, until tender with browned edges.",
       "Add the pepper, garlic and ginger and cook 2 minutes. Move the vegetables to the edges of the pan.",
-      "Add the remaining oil to the center and lay the shrimp in one layer with the paprika and black pepper. Cook 2 minutes, turn the shrimp, and cook 1 to 2 minutes more, until pink and opaque. Shrimp turn rubbery fast; the pan comes off the heat the moment the shrimp curl into loose C shapes.",
-      "Fold in the edamame off the heat; the hot pan warms the edamame through.",
+      "Add the remaining oil to the center and lay the shrimp in one layer with the paprika and black pepper. Cook 2 minutes, turn the shrimp, and cook 1 to 2 minutes more, until pink and opaque. Shrimp turn rubbery fast. The pan comes off the heat the moment the shrimp curl into loose C shapes.",
+      "Fold in the edamame off the heat. The hot pan warms the edamame through.",
       "Finish with the lime juice and zest and the cilantro. Read the shrimp label before buying: shrimp treated with sodium additives can carry several times the sodium of untreated shrimp, and the figure here stands for untreated shrimp."
     ],
     "fiber": 8.3,
@@ -22820,7 +22986,7 @@ const KITCHEN_RECIPES = [
       "80 g onion, sliced",
       "10 g olive oil",
       "6 g garlic, minced",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Roast the squash and onion in half the oil at 425°F for 15 minutes.",
@@ -22868,7 +23034,7 @@ const KITCHEN_RECIPES = [
       "10 g olive oil",
       "6 g garlic, minced",
       "30 g lemon juice",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Warm the garlic and tomatoes in the oil for 3 minutes.",
@@ -22916,7 +23082,7 @@ const KITCHEN_RECIPES = [
       "300 g cooked brown rice",
       "10 g olive oil",
       "6 g garlic, minced",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Brown the tofu in the oil for 7 minutes, turning once.",
@@ -22964,7 +23130,7 @@ const KITCHEN_RECIPES = [
       "240 g cooked brown rice",
       "30 g tahini",
       "30 g lemon juice",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Whisk the tahini and lemon juice with warm water until the dressing pours.",
@@ -23012,7 +23178,7 @@ const KITCHEN_RECIPES = [
       "80 g onion, chopped",
       "10 g olive oil",
       "6 g garlic, minced",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Soften the onion in the oil, add the garlic and tomatoes, and simmer 8 minutes.",
@@ -23059,7 +23225,7 @@ const KITCHEN_RECIPES = [
       "120 g baby spinach",
       "10 g olive oil",
       "6 g garlic, minced",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Cook the chicken in half the oil until the center reaches 165°F, then rest and slice the chicken.",
@@ -23105,7 +23271,7 @@ const KITCHEN_RECIPES = [
       "100 g baby spinach",
       "80 g onion, chopped",
       "10 g olive oil",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Crisp the potato and onion in the oil for 8 minutes.",
@@ -23150,7 +23316,7 @@ const KITCHEN_RECIPES = [
       "100 g egg whites, about 3 large",
       "50 g baby spinach",
       "80 g tomato, sliced",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Toast the bread and spread the ricotta thickly over the toast.",
@@ -23196,7 +23362,7 @@ const KITCHEN_RECIPES = [
       "120 g cucumber, sliced",
       "80 g tomato, wedges",
       "10 g pumpkin seeds",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Halve the egg and spoon the yogurt beside the egg.",
@@ -23241,7 +23407,7 @@ const KITCHEN_RECIPES = [
       "60 g cooked green peas",
       "5 g olive oil",
       "15 g lemon juice",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Soften the zucchini in the oil for 4 minutes.",
@@ -23585,7 +23751,7 @@ const KITCHEN_RECIPES = [
       "240 g unsweetened soy milk",
       "50 g egg, 1 large",
       "30 g walnuts, chopped",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Heat the oven to 375°F and brush a small baking dish with oil.",
@@ -23630,7 +23796,7 @@ const KITCHEN_RECIPES = [
       "80 g red bell pepper, diced",
       "60 g onion, diced",
       "10 g olive oil",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Crisp the sweet potato in the oil over medium heat until the edges brown, about 10 minutes.",
@@ -23989,7 +24155,7 @@ const KITCHEN_RECIPES = [
       "50 g egg, 1 large, hard-boiled",
       "10 g olive oil",
       "15 g apple cider vinegar",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Grill or sear the chicken until the center reaches 165°F, then rest the chicken 5 minutes and slice the chicken.",
@@ -24044,7 +24210,7 @@ const KITCHEN_RECIPES = [
     ],
     "steps": [
       "Bake or cover cook the cod with the oil and lemon until the cod flakes, about 10 to 12 minutes.",
-      "Steam the green beans until tender, not crisp, on a tender day.",
+      "Steam the green beans until tender, not crisp.",
       "Mash the sweet potato lightly and plate the cod first."
     ],
     "visualFamily": "white-fish",
@@ -24443,7 +24609,7 @@ const KITCHEN_RECIPES = [
       "100 g onion, chopped",
       "10 g olive oil",
       "10 g parsley, chopped",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Soften the onion in the oil for 4 minutes.",
@@ -24489,7 +24655,7 @@ const KITCHEN_RECIPES = [
       "120 g tomatoes, crushed, for the glaze",
       "15 g apple cider vinegar, for the glaze",
       "200 g green beans, to serve",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Heat the oven to 350°F. Stir the crushed tomato and vinegar together for the glaze.",
@@ -24537,7 +24703,7 @@ const KITCHEN_RECIPES = [
       "160 g cabbage, finely shredded, for the slaw",
       "6 g garlic, minced",
       "10 g olive oil",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Soften the onion and garlic in the oil for 3 minutes. Add the tomato, half the vinegar, smoked paprika and black pepper, and simmer 5 minutes.",
@@ -24587,7 +24753,7 @@ const KITCHEN_RECIPES = [
       "80 g onion, chopped",
       "10 g olive oil",
       "6 g parsley, chopped",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Soften the onion and pepper in the oil for 4 minutes.",
@@ -24837,7 +25003,7 @@ const KITCHEN_RECIPES = [
       "120 g cherry tomatoes, halved",
       "8 g olive oil",
       "15 g lemon juice",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Soften the pepper and zucchini in the oil for 4 minutes.",
@@ -25081,7 +25247,7 @@ const KITCHEN_RECIPES = [
       "30 g walnuts, chopped",
       "14 g olive oil",
       "15 g lemon juice",
-      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic; no salt is counted, so added salt raises sodium)"
+      "Black pepper and dried herbs to taste (under 5 g, outside the arithmetic, no salt is counted, so added salt raises sodium)"
     ],
     "steps": [
       "Heat the oven to 350°F. Toss the berries with the lemon juice in a small baking dish.",
@@ -26457,13 +26623,13 @@ document.getElementById("recipe-take-btn").addEventListener("click", () => docum
 document.getElementById("recipe-photo-input").addEventListener("change", (e) => {
   const file = e.target.files && e.target.files[0];
   e.target.value = "";
-  if (file) compressRecipePhoto(file, (url) => { if (url) setRecipePhoto(url); else setFormStatus(document.getElementById("recipe-msg"), "That picture could not be read on this device. A JPEG or PNG photo will work; some HEIC photos need a JPEG copy first.", true); });
+  if (file) compressRecipePhoto(file, (url) => { if (url) setRecipePhoto(url); else setFormStatus(document.getElementById("recipe-msg"), "That picture could not be read on this device. A JPEG or PNG photo will work. Some HEIC photos need a JPEG copy first.", true); });
 });
 document.getElementById("recipe-upload-btn").addEventListener("click", () => document.getElementById("recipe-upload-input").click());
 document.getElementById("recipe-upload-input").addEventListener("change", (e) => {
   const file = e.target.files && e.target.files[0];
   e.target.value = "";
-  if (file) compressRecipePhoto(file, (url) => { if (url) setRecipePhoto(url); else setFormStatus(document.getElementById("recipe-msg"), "That picture could not be read on this device. A JPEG or PNG photo will work; some HEIC photos need a JPEG copy first.", true); });
+  if (file) compressRecipePhoto(file, (url) => { if (url) setRecipePhoto(url); else setFormStatus(document.getElementById("recipe-msg"), "That picture could not be read on this device. A JPEG or PNG photo will work. Some HEIC photos need a JPEG copy first.", true); });
 });
 document.getElementById("recipe-remove-photo-btn").addEventListener("click", () => setRecipePhoto(""));
 document.getElementById("recipe-form").addEventListener("submit", (e) => {
@@ -26793,7 +26959,7 @@ async function importPastedRecipe(text) {
     renderBuilder();
   }
   const unmatched = builderRows.filter((r) => !r.per100).length;
-  setFormStatus(document.getElementById("builder-msg"), "Your pasted recipe is drafted here. Check the matches and the grams, then save." + (unmatched ? " " + unmatched + " ingredient" + (unmatched === 1 ? " has" : "s have") + " no match and no weight yet; those lines are flagged, not guessed." : ""), false);
+  setFormStatus(document.getElementById("builder-msg"), "Your pasted recipe is drafted here. Check the matches and the grams, then save." + (unmatched ? " " + unmatched + " ingredient" + (unmatched === 1 ? " has" : "s have") + " no match and no weight yet. Those lines are flagged, not guessed." : ""), false);
 }
 /* Saved meals (v020): a meal group from the day's log, saved under a
    name and re-logged in one tap. */
@@ -26871,7 +27037,7 @@ function editOwnRecipe(id) {
        hand-filled row reopens counted, never as Needs a match. */
     setBuilderPhoto(r.photo || "");
     const c = document.getElementById("builder-cancel"); if (c) c.classList.remove("hidden");
-    setFormStatus(document.getElementById("builder-msg"), "Editing " + r.title + ". Save updates this recipe; Cancel changes nothing.", false);
+    setFormStatus(document.getElementById("builder-msg"), "Editing " + r.title + ". Save updates this recipe. Cancel changes nothing.", false);
   } else {
     setRecipeFormOpen(true);
     document.getElementById("recipe-title").value = r.title || "";
@@ -26884,7 +27050,7 @@ function editOwnRecipe(id) {
     setRecipePhoto(r.photo || "");
     const c = document.getElementById("recipe-cancel"); if (c) c.classList.remove("hidden");
     const form = document.getElementById("recipe-form"); if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
-    setFormStatus(document.getElementById("recipe-msg"), "Editing " + r.title + ". Save updates this recipe; Cancel changes nothing.", false);
+    setFormStatus(document.getElementById("recipe-msg"), "Editing " + r.title + ". Save updates this recipe. Cancel changes nothing.", false);
   }
 }
 (function () {
@@ -26896,7 +27062,7 @@ function editOwnRecipe(id) {
     const file = e.target.files && e.target.files[0]; e.target.value = "";
     if (file) compressRecipePhoto(file, (url) => {
       if (url) { builderPhotoTouched = true; setBuilderPhoto(url); }
-      else setFormStatus(document.getElementById("builder-msg"), "That picture could not be read on this device. A JPEG or PNG photo will work; some HEIC photos need a JPEG copy first.", true);
+      else setFormStatus(document.getElementById("builder-msg"), "That picture could not be read on this device. A JPEG or PNG photo will work. Some HEIC photos need a JPEG copy first.", true);
     });
   });
   if (rm) rm.addEventListener("click", () => { builderPhotoTouched = true; setBuilderPhoto(""); });
@@ -26986,9 +27152,9 @@ function renderEscalationFraming() {
     "<p style=\"margin:0 0 var(--sp-8px)\">Doses rise no sooner than every 4 weeks, and side effects are most common in the weeks after a dose increase.</p>";
   if (medFamily() === "tirzepatide") {
     html += "<p style=\"margin:0 0 var(--sp-8px)\">In the trials behind the FDA label, nausea showed up in 25 to 29 percent of people, diarrhea in 19 to 23 percent, and constipation in 11 to 17 percent, and most of those events happened while the dose was rising.</p>" +
-      "<p class=\"muted\" style=\"margin:0;font-size:var(--fs-0_9rem)\">Source: Zepbound (tirzepatide) prescribing information, U.S. Food and Drug Administration label. This framing is information only. The GLP-1 Tracker does not give medical advice; always share symptoms with your prescribing doctor.</p>";
+      "<p class=\"muted\" style=\"margin:0;font-size:var(--fs-0_9rem)\">Source: Zepbound (tirzepatide) prescribing information, U.S. Food and Drug Administration label. This framing is information only. The GLP-1 Tracker does not give medical advice. Always share symptoms with your prescribing doctor.</p>";
   } else {
-    html += "<p class=\"muted\" style=\"margin:0;font-size:var(--fs-0_9rem)\">This framing is information only. The GLP-1 Tracker does not give medical advice; always share symptoms with your prescribing doctor.</p>";
+    html += "<p class=\"muted\" style=\"margin:0;font-size:var(--fs-0_9rem)\">This framing is information only. The GLP-1 Tracker does not give medical advice. Always share symptoms with your prescribing doctor.</p>";
   }
   card.innerHTML = html;
   card.classList.remove("hidden");
@@ -28101,6 +28267,22 @@ function applyTodayLayout() {
     const el = document.getElementById(c.id);
     if (el) el.classList.toggle("user-hidden", hidden.has(c.id));
   });
+  /* v050: Edit layout stands at the bottom of Today. The button's
+     wrapper and the panel stand last, in that order, on every render,
+     under the cards the panel arranges. The guard is the point: a
+     render where the two already stand last touches nothing, the
+     same no-dropped-tap law the card pass above names. No card
+     order, no stored layout, and no other tab is touched. */
+  const layoutBtn = document.getElementById("today-layout-btn");
+  const layoutPanel = document.getElementById("today-layout-panel");
+  if (layoutBtn && layoutPanel) {
+    const layoutWrap = layoutBtn.parentElement;
+    if (layoutWrap && layoutWrap.parentNode === tab && layoutPanel.parentNode === tab) {
+      const kids = tab.children;
+      const standsLast = kids.length >= 2 && kids[kids.length - 1] === layoutPanel && kids[kids.length - 2] === layoutWrap;
+      if (!standsLast) { tab.appendChild(layoutWrap); tab.appendChild(layoutPanel); }
+    }
+  }
 }
 function renderTodayLayoutPanel() {
   const list = document.getElementById("today-layout-list");
@@ -29350,9 +29532,12 @@ if (backupReminderLaterBtn) backupReminderLaterBtn.addEventListener("click", () 
    no record is copied into a second store, and folding a season
    changes nothing in the data. Groupings, folding, the season cards,
    and the whole-record search ride the shipped v044SeNorm matching
-   law (every typed word required, case and accents folded). The slice
-   stores nothing: grouping, folding, and search are session state, so
-   a reload always opens the room in the same known shape. */
+   law (every typed word required, case and accents folded). Grouping,
+   folding, and search are session state, so a reload always opens the
+   room in the same known shape. One reading choice is stored:
+   borrowing a weigh-in from before a season lives in settings on
+   this device, and the borrowed weigh-in is read from the record
+   itself, never copied into a second store. */
 let seasonsGrouping = "dose";
 let seasonsQuery = "";
 let seasonsScope = null;
@@ -29425,6 +29610,13 @@ function seMonthSeasons() {
   if (future.length) seasons.unshift({ kind: "future", name: "Dated ahead", from: future[0], to: future[future.length - 1] });
   return seasons;
 }
+function seBorrowedWeighIn(s) {
+  const earlier = (store.weight || []).filter((e) => e && isValidDateStr(e.date) && e.date < s.from).slice().sort(byDate);
+  return earlier.length ? earlier[earlier.length - 1] : null;
+}
+function seBorrowOn(s) {
+  return !!(store.settings && store.settings.seasonBorrow && store.settings.seasonBorrow[s.kind + "|" + s.from] === true);
+}
 function seSeasonFigures(s) {
   const lines = [];
   const inS = (e) => e && isValidDateStr(e.date) && seInSpan(e.date, s);
@@ -29432,22 +29624,34 @@ function seSeasonFigures(s) {
   if (taken.length) {
     const groups = {};
     taken.forEach((e) => { const n = seDoseName(e); groups[n] = (groups[n] || 0) + 1; });
-    lines.push("Doses: " + Object.keys(groups).map((n) => n + ", " + groups[n] + (groups[n] === 1 ? " dose" : " doses")).join("; ") + ".");
+    lines.push("Doses: " + Object.keys(groups).map((n) => n + ", " + groups[n] + (groups[n] === 1 ? " dose" : " doses")).join(" · ") + ".");
     const missed = (store.injections || []).filter((e) => inS(e) && (e.status || "On time") === "Missed").length;
     if (missed) lines.push(missed + (missed === 1 ? " dose" : " doses") + " marked missed in this season.");
-    const limit = s.form === "pill" ? 14 : 28;
-    for (let i = 1; i < taken.length; i++) {
-      if (daysBetween(taken[i - 1].date, taken[i].date) > limit) lines.push("No dose logged from " + formatDate(taken[i - 1].date) + " to " + formatDate(taken[i].date) + ".");
+    const allTaken = seTakenDoses();
+    for (let i = 1; i < allTaken.length; i++) {
+      const limit = allTaken[i].form === "pill" ? 14 : 28;
+      if (seInSpan(allTaken[i].date, s) && daysBetween(allTaken[i - 1].date, allTaken[i].date) > limit) lines.push("Dose pause: no dose logged from " + formatDate(allTaken[i - 1].date) + " to " + formatDate(allTaken[i].date) + ".");
     }
   }
   const weights = (store.weight || []).filter(inS).slice().sort(byDate);
-  if (!weights.length) lines.push("No weigh-ins in this season.");
+  const borrowed = seBorrowedWeighIn(s);
+  const borrowOn = seBorrowOn(s);
+  if (!weights.length) {
+    if (borrowOn && borrowed) lines.push("Weigh-in: " + Number(borrowed.value) + " lbs on " + formatDate(borrowed.date) + " (before this season, borrowed).");
+    else lines.push("No weigh-ins in this season.");
+  }
+  else if (borrowOn && borrowed) {
+    const last = weights[weights.length - 1];
+    const diff = Math.round((Number(borrowed.value) - Number(last.value)) * 10) / 10;
+    const change = diff > 0 ? "down " + diff + " lbs" : diff < 0 ? "up " + Math.abs(diff) + " lbs" : "held steady";
+    lines.push("Weight: first weigh-in " + Number(borrowed.value) + " lbs on " + formatDate(borrowed.date) + " (before this season, borrowed), last weigh-in " + Number(last.value) + " lbs on " + formatDate(last.date) + ", " + change + " between the first and last weigh-in.");
+  }
   else if (weights.length === 1) lines.push("Weigh-in: " + Number(weights[0].value) + " lbs on " + formatDate(weights[0].date) + ".");
   else {
     const first = weights[0], last = weights[weights.length - 1];
     const diff = Math.round((Number(first.value) - Number(last.value)) * 10) / 10;
     const change = diff > 0 ? "down " + diff + " lbs" : diff < 0 ? "up " + Math.abs(diff) + " lbs" : "held steady";
-    lines.push("Weight: first weigh-in " + Number(first.value) + " lbs on " + formatDate(first.date) + "; last weigh-in " + Number(last.value) + " lbs on " + formatDate(last.date) + "; " + change + " across the season.");
+    lines.push("Weight: first weigh-in " + Number(first.value) + " lbs on " + formatDate(first.date) + ", last weigh-in " + Number(last.value) + " lbs on " + formatDate(last.date) + ", " + change + " between the first and last weigh-in.");
   }
   const food = (store.protein || []).filter(inS);
   if (food.length) {
@@ -29459,7 +29663,7 @@ function seSeasonFigures(s) {
   if (effects.length) {
     const groups = {};
     effects.forEach((e) => { const n = (e.symptom || "Side effect").trim(); if (!groups[n]) groups[n] = { count: 0, sev: [] }; groups[n].count++; if (e.severity && !groups[n].sev.includes(e.severity)) groups[n].sev.push(e.severity); });
-    lines.push("Symptoms: " + Object.keys(groups).map((n) => n + ", " + groups[n].count + (groups[n].count === 1 ? " entry" : " entries") + (groups[n].sev.length ? " (" + groups[n].sev.join(", ") + ")" : "")).join("; ") + ".");
+    lines.push("Symptoms: " + Object.keys(groups).map((n) => n + ", " + groups[n].count + (groups[n].count === 1 ? " entry" : " entries") + (groups[n].sev.length ? " (" + groups[n].sev.join(", ") + ")" : "")).join(" · ") + ".");
   }
   const move = (store.exercise || []).filter(inS);
   if (move.length) {
@@ -29480,10 +29684,8 @@ function seSeasonFigures(s) {
   return lines;
 }
 function seSpanLabel(s) {
-  const today = todayStr();
-  const current = s.from <= today && s.to >= today;
   if (s.from === s.to) return formatDate(s.from);
-  return formatDate(s.from) + " to " + (current ? "today" : formatDate(s.to));
+  return formatDate(s.from) + " to " + formatDate(s.to);
 }
 function seLengthLabel(s) {
   const d = daysBetween(s.from, s.to) + 1;
@@ -29499,7 +29701,9 @@ function renderSeasons() {
   const monthSeasons = seMonthSeasons();
   const standing = taken.length ? doseSeasons : monthSeasons;
   const span = days.length > 1 ? daysBetween(days[0], days[days.length - 1]) : 0;
-  const show = days.length > 0 && (standing.length > 1 || span > 60);
+  /* v050: the Seasons card, search included, stands whenever any
+     record exists, from the first season on. */
+  const show = days.length > 0;
   card.classList.toggle("hidden", !show);
   if (!show) return;
   if (seasonsGrouping === "dose" && !taken.length) seasonsGrouping = "month";
@@ -29515,18 +29719,23 @@ function renderSeasons() {
   if (box) {
     box.innerHTML = display.map((s) => {
       const doseCount = seTakenDoses().filter((e) => seInSpan(e.date, s)).length;
+      const daysLogged = seDaysLogged(s);
       const isNow = s.from <= today && s.to >= today;
       const foldKey = s.kind + "|" + s.from;
       const open = foldKey in seasonsFoldState ? seasonsFoldState[foldKey] : s === openOne;
       const figures = seSeasonFigures(s).map((l) => "<p style=\"margin:var(--sp-6px) 0\">" + escapeHtml(l) + "</p>").join("");
+      const borrowedEntry = seBorrowedWeighIn(s);
+      const borrowOn = seBorrowOn(s);
+      const borrowBtn = borrowedEntry ? "<p style=\"margin:var(--sp-8px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-season-borrow=\"" + escapeHtml(foldKey) + "\">" + (borrowOn ? "Stop borrowing the weigh-in from " : "Borrow the weigh-in from ") + escapeHtml(formatDate(borrowedEntry.date)) + "</button></p>" : "";
       return "<details class=\"season-card\" data-season-card data-fold-key=\"" + escapeHtml(foldKey) + "\"" + (open ? " open" : "") + ">"
         + "<summary class=\"season-summary\"><span class=\"season-name\">" + escapeHtml(s.name) + "</span>"
         + (isNow ? "<span class=\"season-now\">Now</span>" : "")
         + "<span class=\"season-span\">" + escapeHtml(seSpanLabel(s)) + " · " + escapeHtml(seLengthLabel(s)) + "</span>"
-        + "<span class=\"season-meta\">" + (doseCount ? doseCount + (doseCount === 1 ? " dose" : " doses") + " · " : "") + seDaysLogged(s) + " days logged</span></summary>"
+        + "<span class=\"season-meta\">" + (doseCount ? doseCount + (doseCount === 1 ? " dose" : " doses") + " · " : "") + daysLogged + (daysLogged === 1 ? " day with records" : " days with records") + "</span></summary>"
         + "<div class=\"season-body\">" + figures
         + "<p style=\"margin:var(--sp-10px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-season-summary=\"" + s.from + "|" + s.to + "\">Prepare a prescriber summary for this season</button></p>"
         + "<p style=\"margin:var(--sp-8px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-season-search=\"" + s.from + "|" + s.to + "|" + escapeHtml(s.name) + "\">Search inside this season</button></p>"
+        + borrowBtn
         + "</div></details>";
     }).join("");
   }
@@ -29552,10 +29761,14 @@ function seSearchItems() {
   (store.exercise || []).forEach((e) => { if (inScope(e.date) && seMatchWords(e.label || "", words)) moveItems.push({ date: e.date, text: e.label || "Movement", tab: "today" }); });
   (store.strength || []).forEach((e) => { if (inScope(e.date) && seMatchWords(e.name || "", words)) moveItems.push({ date: e.date, text: e.name || "Strength", tab: "today" }); });
   add("Movement", moveItems);
+  add("Water", (store.water || []).filter((e) => inScope(e.date) && seMatchWords("water " + (e.oz || "") + " oz " + formatDate(e.date) + " " + e.date, words)).map((e) => ({ date: e.date, text: "Water, " + e.oz + " oz", tab: "today" })));
   add("Recipes", (store.recipes || []).filter((e) => inScope(e.date) && seMatchWords((e.title || "") + " " + (e.body || ""), words)).map((e) => ({ date: e.date, text: e.title || "Recipe", tab: "recipes" })));
+  add("Photos", (store.photos || []).filter((e) => e.date && inScope(e.date) && seMatchWords("progress photo photograph " + formatDate(e.date) + " " + e.date, words)).map((e) => ({ date: e.date, text: "Progress photo", tab: "weight" })));
+  add("Maintenance", (store.maintCheckins || []).filter((e) => inScope(e.date) && seMatchWords("maintenance check-in hunger " + (e.hunger || "") + " food noise " + (e.foodNoise || "") + " energy " + (e.energy || "") + " " + formatDate(e.date) + " " + e.date, words)).map((e) => ({ date: e.date, text: "Maintenance check-in", tab: "shots" })));
+  add("Mood", Object.keys(store.moods || {}).filter((d) => inScope(d) && seMatchWords("mood " + (store.moods[d] || "") + " " + formatDate(d) + " " + d, words)).map((d) => ({ date: d, text: "Mood, " + store.moods[d], tab: "journal" })));
   const dateItems = [];
-  (store.weight || []).forEach((e) => { if (inScope(e.date) && seMatchWords(formatDate(e.date) + " " + e.date, words)) dateItems.push({ date: e.date, text: "Weigh-in, " + Number(e.value) + " lbs", tab: "weight" }); });
-  (store.measurements || []).forEach((e) => { if (inScope(e.date) && seMatchWords(formatDate(e.date) + " " + e.date, words)) dateItems.push({ date: e.date, text: "Measurements", tab: "weight" }); });
+  (store.weight || []).forEach((e) => { if (inScope(e.date) && seMatchWords(formatDate(e.date) + " " + e.date + " weigh-in " + Number(e.value) + " lbs", words)) dateItems.push({ date: e.date, text: "Weigh-in, " + Number(e.value) + " lbs", tab: "weight" }); });
+  (store.measurements || []).forEach((e) => { if (inScope(e.date) && seMatchWords(formatDate(e.date) + " " + e.date + " measurements " + [e.waist, e.hips, e.chest, e.arm, e.thigh, e.neck].filter((v) => v !== undefined && v !== null && v !== "").join(" "), words)) dateItems.push({ date: e.date, text: "Measurements", tab: "weight" }); });
   add("Dates", dateItems);
   groups.forEach((g) => g.items.sort((a, b) => String(b.date).localeCompare(String(a.date))));
   return groups;
@@ -29583,8 +29796,7 @@ function renderSeasonsSearch() {
   let html = "<p style=\"margin:var(--sp-10px) 0 0\" role=\"status\">" + total + (total === 1 ? " record holds" : " records hold") + " &quot;" + escapeHtml(seasonsQuery.trim()) + "&quot;" + (seasonsScope ? " inside " + escapeHtml(seasonsScope.name) : "") + ".</p>";
   groups.forEach((g) => {
     html += "<h4 style=\"margin:var(--sp-12px) 0 var(--sp-4px)\">" + g.label + " (" + g.items.length + ")</h4>"
-      + g.items.slice(0, 10).map((it) => "<p style=\"margin:var(--sp-4px) 0\"><button type=\"button\" class=\"btn btn-small\" data-se-goto=\"" + it.tab + "\">" + escapeHtml(formatDate(it.date)) + "</button> " + escapeHtml(it.text) + "</p>").join("")
-      + (g.items.length > 10 ? "<p class=\"muted\" style=\"margin:var(--sp-4px) 0\">Showing the newest 10 of " + g.items.length + ".</p>" : "");
+      + g.items.map((it) => "<p style=\"margin:var(--sp-4px) 0\"><button type=\"button\" class=\"btn btn-small\" data-se-goto=\"" + it.tab + "\">" + escapeHtml(formatDate(it.date)) + "</button> " + escapeHtml(it.text) + "</p>").join("");
   });
   if (seasonsScope) html += "<p style=\"margin:var(--sp-8px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-seasons-widen>Widen to everything</button></p>";
   box.innerHTML = html;
@@ -29619,6 +29831,16 @@ function renderSeasonsSearch() {
       seasonsScope = { from: parts[0], to: parts[1], name: parts.slice(2).join("|") };
       renderSeasonsSearch();
       if (input) input.focus();
+      return;
+    }
+    const bw = ev.target.closest("[data-season-borrow]");
+    if (bw) {
+      const key = bw.dataset.seasonBorrow;
+      if (!store.settings.seasonBorrow || typeof store.settings.seasonBorrow !== "object" || Array.isArray(store.settings.seasonBorrow)) store.settings.seasonBorrow = {};
+      if (store.settings.seasonBorrow[key] === true) delete store.settings.seasonBorrow[key];
+      else store.settings.seasonBorrow[key] = true;
+      saveStore();
+      renderSeasons();
       return;
     }
     if (ev.target.closest("[data-seasons-widen]")) { seasonsScope = null; renderSeasonsSearch(); return; }
@@ -32629,6 +32851,10 @@ function v044AffirmationText() {
   return AFFIRMATIONS[dayIndex % AFFIRMATIONS.length];
 }
 function v044HostSync() {
+  /* v050: the Hide tap note is transient; every sync clears the note
+     first, so the note stands only from the tap until the next sync. */
+  const hiddenNote = document.getElementById("v050-host-hidden-note");
+  if (hiddenNote) hiddenNote.hidden = true;
   const wrap = document.getElementById("v044-host"), line = document.getElementById("affirmation-text");
   if (!wrap || !line) return;
   if (typeof renderGreeting === "function") renderGreeting();
