@@ -34,6 +34,12 @@
  * because FatSecret whitelists caller IPs and Worker egress
  * rotates. When absent, calls go direct. Server-side only.)
  * KV bindings: RATE_LIMITS (existing), USERS (per-user tokens + memory)
+ * v049 (December 13, 2026): the EMAIL send_email binding (Cloudflare
+ * Email Service, the estate's live sending path after the December 13,
+ * 2026 Resend cutover on the website-agent-notify Worker, verified
+ * live at deploy) sends the recovery link by mail from /api/recover,
+ * and the COUNTERS Durable Object binding carries the atomic rate
+ * counters for the Report, Chat, and Recover handlers.
  */
 
 // --- Configuration ---
@@ -917,34 +923,159 @@ async function handleBillingPortal(request, env, auth) {
   }
 }
 
+/* ---------- Atomic counters and recovery mail (v049 security fix,
+   December 13, 2026) ----------
+   KV offers no atomic increment, so the read-then-write counters
+   in the Report, Chat, and Recover handlers raced under parallel
+   requests (audit finding F4). The counters now move through a
+   Durable Object, the platform's atomic primitive: one object per
+   counter key, and the platform serializes requests to one object,
+   so an increment and its limit check cannot interleave. When the
+   COUNTERS binding is absent (a deploy that has not created the
+   binding yet), the helper falls back to the KV read-then-write so
+   no route breaks; the staged deploy creates the binding, and the
+   deploy read-back proves the binding stands before the fix counts
+   as live. */
+
+export class RateCounter {
+  constructor(state, env) {
+    this.state = state;
+  }
+  async fetch(request) {
+    let body;
+    try { body = await request.json(); } catch {
+      return Response.json({ error: "Invalid JSON" }, { status: 400 });
+    }
+    const key = String((body && body.key) || "");
+    const ttl = Number((body && body.ttl) || 0);
+    const limit = Number((body && body.limit) || 0);
+    if (!key) return Response.json({ error: "Missing key" }, { status: 400 });
+    // blockConcurrencyWhile serializes the read-check-write inside
+    // this object: no second increment can start until the first
+    // increment's storage write lands, so the limit check and the
+    // increment are one atomic step.
+    const step = async () => {
+      const now = Date.now();
+      const raw = await this.state.storage.get("counter");
+      let count = 0;
+      if (raw && typeof raw.count === "number" && typeof raw.expiresAt === "number" && now < raw.expiresAt) {
+        count = raw.count;
+      }
+      if (limit > 0 && count >= limit) {
+        return { count, limited: true };
+      }
+      count += 1;
+      const expiresAt = now + (ttl > 0 ? ttl : 86400) * 1000;
+      await this.state.storage.put("counter", { count, expiresAt });
+      return { count, limited: false };
+    };
+    const out = typeof this.state.blockConcurrencyWhile === "function"
+      ? await this.state.blockConcurrencyWhile(step)
+      : await step();
+    return Response.json(out);
+  }
+}
+
+async function atomicIncrement(env, key, ttlSeconds, limit) {
+  if (env.COUNTERS && typeof env.COUNTERS.idFromName === "function") {
+    const stub = env.COUNTERS.get(env.COUNTERS.idFromName(key));
+    const res = await stub.fetch("https://counter.internal/increment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key, ttl: ttlSeconds, limit }),
+    });
+    if (!res.ok) throw new Error("Counter object answered " + res.status);
+    const data = await res.json();
+    return { count: data.count, limited: !!data.limited };
+  }
+  const count = parseInt((await env.RATE_LIMITS.get(key)) || "0", 10);
+  if (typeof limit === "number" && limit > 0 && count >= limit) {
+    return { count, limited: true };
+  }
+  await env.RATE_LIMITS.put(key, String(count + 1), { expirationTtl: ttlSeconds });
+  return { count: count + 1, limited: false };
+}
+
+/* Recovery mail (v049 security fix, December 13, 2026, audit
+   finding F1; provider adapted at deploy, December 13, 2026).
+   The recovery link travels only by mail to the address on file,
+   through Cloudflare Email Service, the estate's live sending
+   path: the December 13, 2026 cutover on the website-agent-notify
+   Worker stands live (its code hashes to the cutover file, its
+   only binding is EMAIL send_email, and its RESEND_API_KEY secret
+   stands deleted), so this Worker wires the same mechanism, the
+   EMAIL send_email binding with no fixed destination, so the
+   mail can reach the buyer's own address on file. The sender is
+   the cutover's proven alerts sender form: notify@ on the
+   onboarded alerts subdomain, which carries the subdomain's
+   DKIM, SPF, and DMARC records, under this product's name.
+   Replies land at the business address, the same reply-to line
+   the notify Worker uses, because the alerts subdomain is
+   send-only. No timeout race is wrapped around the binding
+   call, for the notify Worker's stated reason: a raced timeout
+   could report failure for a send the platform accepted. */
+const RECOVERY_FROM = { email: "notify@alerts.millerwebcare.com", name: "New Chapter GLP-1 Tracker" };
+const RECOVERY_REPLY_TO = "jessica@millerwebcare.com";
+const REPORT_RETENTION_TTL = 2592000; // 30 days, in seconds
+
+async function sendRecoveryEmail(env, toEmail, link) {
+  if (!env.EMAIL || typeof env.EMAIL.send !== "function") {
+    return { ok: false, notConfigured: true };
+  }
+  try {
+    const result = await env.EMAIL.send({
+      from: RECOVERY_FROM,
+      to: toEmail,
+      replyTo: RECOVERY_REPLY_TO,
+      subject: "Your New Chapter GLP-1 Tracker access link",
+      text:
+        "Here is your personal access link for the New Chapter GLP-1 Tracker:\n\n" +
+        link +
+        "\n\nOpen the link on the device where you use the Tracker. The link carries your personal access, so keep the link private and do not forward this message.\n\nIf you did not ask for this link, you can ignore this message. Your access has not changed.\n",
+    });
+    return { ok: true, id: result && typeof result.messageId === "string" ? result.messageId : null };
+  } catch (e) {
+    return {
+      ok: false,
+      providerError: String(e && e.message ? e.message : e),
+      errorCode: e && e.code ? String(e.code) : null,
+    };
+  }
+}
+
+/* The one recovery answer every caller receives, whether or not
+   the address matches an account, so the response cannot reveal
+   whether the address exists and never carries a token or a link. */
+const RECOVERY_GENERIC = { ok: true, message: "If an account matches that email address, a recovery link has been sent to that address." };
+
 /* ---------- Recover app link by email ---------- */
 
 async function handleRecover(request, env) {
-  // v019 interim guard (access-code removal audit, December 5,
-  // 2026): one global daily counter across the public
-  // email-lookup surface, the bound a distributed caller cannot
-  // divide. Past 200 calls in a UTC day the route answers with
-  // the ordinary not-found shape and costs one read, no write.
-  // The counter was specified for the two code routes; those
-  // routes are removed in this same deploy, so the guard now
-  // bounds /api/recover, the remaining public email lookup.
+  // v049 security fix (December 13, 2026, audit finding F1): the
+  // response never carries a token or an access link. When the
+  // address matches an account, the link goes by mail to the
+  // address on file, and every caller receives the same generic
+  // confirmation, so the response cannot reveal whether the
+  // address exists. The counters move through atomicIncrement
+  // (audit finding F4). The v019 global daily guard stands: one
+  // counter across the public email-lookup surface, the bound a
+  // distributed caller cannot divide; past 200 calls in a UTC day
+  // the route answers with the same generic confirmation.
   try {
     const gKey = "public-global:" + new Date().toISOString().slice(0, 10);
-    const gCount = parseInt((await env.RATE_LIMITS.get(gKey)) || "0", 10);
-    if (gCount >= 200) {
-      return corsResponse(JSON.stringify({ found: false }), request, 200);
+    const g = await atomicIncrement(env, gKey, 90000, 200);
+    if (g.limited) {
+      return corsResponse(JSON.stringify(RECOVERY_GENERIC), request, 200);
     }
-    await env.RATE_LIMITS.put(gKey, String(gCount + 1), { expirationTtl: 90000 });
   } catch (e) { console.error("Global daily cap error:", e); }
   // Rate limit: 5 attempts per IP per hour (prevents email enumeration)
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const rlKey = "recover:" + ip;
   try {
-    const count = parseInt((await env.RATE_LIMITS.get(rlKey)) || "0", 10);
-    if (count >= 5) {
+    const r = await atomicIncrement(env, rlKey, 3600, 5);
+    if (r.limited) {
       return corsResponse(JSON.stringify({ error: "Too many attempts. Try again later." }), request, 429);
     }
-    await env.RATE_LIMITS.put(rlKey, String(count + 1), { expirationTtl: 3600 });
   } catch (e) { console.error("Recover rate limit error:", e); }
 
   let body;
@@ -957,11 +1088,13 @@ async function handleRecover(request, env) {
   }
   try {
     const token = await env.USERS.get("email:" + email);
-    if (!token) {
-      // Same response shape whether or not the email exists (don't leak)
-      return corsResponse(JSON.stringify({ found: false }), request, 200);
+    if (token) {
+      const sent = await sendRecoveryEmail(env, email, APP_URL + "?key=" + token);
+      if (!sent.ok) console.error("Recovery mail not sent:", JSON.stringify(sent));
     }
-    return corsResponse(JSON.stringify({ found: true, link: APP_URL + "?key=" + token }), request, 200);
+    // The same generic confirmation whether or not the address
+    // exists, and the answer never carries the token or the link.
+    return corsResponse(JSON.stringify(RECOVERY_GENERIC), request, 200);
   } catch (e) {
     console.error("Recover KV error:", e);
     return corsResponse(JSON.stringify({ error: "Storage unavailable" }), request, 500);
@@ -1069,8 +1202,8 @@ async function handleChat(request, env, auth) {
   const rateKey = `ratelimit:${fingerprint}:${today}`;
 
   try {
-    const count = parseInt((await env.RATE_LIMITS.get(rateKey)) || "0", 10);
-    if (count >= DAILY_CAP) {
+    const r = await atomicIncrement(env, rateKey, 86400, DAILY_CAP);
+    if (r.limited) {
       return corsResponse(
         JSON.stringify({
           error: "Daily limit reached",
@@ -1080,7 +1213,6 @@ async function handleChat(request, env, auth) {
         429
       );
     }
-    await env.RATE_LIMITS.put(rateKey, String(count + 1), { expirationTtl: 86400 });
   } catch (e) {
     console.error("Rate limit KV error:", e);
   }
@@ -1863,10 +1995,14 @@ function corsResponse(body, request, status = 200) {
    hard size caps, 10 reports a day per fingerprint (the auth token
    hashed where one stands, else the connecting address), and a
    global daily ceiling. Reports land in the USERS KV under report:
-   keys; the reading path Jessica chooses (Cloudflare KV list, or an
-   email binding added in the dashboard) and the retention period
-   are named human decisions in the build record, so no expiry is
-   invented here. */
+   keys, with a 30 day expiry (REPORT_RETENTION_TTL; the
+   retention figure was set at 30 days on December 13, 2026 under
+   Jessica's level 3 fix direction: reports are abuse-review
+   records, 30 days covers a full monthly review cycle, and the
+   shorter store bounds the personal text a report carries). The
+   reading path Jessica chooses (Cloudflare KV list, or an email
+   binding added in the dashboard) stands as a human decision in
+   the build record. */
 async function handleCompanionReport(request, env) {
   const origin = request.headers.get("Origin") || "";
   if (!ALLOWED_ORIGINS.includes(origin)) {
@@ -1895,17 +2031,30 @@ async function handleCompanionReport(request, env) {
   try {
     const mineKey = "reportlimit:" + fingerprint + ":" + today;
     const allKey = "reportlimit:all:" + today;
-    const mine = parseInt((await env.RATE_LIMITS.get(mineKey)) || "0", 10);
-    const all = parseInt((await env.RATE_LIMITS.get(allKey)) || "0", 10);
-    if (mine >= 10 || all >= 500) {
+    const mineR = await atomicIncrement(env, mineKey, 86400, 10);
+    const allR = await atomicIncrement(env, allKey, 86400, 500);
+    if (mineR.limited || allR.limited) {
       return corsResponse(JSON.stringify({ error: "Report limit reached for today" }), request, 429);
     }
-    await env.RATE_LIMITS.put(mineKey, String(mine + 1), { expirationTtl: 86400 });
-    await env.RATE_LIMITS.put(allKey, String(all + 1), { expirationTtl: 86400 });
-  } catch (e) { console.error("Report rate limit KV error:", e); }
+  } catch (e) {
+    // v049 security fix (December 13, 2026, audit finding F4): the
+    // Report rate limits fail CLOSED. A store error denies the
+    // report instead of letting the request through uncounted, the
+    // posture checkPublicRateLimit already takes. The two counters
+    // increment one at a time through the atomic helper; when the
+    // second counter is at its limit, the first counter has taken
+    // one count, a bounded cost named here rather than hidden.
+    console.error("Report rate limit KV error:", e);
+    return corsResponse(JSON.stringify({ error: "Report limit check unavailable. Try again later." }), request, 429);
+  }
   const id = new Date().toISOString() + ":" + crypto.randomUUID();
-  await env.USERS.put("report:" + id, JSON.stringify({
-    reason, reply, note, date, appVersion, receivedAt: new Date().toISOString(),
-  }));
+  try {
+    await env.USERS.put("report:" + id, JSON.stringify({
+      reason, reply, note, date, appVersion, receivedAt: new Date().toISOString(),
+    }), { expirationTtl: REPORT_RETENTION_TTL });
+  } catch (e) {
+    console.error("Report store error:", e);
+    return corsResponse(JSON.stringify({ error: "Storage unavailable" }), request, 500);
+  }
   return corsResponse(JSON.stringify({ ok: true }), request, 200);
 }

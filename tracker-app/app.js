@@ -14,7 +14,7 @@
    phone can be checked at a glance. Bump with every tracker-app change,
    together with CACHE_NAME in sw.js, the ?v= tokens in index.html, and
    version.json (the staleness check compares against this value). */
-const APP_VERSION = "v048";
+const APP_VERSION = "v049";
 
 const LS_KEY = "newChapterTracker.v1";
 /* v044: the mirrored appearance key, up here with LS_KEY because
@@ -412,6 +412,7 @@ function v044EnsureDoorwayDom() {
   var box = v044El("div", "v044-doorway"); box.id = "v044-doorway";
   box.innerHTML = '<p class="greeting-line" id="greeting-line" aria-live="off"></p>' +
     '<div class="v044-host" id="v044-host"><p id="affirmation-text" aria-live="off"></p><button type="button" class="btn btn-small" id="v044-host-hide">Hide</button></div>' +
+    '<p class="v044-affirmation-line" id="v044-affirmation-line" hidden></p>' +
     '<p class="v044-offline" id="v044-offline-line" role="status" hidden></p>' +
     '<div class="v044-line hidden" id="v044-return-line" role="status"></div>';
   var strip = document.getElementById("week-strip");
@@ -744,6 +745,16 @@ function validateStore(parsed, strict) {
       // image from the app's origin. Strip it; keep the dated entry.
       if (k === "photos" && e.dataUrl !== undefined && !(typeof e.dataUrl === "string" && e.dataUrl.startsWith("data:image/"))) {
         delete e.dataUrl;
+      }
+      // v049 (audit F5): recipe photo and image fields carry the
+      // photos rule in spirit: an in-app data URL stands, and the
+      // bundled Kitchen path a saved Kitchen recipe carries stands;
+      // anything else, including a remote URL planted by a crafted
+      // backup, is stripped. The recipe entry itself is kept.
+      if (k === "recipes") {
+        for (const f of ["photo", "image"]) {
+          if (e[f] !== undefined && !(typeof e[f] === "string" && (e[f].startsWith("data:image/") || /^kitchen\/[a-z0-9][a-z0-9\-]*\.(jpg|jpeg|png|webp)$/.test(e[f])))) delete e[f];
+        }
       }
       // v168: carbs and fat ride on protein entries, the same entry
       // pattern as protein grams. Sanitize to non-negative numbers;
@@ -5562,11 +5573,15 @@ async function decodeBarcodeCanvas(reader, canvas) {
    owner's phone is the deciding gate. When the geometry is
    unavailable (no frame element, zero sizes, a degenerate
    region), the full frame stands, exactly as before this wave. */
-function scanFrameCanvas(video) {
+function scanFullFrameCanvas(video) {
   const full = document.createElement("canvas");
   full.width = video.videoWidth;
   full.height = video.videoHeight;
   full.getContext("2d").drawImage(video, 0, 0);
+  return full;
+}
+function scanFrameCanvas(video) {
+  const full = scanFullFrameCanvas(video);
   try {
     const frame = document.getElementById("scan-frame");
     if (!frame || !video.videoWidth || !video.videoHeight) return full;
@@ -5900,7 +5915,7 @@ async function startScanCamera() {
   const session = ++scanSession;
   let stream = null;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: "continuous" }] } });
   } catch (e) {
     // v023 (audit M7): a refused permission names the fix; a
     // missing or busy camera keeps the plain line.
@@ -5942,13 +5957,22 @@ async function startScanCamera() {
      the line to once per scan session. */
   let lastDecodeAt = Date.now();
   let noReadShown = false;
+  /* v049 scanner strengthening (December 13, 2026): every fourth
+     tick decodes the full frame instead of the gold-frame crop, so
+     a code standing partly outside the frame can still land; the
+     crop stays the primary pass and the two-agree rule is
+     unchanged. The crop and the reader tuning from v034 stand as
+     shipped. No line here claims the capture is fixed; the owner's
+     phone is the deciding gate. */
+  let tickCount = 0;
   const tick = async () => {
     if (session !== scanSession || !scanStream) return;
     try {
       if (video.videoWidth && video.videoHeight) {
         let text = "";
         try {
-          const result = await decodeBarcodeCanvas(reader, scanFrameCanvas(video));
+          tickCount++;
+          const result = await decodeBarcodeCanvas(reader, tickCount % 4 === 0 ? scanFullFrameCanvas(video) : scanFrameCanvas(video));
           if (result) text = result.getText();
         } catch (e) { text = ""; }
         if (session !== scanSession || !scanStream) return;
@@ -11997,7 +12021,7 @@ document.getElementById("doctor-download").addEventListener("click", () => {
   setFormStatus(document.getElementById("doctor-msg"), "Downloaded as a text file.", false);
 });
 
-/* PDF doctor export (v073, moved from the sandbox). Uses jsPDF from CDN. If the
+/* PDF doctor export (v073, moved from the sandbox). Uses jsPDF, vendored locally at assets/js/jspdf.umd.min.js (v049, December 13, 2026). If the
    library did not load, falls back to the browser print dialog with a
    print stylesheet that shows only the summary. */
 function downloadDoctorPdf() {
@@ -32774,6 +32798,11 @@ function v044EasyReading(root) {
    speak. Hide stands in place; Edit layout brings
    the line back. No streak, score, target nag, or insight card. */
 function v044SevereOn(date) { return (store.sideEffects || []).some((e) => e && e.date === date && v044FeelLevel(e) === "Severe"); }
+function v044AffirmationText() {
+  const now = new Date();
+  const dayIndex = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+  return AFFIRMATIONS[dayIndex % AFFIRMATIONS.length];
+}
 function v044HostSync() {
   const wrap = document.getElementById("v044-host"), line = document.getElementById("affirmation-text");
   if (!wrap || !line) return;
@@ -32782,16 +32811,27 @@ function v044HostSync() {
   const gated = typeof v044GateState === "function" && v044GateState().gated;
   const silent = viewOffset !== 0 || store.settings.hostLineHidden === true || v044SevereOn(today) || gated;
   wrap.hidden = silent;
-  if (silent) { line.textContent = ""; return; }
+  /* v049 (phone walk, December 13, 2026): the day's affirmation keeps
+     a home of its own. On an ordinary day the host line carries the
+     affirmation, as Wave 7 settled. On a shot errand day or a welcome
+     back day the host line carries that message and the affirmation
+     stands on the line directly under the host line, so the day's
+     affirmation stands on Today every day the host line stands. The
+     silences stand whole: a line the person hid, a Severe symptom
+     day, a past day, and a paused subscription silence both lines. */
+  const affLine = document.getElementById("v044-affirmation-line");
+  if (silent) { line.textContent = ""; if (affLine) { affLine.hidden = true; affLine.textContent = ""; } return; }
   const maint = store.settings.maintenanceMode;
   const due = maint && maint.trigger === "last" ? null : (typeof nextShotDue === "function" ? nextShotDue() : null);
   if (due && (due.daysUntil === 0 || due.overdueDays > 0)) {
     line.textContent = due.overdueDays > 0 ? "Your shot is overdue. The Next shot card holds the exact record, whenever you are ready." : "Your shot is due today. The Next shot card holds the dose and the site.";
+    if (affLine) { affLine.textContent = v044AffirmationText(); affLine.hidden = false; }
     return;
   }
   const days = loggedDates();
   let recent = false; for (let o = 0; o > -7; o--) if (days.has(todayStr(o))) recent = true;
-  if (days.size && !recent) { line.textContent = "Welcome back. Your records are right where you left them, and gaps stay gaps."; return; }
+  if (days.size && !recent) { line.textContent = "Welcome back. Your records are right where you left them, and gaps stay gaps."; if (affLine) { affLine.textContent = v044AffirmationText(); affLine.hidden = false; } return; }
+  if (affLine) { affLine.hidden = true; affLine.textContent = ""; }
   renderAffirmation(); /* the affirmation itself, same all day */
 }
 function v044RedFlagsSync() {
