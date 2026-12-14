@@ -173,6 +173,59 @@
   --tone-a78235: #A78235;
   --tone-dee1dc: #DEE1DC;
   --tone-7a8b6f: #7A8B6F;
+  /* v050 (audit items 8 and 9): the size, radius, and spacing values
+     the component rules used to restate literally stand here once. */
+  --radius-2px: 2px;
+  --radius-3px: 3px;
+  --radius-4px: 4px;
+  --radius-6px: 6px;
+  --radius-8px: 8px;
+  --radius-10px: 10px;
+  --radius-12px: 12px;
+  --radius-16px: 16px;
+  --radius-24px: 24px;
+  --radius-pill: 999px;
+  --sz-22px: 22px;
+  --sz-26px: 26px;
+  --sz-30px: 30px;
+  --sz-34px: 34px;
+  --sz-36px: 36px;
+  --sz-48px: 48px;
+  --sz-52px: 52px;
+  --sz-55px: 55px;
+  --sz-56px: 56px;
+  --sz-64px: 64px;
+  --sz-72px: 72px;
+  --sz-74px: 74px;
+  --sz-90px: 90px;
+  --sz-92px: 92px;
+  --sz-110px: 110px;
+  --sz-120px: 120px;
+  --sz-180px: 180px;
+  --sz-200px: 200px;
+  --sz-204px: 204px;
+  --sz-240px: 240px;
+  --sz-264px: 264px;
+  --sz-280px: 280px;
+  --sz-300px: 300px;
+  --sz-340px: 340px;
+  --sz-440px: 440px;
+  --sz-480px: 480px;
+  --sz-520px: 520px;
+  --sz-640px: 640px;
+  --sz-100vh: 100vh;
+  --sz-100vw: 100vw;
+  --sz-40vh: 40vh;
+  --sz-50vh: 50vh;
+  --sz-40vw: 40vw;
+  --sz-0_75em: 0.75em;
+  --sz-1em: 1em;
+  --sz-1_2em: 1.2em;
+  --sz-1_5em: 1.5em;
+  --sz-3_1em: 3.1em;
+  --sp-4vh: 4vh;
+  --sp-156px: 156px;
+  --sp-neg11px: -11px;
 }
 
 * {
@@ -201,7 +254,7 @@ html[data-theme="dark"] a, html[data-theme="dark"] a:visited {
   background: var(--sage);
   color: var(--tone-fdfbf7);
   padding: var(--sp-12px) var(--sp-16px);
-  border-radius: 8px;
+  border-radius: var(--radius-8px);
   z-index: 100;
   text-decoration: none;
   font-weight: 700;
@@ -209,7 +262,7 @@ html[data-theme="dark"] a, html[data-theme="dark"] a:visited {
 .skip-link:focus {
   top: 12px;
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-6px);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -274,7 +327,7 @@ h1, h2, h3 {
 }
 
 main {
-  max-width: 640px;
+  max-width: var(--sz-640px);
   margin: 0 auto;
   padding: var(--sp-20px) var(--sp-16px) var(--sp-28px);
 }
@@ -345,6 +398,7 @@ main {
 .code-msg:empty { min-height: 0 !important; margin-top: 0; margin-bottom: 0; }
 /* Inline text link: a button styled as a link inside a muted line. */
 button.linklike {
+  min-height: var(--target-44px); display: inline-flex; align-items: center;
   background: none;
   border: none;
   padding: 0;
@@ -357,7 +411,7 @@ button.linklike {
 button.linklike:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-4px);
 }
 input[aria-invalid="true"] {
   border: 2px solid var(--danger);
@@ -418,8 +472,8 @@ input[aria-invalid="true"]:focus-visible {
   position: absolute;
   left: -26px;
   top: 22px;
-  width: 12px;
-  height: 12px;
+  width: var(--sp-12px);
+  height: var(--sp-12px);
   border-radius: 50%;
   background: var(--sage);
   border: 2px solid var(--tone-ffffff);
@@ -441,7 +495,7 @@ input[aria-invalid="true"]:focus-visible {
   transition: transform 0.1s ease, box-shadow 0.2s ease, border-color 0.2s ease;
   font-weight: 500;
   box-shadow: 0 1px 4px var(--alpha-shadow-6);
-  min-height: 44px;
+  min-height: var(--target-44px);
 }
 
 .btn:hover {
@@ -456,7 +510,7 @@ input[aria-invalid="true"]:focus-visible {
 .btn-small {
   padding: var(--sp-8px) var(--sp-14px);
   font-size: var(--fs-0_9rem);
-  min-height: 44px;
+  min-height: var(--target-44px);
 }
 
 /* Secondary button: same white/border look as .btn, named explicitly. */
@@ -488,6 +542,7 @@ input[aria-invalid="true"]:focus-visible {
    section carries a save control or an unsaved state. */
 
 .btn-link {
+  min-height: var(--target-44px); display: inline-flex; align-items: center;
   border: none;
   background: none;
   font-family: inherit;
@@ -512,7 +567,7 @@ input[aria-invalid="true"]:focus-visible {
   color: var(--danger);
   font-size: var(--fs-0_85rem);
   padding: var(--sp-10px) var(--sp-16px);
-  min-height: 44px;
+  min-height: var(--target-44px);
 }
 
 
@@ -533,7 +588,7 @@ label textarea {
   font-weight: 400;
   padding: var(--sp-10px) var(--sp-12px);
   border: 1px solid var(--input-border);
-  border-radius: 10px;
+  border-radius: var(--radius-10px);
   background: var(--card-bg);
   color: var(--ink);
 }
@@ -563,16 +618,23 @@ label textarea {
   font-weight: 400;
   padding: var(--sp-10px) var(--sp-12px);
   border: 1px solid var(--input-border);
-  border-radius: 10px;
+  border-radius: var(--radius-10px);
   background: var(--card-bg);
   color: var(--ink);
 }
 
+/* v050 (audit item 6): the form action rows stand on the proven grid
+   language of the summary modal row and the Weight range row: buttons
+   share a column width inside a row, wrap to the next row whole, and
+   no label can fragment. The v028/v041 flex-wrap overrides and the
+   v047 equal-share rule below stand retired in this same pass. */
 .form-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
   gap: var(--sp-10px);
   margin-top: var(--sp-14px);
 }
+.form-actions .btn { width: 100%; min-width: 0; margin: 0; }
 
 .hidden {
   display: none;
@@ -587,7 +649,7 @@ label textarea {
   font-weight: 400;
   padding: var(--sp-10px) var(--sp-12px);
   border: 1px solid var(--input-border);
-  border-radius: 10px;
+  border-radius: var(--radius-10px);
   background: var(--card-bg);
   color: var(--sage-dark);
 }
@@ -603,7 +665,7 @@ label textarea {
 
 
 .app-footer {
-  max-width: 640px;
+  max-width: var(--sz-640px);
   margin: 0 auto;
   padding: var(--sp-8px) var(--sp-14px) calc(var(--sp-96px) + env(safe-area-inset-bottom));
   text-align: center;
@@ -639,7 +701,7 @@ label textarea {
 .measure-grid input {
   padding: var(--sp-10px);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-8px);
   font-size: var(--fs-1rem);
   width: 100%;
   box-sizing: border-box;
@@ -692,10 +754,11 @@ label textarea {
 }
 
 .photo-date button {
+  min-height: var(--target-44px); display: inline-flex; align-items: center;
   background: var(--tone-2b2b28);
   border: none;
   color: var(--tone-ffffff);
-  border-radius: 4px;
+  border-radius: var(--radius-4px);
   padding: var(--sp-2px) var(--sp-8px);
   font-size: var(--fs-0_85rem);
   cursor: pointer;
@@ -731,12 +794,16 @@ label textarea {
   margin: var(--sp-4px) 0;
 }
 
+/* v050 (audit item 7): the entry action rows stand on the same grid
+   language as the form action rows, so the generated Edit and Delete
+   pairs share a column width and wrap whole. */
 .entry-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
   gap: var(--sp-8px);
   margin-top: var(--sp-8px);
 }
+.entry-actions .btn { width: 100%; min-width: 0; margin: 0; }
 
 /* v106: routine buttons share one line, equal widths. */
 /* v108: center the row's items instead of stretching them, so the
@@ -747,12 +814,12 @@ label textarea {
 }
 
 .routine-actions .btn {
-  flex: 1 1 0;
+  width: 100%;
   min-width: 0;
   padding: var(--sp-10px) var(--sp-4px);
   font-size: var(--fs-0_8rem);
-  white-space: nowrap;
-}
+  white-space: normal;
+} /* v050 (audit item 7): the equal-share flex and the nowrap stand retired; the pair stands on the .entry-actions grid and the labels wrap whole. */
 
 /* v108: the generic label rule gives the Weight label 12px margins top
    and bottom, which stretched the routine row to 78px tall and the
@@ -784,7 +851,7 @@ label textarea {
   font-size: var(--fs-0_85rem);
   font-weight: 700;
   padding: var(--sp-3px) var(--sp-12px);
-  border-radius: 20px;
+  border-radius: var(--radius);
   margin-left: var(--sp-8px);
   vertical-align: middle;
 }
@@ -808,8 +875,8 @@ label textarea {
    the plate draft, and the logged list. The source tag names
    where the record came from; the dense detail line starts
    folded behind the row's Details toggle, one tap away. */
-.food-source-tag { display: inline-block; font-size: var(--fs-0_72rem); font-weight: 700; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: var(--sp-1px) var(--sp-8px); margin-top: var(--sp-4px); }
-.food-detail-toggle { display: inline-block; font-size: var(--fs-0_8rem); font-weight: 700; color: var(--muted); background: none; border: none; padding: var(--sp-4px) 0 0; cursor: pointer; text-decoration: underline; }
+.food-source-tag { display: inline-block; font-size: var(--fs-0_72rem); font-weight: 700; color: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: var(--sp-1px) var(--sp-8px); margin-top: var(--sp-4px); }
+.food-detail-toggle { display: inline-flex; align-items: center; min-height: var(--target-44px); font-size: var(--fs-0_8rem); font-weight: 700; color: var(--muted); background: none; border: none; padding: var(--sp-4px) 0 0; cursor: pointer; text-decoration: underline; }
 
 /* v170: the daily side-effect check-in on Today. One tap per symptom
    cycles None, Mild, Moderate, Severe. The level pill reuses the
@@ -839,7 +906,7 @@ label textarea {
   min-width: 0;
   padding: var(--sp-10px) var(--sp-12px);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-12px);
   background: var(--card-bg);
   color: inherit;
   font: inherit;
@@ -853,7 +920,7 @@ label textarea {
   font-size: var(--fs-0_78rem);
   font-weight: 700;
   padding: var(--sp-2px) var(--sp-9px);
-  border-radius: 20px;
+  border-radius: var(--radius);
   white-space: nowrap;
 }
 
@@ -899,7 +966,7 @@ html[data-theme="dark"] .feel-level-1 { color: var(--tone-a4aea0); }
 #weight-chart {
   width: 100%;
   height: auto;
-  max-height: 280px;
+  max-height: var(--sz-280px);
 }
 
 .legal-card h3 {
@@ -949,16 +1016,16 @@ html.kb-open .tab-bar { display: none; }
 }
 
 .tab-btn.active .tab-dot {
-  width: 5px;
-  height: 5px;
+  width: var(--sp-5px);
+  height: var(--sp-5px);
   border-radius: 50%;
   background: var(--gold-deep);
   margin-top: var(--sp-2px);
 }
 
 .tab-dot {
-  width: 5px;
-  height: 5px;
+  width: var(--sp-5px);
+  height: var(--sp-5px);
   border-radius: 50%;
   background: transparent;
   margin-top: var(--sp-2px);
@@ -973,8 +1040,8 @@ html.kb-open .tab-bar { display: none; }
 }
 
 .tab-icon svg {
-  width: 24px;
-  height: 24px;
+  width: var(--sp-24px);
+  height: var(--sp-24px);
 }
 
 .tab-btn.active {
@@ -1004,16 +1071,16 @@ html.kb-open .tab-bar { display: none; }
 }
 .modal-overlay.hidden { display: none; }
 .modal-card {
-  background: var(--card, var(--tone-ffffff)); border-radius: 20px;
-  max-width: 440px; width: 100%; padding: var(--sp-28px) var(--sp-24px);
+  background: var(--card, var(--tone-ffffff)); border-radius: var(--radius);
+  max-width: var(--sz-440px); width: 100%; padding: var(--sp-28px) var(--sp-24px);
   box-shadow: 0 24px 60px -12px var(--alpha-black-30);
-  margin-top: 4vh; position: relative;
+  margin-top: var(--sp-4vh); position: relative;
 }
 /* Close X in the upper right of a modal (v169, movement plan editor).
    It closes the same way Cancel, Escape and backdrop tap do. */
 .modal-x {
   position: absolute; top: 10px; right: 10px;
-  width: 44px; height: 44px; border-radius: 50%; border: none;
+  width: var(--sp-44px); height: var(--sp-44px); border-radius: 50%; border: none;
   background: transparent; color: var(--muted); font-size: var(--fs-1_5rem); line-height: 1;
   cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0;
 }
@@ -1023,24 +1090,24 @@ html.kb-open .tab-bar { display: none; }
    and a fixed footer, so the Close button stays visible at the bottom
    without scrolling the recipe. The X is already 44x44; the sage-soft
    disc makes it read as a button against the card. */
-.recipe-modal-card { display: flex; flex-direction: column; max-height: calc(100vh - 4vh - 48px); max-height: calc(100dvh - 4vh - 48px); }
+.recipe-modal-card { display: flex; flex-direction: column; max-height: calc(var(--sz-100vh) - var(--sp-4vh) - var(--sz-48px)); max-height: calc(100dvh - var(--sp-4vh) - var(--sz-48px)); }
 .recipe-modal-card #recipe-modal-body { overflow-y: auto; min-height: 0; }
 #recipe-modal .modal-x { background: var(--sage-soft); color: var(--ink); }
 /* v066: the X is 44px tall at top:10px, so content scrolled to the top
    of the body used to slide under it (the Calories number was cut off).
    A 60px top padding puts the body scroll area below the X. */
 #recipe-modal .modal-card { padding-top: var(--sp-60px); }
-.recipe-modal-footer { flex: none; margin: var(--sp-16px) var(--sp-neg24px) var(--sp-neg28px); padding: var(--sp-14px) var(--sp-24px) var(--sp-20px); border-top: 1px solid var(--border, var(--tone-dddddd)); background: var(--card, var(--tone-ffffff)); border-radius: 0 0 20px 20px; }
+.recipe-modal-footer { flex: none; margin: var(--sp-16px) var(--sp-neg24px) var(--sp-neg28px); padding: var(--sp-14px) var(--sp-24px) var(--sp-20px); border-top: 1px solid var(--border, var(--tone-dddddd)); background: var(--card, var(--tone-ffffff)); border-radius: 0 0 var(--radius) var(--radius); }
 .recipe-modal-footer .btn { margin: 0; }
 .modal-card h2 { margin-top: 0; }
 .modal-card label { display: block; margin: var(--sp-12px) 0; font-weight: 600; font-size: var(--fs-0_9rem); }
 /* v080: a checkbox inside a modal label keeps its own size; the
    full-width input rule below would otherwise stretch it and push
    its label text far away (setup Terms checkbox). */
-.modal-card label input[type="checkbox"] { width: 24px; height: 24px; flex: none; }
+.modal-card label input[type="checkbox"] { width: var(--sp-24px); height: var(--sp-24px); flex: none; }
 .modal-card label select, .modal-card label input {
   display: block; width: 100%; margin-top: var(--sp-6px); padding: var(--sp-10px) var(--sp-12px);
-  border: 1px solid var(--input-border, var(--input-border)); border-radius: 10px; font-size: var(--fs-1rem);
+  border: 1px solid var(--input-border, var(--input-border)); border-radius: var(--radius-10px); font-size: var(--fs-1rem);
 }
 
 
@@ -1060,7 +1127,7 @@ html.kb-open .tab-bar { display: none; }
   display: flex;
   flex-direction: column;
   gap: var(--sp-10px);
-  max-height: 50vh;
+  max-height: var(--sz-50vh);
   overflow-y: auto;
   padding: var(--sp-4px) var(--sp-2px) var(--sp-12px);
   margin-bottom: var(--sp-12px);
@@ -1068,7 +1135,7 @@ html.kb-open .tab-bar { display: none; }
 .chat-msg {
   max-width: 85%;
   padding: var(--sp-10px) var(--sp-14px);
-  border-radius: 16px;
+  border-radius: var(--radius-16px);
   font-size: var(--fs-0_9rem);
   line-height: 1.45;
 }
@@ -1076,13 +1143,13 @@ html.kb-open .tab-bar { display: none; }
   align-self: flex-end;
   background: var(--sage);
   color: var(--tone-ffffff);
-  border-bottom-right-radius: 4px;
+  border-bottom-right-radius: var(--radius-4px);
 }
 .chat-msg.assistant {
   align-self: flex-start;
   background: var(--cream);
   border: 1px solid var(--border, var(--tone-e8e0d4));
-  border-bottom-left-radius: 4px;
+  border-bottom-left-radius: var(--radius-4px);
 }
 .chat-row {
   display: flex;
@@ -1090,8 +1157,8 @@ html.kb-open .tab-bar { display: none; }
   align-items: flex-start;
 }
 .chat-row .chat-lotus {
-  width: 26px;
-  height: 20px;
+  width: var(--sz-26px);
+  height: var(--sp-20px);
   flex: none;
   margin-top: var(--sp-10px);
 }
@@ -1111,15 +1178,15 @@ html.kb-open .tab-bar { display: none; }
 .chat-form.hidden { display: none; }
 .chat-form textarea {
   flex: 1;
-  min-height: 48px;
+  min-height: var(--target-48px);
   padding: var(--sp-12px);
   border: 1px solid var(--input-border, var(--input-border));
-  border-radius: 12px;
+  border-radius: var(--radius-12px);
   font-size: var(--fs-1rem);
   font-family: inherit;
   line-height: 1.4;
   resize: none;
-  max-height: 204px;
+  max-height: var(--sz-204px);
   overflow-y: auto;
 }
 
@@ -1127,7 +1194,6 @@ html.kb-open .tab-bar { display: none; }
    reads as one clean baseline. The container's align-items: flex-end
    keeps them pinned to the bottom as the input grows. */
 .chat-form .btn {
-  min-height: 48px;
   flex: none;
 }
 
@@ -1177,7 +1243,7 @@ html.kb-open .tab-bar { display: none; }
   justify-content: center;
   border-radius: 50%;
   font-size: var(--fs-0_92em);
-  min-height: 40px;
+  min-height: var(--target-44px);
   min-width: 0;
 }
 .mini-calendar .day.other-month {
@@ -1199,8 +1265,8 @@ html.kb-open .tab-bar { display: none; }
   bottom: 3px;
   left: 50%;
   transform: translateX(-50%);
-  width: 7px;
-  height: 7px;
+  width: var(--sp-7px);
+  height: var(--sp-7px);
   border-radius: 50%;
   background: var(--gold);
 }
@@ -1220,7 +1286,7 @@ html.kb-open .tab-bar { display: none; }
 }
 .mini-calendar .day[data-pick-date] {
   cursor: pointer;
-  min-height: 44px;
+  min-height: var(--target-44px);
   max-width: 100%;
   overflow: hidden;
 }
@@ -1258,7 +1324,7 @@ body {
   background: var(--sage-tint);
   color: var(--ink);
   padding-bottom: var(--sp-144px);
-  scroll-padding-bottom: 156px;
+  scroll-padding-bottom: var(--sp-156px);
   font-size: var(--fs-16px);
   line-height: 1.55;
 }
@@ -1269,7 +1335,7 @@ body {
 .card {
   background: var(--card-bg);
   border: 1px solid var(--border);
-  border-radius: 24px;
+  border-radius: var(--radius-24px);
   box-shadow: 0 4px 24px var(--alpha-shadow-10);
   padding: var(--sp-20px) var(--sp-18px);
   margin: var(--sp-16px) 0;
@@ -1296,11 +1362,11 @@ body {
   color: var(--muted);
   font: inherit;
   cursor: pointer;
-  min-width: 44px;
+  min-width: var(--sp-44px);
   justify-content: center;
   border-radius: var(--radius-sm);
   transition: color 0.2s ease, background 0.2s ease;
-  min-height: 60px;
+  min-height: var(--target-60px);
 }
 
 /* Collapsible sections: clean disclosure triangles, generous tap targets */
@@ -1322,7 +1388,7 @@ details.card summary {
 details.card.kitchen-hidden-compact {
   padding: var(--sp-8px) var(--sp-14px);
   margin: 0 0 var(--sp-12px);
-  border-radius: 14px;
+  border-radius: var(--radius-sm);
 }
 details.card.kitchen-hidden-compact summary {
   cursor: pointer;
@@ -1352,8 +1418,9 @@ details.card.kitchen-hidden-compact summary::before {
     padding: var(--sp-6px) var(--sp-1px);
   }
   .tab-label {
+    font-size: var(--fs-0_65rem);
     letter-spacing: 0;
-  }
+  } /* v050 (audit item 10): at phone widths the tab label steps down to the existing 0.65rem token, so all six labels stand on one line inside their buttons at 320px in both engines (measured: Companion 61px in Chromium and 58px in WebKit at this token, inside its content-sized button; the bar never scrolls sideways). */
   .tab-bar {
     gap: 0;
   }
@@ -1376,8 +1443,8 @@ details.card summary::before {
      chevrons. */
   content: "";
   display: inline-block;
-  width: 0.75em;
-  height: 0.75em;
+  width: var(--sz-0_75em);
+  height: var(--sz-0_75em);
   margin-right: var(--sp-10px);
   background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3.5 1.8L9.8 6L3.5 10.2Z' fill='%235A6B52'/%3E%3C/svg%3E") center / contain no-repeat;
   transition: transform 0.15s ease;
@@ -1396,9 +1463,9 @@ details.card summary h3 {
 }
 #site-map {
   display: block;
-  width: min(280px, 100%); /* v044 review fix: every site zone clears the 24px WCAG 2.2 AA floor at 320px; the word list stays beside the map */
+  width: min(var(--sz-280px), 100%); /* v044 review fix: every site zone clears the 24px WCAG 2.2 AA floor at 320px; the word list stays beside the map */
   height: auto;
-  max-height: 480px;
+  max-height: var(--sz-480px);
   margin: 0 auto;
 }
 #site-map #map-front[hidden],
@@ -1451,7 +1518,7 @@ details.card summary h3 {
 /* ---------- Overflow fix ---------- */
 html, body {
   overflow-x: hidden;
-  max-width: 100vw;
+  max-width: var(--sz-100vw);
 }
 
 
@@ -1462,7 +1529,7 @@ input[type="search"],
 select,
 textarea {
   font-size: var(--fs-1rem); /* prevents iOS zoom on focus */
-  min-height: 48px; /* comfortable tap target */
+  min-height: var(--target-48px); /* comfortable tap target */
 }
 /* v023 item 30: every select carries the brand ink color, not just
    the ones inside a label, a field group, or a modal. A bare select
@@ -1482,15 +1549,15 @@ input, textarea { color: var(--ink); }
    plain wrapper (hidden with .hidden) with the flex layout on an inner
    row, so toggling .hidden always wins. */
 .inline-add-row { display: flex; gap: var(--sp-8px); margin-top: var(--sp-8px); flex-wrap: wrap; align-items: center; }
-.inline-add-row input { flex: 1; min-width: 90px; padding: var(--sp-10px); border: 1px solid var(--border); border-radius: 10px; font: inherit; background: var(--card-bg); color: var(--ink); }
+.inline-add-row input { flex: 1; min-width: var(--sz-90px); padding: var(--sp-10px); border: 1px solid var(--border); border-radius: var(--radius-10px); font: inherit; background: var(--card-bg); color: var(--ink); }
 .inline-add-row input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .inline-add-preview { margin: var(--sp-6px) 0 0; font-size: var(--fs-0_9rem); color: var(--muted); }
 /* The donut center number is a button (v049): the center keeps pointer
    events while the wrapper stays none, so a real tap reaches it. */
 /* The logged number on each macro row is a button (v049): tapping it
    opens the same type-in row water and movement use. */
-button.macro-vals { background: none; border: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; }
-button.macro-vals:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+button.macro-vals { background: none; border: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; min-height: var(--target-44px); display: inline-flex; align-items: center; }
+button.macro-vals:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-4px); }
 .macro-inline-add { grid-column: 1 / -1; }
 .macro-inline-add input { user-select: text; -webkit-user-select: text; cursor: text; }
 /* Shots tab actions (v049): the two buttons sit side by side, equal
@@ -1498,13 +1565,13 @@ button.macro-vals:focus-visible { outline: 3px solid var(--focus); outline-offse
    labels are short and never wrap, so both fit on one line at phone
    width. */
 .shots-actions { display: flex; gap: var(--sp-10px); flex-wrap: wrap; margin: var(--sp-12px) 0; }
-.shots-actions .btn { flex: 1 1 150px; min-height: 44px; padding: var(--sp-10px) var(--sp-12px); font-size: var(--fs-0_9rem); text-align: center; }
+.shots-actions .btn { flex: 1 1 150px; padding: var(--sp-10px) var(--sp-12px); font-size: var(--fs-0_9rem); text-align: center; }
 /* Progress photo comparison (v049, R-17): two picked photos sit side
    by side with their dates. */
 .photo-item.selected { outline: 3px solid var(--gold); outline-offset: 2px; }
 .photo-compare-row { display: flex; gap: var(--sp-10px); }
 .photo-compare-row figure { flex: 1 1 0; min-width: 0; margin: 0; }
-.photo-compare-row img { width: 100%; border-radius: 12px; display: block; }
+.photo-compare-row img { width: 100%; border-radius: var(--radius-12px); display: block; }
 .photo-compare-row figcaption { font-size: var(--fs-0_9rem); color: var(--muted); margin-top: var(--sp-4px); text-align: center; }
 /* Settings groups (v049, R-13): three plain headings that group the
    cards, so the long page reads as plan, companion, data. */
@@ -1515,18 +1582,18 @@ button.macro-vals:focus-visible { outline: 3px solid var(--focus); outline-offse
 .macro-rows { margin-top: var(--sp-0_9rem); border-top: 1px solid var(--tone-efe9d6); }
 .macro-row {
   display: grid; grid-template-columns: 1fr auto; gap: var(--sp-0_15rem) var(--sp-0_75rem);
-  padding: var(--sp-0_7rem) var(--sp-0_35rem); border-bottom: 1px solid var(--tone-efe9d6); border-radius: 8px;
+  padding: var(--sp-0_7rem) var(--sp-0_35rem); border-bottom: 1px solid var(--tone-efe9d6); border-radius: var(--radius-8px);
   cursor: pointer; align-items: center;
 }
 .macro-row:last-child { border-bottom: none; }
 .macro-row.selected { background: var(--tone-fbf6e6); }
 .macro-name { display: flex; align-items: center; gap: var(--sp-0_55rem); font-weight: 700; font-size: var(--fs-1rem); color: var(--ink); }
-button.macro-name { background: none; border: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
-button.macro-name:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+button.macro-name { background: none; border: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; min-height: var(--target-44px); }
+button.macro-name:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-4px); }
 .macro-vals { font-size: var(--fs-0_9rem); color: var(--ink); white-space: nowrap; }
 .macro-vals .of { color: var(--muted); }
 .macro-why { grid-column: 1 / -1; font-size: var(--fs-0_9rem); }
-.macro-bar { grid-column: 1 / -1; height: 24px; border-radius: 3px; background: var(--tone-f0ead6); overflow: visible; margin-top: var(--sp-0_3rem); }
+.macro-bar { grid-column: 1 / -1; height: var(--sp-24px); border-radius: var(--radius-3px); background: var(--tone-f0ead6); overflow: visible; margin-top: var(--sp-0_3rem); }
 /* Slide a macro row (v169): the bar is the slide target, like the rings.
    touch-action none so the page does not scroll while sliding. The
    padding widens the grab area to about 20px tall while the visible
@@ -1537,7 +1604,7 @@ button.macro-name:focus-visible { outline: 3px solid var(--focus); outline-offse
    left edge. */
 .macro-bar { touch-action: none; cursor: ew-resize; padding: var(--sp-9px) var(--sp-11px); margin: 0 0 var(--sp-0_3rem); background-clip: content-box; }
 .macro-bar:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.macro-bar i { position: relative; display: block; height: 100%; border-radius: 3px; transition: width 0.3s ease; box-sizing: border-box; border: 1px solid var(--gold-deep); }
+.macro-bar i { position: relative; display: block; height: 100%; border-radius: var(--radius-3px); transition: width 0.3s ease; box-sizing: border-box; border: 1px solid var(--gold-deep); }
 /* L7: the calories fill gets the same darker outline as the macro fills,
    so the filled portion reads against the track without relying on gold alone. */
 #calories-fill { box-sizing: border-box; border: 1px solid var(--gold-deep); }
@@ -1545,7 +1612,7 @@ button.macro-name:focus-visible { outline: 3px solid var(--focus); outline-offse
 /* v052: one short note under a food's macros, when something about
    it is worth a line. */
 .food-note { font-size: var(--fs-0_85em); color: var(--sage); margin-top: var(--sp-2px); }
-.macro-bar i::after { content: ""; position: absolute; right: -7px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; border-radius: 50%; background: var(--tone-ffffff); border: 2px solid var(--gold); box-shadow: 0 1px 3px var(--alpha-black-25); }
+.macro-bar i::after { content: ""; position: absolute; right: -7px; top: 50%; transform: translateY(-50%); width: var(--sp-18px); height: var(--sp-18px); border-radius: 50%; background: var(--tone-ffffff); border: 2px solid var(--gold); box-shadow: 0 1px 3px var(--alpha-black-25); }
 
 /* v057: the thumb carries the macro color, so each row reads as one
    color from the name to the thumb. The base rule above is gold,
@@ -1564,7 +1631,7 @@ button.macro-name:focus-visible { outline: 3px solid var(--focus); outline-offse
 .moves li { display: flex; align-items: center; gap: var(--sp-0_75rem); padding: var(--sp-0_55rem) 0; border-top: 1px solid var(--tone-efe9d6); }
 .moves li:first-child { border-top: none; }
 .move-check {
-  width: 34px; height: 34px; border-radius: 50%; flex: none;
+  width: var(--target-44px); height: var(--target-44px); border-radius: 50%; flex: none;
   border: 2.5px solid var(--gold); background: var(--tone-fff9ea); color: var(--tone-ffffff);
   display: inline-flex; align-items: center; justify-content: center;
   cursor: pointer; touch-action: manipulation; padding: 0;
@@ -1577,8 +1644,8 @@ button.macro-name:focus-visible { outline: 3px solid var(--focus); outline-offse
 li.done-move .move-name { color: var(--tone-5c6656); }
 .move-reps { font-size: var(--fs-0_85rem); color: var(--muted); white-space: nowrap; text-align: right; }
 .move-progress { margin-top: var(--sp-0_9rem); padding-top: var(--sp-0_85rem); border-top: 1px solid var(--tone-efe9d6); }
-.move-track { height: 8px; border-radius: 4px; background: var(--tone-f0ead6); overflow: hidden; }
-.move-track i { display: block; height: 100%; width: 0%; background: var(--gold); border-radius: 4px; transition: width 0.3s ease; }
+.move-track { height: var(--sp-8px); border-radius: var(--radius-4px); background: var(--tone-f0ead6); overflow: hidden; }
+.move-track i { display: block; height: 100%; width: 0%; background: var(--gold); border-radius: var(--radius-4px); transition: width 0.3s ease; }
 .move-count { margin: var(--sp-0_5rem) 0 0; font-size: var(--fs-0_9rem); color: var(--muted); }
 .move-logged { margin: var(--sp-0_25rem) 0 0; font-size: var(--fs-0_85rem); font-weight: 700; color: var(--sage-dark); display: none; }
 .move-logged.show { display: block; }
@@ -1592,8 +1659,8 @@ li.done-move .move-name { color: var(--tone-5c6656); }
    showing about four rows, so the editor stays short. The add-your-own
    section and the Save/Cancel buttons sit below it, always visible. */
 #movement-plan-list {
-  max-height: 264px; overflow-y: auto;
-  border: 1px solid var(--tone-efe9d6); border-radius: 12px; padding: var(--sp-2px) var(--sp-12px);
+  max-height: var(--sz-264px); overflow-y: auto;
+  border: 1px solid var(--tone-efe9d6); border-radius: var(--radius-12px); padding: var(--sp-2px) var(--sp-12px);
   margin: var(--sp-12px) 0;
 }
 #movement-plan-editor { margin-top: var(--sp-12px); border-top: 1px solid var(--tone-efe9d6); padding-top: var(--sp-4px); }
@@ -1602,17 +1669,17 @@ li.done-move .move-name { color: var(--tone-5c6656); }
 #movement-plan-add .form-actions { margin-top: var(--sp-10px); }
 /* Remove button on a custom exercise row (v169). */
 .plan-remove {
-  flex: none; width: 44px; height: 44px; border-radius: 50%; border: none;
+  flex: none; width: var(--sp-44px); height: var(--sp-44px); border-radius: 50%; border: none;
   background: transparent; color: var(--muted); font-size: var(--fs-1_3rem); line-height: 1;
   cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0;
 }
 .plan-remove:hover { background: var(--sage-soft); }
 .plan-remove:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .plan-row:first-child { border-top: none; }
-.plan-row input[type="checkbox"] { width: 24px; height: 24px; flex: none; accent-color: var(--sage); }
+.plan-row input[type="checkbox"] { width: var(--sp-24px); height: var(--sp-24px); flex: none; accent-color: var(--sage); }
 .plan-row .plan-name { flex: 1; font-weight: 600; font-size: var(--fs-0_9rem); }
 .plan-row .plan-pattern { font-size: var(--fs-0_85rem); color: var(--muted); font-weight: 400; display: block; }
-.plan-row .plan-detail { width: 110px; flex: none; margin: 0; }
+.plan-row .plan-detail { width: var(--sz-110px); flex: none; margin: 0; }
 
 /* More sheet: slides up from above the tab bar. Effects, Companion,
    Settings live here now that the bar has five tabs. */
@@ -1624,30 +1691,30 @@ li.done-move .move-name { color: var(--tone-5c6656); }
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 151;
   background: var(--card-bg);
   border-top: 1px solid var(--border);
-  border-radius: 20px 20px 0 0;
+  border-radius: var(--radius) var(--radius) 0 0;
   box-shadow: 0 -8px 28px var(--alpha-shadow-18);
   padding: var(--sp-10px) var(--sp-16px) calc(var(--sp-20px) + env(safe-area-inset-bottom));
-  max-width: 640px;
+  max-width: var(--sz-640px);
   margin: 0 auto;
 }
 .more-sheet-handle {
-  width: 40px; height: 5px; border-radius: 3px;
+  width: var(--sp-40px); height: var(--sp-5px); border-radius: var(--radius-3px);
   background: var(--tone-e5e0d5); margin: var(--sp-4px) auto var(--sp-12px);
 }
 .more-item {
   display: flex; align-items: center; gap: var(--sp-14px);
-  width: 100%; min-height: 56px;
+  width: 100%; min-height: var(--target-56px);
   font: inherit; font-weight: 600; font-size: var(--fs-1_05rem); color: var(--ink);
   background: none; border: none; border-bottom: 1px solid var(--tone-efe9d6);
   padding: var(--sp-12px) var(--sp-4px); cursor: pointer; text-align: left;
 }
 .more-item:last-of-type { border-bottom: none; }
 .more-item-icon {
-  width: 40px; height: 40px; border-radius: 50%;
+  width: var(--sp-40px); height: var(--sp-40px); border-radius: 50%;
   background: var(--sage-soft); color: var(--sage-deep);
   display: flex; align-items: center; justify-content: center; flex: none;
 }
-.more-item-icon svg { width: 22px; height: 22px; }
+.more-item-icon svg { width: var(--sz-22px); height: var(--sz-22px); }
 .more-item-label { flex: 1; }
 .more-sheet-title { margin: 0 var(--sp-4px) var(--sp-4px); font-weight: 700; font-size: var(--fs-1_1rem); }
 .more-item-chevron { color: var(--muted); font-size: var(--fs-1_3rem); line-height: 1; }
@@ -1659,7 +1726,7 @@ li.done-move .move-name { color: var(--tone-5c6656); }
    row. Compact, but never below 44px tall; they wrap to two rows only
    on very narrow screens. */
 .weight-actions { display: flex; gap: var(--sp-8px); flex-wrap: wrap; margin: var(--sp-2px) 0 var(--sp-6px); }
-.weight-actions .btn { flex: 1 1 150px; min-height: 44px; padding: var(--sp-10px) var(--sp-12px); font-size: var(--fs-0_9rem); }
+.weight-actions .btn { flex: 1 1 150px; padding: var(--sp-10px) var(--sp-12px); font-size: var(--fs-0_9rem); }
 .weight-hero-label { color: var(--muted); margin: 0; font-size: var(--fs-0_9rem); }
 .weight-hero-num {
   font-family: var(--font-heading);
@@ -1674,7 +1741,7 @@ li.done-move .move-name { color: var(--tone-5c6656); }
    range, and the healthy range for this height. Calm and compact. */
 .bmi-over { text-align: center; color: var(--muted); margin: var(--sp-2px) 0 0; font-size: var(--fs-0_9rem); }
 .bmi-over:empty { display: none; }
-.bmi-healthy { text-align: center; margin: var(--sp-10px) auto 0; padding: var(--sp-10px) var(--sp-14px); max-width: 340px; background: var(--sage-tint); border-radius: 12px; }
+.bmi-healthy { text-align: center; margin: var(--sp-10px) auto 0; padding: var(--sp-10px) var(--sp-14px); max-width: var(--sz-340px); background: var(--sage-tint); border-radius: var(--radius-12px); }
 .bmi-healthy p { margin: 0; font-size: var(--fs-0_85rem); color: var(--sage-deep); line-height: 1.5; }
 .bmi-healthy .bmi-cutoffs { margin-top: var(--sp-4px); font-size: var(--fs-0_85rem); color: var(--muted); }
 
@@ -1770,8 +1837,8 @@ html[data-text-size="large"] body { font-size: var(--fs-18px); }
 }
 .chat-header h2 { margin: 0; }
 .chat-header-avatar {
-  width: 34px;
-  height: 26px;
+  width: var(--sz-34px);
+  height: var(--sz-26px);
   flex: none;
 }
 
@@ -1811,7 +1878,7 @@ html[data-text-size="large"] body { font-size: var(--fs-18px); }
 /* Settings pickers: Companion avatar, theme, text size. */
 .picker-fieldset {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-12px);
   padding: var(--sp-10px) var(--sp-12px);
   margin: var(--sp-12px) 0;
 }
@@ -1823,7 +1890,7 @@ html[data-text-size="large"] body { font-size: var(--fs-18px); }
   display: flex;
   align-items: center;
   gap: var(--sp-10px);
-  min-height: 44px;
+  min-height: var(--target-44px);
   font-weight: 400;
   margin: var(--sp-4px) 0;
   cursor: pointer;
@@ -1836,20 +1903,20 @@ html[data-text-size="large"] body { font-size: var(--fs-18px); }
 }
 .avatar-thumb {
   flex: none;
-  width: 40px;
-  height: 30px;
+  width: var(--sp-40px);
+  height: var(--sz-30px);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .avatar-thumb img {
-  width: 40px;
-  height: 30px;
+  width: var(--sp-40px);
+  height: var(--sz-30px);
   object-fit: contain;
 }
 .theme-swatch {
-  width: 28px;
-  height: 28px;
+  width: var(--sp-28px);
+  height: var(--sp-28px);
   border-radius: 50%;
   flex: none;
   border: 1px solid var(--border);
@@ -1870,7 +1937,7 @@ html[data-text-size="large"] body { font-size: var(--fs-18px); }
 /* v080: the Dietary chips sit behind a "More filters" disclosure, so
    Meal and search fit in the first viewport. */
 .kitchen-list { display: grid; gap: var(--sp-12px); margin: var(--sp-4px) 0 var(--sp-12px); }
-.kitchen-photo { width: 100%; height: 200px; object-fit: cover; border-radius: var(--radius-sm); display: block; }
+.kitchen-photo { width: 100%; height: var(--sz-200px); object-fit: cover; border-radius: var(--radius-sm); display: block; }
 .kitchen-credit { font-size: var(--fs-0_75rem); color: var(--muted); margin: var(--sp-2px) 0 var(--sp-8px); }
 /* Recipe source line (v048): a compact muted line under the name and
    calories on Kitchen cards, and at the end of the recipe modal. */
@@ -1883,11 +1950,11 @@ html[data-text-size="large"] body { font-size: var(--fs-18px); }
 
 /* Recipe detail tag chips (v076): rounded pills under the title. */
 .recipe-tag-chips { display: flex; flex-wrap: wrap; gap: var(--sp-6px); margin: var(--sp-2px) 0 var(--sp-10px); }
-.recipe-tag-chip { font-size: var(--fs-0_85rem); padding: var(--sp-4px) var(--sp-10px); border-radius: 999px; border: 1px solid var(--sage-border); background: var(--card-bg); color: var(--ink); }
+.recipe-tag-chip { font-size: var(--fs-0_85rem); padding: var(--sp-4px) var(--sp-10px); border-radius: var(--radius-pill); border: 1px solid var(--sage-border); background: var(--card-bg); color: var(--ink); }
 /* Recipe calorie ring (v076): SVG ring with calories in the center and
    the macro split below. Brand colors only: sage, bright gold, sage-light. */
 .recipe-ring-wrap { display: flex; align-items: center; gap: var(--sp-16px); margin: var(--sp-4px) 0 var(--sp-8px); }
-.recipe-ring { position: relative; width: 120px; height: 120px; flex: none; }
+.recipe-ring { position: relative; width: var(--sz-120px); height: var(--sz-120px); flex: none; }
 .recipe-ring svg { display: block; }
 .recipe-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .recipe-ring-center b { font-size: var(--fs-1_5rem); line-height: 1; color: var(--ink); }
@@ -1896,7 +1963,7 @@ html[data-text-size="large"] body { font-size: var(--fs-18px); }
 .recipe-ring-macro { display: flex; align-items: baseline; gap: var(--sp-6px); }
 .recipe-ring-macro b { font-size: var(--fs-1_05em); }
 .recipe-ring-macro span { font-size: var(--fs-0_9rem); color: var(--muted); }
-.recipe-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; align-self: center; }
+.recipe-dot { width: var(--sp-10px); height: var(--sp-10px); border-radius: 50%; flex: none; align-self: center; }
 /* Recipe nutrition details (v076): expandable saturated fat and
    per-serving note. The ring and macro summary stay visible. */
 .kitchen-nutrition { margin: var(--sp-4px) 0 0; font-size: var(--fs-0_9rem); }
@@ -1912,13 +1979,13 @@ canvas { max-width: 100%; height: auto; display: block; }
 
 /* Compact Today cards (v034): 7-day strip, meal rows, weight card. */
 .week-strip { display:flex; gap:var(--sp-4px); margin:var(--sp-8px) 0 var(--sp-4px); }
-.week-day { flex:1; border:1px solid var(--border); background:var(--card-bg); border-radius:8px; padding:var(--sp-4px) 0 var(--sp-3px); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:var(--sp-4px); font:inherit; }
+.week-day { flex:1; border:1px solid var(--border); background:var(--card-bg); border-radius:var(--radius-8px); padding:var(--sp-4px) 0 var(--sp-3px); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:var(--sp-4px); font:inherit; }
 
 /* v052: the week strip fills day by day. A logged day grows a short
    gold bar at its base, 0.35s ease, when the strip renders. */
 .week-day { position: relative; }
-.week-fill { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); display: block; height: 3px; width: 0; background: var(--gold); border-radius: 2px; transition: width 0.35s ease; }
-.week-strip.filled .week-fill { width: 24px; }
+.week-fill { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); display: block; height: var(--sp-3px); width: 0; background: var(--gold); border-radius: var(--radius-2px); transition: width 0.35s ease; }
+.week-strip.filled .week-fill { width: var(--sp-24px); }
 .week-day .week-letter { font-size:var(--fs-0_7rem); color:var(--muted); }
 .week-day .week-num { font-size:var(--fs-0_85rem); font-weight:700; color:var(--sage-dark); }
 .week-day.today .week-num { color:var(--sage); }
@@ -1935,15 +2002,22 @@ canvas { max-width: 100%; height: auto; display: block; }
 .meal-total { font-size:var(--fs-0_85em); flex:1; }
 
 /* GLP-1 quick actions (v035): three links in one row on Today. */
+/* v050 (audit item 7): the row stands on the grid language in its own
+   class; the inline flex shares and nowrap that squeezed the three
+   labels at 320px stand retired. The Set shot day button, when it
+   stands, takes a full row under the three. */
+.today-quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: var(--sp-8px); }
+.today-quick-actions .btn { width: 100%; min-width: 0; margin: 0; padding-left: var(--sp-6px); padding-right: var(--sp-6px); white-space: normal; }
+.today-quick-actions #goto-shot-day-btn { grid-column: 1 / -1; order: 4; padding-left: var(--sp-8px); padding-right: var(--sp-8px); }
 
 /* Compact slider rows (v036): water and movement as one row with the
    big amount and the goal, a horizontal slider, and a slim progress
    bar. Sage slider, gold progress fill, sage when the goal is met. */
-.slider-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12px); }
-.slider-amount { background: none; border: none; padding: 0; margin: 0; cursor: pointer; font: inherit; color: inherit; text-align: left; display: flex; align-items: baseline; gap: var(--sp-6px); min-height: 44px; }
+.slider-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-12px); } /* v050 (audit item 10): the row may wrap when its contents cannot fit. */
+.slider-amount { background: none; border: none; padding: 0; margin: 0; cursor: pointer; font: inherit; color: inherit; text-align: left; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-6px); min-height: var(--target-44px); } /* v050 (audit item 10): the amount and its goal may wrap inside the button. */
 .slider-amount:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.slider-goal { color: var(--muted); font-size: var(--fs-0_9rem); white-space: nowrap; }
-.goal-slider { width: 100%; margin: var(--sp-10px) 0 var(--sp-8px); accent-color: var(--sage); height: 28px; display: block; }
+.slider-goal { color: var(--muted); font-size: var(--fs-0_9rem); white-space: normal; } /* v050 (audit item 10): the nowrap stands retired, so the goal wraps whole at the Large text setting. */
+.goal-slider { width: 100%; margin: var(--sp-10px) 0 var(--sp-8px); accent-color: var(--sage); height: var(--target-44px); display: block; }
 
 /* v057: the Settings macro percentage sliders fill with the macro
    color up to the thumb, like the Today bars. The fill percentage
@@ -1952,11 +2026,11 @@ canvas { max-width: 100%; height: auto; display: block; }
 #set-carbs-pct-slider { --fill: #5A6B52; }
 #set-fat-pct-slider { --fill: #DCC9A3; }
 .goal-slider.pct-fill { -webkit-appearance: none; appearance: none; background: transparent; }
-.goal-slider.pct-fill::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--fill) var(--fill-pct, 0%), var(--tone-edebe3) var(--fill-pct, 0%)); }
-.goal-slider.pct-fill::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--tone-ffffff); border: 2px solid var(--fill); box-shadow: 0 1px 3px var(--alpha-black-25); margin-top: var(--sp-neg6px); cursor: ew-resize; }
-.goal-slider.pct-fill::-moz-range-track { height: 6px; border-radius: 3px; background: var(--tone-edebe3); }
-.goal-slider.pct-fill::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--fill); }
-.goal-slider.pct-fill::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--tone-ffffff); border: 2px solid var(--fill); box-shadow: 0 1px 3px var(--alpha-black-25); cursor: ew-resize; }
+.goal-slider.pct-fill::-webkit-slider-runnable-track { height: var(--sp-6px); border-radius: var(--radius-3px); background: linear-gradient(to right, var(--fill) var(--fill-pct, 0%), var(--tone-edebe3) var(--fill-pct, 0%)); }
+.goal-slider.pct-fill::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: var(--sp-28px); height: var(--sp-28px); border-radius: 50%; background: var(--tone-ffffff); border: 2px solid var(--fill); box-shadow: 0 1px 3px var(--alpha-black-25); margin-top: var(--sp-neg11px); cursor: ew-resize; }
+.goal-slider.pct-fill::-moz-range-track { height: var(--sp-6px); border-radius: var(--radius-3px); background: var(--tone-edebe3); }
+.goal-slider.pct-fill::-moz-range-progress { height: var(--sp-6px); border-radius: var(--radius-3px); background: var(--fill); }
+.goal-slider.pct-fill::-moz-range-thumb { width: var(--sp-28px); height: var(--sp-28px); border-radius: 50%; background: var(--tone-ffffff); border: 2px solid var(--fill); box-shadow: 0 1px 3px var(--alpha-black-25); cursor: ew-resize; }
 .slider-amount .big-number { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; }
 
 /* Compact Today (v036): tighter cards on Today only, so the tab reads
@@ -1970,25 +2044,25 @@ canvas { max-width: 100%; height: auto; display: block; }
 .progress-small { color: var(--sage-dark); }
 .week-bars { display: flex; gap: var(--sp-6px); margin-top: var(--sp-12px); }
 .week-bar-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
-.week-bar-val { font-size: var(--fs-0_75rem); line-height: 1.2; min-height: 1.2em; color: var(--sage-deep); }
-.week-bar-track { width: 100%; height: 110px; display: flex; align-items: flex-end; justify-content: center; }
+.week-bar-val { font-size: var(--fs-0_75rem); line-height: 1.2; min-height: var(--sz-1_2em); color: var(--sage-deep); }
+.week-bar-track { width: 100%; height: var(--sz-110px); display: flex; align-items: flex-end; justify-content: center; }
 /* v080: per-macro charts are shorter; the stacked chart stays full height. */
 #progress-protein-card .week-bar-track,
 #progress-carbs-card .week-bar-track,
 #progress-fat-card .week-bar-track,
-#progress-weight-card .week-bar-track { height: 64px; }
-.week-bar { width: 100%; max-width: 30px; border-radius: 6px 6px 0 0; }
+#progress-weight-card .week-bar-track { height: var(--sz-64px); }
+.week-bar { width: 100%; max-width: var(--sz-30px); border-radius: var(--radius-6px) var(--radius-6px) 0 0; }
 .week-bar-empty { background: var(--tone-edebe3); }
 .week-bar-day { font-size: var(--fs-0_85rem); color: var(--sage); margin-top: var(--sp-6px); }
 
 /* v052: weekly stacked macro bars (Progress). Protein first, then
    carbs, then fat, in brand colors only. The column rounds at the
    top; the fill grows gently when the view renders. */
-.stack-bar { display: flex; flex-direction: column; width: 100%; max-width: 30px; height: 0; border-radius: 6px 6px 0 0; overflow: hidden; transition: height 0.35s ease; }
+.stack-bar { display: flex; flex-direction: column; width: 100%; max-width: var(--sz-30px); height: 0; border-radius: var(--radius-6px) var(--radius-6px) 0 0; overflow: hidden; transition: height 0.35s ease; }
 #progress-bars-stack.filled .stack-bar { height: var(--h); }
 .stack-bar i { display: block; width: 100%; flex: none; }
 .stack-legend { display: flex; gap: var(--sp-14px); justify-content: center; flex-wrap: wrap; margin: var(--sp-10px) 0 0; font-size: var(--fs-0_85rem); color: var(--sage-dark); }
-.stack-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: var(--sp-5px); vertical-align: -1px; }
+.stack-legend i { display: inline-block; width: var(--sp-10px); height: var(--sp-10px); border-radius: var(--radius-3px); margin-right: var(--sp-5px); vertical-align: -1px; }
 .avg-table { width: 100%; border-collapse: collapse; margin: var(--sp-12px) 0 0; font-size: var(--fs-0_9rem); }
 .avg-table th, .avg-table td { padding: var(--sp-6px) var(--sp-4px); text-align: right; border-top: 1px solid var(--border); }
 .avg-table th:first-child, .avg-table td:first-child { text-align: left; }
@@ -2010,7 +2084,7 @@ canvas { max-width: 100%; height: auto; display: block; }
 .section-toggle-title { font-size: var(--fs-1_2rem); font-weight: 700; line-height: 1.3; }
 .section-toggle-summary { flex: 1; font-family: var(--font-body); font-size: var(--fs-0_9rem); color: var(--muted); text-align: right; line-height: 1.4; }
 .section-toggle-chevron { color: var(--gold-deep); font-family: var(--font-heading); font-size: var(--fs-1_125rem); line-height: 1; flex: none; }
-.section-toggle:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.section-toggle:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-4px); }
 .movement-subhead { font-size: var(--fs-1_2rem); font-weight: 700; margin: var(--sp-14px) 0 var(--sp-8px); line-height: 1.3; }
 
 /* Compact macro rows: name and numbers on one line, a thin bar below,
@@ -2032,17 +2106,17 @@ canvas { max-width: 100%; height: auto; display: block; }
 .kitchen-photo-body strong { font-family: var(--font-heading); font-size: var(--fs-1rem); line-height: 1.3; color: var(--sage-dark); }
 .kitchen-nutrition { font-size: var(--fs-0_82rem); font-weight: 600; color: var(--sage-dark); line-height: 1.4; }
 .kitchen-photo-body .muted { font-size: var(--fs-0_85rem); white-space: normal; overflow-wrap: break-word; }
-.kitchen-favorite { position: absolute; top: var(--sp-8px); right: var(--sp-8px); width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--alpha-43_43_40-55); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; font-family: var(--font-body); }
+.kitchen-favorite { position: absolute; top: var(--sp-8px); right: var(--sp-8px); width: var(--sp-44px); height: var(--sp-44px); border-radius: 50%; border: none; background: var(--alpha-43_43_40-55); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; font-family: var(--font-body); }
 .kitchen-favorite:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.recipe-placeholder { display: flex; align-items: center; justify-content: center; width: 100%; height: 180px; border-radius: var(--radius-sm); }
-.recipe-placeholder img { width: 72px; height: 55px; object-fit: contain; }
+.recipe-placeholder { display: flex; align-items: center; justify-content: center; width: 100%; height: var(--sz-180px); border-radius: var(--radius-sm); }
+.recipe-placeholder img { width: var(--sz-72px); height: var(--sz-55px); object-fit: contain; }
 
 /* Simple meals row: horizontal cards with a macro highlight. */
 
 /* Compact Companion header: smaller avatar and heading, and the
    privacy note as one line with the full text behind a tap. */
 .chat-header-compact { gap: var(--sp-8px); }
-.chat-header-compact .chat-header-avatar { width: 26px; height: 20px; }
+.chat-header-compact .chat-header-avatar { width: var(--sz-26px); height: var(--sp-20px); }
 .chat-header-compact h2 { font-size: var(--fs-1_125rem); line-height: 1.3; }
 .chat-privacy { margin: var(--sp-8px) 0 var(--sp-12px); }
 .chat-privacy summary { font-size: var(--fs-0_85rem); color: var(--muted); cursor: pointer; line-height: 1.4; }
@@ -2088,7 +2162,7 @@ canvas { max-width: 100%; height: auto; display: block; }
 .macro-adjust-line { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8px); }
 .macro-adjust-name { font-weight: 700; font-size: var(--fs-1rem); }
 .stepper-btn {
-  flex: none; width: 44px; height: 44px; border-radius: 50%;
+  flex: none; width: var(--sp-44px); height: var(--sp-44px); border-radius: 50%;
   border: 1px solid var(--border); background: transparent; color: var(--sage);
   font-family: inherit; font-size: var(--fs-1_125rem); font-weight: 400; line-height: 1; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; padding: 0;
@@ -2096,7 +2170,7 @@ canvas { max-width: 100%; height: auto; display: block; }
 }
 .stepper-btn:active { background: var(--sage-soft); border-color: var(--sage); }
 /* v080: the Movement steppers are 44px, a comfortable tap target. */
-#fitness-card .stepper-btn { width: 44px; height: 44px; }
+#fitness-card .stepper-btn { width: var(--sp-44px); height: var(--sp-44px); }
 .stepper-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* The macro steppers carry their row's color, darker for contrast. */
 .stepper-protein { color: var(--gold-deep); }
@@ -2110,7 +2184,7 @@ html[data-theme="dark"] .stepper-fat { color: var(--tone-dcc9a3); }
    display:none), so the input is focusable at tap time and iOS
    summons the keyboard from the tap. .hidden still marks closed, so
    the open/closed state reads the same as before. */
-.inline-add { overflow: hidden; max-height: 240px; opacity: 1; transition: max-height .25s ease, opacity .2s ease; }
+.inline-add { overflow: hidden; max-height: var(--sz-240px); opacity: 1; transition: max-height .25s ease, opacity .2s ease; }
 .inline-add.hidden { display: block; max-height: 0; opacity: 0; pointer-events: none; }
 
 /* The strength empty state sits close under Add exercise and ends
@@ -2129,17 +2203,17 @@ html[data-theme="dark"] .stepper-fat { color: var(--tone-dcc9a3); }
 /* L1: every checkbox is 24px, the WCAG 2.2 AA minimum target size.
    The setup Terms checkbox has no scoped rule, so this generic rule
    covers it too. */
-input[type="checkbox"] { width: 24px; height: 24px; }
+input[type="checkbox"] { width: var(--sp-24px); height: var(--sp-24px); }
 /* Radios and checkboxes take the brand sage accent everywhere; the
    Appearance settings radios otherwise render in the system blue. */
 input[type="radio"], input[type="checkbox"] { accent-color: var(--sage); }
-.shopping-row input[type="checkbox"] { width: 24px; height: 24px; flex: none; accent-color: var(--sage); }
+.shopping-row input[type="checkbox"] { width: var(--sp-24px); height: var(--sp-24px); flex: none; accent-color: var(--sage); }
 .shopping-text { flex: 1; }
 .shopping-done { text-decoration: line-through; color: var(--muted); }
-.shopping-remove, .pantry-remove { border: none; background: none; font-family: inherit; font-size: var(--fs-1_125rem); line-height: 1; color: var(--muted); cursor: pointer; padding: var(--sp-6px) var(--sp-10px); min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; flex: none; } /* v014: the box measured 22.3x21.6, under the 24px WCAG 2.5.8 floor; 44x44 matches the app standard */
+.shopping-remove, .pantry-remove { border: none; background: none; font-family: inherit; font-size: var(--fs-1_125rem); line-height: 1; color: var(--muted); cursor: pointer; padding: var(--sp-6px) var(--sp-10px); min-width: var(--sp-44px); min-height: var(--target-44px); display: inline-flex; align-items: center; justify-content: center; flex: none; } /* v014: the box measured 22.3x21.6, under the 24px WCAG 2.5.8 floor; 44x44 matches the app standard */
 .pantry-list { display: grid; gap: var(--sp-6px); }
 .pantry-row { display: flex; align-items: center; gap: var(--sp-8px); padding: var(--sp-6px) var(--sp-10px); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card-bg); }
-.pantry-row input[type="checkbox"] { width: 24px; height: 24px; flex: none; accent-color: var(--sage); }
+.pantry-row input[type="checkbox"] { width: var(--sp-24px); height: var(--sp-24px); flex: none; accent-color: var(--sage); }
 .pantry-row span { flex: 1; }
 
 /* Fitness card rows (v094): short summary rows that open their detail
@@ -2148,20 +2222,20 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--sage); }
 .fitness-row-label { font-size:var(--fs-1rem); font-weight:700; color:var(--sage-dark); line-height:1.3; }
 .fitness-row-status { flex:1; font-size:var(--fs-0_9rem); color:var(--muted); text-align:right; line-height:1.4; }
 .fitness-row .section-toggle-chevron { color:var(--gold-deep); font-size:var(--fs-1_125rem); line-height:1; flex:none; }
-.fitness-row:focus-visible { outline:3px solid var(--focus); outline-offset:2px; border-radius:4px; }
+.fitness-row:focus-visible { outline:3px solid var(--focus); outline-offset:2px; border-radius:var(--radius-4px); }
 /* Strength detail tabs (v094): My Exercises, History, All Exercises. */
 .strength-tabs { display:flex; gap:var(--sp-4px); border-bottom:1px solid var(--border); margin:var(--sp-12px) 0 0; }
-.strength-tab { background:none; border:none; border-bottom:2px solid transparent; padding:var(--sp-8px) var(--sp-10px); font:inherit; font-size:var(--fs-0_95rem); color:var(--muted); cursor:pointer; }
+.strength-tab { background:none; border:none; border-bottom:2px solid transparent; min-height:var(--target-44px); padding:var(--sp-8px) var(--sp-10px); font:inherit; font-size:var(--fs-0_95rem); color:var(--muted); cursor:pointer; }
 .strength-tab[aria-selected="true"] { color:var(--sage-dark); font-weight:700; border-bottom-color:var(--sage); }
-.strength-tab:focus-visible { outline:3px solid var(--focus); outline-offset:2px; border-radius:4px; }
+.strength-tab:focus-visible { outline:3px solid var(--focus); outline-offset:2px; border-radius:var(--radius-4px); }
 
 /* v109: compact strength rows, the routine picker, the swap picker,
    and the library search and chips. */
 .routine-picker { display: flex; flex-wrap: wrap; gap: var(--sp-8px); margin: 0 0 var(--sp-12px); }
 .routine-pick-active { background: var(--gold); border-color: var(--gold-dark); color: var(--tone-2d2d2d); font-weight: 600; }
 .routine-row-head { display: flex; align-items: center; gap: var(--sp-8px); }
-.routine-row-toggle { flex: 1 1 auto; min-width: 0; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
-.routine-row-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.routine-row-toggle { flex: 1 1 auto; min-width: 0; min-height: var(--target-44px); text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.routine-row-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-6px); }
 .routine-row-head label { flex: 0 0 auto; margin: 0; }
 .routine-row-head .btn { flex: 0 0 auto; }
 .routine-row-detail { margin-top: var(--sp-8px); }
@@ -2174,16 +2248,16 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--sage); }
 .lib-tools { margin-bottom: var(--sp-12px); }
 #strength-lib-search { display: block; width: 100%; margin-bottom: var(--sp-8px); }
 /* v120: the Strength search fields are bigger and easier to tap. */
-#strength-lib-search, .swap-search { font-size: var(--fs-1_05rem); padding: var(--sp-12px) var(--sp-14px); min-height: 52px; border-radius: 12px; }
+#strength-lib-search, .swap-search { font-size: var(--fs-1_05rem); padding: var(--sp-12px) var(--sp-14px); min-height: var(--target-52px); border-radius: var(--radius-12px); }
 .lib-chips { display: flex; flex-wrap: wrap; gap: var(--sp-8px); }
 /* v120: All Exercises rows are polished cards with a muscle-group
    visual tile (sage with a gold line drawing) beside the name. */
 .lib-exercise { display: flex; gap: var(--sp-12px); align-items: flex-start; }
-.lib-ex-thumb { flex: none; width: 56px; height: 56px; border-radius: 12px; background: var(--sage); display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.lib-ex-thumb svg { width: 56px; height: 56px; display: block; }
+.lib-ex-thumb { flex: none; width: var(--sz-56px); height: var(--sz-56px); border-radius: var(--radius-12px); background: var(--sage); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.lib-ex-thumb svg { width: var(--sz-56px); height: var(--sz-56px); display: block; }
 .lib-ex-main { flex: 1; min-width: 0; }
 .lib-ex-muscle { margin: var(--sp-2px) 0 0; font-size: var(--fs-0_82rem); color: var(--muted); }
-.ex-tag { display: inline-block; font-size: var(--fs-0_75rem); line-height: 1.2; padding: var(--sp-2px) var(--sp-6px); margin-left: var(--sp-6px); border: 1px solid var(--sage); border-radius: 999px; color: var(--sage-dark); background: var(--sage-tint); white-space: nowrap; }
+.ex-tag { display: inline-block; font-size: var(--fs-0_75rem); line-height: 1.2; padding: var(--sp-2px) var(--sp-6px); margin-left: var(--sp-6px); border: 1px solid var(--sage); border-radius: var(--radius-pill); color: var(--sage-dark); background: var(--sage-tint); white-space: nowrap; }
 .lib-chip-active { background: var(--gold); border-color: var(--gold-dark); color: var(--tone-2d2d2d); font-weight: 600; }
 
 /* Subscription lock banner (December 2026): shown at the top of
@@ -2192,7 +2266,7 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--sage); }
 .sub-lock-banner {
   border: 2px solid var(--gold);
   background: var(--gold-soft);
-  border-radius: 16px;
+  border-radius: var(--radius-16px);
   padding: var(--sp-14px) var(--sp-16px);
   margin: 0 0 var(--sp-14px);
 }
@@ -2216,11 +2290,11 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--sage); }
    can be crushed by a button sharing the row (the owner's
    Dec 7, 2026 finding: the sites field's placeholder clipped
    mid-word beside Add your own). */
-.custom-list-input { flex: 1 1 100%; padding: var(--sp-0_55em) var(--sp-0_7em); border: 1px solid var(--input-border, var(--input-border)); border-radius: 10px; font: inherit; color: var(--ink, var(--tone-2b2b28)); background: var(--cream, var(--tone-fdfbf7)); }
-.custom-list-msg { min-height: 1.2em; margin: var(--sp-2px) 0 0; }
+.custom-list-input { flex: 1 1 100%; padding: var(--sp-0_55em) var(--sp-0_7em); border: 1px solid var(--input-border, var(--input-border)); border-radius: var(--radius-10px); font: inherit; color: var(--ink, var(--tone-2b2b28)); background: var(--cream, var(--tone-fdfbf7)); }
+.custom-list-msg { min-height: var(--sz-1_2em); margin: var(--sp-2px) 0 0; }
 .custom-food-macros { display: flex; gap: var(--sp-6px); flex-wrap: wrap; flex: 1 1 100%; }
 .custom-food-macro { display: flex; flex-direction: column; font-size: var(--fs-0_85rem); color: var(--muted, var(--tone-6e6a5e)); }
-.custom-food-macro input { width: 92px; padding: var(--sp-0_4em) var(--sp-0_5em); border: 1px solid var(--input-border, var(--input-border)); border-radius: 10px; font: inherit; color: var(--ink, var(--tone-2b2b28)); background: var(--cream, var(--tone-fdfbf7)); }
+.custom-food-macro input { width: var(--sz-92px); padding: var(--sp-0_4em) var(--sp-0_5em); border: 1px solid var(--input-border, var(--input-border)); border-radius: var(--radius-10px); font: inherit; color: var(--ink, var(--tone-2b2b28)); background: var(--cream, var(--tone-fdfbf7)); }
 
 
 /* Reflow at very narrow widths (v014, WCAG 1.4.4 and 1.4.10):
@@ -2252,7 +2326,7 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--sage); }
 .movement-quickadd { display: flex; align-items: center; gap: var(--sp-8px); flex-wrap: wrap; }
 .movement-quickadd-label { font-size: var(--fs-0_85rem); color: var(--muted); flex: none; }
 #movement-preset-row { display: flex; gap: var(--sp-6px); flex-wrap: wrap; flex: 1 1 200px; min-width: 0; padding: var(--sp-2px) 0; }
-.preset-chip { flex: none; min-height: 40px; padding: var(--sp-6px) var(--sp-12px); font-size: var(--fs-0_9rem); }
+.preset-chip { flex: none; min-height: var(--target-44px); padding: var(--sp-6px) var(--sp-12px); font-size: var(--fs-0_9rem); }
 
 /* Personalisation (v016): a Today card the user hid carries
    user-hidden alongside whatever visibility the app itself
@@ -2303,12 +2377,12 @@ input[type="date"] { min-width: 0; }
 .kitchen-filters { gap: var(--sp-8px); }
 .kitchen-filter-controls { display: flex; gap: var(--sp-8px); flex-wrap: wrap; align-items: end; }
 .kitchen-filter-field { display: block; margin: 0; flex: 1 1 100px; min-width: 0; font-weight: 600; font-size: var(--fs-0_9rem); }
-.kitchen-filter-field select { height: 48px; }
+.kitchen-filter-field select { height: var(--sz-48px); }
 .kitchen-filter-field-label { display: block; margin: 0 0 var(--sp-6px); font-weight: 600; font-size: var(--fs-0_9rem); }
-.kitchen-dietary-btn { width: 100%; min-height: 44px; }
+.kitchen-dietary-btn { width: 100%; min-height: var(--target-44px); }
 .kitchen-dietary-panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card-bg); padding: var(--sp-6px) var(--sp-12px); }
-.kitchen-dietary-row { display: flex; align-items: center; gap: var(--sp-10px); margin: 0; padding: var(--sp-10px) 0; font-weight: 500; min-height: 44px; box-sizing: border-box; cursor: pointer; }
-.kitchen-dietary-row input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--sage); }
+.kitchen-dietary-row { display: flex; align-items: center; gap: var(--sp-10px); margin: 0; padding: var(--sp-10px) 0; font-weight: 500; min-height: var(--target-44px); box-sizing: border-box; cursor: pointer; }
+.kitchen-dietary-row input { width: var(--sz-22px); height: var(--sz-22px); flex: none; margin: 0; accent-color: var(--sage); }
 .kitchen-dietary-row + .kitchen-dietary-row { border-top: 1px solid var(--border); }
 .kitchen-filter-summary { display: flex; align-items: center; gap: var(--sp-10px); flex-wrap: wrap; margin: 0; font-size: var(--fs-0_9rem); }
 /* v043 blocker fix (independent review, December 11, 2026): the global
@@ -2322,8 +2396,8 @@ input[type="date"] { min-width: 0; }
 .sr-row-btns { display: flex; gap: var(--sp-6px); flex: none; flex-wrap: wrap; }
 .sr-day { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-10px) var(--sp-12px); margin: var(--sp-8px) 0; }
 .sr-day-head { display: flex; align-items: center; gap: var(--sp-10px); margin: 0; font-weight: 600; }
-.sr-day-head input[type="checkbox"] { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--sage); }
-.sr-day textarea { min-height: 74px; }
+.sr-day-head input[type="checkbox"] { width: var(--sz-22px); height: var(--sz-22px); flex: none; margin: 0; accent-color: var(--sage); }
+.sr-day textarea { min-height: var(--sz-74px); }
 
 /* Button unification (v018, phone-found defect, December 5,
    2026): one save treatment app-wide. Before v018 the app had
@@ -2360,21 +2434,21 @@ input[type="date"] { min-width: 0; }
    break-word wrap inside the span at the narrowest widths
    rather than running under the pill, and tiles keep a 52px
    floor and grow only when a name needs the room. */
-.feel-btn { flex-wrap: nowrap; min-height: 52px; height: auto; padding: var(--sp-8px) var(--sp-10px); font-size: var(--fs-0_82rem); }
+.feel-btn { flex-wrap: nowrap; min-height: var(--target-52px); height: auto; padding: var(--sp-8px) var(--sp-10px); font-size: var(--fs-0_82rem); }
 .feel-name { white-space: normal; overflow-wrap: break-word; min-width: 0; flex: 1 1 auto; }
 .feel-level { flex: 0 0 auto; font-size: var(--fs-0_72rem); padding: var(--sp-2px) var(--sp-7px); }
 
 /* Support chat (support automation step 3, December 5, 2026). The
    support chat reuses the Companion chat classes; only the log height
    and the escalation email button need rules of their own. */
-.support-chat-log { max-height: 40vh; }
+.support-chat-log { max-height: var(--sz-40vh); }
 .support-chat-email { align-self: flex-start; margin: 0 0 var(--sp-10px); }
 
 /* v019 real-estate pass (audit December 5, 2026): the same content
    in less scroll. No target under 44px, no contrast change. */
 /* G1: the masthead becomes a slim one-line bar. */
 .app-header { display: flex; align-items: center; gap: var(--sp-10px); padding: var(--sp-10px) var(--sp-16px); }
-.app-header .header-lotus { width: 34px; height: 34px; flex: 0 0 auto; object-fit: contain; border-radius: var(--radius-sm); }
+.app-header .header-lotus { width: var(--sz-34px); height: var(--sz-34px); flex: 0 0 auto; object-fit: contain; border-radius: var(--radius-sm); }
 .app-header h1 { font-size: var(--fs-1_12rem); margin: 0; flex: 1 1 auto; min-width: 0; }
 .app-header .tagline { display: none; }
 /* T3: the backup nudge is a one-line banner. */
@@ -2384,13 +2458,13 @@ input[type="date"] { min-width: 0; }
 #backup-nudge > div { flex: 0 0 auto; }
 /* T6: the four Macros actions take a 2 by 2 grid. */
 .macro-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-10px); margin-top: var(--sp-12px); }
-.macro-actions .btn { width: 100%; margin-top: 0; min-height: 48px; }
+.macro-actions .btn { width: 100%; margin-top: 0; }
 /* W1: collapsed history rows truly hide their actions. The base
    .entry-actions rule sits after .hidden in this sheet and wins
    at equal specificity; this higher-specificity rule restores
    the collapse the v015 markup promises. */
 .entry-row .entry-actions.hidden { display: none; }
-.entry-row-head { min-height: 48px; }
+.entry-row-head { min-height: var(--target-48px); }
 /* W3: the stats row is one row of three compact tiles. */
 #tab-weight .stats-row { flex-wrap: nowrap; }
 #tab-weight .stat-card { flex: 1 1 0; min-width: 0; padding: var(--sp-10px) var(--sp-8px); }
@@ -2402,32 +2476,32 @@ input[type="date"] { min-width: 0; }
 .med-range-btn { min-width: 0; font-size: var(--fs-0_9rem); }
 /* K3: recipe grid cards tighten. */
 .kitchen-list { gap: var(--sp-10px); }
-.kitchen-photo-wrap .kitchen-photo { height: 110px; object-fit: cover; width: 100%; }
-.recipe-placeholder { height: 110px; }
+.kitchen-photo-wrap .kitchen-photo { height: var(--sz-110px); object-fit: cover; width: 100%; }
+.recipe-placeholder { height: var(--sz-110px); }
 .kitchen-photo-body { padding: var(--sp-8px) var(--sp-10px) var(--sp-10px); gap: 0; }
 .kitchen-photo-body strong { white-space: normal; overflow-wrap: break-word; }
 .kitchen-nutrition { white-space: normal; overflow-wrap: break-word; }
 /* K8: Show more returns to the standard height. */
-#more-kitchen { min-height: 48px; }
+#more-kitchen { min-height: var(--target-48px); }
 /* K4: the pantry staples fold. */
-.pantry-fold > summary { cursor: pointer; font-weight: 600; padding: var(--sp-10px) 0; min-height: 44px; }
+.pantry-fold > summary { cursor: pointer; font-weight: 600; padding: var(--sp-10px) 0; min-height: var(--target-44px); }
 /* SE3: closed Settings sections normalize to the slim summary. */
 #tab-settings details.card > summary { padding-top: var(--sp-6px); padding-bottom: var(--sp-6px); }
 /* M1: the More sheet rows take the standard height. */
-.more-item { min-height: 56px; padding-top: var(--sp-8px); padding-bottom: var(--sp-8px); }
+.more-item { min-height: var(--target-56px); padding-top: var(--sp-8px); padding-bottom: var(--sp-8px); }
 /* R1: the recipe modal tag chips take one scrolling row. */
 .recipe-tag-chips { display: flex; flex-wrap: wrap; gap: var(--sp-6px); padding-bottom: var(--sp-4px); }
 .recipe-tag-chip { flex: 0 1 auto; }
 .kitchen-actions { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; }
 .own-recipe-row { border-bottom: 1px solid var(--border); }
-.own-recipe-open { display: block; width: 100%; text-align: left; background: none; border: none; padding: var(--sp-10px) var(--sp-4px); cursor: pointer; font: inherit; color: inherit; min-height: 48px; }
+.own-recipe-open { display: block; width: 100%; text-align: left; background: none; border: none; padding: var(--sp-10px) var(--sp-4px); cursor: pointer; font: inherit; color: inherit; min-height: var(--target-48px); }
 .own-recipe-title { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .own-recipe-preview { display: block; color: var(--muted); font-size: var(--fs-0_88rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Help folds and slim empty states. */
-.help-fold > summary { cursor: pointer; font-weight: 600; padding: var(--sp-8px) 0; min-height: 44px; }
+.help-fold > summary { cursor: pointer; font-weight: 600; padding: var(--sp-8px) 0; min-height: var(--target-44px); }
 
 .meal-row-empty { padding-top: var(--sp-2px); padding-bottom: var(--sp-2px); }
-.meal-row-empty .meal-head { min-height: 36px; }
+.meal-row-empty .meal-head { min-height: var(--sz-36px); }
 #chat-not-connected { padding: var(--sp-14px) var(--sp-16px); }
 .more-close { display: none; }
 #measurement-list .empty-state, #photo-grid .empty-state { padding: var(--sp-10px) var(--sp-14px); }
@@ -2468,7 +2542,7 @@ input[type="date"] { min-width: 0; }
    actions keep 10px below the buttons, and Edit and Delete share
    the row evenly so no empty band sits beside them. */
 #tab-weight .stat-card { display: flex; flex-direction: column; }
-#tab-weight .stat-label { min-height: 3.1em; }
+#tab-weight .stat-label { min-height: var(--sz-3_1em); }
 /* v026 finding 3: the stat cards' own rhythm inside the card.
    The global .card p margin (8px above and below) outranks the
    stat rules and stacked air between the label, the value, and
@@ -2481,7 +2555,7 @@ input[type="date"] { min-width: 0; }
 #tab-weight #starting-weight-date { min-height: 0; }
 .entry-row-head { padding: var(--sp-10px) var(--sp-14px); }
 .entry-row .entry-actions { padding: 0 var(--sp-14px) var(--sp-10px); }
-.entry-row .entry-actions .btn { flex: 1 1 0; }
+.entry-row .entry-actions .btn { width: 100%; min-width: 0; margin: 0; } /* v050: the equal-share line stands retired; the .entry-actions grid governs. */
 /* Item 38: the recipe filter grid drops the base label margin
    that pushed its rows far apart (12px above and below every
    label, on top of the grid gap); the rows now sit on the grid
@@ -2576,7 +2650,7 @@ h1, h2, h3 { line-height: 1.3; }
 .card h3, .card h2.card-title { line-height: 1.3; }
 .empty-state {
   background: var(--sage-soft);
-  border-radius: 16px;
+  border-radius: var(--radius-16px);
   font-size: var(--fs-0_9rem);
 }
 .btn { transition: transform 0.1s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.18s ease, color 0.18s ease; }
@@ -2595,26 +2669,26 @@ details.card summary { line-height: 1.35; }
    carried the controls across the gap on the owner's phone; and
    every control in a shared row stands at one height. */
 .form-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.form-grid label { overflow: hidden; }
+.form-grid label { overflow: visible; } /* v050 (audit item 10): a long label wraps in full instead of clipping; the :has overrides for combo and dropdown labels below already stand at visible. */
 .form-grid input, .form-grid select, .form-grid textarea { max-width: 100%; }
-.form-grid input, .form-grid select { height: 48px; }
+.form-grid input, .form-grid select { height: var(--sz-48px); }
 .measure-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.measure-grid label { min-width: 0; overflow: hidden; }
-.measure-grid input { height: 48px; }
+.measure-grid label { min-width: 0; overflow: visible; } /* v050 (audit item 10): a long label wraps in full instead of clipping. */
+.measure-grid input { height: var(--sz-48px); }
 .form-grid input[type="date"], .form-grid input[type="time"],
 .measure-grid input[type="date"] {
   -webkit-appearance: none; appearance: none;
 }
 .form-flex-row { display: flex; gap: var(--sp-10px); flex-wrap: wrap; }
 .form-flex-row label { flex: 1 1 0; min-width: 0; }
-.form-flex-row input { max-width: 100%; height: 48px; }
+.form-flex-row input { max-width: 100%; height: var(--sz-48px); }
 /* Weight pills (finding 3): each card sizes to its own content
    instead of stretching to the tallest card; the three values
    stay on one line through the top labels' shared reserve, and
    the starting date rides its own full-width line under the
    row instead of stretching the first card. */
 #tab-weight .stats-row { align-items: flex-start; }
-.stat-date-line { margin: var(--sp-6px) var(--sp-2px) 0; font-size: var(--fs-0_9rem); color: var(--muted); min-height: 1.2em; }
+.stat-date-line { margin: var(--sp-6px) var(--sp-2px) 0; font-size: var(--fs-0_9rem); color: var(--muted); min-height: var(--sz-1_2em); }
 /* Routine chips (finding 5): two on each line. */
 .routine-picker { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8px); }
 .routine-picker .routine-pick { width: 100%; }
@@ -2649,7 +2723,7 @@ details.card summary { line-height: 1.35; }
    columns, one gap, every button full column width at one height,
    never sized to its label. The top margin seam stands. */
 .macro-links { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-10px); margin: var(--sp-10px) 0 var(--sp-12px); }
-.macro-links .btn { width: 100%; min-height: 48px; margin: 0; }
+.macro-links .btn { width: 100%; margin: 0; }
 /* v046: the Log food search row spaces its controls with margins on
    the same discipline as the macro links row, never flex gap. */
 .food-search-row { display: flex; align-items: center; margin-top: var(--sp-8px); }
@@ -2668,8 +2742,7 @@ details.card summary { line-height: 1.35; }
 
 /* v028 form actions: the Save and Cancel pair wraps instead of
    running past the screen edge at the narrowest widths. */
-.form-actions { flex-wrap: wrap; }
-.form-actions .btn { min-width: 0; }
+.form-actions { flex-wrap: wrap; } /* v050: kept as a harmless wrap guard; the v028 .form-actions .btn min-width: 0 line stands retired with the equal-share rule (audit item 6). */
 
 
 /* v030 phone recheck pass (December 6, 2026): five findings from
@@ -2773,16 +2846,16 @@ label:has(> .combo-list) { position: relative; }
   z-index: 50;
   margin-top: 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-12px);
   background: var(--cream);
-  max-height: 264px;
+  max-height: var(--sz-264px);
   overflow-x: hidden;
   overflow-y: auto;
 }
 .combo-option {
   display: block;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--target-44px);
   padding: var(--sp-10px) var(--sp-12px);
   background: none;
   border: none;
@@ -2800,10 +2873,10 @@ select.dd-native { display: none !important; }
 .dd-btn {
   display: block;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--target-44px);
   padding: var(--sp-10px) var(--sp-44px) var(--sp-10px) var(--sp-12px);
   border: 1px solid var(--input-border);
-  border-radius: 10px;
+  border-radius: var(--radius-10px);
   background-color: var(--cream);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%235A6B52' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
@@ -2827,10 +2900,10 @@ select.dd-native { display: none !important; }
   z-index: 50;
   margin-top: 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-12px);
   background: var(--cream);
   overflow: hidden;
-  max-height: 264px;
+  max-height: var(--sz-264px);
   overflow-y: auto;
 }
 .dd-option {
@@ -2838,7 +2911,7 @@ select.dd-native { display: none !important; }
   align-items: center;
   gap: var(--sp-8px);
   width: 100%;
-  min-height: 44px;
+  min-height: var(--target-44px);
   padding: var(--sp-10px) var(--sp-12px);
   background: none;
   border: none;
@@ -2851,7 +2924,7 @@ select.dd-native { display: none !important; }
 .dd-option:last-child { border-bottom: none; }
 .dd-check {
   flex: none;
-  width: 1em;
+  width: var(--sz-1em);
   color: var(--sage);
   font-weight: 700;
 }
@@ -2909,18 +2982,17 @@ select.dd-native { display: none !important; }
 .copy-day-fold .copy-day-row input[type="date"] {
   flex: 1 1 140px;
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--target-44px);
   box-sizing: border-box;
   padding: var(--sp-10px) var(--sp-12px);
   border: 1px solid var(--input-border);
-  border-radius: 10px;
+  border-radius: var(--radius-10px);
   background-color: var(--cream);
   color: var(--ink);
   font: inherit;
 }
 .copy-day-fold .copy-day-row .btn {
   flex: 0 0 auto;
-  min-height: 44px;
 }
 
 /* ---------- v034 wave I: typography and white space pass
@@ -2949,7 +3021,7 @@ select.dd-native { display: none !important; }
    no margin and no reserved height, so an empty line adds
    no space between the cards it stands between. A line
    holding a message is content and takes its space. */
-#meas-saved-msg, #se-saved-msg { min-height: 1.2em; }
+#meas-saved-msg, #se-saved-msg { min-height: var(--sz-1_2em); }
 #meas-saved-msg:empty, #se-saved-msg:empty { margin: 0; min-height: 0; }
 /* Item 17 (a), second stacking cause: the measurement
    list is a flex column, so the empty state wrapper
@@ -2994,7 +3066,7 @@ details.card > summary { font-family: var(--font-heading); font-size: var(--fs-1
 /* v045: the poster panel rests on the brand cream, the poster's own
    ground, so no dark card stands under the poster and no rectangle
    edge shows around it. */
-.help-video video { display: block; width: 100%; max-width: 300px; margin: var(--sp-10px) auto; border-radius: 12px; background: var(--cream); }
+.help-video video { display: block; width: 100%; max-width: var(--sz-300px); margin: var(--sp-10px) auto; border-radius: var(--radius-12px); background: var(--cream); }
 .help-video-transcript > summary { font-family: var(--font-heading); font-size: var(--fs-1rem); font-weight: 600; }
 /* v042 video install: each transcript paragraph stands as its own element with token spacing, never one block. */
 .help-video-transcript p { margin: var(--paragraph-gap) 0; line-height: 1.55; }
@@ -3016,7 +3088,7 @@ h3 { font-size: var(--fs-1_125rem); }
 /* Fix C: the feel name span gains a floor, so it never
    measures 0 wide; the pinned wave G rule above stands as
    written, and this later rule sets the floor only. */
-.feel-name { min-width: 12px; }
+.feel-name { min-width: var(--sp-12px); }
 /* Fix C: at very narrow widths (the matrix's 200 percent
    simulation cells only; no real device at 320 or wider ever
    triggers this query) the feel grid goes one column, so the
@@ -3125,9 +3197,9 @@ html[data-theme="dark"] #inj-calendar + p span:nth-of-type(3) { color: var(--ton
   font-weight: 400;
   text-align: left;
   padding: var(--sp-10px) var(--sp-12px);
-  min-height: 44px;
+  min-height: var(--target-44px);
   border: 1px solid var(--input-border);
-  border-radius: 10px;
+  border-radius: var(--radius-10px);
   background: var(--card-bg);
   color: var(--ink);
   cursor: pointer;
@@ -3161,10 +3233,10 @@ html[data-theme="dark"] #inj-calendar + p span:nth-of-type(3) { color: var(--ton
    its CSS is dead code.) */
 .kitchen-filter-field-label { margin: 0 0 var(--sp-2px); }
 .kitchen-dietary-btn {
-  min-height: 44px;
+  min-height: var(--target-44px);
   padding: var(--sp-10px) var(--sp-44px) var(--sp-10px) var(--sp-12px);
   border: 1px solid var(--input-border);
-  border-radius: 10px;
+  border-radius: var(--radius-10px);
   background-color: var(--cream);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%235A6B52' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
@@ -3194,7 +3266,7 @@ details.card > summary h3, details.card > summary h4 { display: block !important
    equal share that starves the longest label, and the row wraps to a
    second row when large text needs the room. Labels cannot touch. */
 .tab-list { flex-wrap: wrap; gap: var(--sp-2px); }
-.tab-btn { flex: 1 1 auto; min-width: 44px; padding-left: var(--sp-2px); padding-right: var(--sp-2px); }
+.tab-btn { flex: 1 1 auto; min-width: var(--sp-44px); padding-left: var(--sp-2px); padding-right: var(--sp-2px); }
 .tab-label { white-space: nowrap; }
 .tab-bar { overflow-x: visible; padding-left: calc(var(--sp-2px) + env(safe-area-inset-left)); padding-right: calc(var(--sp-2px) + env(safe-area-inset-right)); }
 /* Kitchen filters: fields share a rem basis, so the row stacks as text
@@ -3202,7 +3274,7 @@ details.card > summary h3, details.card > summary h4 { display: block !important
 .kitchen-filter-field { flex: 1 1 var(--filter-field-basis); }
 .btn.kitchen-dietary-btn { white-space: normal; overflow-wrap: break-word; padding-left: var(--sp-12px); padding-right: var(--sp-24px); }
 .kitchen-filter-chips { display: flex; flex-wrap: wrap; gap: var(--sp-6px); align-items: center; }
-.kitchen-filter-chip { min-height: 44px; }
+.kitchen-filter-chip { min-height: var(--target-44px); }
 .dietary-option-count { color: var(--muted); font-size: var(--fs-0_85rem); margin-left: auto; padding-left: var(--sp-8px); white-space: nowrap; }
 .kitchen-empty-actions { display: flex; flex-wrap: wrap; gap: var(--sp-8px); justify-content: center; margin-top: var(--sp-12px); }
 /* Own recipes carry their picture in the same card language as the
@@ -3217,18 +3289,18 @@ details.card > summary h3, details.card > summary h4 { display: block !important
 .builder-row-fields { display: flex; gap: var(--sp-6px); flex-wrap: wrap; align-items: end; }
 .companion-known-row { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; justify-content: space-between; padding: var(--sp-6px) 0; border-top: 1px solid var(--border); }
 .companion-known-row span { min-width: 0; overflow-wrap: break-word; }
-@media (max-width: 400px) { .tab-list { gap: var(--sp-2px); } .tab-btn { min-width: 44px; } }
+@media (max-width: 400px) { .tab-list { gap: var(--sp-2px); } .tab-btn { min-width: var(--sp-44px); } }
 
 /* v041 Android baseline (December 10, 2026): raised text can never
    push a row or a fieldset off the edge. Fieldsets lose the browser
    min-content floor, button rows wrap, button words wrap inside the
    card, and disclosure targets stand at 48px. */
-:root { --target-48px: 48px; --target-44px: 44px; }
+:root { --target-48px: 48px; --target-44px: 44px; --target-52px: 52px; --target-56px: 56px; --target-60px: 60px; }
 fieldset { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .card, .tab-panel, main { min-width: 0; }
 input, select, textarea { max-width: 100%; min-width: 0; box-sizing: border-box; }
-.btn { max-width: 100%; white-space: normal; overflow-wrap: break-word; }
-#backup-nudge > div, #backup-reminder > div, .form-actions { flex-wrap: wrap; }
+.btn { max-width: 100%; white-space: normal; overflow-wrap: normal; word-break: normal; } /* v050 (audit item 6): the global break-word mechanism that fragmented squeezed labels stands retired; buttons wrap at word boundaries, the setting the kitchen segments and the feel-name rule already prove. Scoped break-word rules on .macro-actions .btn and .btn.kitchen-dietary-btn stand as named exceptions in the work record. */
+#backup-nudge > div, #backup-reminder > div { flex-wrap: wrap; } /* v050: .form-actions leaves this group; the row stands on the grid language (audit item 6). */
 #set-allergens > div { max-width: 100%; }
 #set-allergens label { overflow-wrap: break-word; min-width: 0; }
 summary { min-height: var(--target-48px); box-sizing: border-box; }
@@ -3266,10 +3338,10 @@ details.card > summary { min-height: var(--target-48px); align-items: flex-start
 .row-label { flex: 1 1 var(--row-label-basis); min-width: 0; overflow-wrap: break-word; }
 .kitchen-hidden-row { flex-wrap: wrap; }
 .kitchen-hidden-row span, .companion-known-row span { flex: 1 1 var(--row-label-basis); }.food-item { flex-wrap: wrap; }
-.modal-card { max-height: calc(100vh - 4vh - 48px); max-height: calc(100dvh - 4vh - 48px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+.modal-card { max-height: calc(var(--sz-100vh) - var(--sp-4vh) - var(--sz-48px)); max-height: calc(100dvh - var(--sp-4vh) - var(--sz-48px)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
 .modal-card > h2, #doctor-title { padding-right: var(--sp-44px); }
 #doctor-modal .modal-card > div, #doctor-modal .modal-card > p { flex: none; }
-.more-sheet { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+.more-sheet { max-height: calc(var(--sz-100vh) - var(--sp-24px)); max-height: calc(100dvh - var(--sp-24px)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
 #kitchen-list > .empty-state, #kitchen-list > #more-kitchen { grid-column: 1 / -1; }
 .recipe-tag-chip { max-width: 100%; white-space: normal; overflow-wrap: break-word; box-sizing: border-box; }
 
@@ -3290,7 +3362,7 @@ details.card > summary { min-height: var(--target-48px); align-items: flex-start
 
 /* v043 Kitchen segments, tokens only. (c) 2026 Jessica A. Miller */
 .kitchen-segments{display:flex;flex-wrap:wrap;gap:var(--sp-8px);margin:0 0 var(--sp-12px)}
-.kitchen-segments button{flex:1 1 8rem;min-height:44px;padding:var(--sp-10px);border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card-bg);color:var(--ink);font:inherit;font-weight:600;overflow-wrap:normal;word-break:normal}
+.kitchen-segments button{flex:1 1 8rem;min-height:var(--target-44px);padding:var(--sp-10px);border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card-bg);color:var(--ink);font:inherit;font-weight:600;overflow-wrap:normal;word-break:normal}
 .kitchen-segments button[aria-selected="true"]{background:var(--gold);color:var(--tone-2d2d2d);border-color:var(--gold-dark);text-decoration:underline;text-underline-offset:3px}
 .kitchen-segments button:focus-visible{outline:3px solid var(--gold-deep);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){.kitchen-segments *{transition:none}}
@@ -3325,12 +3397,12 @@ html.app-loading main { visibility: hidden; }
    one greeting line, closed cards that still answer the day, and a
    feel chooser where None is an outline and a word, never a color. */
 .v044-doorway { margin: var(--sp-12px) 0 0; }
-.v044-line { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: var(--sp-12px); margin: 0 0 var(--sp-12px); display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; }
+.v044-line { background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius-12px); padding: var(--sp-12px); margin: 0 0 var(--sp-12px); display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; }
 /* v045: the hidden state wins over the flex display, so an empty
    doorway line leaves no blank bar under the greeting. */
 .v044-line.hidden { display: none; }
 .v044-line p { margin: 0; flex: 1 1 100%; }
-.v044-line .btn, .v044-card-actions .btn, .v044-toggle { min-height: var(--target-44px); }
+.v044-toggle { min-height: var(--target-44px); }
 .v044-card-summary { margin: 0 0 var(--sp-8px); color: var(--muted); font-size: var(--fs-0_9rem); }
 .v044-card-actions { display: flex; flex-wrap: wrap; gap: var(--sp-8px); margin: 0 0 var(--sp-8px); }
 .v044-card-body[hidden], .v044-details-body[hidden] { display: none; }
@@ -3344,7 +3416,7 @@ html.app-loading main { visibility: hidden; }
 .v044-line-btn { margin-top: var(--sp-6px); }
 html[data-theme="dark"] .v044-feel-status { color: var(--ink); }
 .v044-feel-status:empty { display: none; }
-.v044-chooser { grid-column: 1 / -1; border: 1px solid var(--border); border-radius: 12px; padding: var(--sp-12px); margin: var(--sp-8px) 0; background: var(--card-bg); }
+.v044-chooser { grid-column: 1 / -1; border: 1px solid var(--border); border-radius: var(--radius-12px); padding: var(--sp-12px); margin: var(--sp-8px) 0; background: var(--card-bg); }
 .v044-chooser-title { margin: 0 0 var(--sp-8px); font-weight: 600; }
 .v044-refill { border-top: 1px solid var(--border); padding: var(--sp-10px) var(--sp-4px) 0; }
 /* None distinct in shape and words: an outline pill reading Not
@@ -3369,15 +3441,15 @@ html[data-theme="dark"] .feel-level-1 { color: var(--ink); }
 .kitchen-photo-body .kitchen-source { padding: 0; }
 .history-filter { display: flex; flex-direction: column; gap: var(--sp-10px); margin-bottom: var(--sp-12px); }
 .history-filter label { font-weight: 700; color: var(--sage-dark); }
-.history-filter input[type="search"] { width: 100%; min-height: 48px; box-sizing: border-box; }
+.history-filter input[type="search"] { width: 100%; min-height: var(--target-48px); box-sizing: border-box; }
 .v044-se-chips { display: flex; flex-wrap: wrap; gap: var(--sp-8px); }
-.history-filter-chip, .kitchen-filter-chip { min-height: 44px; }
+.history-filter-chip, .kitchen-filter-chip { min-height: var(--target-44px); }
 .history-filter-chip[aria-pressed="true"] { background: var(--sage); color: var(--tone-fdfbf7); font-weight: 700; border-color: var(--sage-dark); }
 .v044-se-choice { display: flex; flex-direction: column; gap: var(--sp-6px); }
 .v044-se-choice > span { font-weight: 700; color: var(--sage-dark); }
 .v044-se-countrow { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; justify-content: space-between; }
 .v044-se-countrow p { margin: 0; }
-.v044-se-head { flex-wrap: wrap; min-height: 48px; box-sizing: border-box; }
+.v044-se-head { flex-wrap: wrap; min-height: var(--target-48px); box-sizing: border-box; }
 .v044-se-main { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 .v044-se-row .entry-row-sub { flex: 1 1 100%; }
 .v044-se-more { width: 100%; margin-top: var(--sp-8px); }
@@ -3390,54 +3462,54 @@ html[data-theme="dark"] .feel-level-1 { color: var(--ink); }
 #movement-plan-list { max-height: none; overflow: visible; }
 .plan-row { flex-wrap: wrap; row-gap: var(--sp-8px); line-height: 1.5; }
 .plan-row .plan-name { flex: 1 1 12rem; min-width: 0; overflow-wrap: break-word; line-height: 1.5; }
-.plan-row .plan-detail { flex: 1 1 8rem; width: auto; min-width: 0; min-height: 44px; box-sizing: border-box; }
+.plan-row .plan-detail { flex: 1 1 8rem; width: auto; min-width: 0; min-height: var(--target-44px); box-sizing: border-box; }
 .v044-move-room { margin: var(--sp-16px) 0 var(--sp-6px); color: var(--sage-dark); font-size: var(--fs-1_125rem); line-height: 1.4; }
 .v044-move-tags { display: block; font-size: var(--fs-0_85rem); color: var(--sage-dark); font-weight: 700; }
-.v044-fav-btn { min-height: 44px; flex: none; font: inherit; font-size: var(--fs-0_9rem); font-weight: 700; color: var(--sage-dark); background: var(--sage-soft); border: 1px solid var(--sage); border-radius: 999px; padding: var(--sp-8px) var(--sp-12px); cursor: pointer; }
+.v044-fav-btn { min-height: var(--target-44px); flex: none; font: inherit; font-size: var(--fs-0_9rem); font-weight: 700; color: var(--sage-dark); background: var(--sage-soft); border: 1px solid var(--sage); border-radius: var(--radius-pill); padding: var(--sp-8px) var(--sp-12px); cursor: pointer; }
 .v044-fav-btn[aria-pressed="true"] { background: var(--sage); color: var(--tone-fdfbf7); }
 .v044-move-controls { display: flex; flex-direction: column; gap: var(--sp-10px); margin: var(--sp-12px) 0; }
 .v044-move-controls label { font-weight: 700; color: var(--sage-dark); }
-.v044-move-controls input[type="search"] { width: 100%; min-height: 48px; box-sizing: border-box; margin-top: var(--sp-6px); }
+.v044-move-controls input[type="search"] { width: 100%; min-height: var(--target-48px); box-sizing: border-box; margin-top: var(--sp-6px); }
 .v044-move-controls p { margin: 0; line-height: 1.6; }
 .v044-chiprow { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; }
-.v044-chiprow .btn { min-height: 44px; }
+/* v050 (audit item 9): the container min-height restatement stands retired; the .btn class standard governs. */
 .v044-move-chip[aria-pressed="true"] { background: var(--sage); color: var(--tone-fdfbf7); font-weight: 700; }
 .v044-room { margin: 0 0 var(--sp-8px); }
 .v044-room-panel { padding: var(--sp-12px) var(--sp-4px); line-height: 1.6; }
 .v044-room-panel p { line-height: 1.6; }
-.v044-rest-btn { width: 100%; min-height: 52px; font-weight: 700; }
+.v044-rest-btn { width: 100%; min-height: var(--target-52px); font-weight: 700; }
 .v044-cardlist { display: flex; flex-direction: column; gap: var(--sp-12px); margin: var(--sp-12px) 0; }
-.v044-session-card { border: 1px solid var(--border); border-radius: 16px; padding: var(--sp-16px); background: var(--card-bg); }
+.v044-session-card { border: 1px solid var(--border); border-radius: var(--radius-16px); padding: var(--sp-16px); background: var(--card-bg); }
 .v044-session-card h4 { margin: 0 0 var(--sp-6px); color: var(--sage-dark); line-height: 1.4; }
-.v044-session-card .btn { min-height: 44px; }
-.v044-stage { border: 1px solid var(--sage); border-radius: 16px; padding: var(--sp-16px); margin: var(--sp-12px) 0; background: var(--card-bg); line-height: 1.7; }
+/* v050 (audit item 9): the container min-height restatement stands retired; the .btn class standard governs. */
+.v044-stage { border: 1px solid var(--sage); border-radius: var(--radius-16px); padding: var(--sp-16px); margin: var(--sp-12px) 0; background: var(--card-bg); line-height: 1.7; }
 .v044-stage h4 { color: var(--sage-dark); line-height: 1.4; }
 .v044-quiet-caption { font-size: var(--fs-1_125rem); line-height: 1.7; overflow-wrap: break-word; }
-.v044-kinder { background: var(--sage-soft); border-radius: 12px; padding: var(--sp-12px); line-height: 1.6; }
-.v044-quiet-shape { width: 96px; height: 96px; max-width: 40vw; aspect-ratio: 1; border-radius: 50%; margin: var(--sp-16px) auto; background: var(--sage-soft); border: 3px solid var(--sage); display: flex; align-items: center; justify-content: center; }
+.v044-kinder { background: var(--sage-soft); border-radius: var(--radius-12px); padding: var(--sp-12px); line-height: 1.6; }
+.v044-quiet-shape { width: var(--sp-96px); height: var(--sp-96px); max-width: var(--sz-40vw); aspect-ratio: 1; border-radius: 50%; margin: var(--sp-16px) auto; background: var(--sage-soft); border: 3px solid var(--sage); display: flex; align-items: center; justify-content: center; }
 /* v048: the painted gold lotus stands centered in the breathing circle
    (Jessica's phone walk, Dec 13, 2026: the empty circle). The shipped
    mark asset, sized as a share of the circle so the mark never
    touches the ring at any width or text size. */
 .v044-quiet-shape .v044-quiet-lotus { width: 62%; height: auto; display: block; }
 .v044-quiet-shape.v044-still { transform: none; }
-.v044-quiet-count { text-align: center; font-size: var(--fs-1_125rem); font-weight: 700; color: var(--sage-dark); min-height: 1.5em; margin: 0; }
-.v044-quiet-bar { height: 6px; border-radius: 999px; background: var(--sage-soft); overflow: hidden; margin: var(--sp-10px) 0; }
+.v044-quiet-count { text-align: center; font-size: var(--fs-1_125rem); font-weight: 700; color: var(--sage-dark); min-height: var(--sz-1_5em); margin: 0; }
+.v044-quiet-bar { height: var(--sp-6px); border-radius: var(--radius-pill); background: var(--sage-soft); overflow: hidden; margin: var(--sp-10px) 0; }
 .v044-quiet-bar i { display: block; height: 100%; width: 0; background: var(--gold); }
 .v044-quiet-prefs { display: flex; flex-direction: column; gap: var(--sp-10px); margin: var(--sp-12px) 0; }
-.v044-quiet-prefs label { display: flex; gap: var(--sp-10px); align-items: center; min-height: 44px; line-height: 1.5; }
-.v044-quiet-prefs input { width: 24px; height: 24px; flex: none; accent-color: var(--sage); }
+.v044-quiet-prefs label { display: flex; gap: var(--sp-10px); align-items: center; min-height: var(--target-44px); line-height: 1.5; }
+.v044-quiet-prefs input { width: var(--sp-24px); height: var(--sp-24px); flex: none; accent-color: var(--sage); }
 .v044-shots-lead { line-height: 1.6; }
 .v044-lead-line { font-size: var(--fs-1_125rem) !important; font-weight: 700; color: var(--sage-dark); line-height: 1.6; margin: 0 !important; }
-.v044-log-primary { width: 100%; min-height: 56px; font-size: var(--fs-1_125rem); font-weight: 700; margin: var(--sp-12px) 0; }
+.v044-log-primary { width: 100%; min-height: var(--target-56px); font-size: var(--fs-1_125rem); font-weight: 700; margin: var(--sp-12px) 0; }
 .v044-refill-row { display: flex; flex-wrap: wrap; gap: var(--sp-10px); align-items: center; justify-content: space-between; margin: var(--sp-12px) 0; line-height: 1.6; }
 .v044-refill-row p { flex: 1 1 14rem; min-width: 0; margin: 0; overflow-wrap: break-word; }
-.v044-refill-row .btn { min-height: 48px; flex: none; }
+.v044-refill-row .btn { flex: none; }
 .v044-refill-sheet label { display: block; font-weight: 700; color: var(--sage-dark); margin: var(--sp-12px) 0; }
-.v044-refill-sheet input[type="date"] { display: block; width: 100%; min-height: 48px; box-sizing: border-box; margin-top: var(--sp-6px); }
+.v044-refill-sheet input[type="date"] { display: block; width: 100%; min-height: var(--target-48px); box-sizing: border-box; margin-top: var(--sp-6px); }
 #v044-shots-more { margin: var(--sp-12px) 0; line-height: 1.6; }
-#v044-shots-more summary { min-height: 44px; font-weight: 700; color: var(--sage-dark); cursor: pointer; }
-#v044-shots-both .btn { min-height: 48px; margin: 0 0 var(--sp-8px); }
+#v044-shots-more summary { min-height: var(--target-44px); font-weight: 700; color: var(--sage-dark); cursor: pointer; }
+#v044-shots-both .btn { margin: 0 0 var(--sp-8px); }
 @media (prefers-reduced-motion: reduce) { .v044-quiet-shape { transform: none !important; transition: none !important; } }
 /* v044 Wave 5: easy reading, gating dignity, feedback, empty rooms.
    (c) 2026 Jessica A. Miller. New Chapter GLP-1 Tracker(TM). Tokens only. */
@@ -3451,14 +3523,14 @@ html[data-theme="dark"] .feel-level-1 { color: var(--ink); }
 .v044-gate-note:empty { display: none; }
 .v044-gate-note { font-weight: 700; color: var(--sage-dark); }
 .v044-gate-actions { display: flex; flex-wrap: wrap; gap: var(--sp-10px); align-items: center; margin-top: var(--sp-12px); }
-.v044-gate-actions .btn { min-height: 48px; flex: 1 1 10rem; }
+.v044-gate-actions .btn { flex: 1 1 10rem; }
 .v044-feedback p, .v044-feedback-quiet p { line-height: 1.7; max-width: 68ch; }
 .v044-feedback-form { display: flex; flex-direction: column; gap: var(--sp-14px); margin-top: var(--sp-16px); }
 .v044-feedback-form[hidden] { display: none; }
 .v044-feedback-form label { display: block; font-weight: 700; color: var(--sage-dark); line-height: 1.5; }
-.v044-feedback-form select, .v044-feedback-form textarea, .v044-feedback-form input[type="email"], .v044-feedback-form input[type="file"] { display: block; width: 100%; min-height: 48px; box-sizing: border-box; margin-top: var(--sp-6px); font: inherit; font-weight: 400; color: var(--ink); }
+.v044-feedback-form select, .v044-feedback-form textarea, .v044-feedback-form input[type="email"], .v044-feedback-form input[type="file"] { display: block; width: 100%; min-height: var(--target-48px); box-sizing: border-box; margin-top: var(--sp-6px); font: inherit; font-weight: 400; color: var(--ink); }
 .v044-fb-check { display: flex !important; gap: var(--sp-10px); align-items: flex-start; font-weight: 400 !important; color: var(--ink) !important; }
-.v044-fb-check input { width: 24px; height: 24px; flex: none; accent-color: var(--sage); }
+.v044-fb-check input { width: var(--sp-24px); height: var(--sp-24px); flex: none; accent-color: var(--sage); }
 .v044-fb-preview { display: block; max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .v044-fb-preview[hidden] { display: none; }
 .v044-fb-msg:empty { display: none; }
@@ -3490,15 +3562,15 @@ html[data-theme="dark"] { --chart-axis: #B9B4A4; --chart-grid: #41503F; --chart-
 .v044-portion > p { font-weight: 700; color: var(--sage-dark); margin: 0 0 var(--sp-6px); }
 html[data-theme="dark"] .v044-portion > p { color: var(--tone-a4aea0); }
 .v044-portion-row { display: flex; flex-wrap: wrap; gap: var(--sp-8px); }
-.v044-portion-row .btn { min-height: 48px; flex: 1 1 7rem; }
+.v044-portion-row .btn { flex: 1 1 7rem; }
 .v044-portion-grams { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: flex-end; margin-top: var(--sp-10px); }
 .v044-portion-grams label { flex: 1 1 9rem; font-weight: 700; }
-.v044-portion-grams input { display: block; width: 100%; min-height: 48px; box-sizing: border-box; margin-top: var(--sp-4px); font: inherit; color: var(--ink); }
-.v044-portion-grams .btn { min-height: 48px; }
+.v044-portion-grams input { display: block; width: 100%; min-height: var(--target-48px); box-sizing: border-box; margin-top: var(--sp-4px); font: inherit; color: var(--ink); }
+/* v050 (audit item 9): the container min-height restatement stands retired; the .btn class standard governs. */
 .v044-portion-msg:empty { display: none; }
-.v044-undo-toast { position: fixed; left: 12px; right: 12px; bottom: 88px; z-index: 300; max-width: 520px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; background: var(--card-bg); color: var(--ink); border: 1px solid var(--input-border); border-radius: var(--radius-sm); box-shadow: var(--shadow); padding: var(--sp-12px); }
+.v044-undo-toast { position: fixed; left: 12px; right: 12px; bottom: 88px; z-index: 300; max-width: var(--sz-520px); margin: 0 auto; display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; background: var(--card-bg); color: var(--ink); border: 1px solid var(--input-border); border-radius: var(--radius-sm); box-shadow: var(--shadow); padding: var(--sp-12px); }
 .v044-undo-toast p { flex: 1 1 12rem; margin: 0; line-height: 1.5; }
-.v044-undo-toast .btn { min-height: 48px; }
+/* v050 (audit item 9): the container min-height restatement stands retired; the .btn class standard governs. */
 .v044-read-chunk { display: block; }
 .v044-read-chunk + .v044-read-chunk { margin-top: var(--sp-8px); }
 
@@ -3507,14 +3579,14 @@ html[data-theme="dark"] .v044-portion > p { color: var(--tone-a4aea0); }
 .v044-host { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; }
 .v044-affirmation-line { margin: var(--sp-6px) 0 0; line-height: 1.5; }
 .v044-host p { flex: 1 1 14rem; margin: 0; line-height: 1.5; }
-.v044-host .btn, .v044-glasses .btn, .v044-repeat .btn, .v044-setup-sizes .btn { min-height: 48px; }
+/* v050 (audit item 9): the container min-height restatement stands retired; the .btn class standard governs. */
 .v044-glasses, .v044-setup-sizes { display: flex; flex-wrap: wrap; gap: var(--sp-8px); margin: var(--sp-10px) 0; }
 .v044-glasses .btn, .v044-setup-sizes .btn { flex: 1 1 7rem; }
 .v044-red-flags { border: 2px solid var(--sage-dark); border-radius: var(--radius-sm); padding: var(--sp-12px); margin-top: var(--sp-10px); background: var(--card-bg); color: var(--ink); }
 .v044-red-flags h3 { margin: 0 0 var(--sp-8px); }
 .v044-red-flags p, .v044-care-door p { margin: 0; line-height: 1.55; }
 .v044-care-door, .v044-water-fold, .v044-macros-fold { margin-top: var(--sp-10px); }
-.v044-care-door summary, .v044-water-fold summary, .v044-macros-fold summary { cursor: pointer; font-weight: 700; min-height: 48px; display: flex; align-items: center; color: var(--sage-dark); }
+.v044-care-door summary, .v044-water-fold summary, .v044-macros-fold summary { cursor: pointer; font-weight: 700; min-height: var(--target-48px); display: flex; align-items: center; color: var(--sage-dark); }
 html[data-theme="dark"] .v044-care-door summary, html[data-theme="dark"] .v044-water-fold summary, html[data-theme="dark"] .v044-macros-fold summary { color: var(--tone-a4aea0); }
 .v044-repeat { margin-top: var(--sp-8px); }
 .v044-offline { line-height: 1.5; }
@@ -3528,10 +3600,10 @@ p { margin: var(--paragraph-gap) 0; }
 .sum-seg { white-space: normal; overflow-wrap: break-word; max-width: 100%; }
 
 /* v047: Your seasons room. Tokens only. */
-.seasons-toggle { display: flex; flex-wrap: wrap; margin: var(--sp-4px) 0; }
-.seasons-toggle .btn { margin-right: var(--sp-8px); }
-.season-card { border: 1px solid var(--border); border-radius: 12px; padding: var(--sp-10px) var(--sp-12px); margin: 0 0 var(--sp-10px); background: var(--card-bg); }
-.season-summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; min-height: 44px; }
+.seasons-toggle { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: var(--sp-8px); margin: var(--sp-4px) 0; }
+.seasons-toggle .btn { width: 100%; min-width: 0; margin: 0; } /* v050 (audit item 7): the toggle stands on the grid language. */
+.season-card { border: 1px solid var(--border); border-radius: var(--radius-12px); padding: var(--sp-10px) var(--sp-12px); margin: 0 0 var(--sp-10px); background: var(--card-bg); }
+.season-summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; min-height: var(--target-44px); }
 .season-summary > * { margin-right: var(--sp-8px); }
 .season-name { font-weight: 700; font-size: var(--fs-1rem); }
 .season-now { color: var(--sage-deep); font-weight: 700; font-size: var(--fs-0_85rem); }
@@ -3543,7 +3615,7 @@ p { margin: var(--paragraph-gap) 0; }
    strands one word on its last line where balancing can prevent the
    stranding; designed pair rows share width and height. Tokens only. */
 .btn { text-wrap: balance; }
-.form-actions .btn { flex: 1 1 0; }
+/* v050 (audit item 6): the v047 equal-share rule (.form-actions .btn flex: 1 1 0) stands retired; every form action row stands on the grid language at the .form-actions rule. */
 /* v049 (G11, Ruling A): the Doctor visit summary modal and the
    Maintenance summary modal share one action row of four buttons,
    five in the symptom state (Show every symptom in this range).
@@ -3562,7 +3634,7 @@ p { margin: var(--paragraph-gap) 0; }
    no label ever stands in a column narrower than its longest
    word. Buttons in a row share the row width and height, and the
    five-button state stacks to one column under the rule below;
-   designed pair rows elsewhere keep their equal shares. Tokens
+   every form action row now stands on this same grid language (v050, audit item 6). Tokens
    only. */
 #doctor-modal .form-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
 #doctor-modal .form-actions .btn { width: 100%; min-width: 0; margin: 0; }
@@ -3602,12 +3674,25 @@ p { margin: var(--paragraph-gap) 0; }
    exact-amount stepper circles already stand at the tracker
    standard, 44px, the same size as the Movement steppers. */
 #water-card .v044-glasses { display: grid; grid-template-columns: 1fr 1fr; }
-#water-card .v044-glasses .btn { width: 100%; min-height: 44px; padding: var(--sp-10px) var(--sp-8px); font-size: var(--fs-0_9rem); margin: 0; }
+#water-card .v044-glasses .btn { width: 100%; padding: var(--sp-10px) var(--sp-8px); font-size: var(--fs-0_9rem); margin: 0; }
 @media (max-width: 340px) { #water-card .v044-glasses { grid-template-columns: 1fr; } }
 
-.seasons-toggle .btn { flex: 1 1 0; margin-right: 0; }
-.seasons-toggle .btn + .btn { margin-left: var(--sp-8px); }
+/* v050 (audit item 7): the v049 seasons-toggle equal-share override stands retired; the grid rule above governs the pair. */
 
 /* v047 contrast fix: the season Now marker reads in the dark theme
    token the house dark surfaces already use for sage-deep text. */
 html[data-theme="dark"] .season-now { color: var(--tone-a4aea0); }
+
+/* v050 (audit item 8): checkbox targets. A checkbox inside a label
+   stands in the label row, and the row carries the 44px floor; the
+   symptom routine day head is a row of the same kind and carries the
+   floor itself. The box keeps its own size token. */
+label:has(> input[type="checkbox"]) { min-height: var(--target-44px); }
+.sr-day-head { min-height: var(--target-44px); }
+
+/* v050: consistent folding. Day rows inside the month folds of the
+   food and movement histories. Tokens only; the month folds stand on
+   the season-card language above. */
+.fold-day { border-top: 1px solid var(--border); padding: var(--sp-6px) 0; }
+.fold-day-summary { cursor: pointer; display: flex; align-items: center; min-height: var(--target-44px); font-weight: 600; }
+.fold-day-body { margin-top: var(--sp-6px); }
