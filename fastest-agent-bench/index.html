@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="color-scheme" content="light"/>
+<title>The Fastest Agent Bench | Miller Web Care</title>
+<meta name="description" content="The Fastest Agent Bench from Miller Web Care: a working model that shows how fast an AI agent can answer, layer by layer, from the chip to the network, with the speed figures of this website's own security agent measured on this site."/>
+<meta name="keywords" content="fastest AI agent, agent speed, nanoseconds, microseconds, milliseconds, speed of light, edge computing, measured website security, Jessica A. Miller, Miller Web Care">
+<meta name="author" content="Jessica A. Miller">
+<meta name="copyright" content="© 2026 Jessica A. Miller">
+<link rel="icon" href="data:,"/>
+<link rel="preload" as="font" type="font/woff2" href="../assets/fonts/inter-latin.woff2" crossorigin>
+<style>@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('../assets/fonts/inter-latin.woff2') format('woff2')}
+
+:root{
+  --navy:#0f2340; --slate:#334155; --muted:#5B6B7F;
+  --accent:#0f2340; --accent-dark:#0b1a30; --accent-soft:#f7f3e8;
+  --gold:#f0dfae; --gold-ink:#7a5c14;
+  --bg:#edf1f6; --card:#ffffff; --border:#e2e8f0; --radius:14px;
+  --font-body:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --font-head:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --shadow:0 14px 34px -18px rgba(15,35,64,.22);
+  --btn-font-size:.95rem; --btn-book-font-size:.9rem; --btn-line-height:1.5;
+  --btn-padding-y:.7em; --btn-padding-x:1em; --btn-book-padding-x:.8em;
+  --btn-gap:16px; --btn-border-width:2px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%; scroll-behavior:smooth; scroll-padding-top:180px}
+body{
+  margin:0; color:var(--slate); background:var(--bg);
+  font-family:var(--font-body); font-size:17px; line-height:1.7;
+}
+::selection{background:var(--accent); color:#fff}
+.wrap{max-width:1080px; margin:0 auto; padding:0 24px}
+h1,h2,h3,h4{font-family:var(--font-head); color:var(--navy); line-height:1.22;
+  margin:1.5em 0 .55em; letter-spacing:-.015em}
+h1{font-size:clamp(1.9rem,1.3rem + 2.4vw,2.6rem); margin-top:.2em; font-weight:800}
+h2{font-size:1.4rem; font-weight:700}
+h3{font-size:1.12rem; font-weight:600}
+a{color:var(--accent-dark); text-decoration:none}
+a:hover{color:var(--accent); text-decoration:underline}
+a:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radius:4px}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radius:4px}
+.page p a:not(.btn),.page li a:not(.btn){text-decoration:underline; text-underline-offset:2px}
+body{overflow-wrap:break-word}
+.muted{color:var(--muted); font-size:.92em}
+img{max-width:100%; height:auto; border-radius:var(--radius)}
+hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
+.skip-link{position:absolute; left:-999px; top:0; background:var(--navy); color:#fff; padding:.6em 1em; z-index:100; border-radius:0 0 10px 0}
+.skip-link:focus{left:0; color:#fff}
+
+/* header */
+.site-header{background:rgba(255,255,255,.9); backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px); border-bottom:1px solid var(--border);
+  position:sticky; top:0; z-index:50; box-shadow:0 2px 12px -6px rgba(15,35,64,.12)}
+.site-header .wrap{max-width:1280px}
+.header-inner{display:flex; align-items:center; justify-content:space-between;
+  gap:12px; padding-top:8px; padding-bottom:8px; flex-wrap:nowrap}
+.brand a{color:var(--navy); text-decoration:none; display:flex; align-items:center;
+  gap:10px; line-height:1.3}
+.brand-text{display:flex; flex-direction:column}
+.brand-logo{height:40px; width:auto; border-radius:10px}
+.brand-name{font-family:var(--font-head); font-weight:700; font-size:1.1rem; letter-spacing:-.01em}
+.brand-tag{font-size:.78rem; color:var(--muted)}
+.nav{list-style:none; margin:0; padding:0; display:flex; flex-wrap:nowrap; gap:2px}
+.nav a{display:block; padding:.45em .55em; border-radius:999px; color:var(--slate);
+  font-size:.88rem; font-weight:500; text-decoration:none; transition:background .15s; white-space:nowrap}
+.nav a:hover{background:var(--accent-soft); color:var(--navy); text-decoration:none}
+.nav a.active{background:var(--navy); color:#fff}
+.nav-toggle{display:none; font-family:inherit; background:none; border:1px solid var(--border); border-radius:8px; padding:.5em .7em; font-size:1.1em; cursor:pointer; color:var(--navy)}
+@media (max-width:900px){
+  .nav-toggle{display:block}
+  .site-header nav{display:none; width:100%}
+  .site-header nav.open{display:block}
+  .site-header nav.open .nav{flex-direction:column; align-items:stretch; flex-wrap:wrap}
+  .site-header nav.open .nav a{padding:.7em .5em; white-space:normal}
+  .header-inner{flex-wrap:wrap}
+}
+
+/* page card */
+.page{padding-top:26px; padding-bottom:26px}
+.page > article{background:var(--card); border:1px solid var(--border);
+  border-radius:20px; padding:clamp(1.4rem,4vw,3rem); box-shadow:var(--shadow)}
+.page > article > h1:first-child{margin-top:0}
+
+/* hero */
+.hero{background:
+    radial-gradient(900px 320px at 85% -10%, rgba(240,223,174,.22), transparent 60%),
+    linear-gradient(135deg,var(--accent-dark) 0%, var(--navy) 100%);
+  color:#eaf0f8; border-radius:18px; padding:clamp(1.8em,5vw,3em);
+  margin:1em 0 2.2em; box-shadow:var(--shadow)}
+.hero a:not(.btn){color:#f0dfae; text-decoration:underline; text-underline-offset:2px}
+.hero a:not(.btn):visited{color:#f0dfae}
+.hero a:not(.btn):hover{color:#fff}
+.hero a:not(.btn):focus-visible{outline:3px solid #f0dfae; outline-offset:2px; border-radius:4px}
+.hero h1{color:#fff; margin-top:0; font-size:clamp(1.7rem,1.2rem + 2.4vw,2.4rem)}
+.hero h2{color:#fff; border:0}
+.hero .lede{font-size:1.1rem; max-width:62ch; color:#d7e2ef}
+.hero .kicker{color:var(--gold); font-weight:700; letter-spacing:.12em; text-transform:uppercase; font-size:.78rem; margin:0 0 .8em}
+.hero-cta{margin-top:1.5em; display:flex; gap:var(--btn-gap); flex-wrap:wrap; align-items:center}
+.btn{display:inline-block; background:var(--accent-dark); color:#fff !important; font-weight:600;
+  padding:var(--btn-padding-y) var(--btn-padding-x); font-size:var(--btn-font-size); line-height:var(--btn-line-height); border:var(--btn-border-width) solid transparent; box-sizing:border-box; border-radius:999px; text-decoration:none !important;
+  box-shadow:0 8px 18px -8px rgba(15,35,64,.35); transition:transform .15s, background .15s; cursor:pointer; font-family:inherit}
+.btn:hover{background:var(--accent-dark); transform:translateY(-2px); text-decoration:none !important}
+.btn-gold{background:var(--gold); color:var(--accent-dark) !important; border-color:var(--gold)}
+.btn-gold:hover{background:var(--gold)}
+.btn-secondary{background:transparent; color:var(--navy) !important; border:2px solid var(--navy); box-shadow:none}
+.btn-secondary:hover{background:var(--accent-soft); transform:translateY(-2px)}
+.hero .btn-secondary{color:#fff !important; border-color:#fff}
+.hero .btn-secondary:hover{background:rgba(255,255,255,.12)}
+
+/* cards */
+.cards{display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:18px; margin:1.4em 0}
+.card{display:block; border:1px solid var(--border); border-radius:16px;
+  padding:1.25em 1.35em; background:#fff; color:var(--slate); text-decoration:none !important}
+.card h3{margin:.2em 0 .35em; font-size:1.05rem}
+.card p{margin:0; color:var(--muted); font-size:.9em}
+.card .unit{font-family:var(--font-head); font-weight:800; color:var(--navy); font-size:1.5rem; display:block; line-height:1.15}
+.card .kind{display:inline-block; margin-top:.7em; font-size:.78rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--gold-ink); background:var(--accent-soft); border-radius:999px; padding:.25em .8em}
+
+/* bench */
+.bench{border:1px solid var(--border); border-radius:18px; padding:clamp(1.1rem,3vw,1.8rem); background:#fbfcfe; margin:1.4em 0}
+.bench h3{margin-top:0}
+.bench label{font-weight:600; color:var(--navy); display:block; margin-bottom:.3em}
+.bench input[type=range]{width:100%; min-height:44px; accent-color:var(--navy)}
+.bench .stops{display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:.82rem; color:var(--muted); margin-top:.2em}
+.bench .readout{font-size:1.05rem; color:var(--navy); font-weight:600; margin:.6em 0 0}
+.lane{margin:1em 0}
+.lane .lane-head{display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-weight:600; color:var(--navy)}
+.lane .lane-head .lane-time{font-weight:700}
+.lane .track{height:18px; background:#e6ebf2; border:1px solid var(--border); border-radius:999px; overflow:hidden; margin-top:.35em}
+.lane .fill{height:100%; width:0; background:linear-gradient(90deg,var(--navy),var(--accent-dark)); border-radius:999px; transition:width .5s ease}
+.lane .fill.goldbar{background:linear-gradient(90deg,#c9a94e,var(--gold))}
+.lane p{margin:.35em 0 0; color:var(--muted); font-size:.9em}
+.race-row{margin:1em 0}
+.race-row .lane-head{display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-weight:600; color:var(--navy)}
+.race-row .track{height:18px; background:#e6ebf2; border:1px solid var(--border); border-radius:999px; overflow:hidden; margin-top:.35em}
+.race-row .fill{height:100%; width:0; background:var(--navy); border-radius:999px}
+.race-row p{margin:.35em 0 0; color:var(--muted); font-size:.9em}
+.figures{display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:18px; margin:1.4em 0}
+.figure{border:1px solid var(--border); border-radius:16px; padding:1.25em 1.35em; background:#fff}
+.figure .value{font-family:var(--font-head); font-weight:800; color:var(--navy); font-size:2rem; display:block; line-height:1.1}
+.figure p{margin:.4em 0 0; color:var(--muted); font-size:.92em}
+.sources{font-size:.95em}
+.sources li{margin:.5em 0}
+
+/* footer */
+.site-footer{background:linear-gradient(180deg,var(--navy),var(--accent-dark)); color:#c6d2e2; margin-top:44px}
+.footer-inner{padding-top:28px; padding-bottom:28px}
+.site-footer a{color:#fff; font-weight:500}
+.site-footer a:hover{color:#f0dfae}
+.site-footer .social a{margin:0 .45em}.site-footer .social a:first-child{margin-left:0}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  .lane .fill{transition:none}
+  *{transition:none !important}
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="site-header" aria-label="Site header">
+  <div class="wrap header-inner">
+    <div class="brand">
+      <a href="../"><img src="../assets/img/logo-96.webp" alt="Jessica A. Miller, Website Operations Consultant" class="brand-logo" width="48" height="48"><span class="brand-text"><span class="brand-name">Jessica A. Miller</span>
+      <span class="brand-tag">Website Operations Consultant</span></span></a>
+    </div>
+    <button class="nav-toggle" aria-label="Menu" aria-expanded="false" aria-controls="site-nav">☰</button>
+    <nav id="site-nav" aria-label="Main navigation"><ul class="nav"><li><a href="../">Home</a></li><li><a href="../services/">Services</a></li><li><a href="../services/ai-adoption/">AI Adoption</a></li><li><a href="../services/app-development/">App Development</a></li><li><a href="../work-and-credentials/">Work &amp; Credentials</a></li><li><a href="../pricing/">Pricing</a></li><li><a href="../about/">About</a></li><li><a href="../faqs/">FAQs</a></li><li><a href="../contact/">Contact</a></li><li><a href="../booking/">Book a Free 15-Minute Discovery Call</a></li></ul></nav>
+  </div>
+</header>
+<main id="main" class="page">
+  <div class="wrap">
+    <article>
+      <div class="hero">
+        <p class="kicker">A working model from Miller Web Care</p>
+        <h1>The Fastest Agent Bench</h1>
+        <p class="lede">How fast can an AI agent answer? The bench answers the question in plain sight. Move one signal through the three layers that set the speed of every agent, race three kinds of agent against one task, and compare the race against the speed figures measured on this website.</p>
+        <div class="hero-cta">
+          <a class="btn btn-gold" href="#bench">Work the bench</a>
+          <a class="btn btn-secondary" href="#measured">See the measured figures</a>
+        </div>
+      </div>
+
+      <h2>What the bench shows</h2>
+      <p>Every answer an agent gives crosses the same three layers. The computer chip does the work, a decision turns the work into an answer, and the network carries the answer to the person who asked. Each layer runs at its own speed, and the slowest layer in the path sets the speed of the whole answer.</p>
+      <p>The bench separates the three layers so a visitor can price each layer on its own. The prices are honest ones. Physics sets the floor under the chip and under the network, engineering decides how close a design gets to the floor, and the figures from this website show one real agent measured against the floor.</p>
+
+      <h2>Three layers, in everyday words</h2>
+      <div class="cards">
+        <div class="card">
+          <span class="unit">Nanoseconds</span>
+          <h3>The chip</h3>
+          <p>The chip is the machine's own heartbeat. One switching step inside a modern chip takes about a nanosecond, a billionth of a second. Light travels about one foot in a nanosecond, so even the chip answers to distance.</p>
+          <span class="kind">Physical floor</span>
+        </div>
+        <div class="card">
+          <span class="unit">Microseconds</span>
+          <h3>The decision</h3>
+          <p>A decision is fast when the rulebook already stands in memory. An agent that judges a request against ready rules, held where the agent runs, finishes the judgment in microseconds, millionths of a second, because no fetch stands in the path.</p>
+          <span class="kind">Design choice</span>
+        </div>
+        <div class="card">
+          <span class="unit">Milliseconds</span>
+          <h3>The wire</h3>
+          <p>The wire is the trip across the network. A signal cannot outrun light, so distance prices every trip in milliseconds, thousandths of a second. A nearby visitor pays a few milliseconds. A distant visitor pays more, and no design can argue with the price.</p>
+          <span class="kind">Physical floor</span>
+        </div>
+      </div>
+
+      <h2 id="bench">The bench</h2>
+      <p>Set the distance first. The bench prices one trip at that distance in each layer, side by side. The bars use a compressed scale, because an honest linear scale would leave the chip bar invisible. The figures beside each bar carry the true scale.</p>
+      <div class="bench">
+        <h3>One signal, three layers</h3>
+        <label for="distance">Distance the signal travels</label>
+        <input type="range" id="distance" min="0" max="5" step="1" value="3" aria-describedby="distanceReadout">
+        <div class="stops" aria-hidden="true"><span>Across a desk</span><span>Across a building</span><span>Across town</span><span>Across a state</span><span>Across the country</span><span>Halfway around the world</span></div>
+        <p class="readout" id="distanceReadout" aria-live="polite"></p>
+        <div class="lane">
+          <div class="lane-head"><span>The chip layer, one switching step</span><span class="lane-time">about 1 nanosecond</span></div>
+          <div class="track"><div class="fill" id="chipFill"></div></div>
+          <p>The chip layer does not grow with distance. The layer stays at the heartbeat of the machine.</p>
+        </div>
+        <div class="lane">
+          <div class="lane-head"><span>The decision layer, one ready rule judged from memory</span><span class="lane-time">about 5 microseconds</span></div>
+          <div class="track"><div class="fill" id="decisionFill"></div></div>
+          <p>The decision layer does not grow with distance either. The layer grows when the agent must fetch the rulebook before judging.</p>
+        </div>
+        <div class="lane">
+          <div class="lane-head"><span>The wire layer, one trip at the speed of light</span><span class="lane-time" id="wireTime"></span></div>
+          <div class="track"><div class="fill goldbar" id="wireFill"></div></div>
+          <p>The wire layer is the one layer distance can price. Watch the wire bar grow as the distance grows, while the other two bars stand still.</p>
+        </div>
+      </div>
+
+      <h3>The race: three agents, one task</h3>
+      <p>Three kinds of agent take the same task. A rule agent answers from compiled rules and finishes in microseconds. A language agent reasons in words, and every word costs a pass through the model, so the language agent finishes in milliseconds. A quantum job waits in a queue for time on a quantum machine, runs through classical controls, and returns through an ordinary network, so the quantum job finishes in seconds to minutes. The race compresses time so all three finishes fit on one screen. The label beside each lane carries the true scale.</p>
+      <div class="bench">
+        <div class="race-row">
+          <div class="lane-head"><span>Rule agent, compiled rules in memory</span><span>about 5 microseconds</span></div>
+          <div class="track"><div class="fill" id="raceRule"></div></div>
+          <p>The fastest finisher, because the judgment stands ready before the task arrives.</p>
+        </div>
+        <div class="race-row">
+          <div class="lane-head"><span>Language agent, reasoning in words</span><span>about 300 milliseconds</span></div>
+          <div class="track"><div class="fill" id="raceLanguage"></div></div>
+          <p>The middle finisher. The band matches the measured answers of the security agent on this website, below.</p>
+        </div>
+        <div class="race-row">
+          <div class="lane-head"><span>Quantum job, queued for a quantum machine</span><span>about a minute in the queue</span></div>
+          <div class="track"><div class="fill" id="raceQuantum"></div></div>
+          <p>The slowest finisher by far. Quantum machines speed up narrow classes of problems, and the queue and the controls around the machine cost far more time than the run saves on an agent task.</p>
+        </div>
+        <p><button class="btn" id="raceBtn" type="button">Run the race</button></p>
+        <p class="muted" id="raceStatus" aria-live="polite">The race stands ready. Times on the track are compressed. Times in the labels are true.</p>
+      </div>
+
+      <h2 id="measured">Measured on this site</h2>
+      <p>The security agent on this website answers real requests at the edge of the network, with the rulebook held in memory. The December 13, 2026 speed pass measured the agent on millerwebcare.com. Three figures from the measurement stand below, and the figures measure the agent, not the loading of a page.</p>
+      <div class="figures">
+        <div class="figure">
+          <span class="value">152 ms</span>
+          <p>An attack probe, a request for a file no visitor should reach, stopped at the edge in 152 milliseconds.</p>
+        </div>
+        <div class="figure">
+          <span class="value">273 ms</span>
+          <p>A normal visitor cleared and answered in 273 milliseconds, about a quarter of a second.</p>
+        </div>
+        <div class="figure">
+          <span class="value">2.17 s</span>
+          <p>A harmed file restored in 2.17 seconds, about two seconds, down from about four and a half seconds before the speed pass.</p>
+        </div>
+      </div>
+      <p>The measured figures sit in the language agent's band, and the band is no accident. The agent judges each request against rules held in memory at the edge, so the decision layer costs microseconds, and the wire sets nearly the whole price of the answer. The design lesson of the bench is the design of this website: keep the decision ready, and let physics set the rest of the bill.</p>
+
+      <h2>How to read the figures on this page</h2>
+      <p>Every figure on the bench carries its kind. A physical floor comes from the speed of light or from the switching speed of a chip, and no design can beat a physical floor. A measured figure comes from an instrument on a named day, and the measurement section names the day. A race figure is an illustration of a band, stated in round words beside the lane, and the illustration never presents itself as a measurement.</p>
+
+      <h2>The other benches</h2>
+      <p>The Fastest Agent Bench stands beside two sister exhibits. The Optical Engineering Bench lets a visitor design a lens from its glass and its curves and watch the rays find the image. The Quantum Computing Model lets a visitor build small quantum circuits and watch superposition, entanglement, and measurement form. Each bench teaches its subject by working the subject, and each bench labels its figures honestly.</p>
+      <div class="hero-cta">
+        <a class="btn btn-secondary" href="../optical-engineering-bench/">Open the Optical Engineering Bench</a>
+        <a class="btn btn-secondary" href="../quantum-computing-model/">Open the Quantum Computing Model</a>
+      </div>
+
+      <hr>
+      <h2>Sources</h2>
+      <ul class="sources">
+        <li>National Institute of Standards and Technology, the speed of light in vacuum: 299,792,458 metres per second. <a href="https://physics.nist.gov/cgi-bin/cuu/Value?c">physics.nist.gov/cgi-bin/cuu/Value?c</a></li>
+        <li>Miller Web Care, security speed pass measured on millerwebcare.com, December 13, 2026: the 152 millisecond probe stop, the 273 millisecond clean visitor figure, and the 2.17 second restore figure. The same measurement stands in plain words on the services page. <a href="https://millerwebcare.com/services/">millerwebcare.com/services</a></li>
+      </ul>
+      <p class="muted">&copy; 2026 Jessica A. Miller. The Fastest Agent Bench&trade; is an exhibit of Miller Web Care.</p>
+    </article>
+  </div>
+</main>
+<footer class="site-footer" aria-label="Site footer">
+  <div class="wrap footer-inner">
+    <p>&copy; 2026 Jessica A. Miller &middot; Website Operations Consultant</p>
+    <p>North Andover, MA &middot; (978) 267-5304 &middot; <a href="mailto:jessica@millerwebcare.com">jessica@millerwebcare.com</a></p>
+    <p class="social"><a href="https://www.linkedin.com/in/millrjess">LinkedIn</a> &middot; <a href="https://github.com/Millrjess">GitHub</a> &middot; <a href="https://www.facebook.com/JessicaAMillerMA">Facebook Page</a> &middot; <a href="https://www.amazon.com/author/millrjess">Author</a> &middot; <a href="https://www.facebook.com/millrjess">Facebook</a> &middot; <a href="https://share.google/GILQ5br754xXLVYOg">Google</a></p>
+    <p class="footer-nav"><a href="/services/">Services</a> &middot; <a href="/work-and-credentials/">Work &amp; Credentials</a> &middot; <a href="/pricing/">Pricing</a> &middot; <a href="/booking/">Book a Free 15-Minute Discovery Call</a> &middot; <a href="/about/">About</a> &middot; <a href="/testimonials/">Testimonials</a> &middot; <a href="/contact/">Contact</a> &middot; <a href="/faqs/">FAQs</a> &middot; <a href="/privacy-policy/">Privacy Policy</a> &middot; <a href="/books/">Books</a> &middot; <a href="/wellness/">Wellness</a> &middot; <a href="/sitemap/">Sitemap</a></p>
+  </div>
+</footer>
+<script>
+document.querySelectorAll(".nav-toggle").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    var nav = btn.closest(".site-header").querySelector("nav");
+    var open = nav.classList.toggle("open");
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+});
+document.addEventListener("keydown", function(e){
+  if(e.key === "Escape"){
+    document.querySelectorAll(".site-header nav.open").forEach(function(nav){
+      nav.classList.remove("open");
+      var btn = nav.closest(".site-header").querySelector(".nav-toggle");
+      if(btn){btn.setAttribute("aria-expanded", "false"); btn.focus();}
+    });
+  }
+});
+</script>
+<script>
+(function(){
+  var C = 299792458; // metres per second, NIST value, named in Sources
+  var stops = [
+    {name:"Across a desk", metres:0.3048, plain:"one foot"},
+    {name:"Across a building", metres:9.144, plain:"thirty feet"},
+    {name:"Across town", metres:1609.344, plain:"one mile"},
+    {name:"Across a state", metres:160934.4, plain:"one hundred miles"},
+    {name:"Across the country", metres:4506166.4, plain:"about two thousand eight hundred miles"},
+    {name:"Halfway around the world", metres:19312128, plain:"about twelve thousand miles"}
+  ];
+  var slider = document.getElementById("distance");
+  var readout = document.getElementById("distanceReadout");
+  var wireTime = document.getElementById("wireTime");
+  var chipFill = document.getElementById("chipFill");
+  var decisionFill = document.getElementById("decisionFill");
+  var wireFill = document.getElementById("wireFill");
+  function fmt(seconds){
+    if(seconds < 1e-6){ return (seconds*1e9).toFixed(1) + " nanoseconds"; }
+    if(seconds < 1e-3){ return (seconds*1e6).toFixed(1) + " microseconds"; }
+    if(seconds < 1){ return (seconds*1e3).toFixed(1) + " milliseconds"; }
+    return seconds.toFixed(2) + " seconds";
+  }
+  function logWidth(seconds){
+    // compressed scale: 1 nanosecond at 4 percent, 100 milliseconds at 100 percent
+    var lo = -9, hi = -1;
+    var v = Math.log10(Math.max(seconds, 1e-9));
+    var pct = 4 + ((v - lo) / (hi - lo)) * 96;
+    return Math.min(100, Math.max(4, pct)) + "%";
+  }
+  function update(){
+    var stop = stops[+slider.value];
+    var t = stop.metres / C;
+    readout.textContent = stop.name + ", " + stop.plain + ": light needs " + fmt(t) + " for the one-way trip.";
+    wireTime.textContent = fmt(t);
+    chipFill.style.width = logWidth(1e-9);
+    decisionFill.style.width = logWidth(5e-6);
+    wireFill.style.width = logWidth(t);
+  }
+  slider.addEventListener("input", update);
+  update();
+
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var raceBtn = document.getElementById("raceBtn");
+  var raceStatus = document.getElementById("raceStatus");
+  var lanes = [
+    {el:document.getElementById("raceRule"), seconds:5e-6, label:"The rule agent finishes first, in about 5 microseconds."},
+    {el:document.getElementById("raceLanguage"), seconds:0.3, label:"The language agent finishes second, in about 300 milliseconds."},
+    {el:document.getElementById("raceQuantum"), seconds:60, label:"The quantum job finishes last, after about a minute in the queue."}
+  ];
+  function raceDuration(seconds){
+    // compressed track time: log scale between 1 microsecond and 100 seconds
+    var v = Math.log10(seconds);
+    return 500 + ((v + 6) / 8) * 3200;
+  }
+  var running = false;
+  raceBtn.addEventListener("click", function(){
+    if(running){ return; }
+    running = true;
+    raceStatus.textContent = "The race runs on compressed time. The labels carry the true scale.";
+    var finished = [];
+    lanes.forEach(function(lane){
+      lane.el.style.transition = "none";
+      lane.el.style.width = "0%";
+    });
+    // force reflow before animating
+    void raceBtn.offsetWidth;
+    lanes.forEach(function(lane){
+      if(reduced){
+        lane.el.style.width = "100%";
+        finished.push(lane.label);
+        return;
+      }
+      var dur = raceDuration(lane.seconds);
+      lane.el.style.transition = "width " + dur + "ms linear";
+      lane.el.style.width = "100%";
+      setTimeout(function(){
+        finished.push(lane.label);
+        if(finished.length === lanes.length){
+          running = false;
+          raceStatus.textContent = "The race stands finished. " + lanes[0].label + " " + lanes[1].label + " " + lanes[2].label;
+        }
+      }, dur + 30);
+    });
+    if(reduced){
+      running = false;
+      raceStatus.textContent = "The race stands finished. " + lanes[0].label + " " + lanes[1].label + " " + lanes[2].label;
+    }
+  });
+})();
+</script>
+</body>
+</html>
