@@ -1,0 +1,8 @@
+Third-party software notices for the New Chapter GLP-1 Tracker demo.
+
+jsPDF 2.5.1 (jspdf.umd.min.js) is distributed under the MIT License,
+not the Apache License above. Vendored locally on December 13, 2026
+from the pinned cdnjs build
+(https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js),
+SHA-256 98ccf17aa10c20bb1301762618fcc9b6ab3a4e7f26b6071d64d0b41154df3875. The file carries its own
+license banner in its header.
