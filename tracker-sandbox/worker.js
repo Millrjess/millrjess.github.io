@@ -15,6 +15,10 @@
  *
  * Required secrets: AUTH_TOKEN (master token, backward compat)
  * Optional secrets: ADMIN_SECRET (for issuing per-user tokens)
+ * v049 (December 13, 2026): RESEND_API_KEY (the estate's existing
+ * Resend path) sends the recovery link by mail from /api/recover,
+ * and the COUNTERS Durable Object binding carries the atomic rate
+ * counters for the Chat and Recover handlers.
  * KV bindings: RATE_LIMITS (existing), USERS (per-user tokens + memory)
  */
 
@@ -226,18 +230,147 @@ async function handleStripeWebhook(request, env) {
   return corsResponse(JSON.stringify({ ok: true }), request, 200);
 }
 
+/* ---------- Atomic counters and recovery mail (v049 security fix,
+   December 13, 2026) ----------
+   KV offers no atomic increment, so the read-then-write counters
+   in the Report, Chat, and Recover handlers raced under parallel
+   requests (audit finding F4). The counters now move through a
+   Durable Object, the platform's atomic primitive: one object per
+   counter key, and the platform serializes requests to one object,
+   so an increment and its limit check cannot interleave. When the
+   COUNTERS binding is absent (a deploy that has not created the
+   binding yet), the helper falls back to the KV read-then-write so
+   no route breaks; the staged deploy creates the binding, and the
+   deploy read-back proves the binding stands before the fix counts
+   as live. */
+
+export class RateCounter {
+  constructor(state, env) {
+    this.state = state;
+  }
+  async fetch(request) {
+    let body;
+    try { body = await request.json(); } catch {
+      return Response.json({ error: "Invalid JSON" }, { status: 400 });
+    }
+    const key = String((body && body.key) || "");
+    const ttl = Number((body && body.ttl) || 0);
+    const limit = Number((body && body.limit) || 0);
+    if (!key) return Response.json({ error: "Missing key" }, { status: 400 });
+    // blockConcurrencyWhile serializes the read-check-write inside
+    // this object: no second increment can start until the first
+    // increment's storage write lands, so the limit check and the
+    // increment are one atomic step.
+    const step = async () => {
+      const now = Date.now();
+      const raw = await this.state.storage.get("counter");
+      let count = 0;
+      if (raw && typeof raw.count === "number" && typeof raw.expiresAt === "number" && now < raw.expiresAt) {
+        count = raw.count;
+      }
+      if (limit > 0 && count >= limit) {
+        return { count, limited: true };
+      }
+      count += 1;
+      const expiresAt = now + (ttl > 0 ? ttl : 86400) * 1000;
+      await this.state.storage.put("counter", { count, expiresAt });
+      return { count, limited: false };
+    };
+    const out = typeof this.state.blockConcurrencyWhile === "function"
+      ? await this.state.blockConcurrencyWhile(step)
+      : await step();
+    return Response.json(out);
+  }
+}
+
+async function atomicIncrement(env, key, ttlSeconds, limit) {
+  if (env.COUNTERS && typeof env.COUNTERS.idFromName === "function") {
+    const stub = env.COUNTERS.get(env.COUNTERS.idFromName(key));
+    const res = await stub.fetch("https://counter.internal/increment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key, ttl: ttlSeconds, limit }),
+    });
+    if (!res.ok) throw new Error("Counter object answered " + res.status);
+    const data = await res.json();
+    return { count: data.count, limited: !!data.limited };
+  }
+  const count = parseInt((await env.RATE_LIMITS.get(key)) || "0", 10);
+  if (typeof limit === "number" && limit > 0 && count >= limit) {
+    return { count, limited: true };
+  }
+  await env.RATE_LIMITS.put(key, String(count + 1), { expirationTtl: ttlSeconds });
+  return { count: count + 1, limited: false };
+}
+
+/* Recovery mail (v049 security fix, December 13, 2026, audit
+   finding F1). The recovery link travels only by mail to the
+   address on file, through the estate's existing Resend path
+   (the RESEND_API_KEY secret and the api.resend.com endpoint the
+   house Workers already use). The provider does not change in
+   this phase: a Resend cutover run is in flight today on a
+   different Worker, and this fix keeps the existing path, as the
+   build record states. The sender is the estate's proven Resend
+   sender; a verified-domain sender stands as a deploy read-back
+   item in the build record. */
+const RESEND_URL = "https://api.resend.com/emails";
+const RECOVERY_FROM = "New Chapter GLP-1 Tracker <onboarding@resend.dev>";
+const REPORT_RETENTION_TTL = 2592000; // 30 days, in seconds
+
+async function sendRecoveryEmail(env, toEmail, link) {
+  if (!env.RESEND_API_KEY) return { ok: false, notConfigured: true };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(RESEND_URL, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Authorization: "Bearer " + env.RESEND_API_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: RECOVERY_FROM,
+        to: [toEmail],
+        subject: "Your New Chapter GLP-1 Tracker access link",
+        text:
+          "Here is your personal access link for the New Chapter GLP-1 Tracker:\n\n" +
+          link +
+          "\n\nOpen the link on the device where you use the Tracker. The link carries your personal access, so keep the link private and do not forward this message.\n\nIf you did not ask for this link, you can ignore this message. Your access has not changed.\n",
+      }),
+    });
+    if (!res.ok) return { ok: false, providerStatus: res.status };
+    const data = await res.json().catch(() => null);
+    return { ok: true, id: data && typeof data.id === "string" ? data.id : null };
+  } catch (e) {
+    return { ok: false, providerError: String(e && e.message ? e.message : e) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* The one recovery answer every caller receives, whether or not
+   the address matches an account, so the response cannot reveal
+   whether the address exists and never carries a token or a link. */
+const RECOVERY_GENERIC = { ok: true, message: "If an account matches that email address, a recovery link has been sent to that address." };
+
 /* ---------- Recover app link by email ---------- */
 
 async function handleRecover(request, env) {
+  // v049 security fix (December 13, 2026, audit finding F1): the
+  // response never carries a token or an access link. When the
+  // address matches an account, the link goes by mail to the
+  // address on file, and every caller receives the same generic
+  // confirmation. The counter moves through atomicIncrement
+  // (audit finding F4).
   // Rate limit: 5 attempts per IP per hour (prevents email enumeration)
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const rlKey = "recover:" + ip;
   try {
-    const count = parseInt((await env.RATE_LIMITS.get(rlKey)) || "0", 10);
-    if (count >= 5) {
+    const r = await atomicIncrement(env, rlKey, 3600, 5);
+    if (r.limited) {
       return corsResponse(JSON.stringify({ error: "Too many attempts. Try again later." }), request, 429);
     }
-    await env.RATE_LIMITS.put(rlKey, String(count + 1), { expirationTtl: 3600 });
   } catch (e) { console.error("Recover rate limit error:", e); }
 
   let body;
@@ -250,11 +383,13 @@ async function handleRecover(request, env) {
   }
   try {
     const token = await env.USERS.get("email:" + email);
-    if (!token) {
-      // Same response shape whether or not the email exists (don't leak)
-      return corsResponse(JSON.stringify({ found: false }), request, 200);
+    if (token) {
+      const sent = await sendRecoveryEmail(env, email, APP_URL + "?key=" + token);
+      if (!sent.ok) console.error("Recovery mail not sent:", JSON.stringify(sent));
     }
-    return corsResponse(JSON.stringify({ found: true, link: APP_URL + "?key=" + token }), request, 200);
+    // The same generic confirmation whether or not the address
+    // exists, and the answer never carries the token or the link.
+    return corsResponse(JSON.stringify(RECOVERY_GENERIC), request, 200);
   } catch (e) {
     console.error("Recover KV error:", e);
     return corsResponse(JSON.stringify({ error: "Storage unavailable" }), request, 500);
@@ -342,8 +477,8 @@ async function handleChat(request, env, auth) {
   const rateKey = `ratelimit:${fingerprint}:${today}`;
 
   try {
-    const count = parseInt((await env.RATE_LIMITS.get(rateKey)) || "0", 10);
-    if (count >= DAILY_CAP) {
+    const r = await atomicIncrement(env, rateKey, 86400, DAILY_CAP);
+    if (r.limited) {
       return corsResponse(
         JSON.stringify({
           error: "Daily limit reached",
@@ -353,7 +488,6 @@ async function handleChat(request, env, auth) {
         429
       );
     }
-    await env.RATE_LIMITS.put(rateKey, String(count + 1), { expirationTtl: 86400 });
   } catch (e) {
     console.error("Rate limit KV error:", e);
   }

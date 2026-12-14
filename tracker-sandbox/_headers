@@ -1,0 +1,18 @@
+# Tracker-scoped security headers, New Chapter GLP-1 Tracker(TM) v049.
+# Title: Tracker Content Security Policy (tracker-sandbox). Author: Jessica A. Miller.
+# Copyright: (c) 2026 Jessica A. Miller. All rights reserved.
+# Description: Tightened script policy for the tracker surface only,
+# closing audit finding F3 (register V3): script-src loses
+# 'unsafe-inline' and the cdnjs origin the site-wide policy carries;
+# the page's own inline scripts stand by their SHA-256 hashes, and
+# the only external script origins are the analytics tag the page's
+# own guard loads on the ordinary website surface and the jsDelivr
+# fallback the barcode loader reaches only when its local file fails.
+# jsPDF and the barcode libraries load from this origin (vendored).
+# Keywords: New Chapter GLP-1 Tracker, content security policy, CSP, F3, v049
+# Cloudflare Pages reads one _headers file at the output root; the
+# publish step merges this scoped block into that file's upload part
+# under the path pattern below. GitHub Pages ignores _headers files.
+
+/tracker-sandbox/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-Jv64yPyB/+LCA9toPEcZEadEFzDjGqkbC9nuK2PONtk=' 'sha256-whKmTaUS3Aoq7AKu6SOohOMb38tgLsyWXo90tcHp0xY=' 'sha256-z/hIlfIqfxTESDu7QK/Y9vj2yLOUJ5Fb06C01pyFnKg=' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://m.ftscrt.com; media-src 'self' blob:; connect-src 'self' https://github-fetcher.millrjess.workers.dev https://website-agent-tts.millrjess.workers.dev https://world.openfoodfacts.org https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-src 'none'; frame-ancestors 'self'; form-action 'self'

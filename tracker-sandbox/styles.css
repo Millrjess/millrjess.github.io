@@ -430,16 +430,18 @@ input[aria-invalid="true"]:focus-visible {
 
 .btn {
   font: inherit;
+  font-size: var(--fs-0_95rem);
   text-decoration: none;
   border: 1px solid var(--border);
   background: var(--card-bg);
   color: var(--ink);
   border-radius: var(--radius-sm);
-  padding: var(--sp-12px) var(--sp-18px);
+  padding: var(--sp-10px) var(--sp-16px);
   cursor: pointer;
   transition: transform 0.1s ease, box-shadow 0.2s ease, border-color 0.2s ease;
   font-weight: 500;
   box-shadow: 0 1px 4px var(--alpha-shadow-6);
+  min-height: 44px;
 }
 
 .btn:hover {
@@ -452,9 +454,8 @@ input[aria-invalid="true"]:focus-visible {
 }
 
 .btn-small {
-  padding: var(--sp-10px) var(--sp-16px);
+  padding: var(--sp-8px) var(--sp-14px);
   font-size: var(--fs-0_9rem);
-  font-weight: 500;
   min-height: 44px;
 }
 
@@ -2393,8 +2394,11 @@ input[type="date"] { min-width: 0; }
 #tab-weight .stats-row { flex-wrap: nowrap; }
 #tab-weight .stat-card { flex: 1 1 0; min-width: 0; padding: var(--sp-10px) var(--sp-8px); }
 #tab-weight .stat-card .stat-value { font-size: var(--fs-1_05rem); }
-/* W2: the level range tabs return to one row. */
-.med-range-btn { flex: 1 1 0; min-width: 0; padding-left: var(--sp-4px); padding-right: var(--sp-4px); font-size: var(--fs-0_9rem); }
+/* W2: the level range tabs return to one row. (v049: the row
+   stands on the grid in the v049 block below, and the button
+   keeps the standard small-button padding; the v018 squeeze
+   padding stands removed.) */
+.med-range-btn { min-width: 0; font-size: var(--fs-0_9rem); }
 /* K3: recipe grid cards tighten. */
 .kitchen-list { gap: var(--sp-10px); }
 .kitchen-photo-wrap .kitchen-photo { height: 110px; object-fit: cover; width: 100%; }
@@ -2636,15 +2640,19 @@ details.card summary { line-height: 1.35; }
    but left the two rows sharing one border line (the owner's
    December 13, 2026 phone finding); the top margin is the seam
    between the rows, on the same margin discipline. */
-.macro-links { display: flex; flex-wrap: wrap; align-items: center; margin: var(--sp-10px) 0 var(--sp-12px); }
-.macro-links > * { margin: 0 var(--sp-8px) var(--sp-8px) 0; }
-.macro-links > :last-child { margin-right: 0; }
+/* v049 (phone walk, December 13, 2026): grouped buttons share one
+   consistent size on a grid. The links row under the macro actions
+   takes the same grid language as the actions row: two equal
+   columns, one gap, every button full column width at one height,
+   never sized to its label. The top margin seam stands. */
+.macro-links { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-10px); margin: var(--sp-10px) 0 var(--sp-12px); }
+.macro-links .btn { width: 100%; min-height: 48px; margin: 0; }
 /* v046: the Log food search row spaces its controls with margins on
    the same discipline as the macro links row, never flex gap. */
 .food-search-row { display: flex; align-items: center; margin-top: var(--sp-8px); }
 .food-search-row > * { margin-right: var(--sp-8px); }
 .food-search-row > :last-child { margin-right: 0; }
-@media (max-width: 300px) { .macro-actions { grid-template-columns: 1fr; } }
+@media (max-width: 300px) { .macro-actions { grid-template-columns: 1fr; } .macro-links { grid-template-columns: 1fr; } }
 
 
 /* v028 Weight pills at the narrowest widths: the three pills stack
@@ -3494,6 +3502,7 @@ html[data-theme="dark"] .v044-portion > p { color: var(--tone-a4aea0); }
 /* v044 Wave 7: host line, red flags, glasses, repeat chips, folds.
    Tokens only; every control at house target size, words on controls. */
 .v044-host { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; }
+.v044-affirmation-line { margin: var(--sp-6px) 0 0; line-height: 1.5; }
 .v044-host p { flex: 1 1 14rem; margin: 0; line-height: 1.5; }
 .v044-host .btn, .v044-glasses .btn, .v044-repeat .btn, .v044-setup-sizes .btn { min-height: 48px; }
 .v044-glasses, .v044-setup-sizes { display: flex; flex-wrap: wrap; gap: var(--sp-8px); margin: var(--sp-10px) 0; }
@@ -3532,6 +3541,67 @@ p { margin: var(--paragraph-gap) 0; }
    stranding; designed pair rows share width and height. Tokens only. */
 .btn { text-wrap: balance; }
 .form-actions .btn { flex: 1 1 0; }
+/* v049 (G11, Ruling A): the Doctor visit summary modal and the
+   Maintenance summary modal share one action row of four buttons,
+   five in the symptom state (Show every symptom in this range).
+   The v047 equal-share rule squeezed the row into one line of
+   narrow columns, labels wrapping into two-character lines: the
+   shipped defect in Jessica's phone screenshots. The first v049
+   repair (two per row on a 40 percent flex basis) held at default
+   text, but the rendered probe graded against her December 13,
+   2026, 7:08 PM EST screenshot showed the fixed pixel columns
+   fragmenting labels again at the in-app Large setting at 320px
+   and at 200 percent text at every width, because the columns
+   stayed put while the rem-based label text grew. The row now
+   stands on the grid language the other v049 groups use, with a
+   rem-based minimum column: two equal columns at ordinary text,
+   stacking to one full-width column as the text scale grows, so
+   no label ever stands in a column narrower than its longest
+   word. Buttons in a row share the row width and height, and the
+   five-button state stacks to one column under the rule below;
+   designed pair rows elsewhere keep their equal shares. Tokens
+   only. */
+#doctor-modal .form-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+#doctor-modal .form-actions .btn { width: 100%; min-width: 0; margin: 0; }
+/* In the five-button state the symptom action carries the long
+   label; the row stacks to one column so the label wraps at word
+   boundaries on full-width lines instead of standing five lines
+   tall in a half column at 320px. Where :has is unsupported the
+   two-column grid stands, and no label fragments there either. */
+#doctor-modal .form-actions:has(> #doctor-se-all:not([hidden])) { grid-template-columns: 1fr; }
+/* v049 (button standard, December 13, 2026): the Weight page
+   medication range row (Week, Month, 90 days, All time) stood on
+   the same equal-share squeeze the modal row carried: four
+   buttons at flex 1 1 0 in a 250px row at 320px, 57px each,
+   labels wrapping to two lines at 63px tall, outside the 44 to
+   48px standard band the button check enforces, and fragmenting
+   outright at the in-app Large setting and at 200 percent text
+   at every width. The row now stands on the same grid language
+   as the modal row above, scoped to the range group by its own
+   buttons: two equal columns at ordinary text, stacking to one
+   full-width column as the text scale grows, so no label ever
+   stands in a column narrower than its longest word. The four
+   buttons share one width, buttons in a row share the row
+   height, and every button keeps the 44px floor from the base
+   button rule and the standard small-button padding. The form
+   pair above the row (Shot curve, Pill curve) is a designed pair
+   and keeps its equal shares. Where :has is unsupported the
+   earlier flex row stands. Tokens only. */
+.med-range-tabs:has(> .med-range-btn) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+.med-range-tabs:has(> .med-range-btn) .med-range-btn { width: 100%; margin: 0; }
+/* v049 (phone walk, December 13, 2026): the Water card controls come
+   down to the standard button size. The preset glasses stood 74px
+   tall, labels wrapping at a wide flex basis, with the third button
+   spanning the full card width. The group now stands on the grid
+   language the other groups use: equal columns, one gap, every
+   button at the small button height (44px, the app's comfortable
+   target and above the WCAG minimum), never sized to its label. The
+   exact-amount stepper circles already stand at the tracker
+   standard, 44px, the same size as the Movement steppers. */
+#water-card .v044-glasses { display: grid; grid-template-columns: 1fr 1fr; }
+#water-card .v044-glasses .btn { width: 100%; min-height: 44px; padding: var(--sp-10px) var(--sp-8px); font-size: var(--fs-0_9rem); margin: 0; }
+@media (max-width: 340px) { #water-card .v044-glasses { grid-template-columns: 1fr; } }
+
 .seasons-toggle .btn { flex: 1 1 0; margin-right: 0; }
 .seasons-toggle .btn + .btn { margin-left: var(--sp-8px); }
 
