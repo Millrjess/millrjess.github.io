@@ -96,7 +96,7 @@
       "Your message needs Jessica's own review, and the message has been flagged for her with its full text. " +
       "You can also email " + SUPPORT_EMAIL + ", and email is the surest way to reach her.",
     bug: "Thank you for reporting a problem. The support chat cannot fix a bug here, so your report is flagged for Jessica. " +
-      "A phone model and the app version help her most; the email button below starts an email where you can add those details. " +
+      "A phone model and the app version help her most. The email button below starts an email where you can add those details. " +
       "Please do not send screenshots of your health entries, and never send a password.",
     feedback: "Thank you for the feedback. Feedback goes to Jessica, who reads flagged messages herself. " +
       "You can also email " + SUPPORT_EMAIL + ".",
@@ -133,7 +133,7 @@
     {
       id: "resubscribe", source: "Help, How to resubscribe",
       patterns: [[/resubscrib/, 3], [/re ?subscribe/, 3], [/renew (my |the )?subscription/, 2], [/restart (my |the )?subscription/, 2], [/subscription (has )?(ended|expired|lapsed)/, 2]],
-      text: "Resubscribe in the store where your subscription began: Google Play today; the Apple App Store release is planned for February 2027. The subscription reconnects the Companion on its own, and there is no key to enter. The steps stand in Help, under How to resubscribe."
+      text: "Resubscribe in the store where your subscription began: Google Play today. The Apple App Store release is planned for February 2027. The subscription reconnects the Companion on its own, and there is no key to enter. The steps stand in Help, under How to resubscribe."
     },
     {
       id: "refundPolicy", source: "Terms, Refunds",
@@ -170,7 +170,7 @@
       patterns: [[/sign ?in/, 2], [/log ?in/, 2], [/locked out/, 3], [/app (is )?locked/, 2], [/subscribe screen/, 2], [/does not recognize/, 2], [/not recognized/, 2], [/access (is )?gone/, 2]],
       text: "The GLP-1 Tracker checks your subscription with the store where you subscribed. " +
         "First, open the store app and confirm the subscription shows as active under your account, then reopen the GLP-1 Tracker. " +
-        "When a paid period ends, logging and the Companion pause, and your records never do: reading, search, every export, backup, restore of your own backup, and delete stay open forever, and tender day, rest, and breathing and meditation stay open too, because kindness is not logging. Resubscribe anytime in the store and the same records stand in the same place. " +
+        "When a paid period ends, logging and the Companion pause, and your records never do: reading, search, every export, backup, restore of your own backup, and delete stay open forever, and rest, breathing and meditation stay open too, because kindness is not logging. Resubscribe anytime in the store and the same records stand in the same place. " +
         "For Companion access after subscribing, open Settings and tap Connect Companion. " +
         "If the GLP-1 Tracker still shows the subscribe screen, email " + SUPPORT_EMAIL + "."
     },
@@ -179,7 +179,7 @@
       patterns: [[/back ?up/, 3], [/download (a |my )?copy/, 2], [/save (a )?copy of/, 2], [/new phone/, 1], [/change phones/, 2]],
       text: "In Settings, under Backup and restore, tap Download backup. " +
         "The app also keeps a copy inside the app and makes automatic copies. " +
-        "A backup saves a copy on your device; a backup does not send your data anywhere. " +
+        "A backup saves a copy on your device. A backup does not send your data anywhere. " +
         "Download a backup regularly, and before you change phones."
     },
     {
@@ -202,7 +202,7 @@
       patterns: [[/private/, 2], [/privacy/, 2], [/where.*(data|entries|information) (live|stored|kept|go)/, 3], [/who can see/, 3], [/see my (entries|data)/, 3], [/sell/, 1], [/ads/, 1], [/data (live|stored|kept)/, 2]],
       text: "The demo runs on your device with sample data. No Companion message leaves your device in the demo, the sample replies are pre-written, and Companion Memory is not active here. " +
         "In the full GLP-1 Tracker, your tracking records stay on your device and no one at New Chapter can see your entries. When you message the Companion, your message goes to Cloudflare for a reply. A summary goes along only where you turned that choice on in Settings, under Companion memory, and the choice starts off. " +
-        "Where the choice stands on, the summary holds your medication, dose, and shot day; today's protein logged against your target, movement minutes, and water; your latest weight and change since starting; and recent side effects from the last 30 days, up to five, each symptom and severity. The Companion may also use your saved goals and note where Companion Memory stands on. Your name and allergens never go. " +
+        "Where the choice stands on, the summary holds your medication, dose, and shot day, today's protein logged against your target, movement minutes, and water, your latest weight and change since starting, and recent side effects from the last 30 days, up to five, each symptom and severity. The Companion may also use your saved goals and note where Companion Memory stands on. Your name and allergens never go. " +
         "We never sell your data, and the GLP-1 Tracker shows no ads. The Privacy Policy carries the full detail."
     },
     {
@@ -223,7 +223,7 @@
       text: "Companion Memory is not active in this demo, because the demo Companion is not connected and no message leaves your device here. " +
         "In the full GLP-1 Tracker, Companion Memory is optional and off by default. If you turn Companion Memory on, Companion Memory stores your goals in your words and a note in your words, and nothing else. Your name and allergens stay in your Settings on your device and never go with a Companion message. " +
         "A summary goes with a Companion message only where you turned that choice on in Settings, under Companion memory, and the choice starts off. " +
-        "Where the choice stands on, the summary holds your medication, dose, and shot day; today's protein logged against your target, movement minutes, and water; your latest weight and change since starting; and recent side effects from the last 30 days, up to five, each symptom and severity. " +
+        "Where the choice stands on, the summary holds your medication, dose, and shot day, today's protein logged against your target, movement minutes, and water, your latest weight and change since starting, and recent side effects from the last 30 days, up to five, each symptom and severity. " +
         "Forget me in Settings, under Your Companion, deletes the saved memory, and turning Memory off deletes the stored profile."
     },
     {
@@ -231,7 +231,7 @@
       patterns: [[/companion/, 1], [/ai coach/, 3], [/coach/, 1], [/how many messages/, 3], [/message (limit|cap)/, 3], [/40 messages/, 3]],
       text: "In this demo the Companion answers with 3 pre-written sample replies, on your device, not the live AI. " +
         "In the full GLP-1 Tracker, the Companion is your personal AI coach in the Companion tab, answering in clear language with encouragement, never medical advice, with messages capped at 40 a day. " +
-        "A summary goes with your message only where you turned that choice on in Settings, under Companion memory, and the choice starts off. The summary holds your medication, dose, and shot day; today's protein logged against your target, movement minutes, and water; your latest weight and change since starting; and recent side effects from the last 30 days, up to five, each symptom and severity. The Companion may also use your saved goals and note where Companion Memory stands on. Your name and allergens never go. " +
+        "A summary goes with your message only where you turned that choice on in Settings, under Companion memory, and the choice starts off. The summary holds your medication, dose, and shot day, today's protein logged against your target, movement minutes, and water, your latest weight and change since starting, and recent side effects from the last 30 days, up to five, each symptom and severity. The Companion may also use your saved goals and note where Companion Memory stands on. Your name and allergens never go. " +
         "The Companion is separate from the support chat: the Companion coaches your journey, and the support chat covers the app, your subscription, and your account."
     },
     {
@@ -239,7 +239,7 @@
       patterns: [[/log.*shot/, 3], [/record.*shot/, 3], [/track.*shot/, 2], [/shot.*history/, 2], [/shot reminder/, 3]],
       text: "Tap Log shot on Today, or open the Shots tab. The dose is already filled in from your Settings. " +
         "Check the details, then save. Your shot history stays on the Shots tab. " +
-        "The Shot reminder button on the Shots tab adds a weekly reminder to your phone calendar. The reminder lives in your calendar, so change or remove the reminder there; where your shot day changes, Settings offers a new reminder to download."
+        "The Shot reminder button on the Shots tab adds a weekly reminder to your phone calendar. The reminder lives in your calendar, so change or remove the reminder there. Where your shot day changes, Settings offers a new reminder to download."
     },
     {
       id: "logWeight", source: "Help video, Weight",
@@ -253,7 +253,7 @@
       text: "From Today, open Log food for the day and the meal. " +
         "Search for a food by name or scan a barcode. " +
         "Search results and Your foods fill the form for your check before you tap Save, and food typed by hand saves the same way. " +
-        "A barcode is cross-checked in FatSecret and Open Food Facts. A record the databases agree on, with serving values, logs one serving at once with Undo unless an allergen warning stands; a disagreement, a missing macro, or an implausible record waits for your label check; a record with only per 100 g values, an allergen warning, or nothing to log waits for your check and a Log this food tap. " +
+        "A barcode is cross-checked in FatSecret and Open Food Facts. A record the databases agree on, with serving values, logs one serving at once with Undo unless an allergen warning stands. A disagreement, a missing macro, or an implausible record waits for your label check. A record with only per 100 g values, an allergen warning, or nothing to log waits for your check and a Log this food tap. " +
         "Records and estimates may be wrong, so check the entry against the package label, and edit the entry, or undo a barcode entry, where the values miss. " +
         "Your foods and your recent foods stay in the app for quick logging next time."
     },
@@ -412,7 +412,7 @@
     }
     if (/\b(thank you|thanks|thank u)\b/.test(t) && t.length < 60) {
       return { type: "answer", intent: "thanks", email: false,
-        text: "You are welcome. Ask anytime; the support chat covers the app, your subscription, and your account." };
+        text: "You are welcome. Ask anytime. The support chat covers the app, your subscription, and your account." };
     }
     if (/\b(feedback|suggestion|feature request|wish the app)\b/.test(t)) {
       return { type: "passed", intent: "feedback", email: true, text: TEXT.feedback };
