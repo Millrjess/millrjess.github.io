@@ -1,0 +1,131 @@
+1
+00:00:00,000 --> 00:00:02,549
+Your records live on this device,
+
+2
+00:00:02,549 --> 00:00:06,720
+and a backup file is the copy that survives the phone.
+
+3
+00:00:06,720 --> 00:00:11,680
+Open Settings, then Backup, restore, and privacy.
+
+4
+00:00:11,680 --> 00:00:16,079
+The download, the restore, and the copies saved inside the
+
+5
+00:00:16,079 --> 00:00:19,720
+app all stand in the Backup and restore section.
+
+6
+00:00:19,720 --> 00:00:24,672
+No company server holds your entries, so the backup duty stays with you.
+
+7
+00:00:24,672 --> 00:00:27,492
+When the last backup file grows more than
+
+8
+00:00:27,492 --> 00:00:31,000
+thirty days old, a reminder stands in this section.
+
+9
+00:00:31,000 --> 00:00:32,374
+Tap Download backup.
+
+10
+00:00:32,374 --> 00:00:36,221
+Where your phone offers a share sheet, the backup can go
+
+11
+00:00:36,221 --> 00:00:40,000
+straight to your own files, to Drive, or to your email.
+
+12
+00:00:40,000 --> 00:00:45,240
+Where no share sheet stands, the file downloads to your Downloads folder.
+
+13
+00:00:45,240 --> 00:00:48,852
+Your records, your shopping list, and your pantry
+
+14
+00:00:48,852 --> 00:00:51,800
+staples all ride inside the backup file.
+
+15
+00:00:51,800 --> 00:00:55,411
+The app also keeps copies inside the app as you log,
+
+16
+00:00:55,411 --> 00:00:58,328
+and the app holds the three newest copies.
+
+17
+00:00:58,328 --> 00:01:02,147
+Each copy stands in this section with a Restore button.
+
+18
+00:01:02,147 --> 00:01:06,730
+Photo pictures stay out of the copies inside the app to save room,
+
+19
+00:01:06,730 --> 00:01:10,480
+and a downloaded backup file holds the photos in full.
+
+20
+00:01:10,480 --> 00:01:13,775
+To restore, tap Restore backup and pick the
+
+21
+00:01:13,775 --> 00:01:16,917
+backup file from your files or Downloads.
+
+22
+00:01:16,917 --> 00:01:19,828
+The app reads the file first and names
+
+23
+00:01:19,828 --> 00:01:23,200
+what the file holds before anything changes.
+
+24
+00:01:23,200 --> 00:01:28,775
+A restore replaces the records on this device with the records in the backup.
+
+25
+00:01:28,775 --> 00:01:34,061
+The app keeps a safety copy of your current records first, and the safety
+
+26
+00:01:34,061 --> 00:01:38,840
+copy stands in the same list, so a mistaken restore can be undone.
+
+27
+00:01:38,840 --> 00:01:44,444
+On a new phone, the first setup offers a door for a backup from an old phone.
+
+28
+00:01:44,444 --> 00:01:50,120
+The same backup file restores there, and your records stand in the same place.
+
+29
+00:01:50,120 --> 00:01:52,326
+An export is a different file.
+
+30
+00:01:52,326 --> 00:01:56,077
+The export and the diary download are reading files
+
+31
+00:01:56,077 --> 00:01:59,681
+for a spreadsheet, and no export can be restored.
+
+32
+00:01:59,681 --> 00:02:03,800
+When a restore is needed, the backup file does the work.
+
+33
+00:02:03,800 --> 00:02:06,600
+Your records stay yours.
