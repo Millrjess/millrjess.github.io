@@ -59,7 +59,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/lotus-icon-192.png">
 <style>html{background:#EBEDEA}html[data-theme="dark"]{background:#20261F}html[data-theme="cream"]{background:#F1EDE3}@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('assets/fonts/inter-latin.woff2') format('woff2')}</style>
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/inter-latin.woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=050">
+<link rel="stylesheet" href="styles.css?v=051">
 <noscript><style>#strength-week-row{display:none}</style></noscript>
 </head>
 <body>
@@ -192,8 +192,8 @@
         <button class="btn btn-small hidden" id="goto-shot-day-btn">Set shot day</button>
         <button type="button" class="btn btn-small" id="qa-reminders">Reminders</button>
         <button type="button" class="btn btn-small" id="qa-log-effect">Side effects</button>
+        <button type="button" class="btn btn-small hidden" id="next-shot-add-cal">Add to&nbsp;calendar</button>
       </div>
-      <p style="margin:var(--paragraph-gap) 0"><button type="button" class="btn btn-small hidden" id="next-shot-add-cal">Add to&nbsp;calendar</button></p>
       <p class="muted hidden" id="today-refill-line" style="margin:var(--sp-8px) 0 0;font-size:var(--fs-0_9rem)"><span id="today-refill-text"></span> <button type="button" class="btn-link" id="today-refill-settings-btn">Change it in Settings</button></p>
     </div>
 
@@ -241,6 +241,10 @@
         <span class="section-toggle-chevron" aria-hidden="true">▸</span>
       </button></h2>
       <div id="movement-body">
+        <div id="strength-program-door-row" style="margin:var(--sp-10px) 0">
+          <p class="muted" style="margin:var(--paragraph-gap) 0;font-size:var(--fs-0_9rem)">Strength protects the muscle the medicine puts at risk. The Strength preservation program pairs a protein range with a home resistance routine.</p>
+          <button type="button" class="btn btn-small" id="strength-program-door">Strength preservation&nbsp;program</button>
+        </div>
         <button type="button" class="fitness-row" id="movement-row" aria-expanded="false" aria-controls="movement-detail">
           <span class="fitness-row-label">Movement</span>
           <span class="fitness-row-status" id="movement-row-status">0 of 30 min</span>
@@ -450,7 +454,7 @@
       <h2 class="card-title">Food</h2>
       <p class="muted" style="margin:var(--paragraph-gap) 0">Log by meal, or under Other foods.</p>
       <h3 class="macro-face-title">Calories, carbs, and fat</h3>
-      <p class="muted hidden" id="macro-setup-note" style="margin:var(--sp-8px) 0 0;font-size:var(--fs-0_9rem)">Set your protein, carbs, and fat targets in Settings to see your personal balance.</p>
+      <p class="muted hidden" id="macro-setup-note" style="margin:var(--sp-8px) 0 0;font-size:var(--fs-0_9rem)">The Target balance line shows your Nutrition Balance. Set your own balance and targets in Settings.</p>
       <p class="muted" id="macro-balance" style="margin:var(--sp-8px) 0 0;font-size:var(--fs-0_9rem)"></p>
       <div class="macro-rows">
         <div class="macro-row selected" data-macro="protein">
@@ -718,7 +722,7 @@
 
     <div class="card" id="doctor-summary-card" style="border-left:4px solid var(--gold)">
       <h3 style="margin-top:0">Doctor visit summary</h3>
-      <p class="muted" style="margin:var(--paragraph-gap) 0">A simple summary of your weight, shots, and side effects to show your clinician. The summary is not medical advice.</p>
+      <p class="muted" style="margin:var(--paragraph-gap) 0">The summary gathers your weight, shots, and side effects into one page for your clinician.</p>
       <button class="btn btn-primary doctor-summary-btn" id="doctor-summary-btn" type="button">Doctor visit&nbsp;summary</button>
     </div>
 
@@ -849,6 +853,16 @@
 
     <p style="margin:var(--paragraph-gap) 0"><button type="button" class="btn btn-small hidden" id="inj-jump-clear">Show all dates</button></p>
     <div id="injection-list" class="entry-list"></div>
+
+    <div class="card hidden" id="seasons-card-shots">
+      <h3>Your shot seasons</h3>
+      <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--paragraph-gap) 0">Shot seasons carry shots and pills only. Nothing here is moved or hidden. The doctor visit summary stands as the one place every record stands together.</p>
+      <div class="seasons-toggle" role="group" aria-label="Group your shot seasons">
+        <button type="button" class="btn btn-small" id="seasons-by-dose-shots" aria-pressed="true">By dose</button>
+        <button type="button" class="btn btn-small" id="seasons-by-month-shots" aria-pressed="false">By month</button>
+      </div>
+      <div id="seasons-list-shots" style="margin-top:var(--sp-12px)"></div>
+    </div>
   </section>
 
   <!-- WEIGHT TAB -->
@@ -983,7 +997,7 @@
 
     <div class="card hidden" id="seasons-card">
       <h3>Your seasons</h3>
-      <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--paragraph-gap) 0">Nothing here is moved or hidden. Seasons are a way of looking at your record. Every chart, search, and backup always holds everything.</p>
+      <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--paragraph-gap) 0">Weight seasons carry weigh-ins only. Nothing here is moved or hidden. Seasons are a way of looking at your record. Every chart, search, and backup always holds everything.</p>
       <div class="seasons-toggle" role="group" aria-label="Group your seasons">
         <button type="button" class="btn btn-small" id="seasons-by-dose" aria-pressed="true">By dose</button>
         <button type="button" class="btn btn-small" id="seasons-by-month" aria-pressed="false">By month</button>
@@ -1154,6 +1168,16 @@
     <div id="doctor-reminder" style="margin-top:var(--sp-12px)"></div>
 
     <div id="sideeffect-list" class="entry-list"></div>
+
+    <div class="card hidden" id="seasons-card-effects">
+      <h3>Your side effect seasons</h3>
+      <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--paragraph-gap) 0">Side effect seasons carry side effects only. Nothing here is moved or hidden. The doctor visit summary stands as the one place every record stands together.</p>
+      <div class="seasons-toggle" role="group" aria-label="Group your side effect seasons">
+        <button type="button" class="btn btn-small" id="seasons-by-dose-effects" aria-pressed="false">By dose</button>
+        <button type="button" class="btn btn-small" id="seasons-by-month-effects" aria-pressed="true">By month</button>
+      </div>
+      <div id="seasons-list-effects" style="margin-top:var(--sp-12px)"></div>
+    </div>
   </section>
 
   <!-- RECIPES TAB -->
@@ -1467,21 +1491,21 @@
         <div style="display:flex;gap:var(--sp-10px)">
           <div style="flex:1">
             <label style="margin-bottom:0">Protein %
-              <input type="number" id="set-protein-pct" min="0" max="100" step="1" value="32">
+              <input type="number" id="set-protein-pct" min="0" max="100" step="1" value="35">
             </label>
-            <input type="range" class="goal-slider pct-fill" id="set-protein-pct-slider" min="0" max="100" step="1" value="32" aria-label="Protein percentage">
+            <input type="range" class="goal-slider pct-fill" id="set-protein-pct-slider" min="0" max="100" step="1" value="35" aria-label="Protein percentage">
           </div>
           <div style="flex:1">
             <label style="margin-bottom:0">Carbs %
-              <input type="number" id="set-carbs-pct" min="0" max="100" step="1" value="35">
+              <input type="number" id="set-carbs-pct" min="0" max="100" step="1" value="33">
             </label>
-            <input type="range" class="goal-slider pct-fill" id="set-carbs-pct-slider" min="0" max="100" step="1" value="35" aria-label="Carbs percentage">
+            <input type="range" class="goal-slider pct-fill" id="set-carbs-pct-slider" min="0" max="100" step="1" value="33" aria-label="Carbs percentage">
           </div>
           <div style="flex:1">
             <label style="margin-bottom:0">Fat %
-              <input type="number" id="set-fat-pct" min="0" max="100" step="1" value="33">
+              <input type="number" id="set-fat-pct" min="0" max="100" step="1" value="32">
             </label>
-            <input type="range" class="goal-slider pct-fill" id="set-fat-pct-slider" min="0" max="100" step="1" value="33" aria-label="Fat percentage">
+            <input type="range" class="goal-slider pct-fill" id="set-fat-pct-slider" min="0" max="100" step="1" value="32" aria-label="Fat percentage">
           </div>
         </div>
         <div style="margin-top:var(--sp-10px)">
@@ -2081,10 +2105,10 @@
       <details class="help-fold"><summary>What the trial and subscription cover</summary><p class="muted" style="margin:var(--paragraph-gap) 0">In the store app, the 30-day free trial opens logging and the Wellness Companion on either plan, monthly or yearly. On the website, logging stays open unless a subscription on this device is known to have ended. The demo is a sample with sample data and no trial.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The subscription covers logging and the Companion. A failed payment keeps access through the store grace period of 7 days.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Where a subscription ends, logging pauses at every door alike: shots, food, water, movement, steps, mood, weight, photos, journal, side effects, and recipes.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Your records never pause. Reading, history search, the archive, every export, backup, restore of your own backup, and delete stay open forever, subscribed or not. Rest and breathing and meditation stay open too, because kindness is not logging.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Offline never locks you out wrongly. The app keeps the last word the store gave, and silence is never treated as an ending.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Resubscribe whenever you wish. The same records stand in the same place, with no guilt screen and no price trick.</p></details>
       <details class="help-fold"><summary>The Kitchen library, counted honestly</summary><p class="muted" style="margin:var(--paragraph-gap) 0">The Kitchen holds 237 recipes: 210 meals and snacks, plus 27 mocktails, dressings, marinades, and spices. The count is never 237 meals.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Ten duplicate recipes were retired in this update and ten new recipes took the room. A copy you saved to My recipes stays yours, picture and all, and logged history keeps the figures you logged.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Greek Salad became Greek Chicken Salad, because the recipe holds chicken and the name should say so.</p></details>
       <details class="help-fold"><summary>How scanning works</summary><h4>What leaves your phone</h4><p class="muted" style="margin:var(--paragraph-gap) 0">Barcode scan: the barcode number goes to FatSecret through our service and to Open Food Facts directly, and the two records are cross-checked before anything logs, and the services return the product record. The values come from the product record and may be wrong.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Food search checks USDA FoodData Central, Open Food Facts, and FatSecret. Your search words go to Open Food Facts directly, and to USDA FoodData Central and FatSecret through our service, to run the lookup.</p><h4>When the app logs</h4><p class="muted" style="margin:var(--paragraph-gap) 0">Nothing logs on its own. A record the two databases agree on waits on the scan screen with the serving values filled in and any allergen warning standing with the record, and the record logs only after your label check and your tap on Log this food. Undo then stands on Today.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The barcode check also stands in short form on the scanner screen. Every record, agreeing or not, carries the check on the scan result, before you tap Log this food.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Every path asks first. Food search and Your foods fill the food form when you tap a result, and nothing logs until you check the values and tap Save. Food typed by hand follows the same form and the same Save, and a food name spoken aloud runs the same search.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The barcode follows the same rule: the cross-check and allergen warnings come first, your label check comes next, and your tap logs the food.</p><h4>When the app stops and asks</h4><p class="muted" style="margin:var(--paragraph-gap) 0">A disagreement between FatSecret and Open Food Facts, a missing macro, or an implausible record never logs on its own: the scan screen shows both records where both stand and asks for your label check.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A barcode already in Your foods is rechecked against FatSecret first, and a conflict holds for the same label check, so a bad first record cannot repeat in silence.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A record with only per 100 g values, a record carrying one of your allergens, or a record with nothing to log waits on the scan screen: check the food, scale or fill the grams, then tap Log this food.</p><h4>The label governs</h4><p class="muted" style="margin:var(--paragraph-gap) 0">Check every scanned record against the package label before you log the record, and edit or undo the entry where a record still proves wrong. When the record and the label disagree, the label governs.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The Wellness Companion answers with Meta&#x27;s Llama 3.3 70B model. The GLP-1 Tracker is continually refined with feedback, to make a better product and a better experience. Your chats are never used to train a model.</p></details>
-      <details class="help-fold"><summary>Today, quieter: macros, water, and the host line</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Protein and food leads with protein against your target, where a target exists, and fiber. Calories, carbs, and fat stand on the face of the same card and in Your week, and the quick adjustments stand in the fold below the figures. No record or target changed when the separate Macros card left.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Water starts with a small glass, a glass, or a bottle. The exact amount, the slider, and the entries stand in the fold below. Recent foods can be logged again in one tap from the closed food card, with Undo after the tap.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The water goal starts at 92 oz. The starting number is a personal starting goal, not a recommended amount, and no medical claim stands behind the number. Set any number in Settings, under Daily targets, and change the number whenever the goal stops suiting your day.</p><p class="muted" style="margin:var(--paragraph-gap) 0">One host line stands under the greeting: a shot errand, a welcome back, or the affirmation. On a shot errand day or a welcome back day, the day's affirmation stands on the line directly under the host line, so the affirmation stands on Today every day. Hide sits beside the line, and Edit layout brings the line back. Severe symptoms and a paused subscription silence the line.</p></details>
+      <details class="help-fold"><summary>Today, quieter: macros, water, and the host line</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Protein and food leads with protein against your target, where a target exists, and fiber. Calories, carbs, and fat stand on the face of the same card and in Your week, and the quick adjustments stand in the fold below the figures. No record or target changed when the separate Macros card left.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Water starts with a small glass, a glass, or a bottle. The exact amount, the slider, and the entries stand in the fold below.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The water goal starts at 92 oz. The starting number is a personal starting goal, not a recommended amount, and no medical claim stands behind the number. Set any number in Settings, under Daily targets, and change the number whenever the goal stops suiting your day.</p><p class="muted" style="margin:var(--paragraph-gap) 0">One host line stands under the greeting: a shot errand, a welcome back, or the affirmation. On a shot errand day or a welcome back day, the day's affirmation stands on the line directly under the host line, so the affirmation stands on Today every day. Hide sits beside the line, and Edit layout brings the line back. Severe symptoms and a paused subscription silence the line.</p></details>
       <details class="help-fold"><summary>Unsaved drafts, exactly</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Some unfinished forms wait on this device when you leave. The waiting draft is named on Today, with Resume and Discard, and Discard asks first. Nothing unsaved leaves the device.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Drafts wait for these forms: food, shot, pill dose, weigh-in, measurements, journal, side effect, strength entry, your own recipe, a pasted recipe, and a message to the Companion you did not send.</p><p class="muted" style="margin:var(--paragraph-gap) 0">These do not wait yet, so finish or save them before you leave: recipe ingredient rows and a recipe photo, the custom strength plan and routine editor, and the maintenance check-in and written plan.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A barcode result waiting for your label check, an inline edit of a saved entry, steps and quick inline adds, first setup, and the support chat also do not wait yet.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Saved records are a different thing from drafts. A saved record stands until you edit or delete the record, and backups carry saved records, never drafts.</p></details>
       <details class="help-fold"><summary>Back up</summary><p class="muted" style="margin:var(--paragraph-gap) 0">In Settings, under Backup &amp; restore, tap Download backup. The app also keeps a copy inside it, and makes automatic copies. The backup file and the copies inside the app hold your shopping list and your pantry staples too, so a restore brings them back with your records.</p></details>
-      <details class="help-fold"><summary>Your seasons</summary><p class="muted" style="margin:var(--paragraph-gap) 0">On the Weight tab, Your seasons folds your record into spans you can open one at a time: by dose, or by month. Nothing is moved or hidden. Every chart, search, and backup always holds everything, folded or open.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The search at the head of the room searches all your records on this device: symptoms, journal, food, doses, movement, your own recipes, and dates. Photographs, Companion chats, and the Kitchen library are not searched there. The Kitchen has its own search in the Kitchen.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Each open season carries a door that prepares a prescriber summary for that season alone.</p></details>
+      <details class="help-fold"><summary>Your seasons</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Your seasons fold each section of your record into spans you can open one at a time: by dose, or by month. Weight seasons stand on the Weight tab and carry weigh-ins only. Shot seasons stand on the Shots tab and carry shots and pills only. Side effect seasons stand on the Side Effects tab and carry side effects only. The doctor visit summary stands as the one place every record stands together. Nothing is moved or hidden. Every chart, search, and backup always holds everything, folded or open.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The search at the head of the room searches all your records on this device: symptoms, journal, food, doses, movement, your own recipes, and dates. Photographs, Companion chats, and the Kitchen library are not searched there. The Kitchen has its own search in the Kitchen.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Each open season carries a door that prepares a prescriber summary for that season alone.</p></details>
       <details class="help-fold"><summary>Restore</summary><p class="muted" style="margin:var(--paragraph-gap) 0">In Settings, under Backup &amp; restore, tap Restore backup, then pick On My iPhone or Downloads. Or restore from a copy inside the app.</p></details>
       <details class="help-fold"><summary>Archive</summary><p class="muted" style="margin:var(--paragraph-gap) 0">In Your foods, tap Archive to move a food out of the list. Tap Archived foods to see them, Restore to bring one back, or the x to delete one for good. Archiving never deletes a food.</p></details>
       <details class="help-fold"><summary>How weight works</summary><p class="muted" style="margin:var(--paragraph-gap) 0">A weigh-in is one reading on one day, and one reading is never a verdict. The trend across weeks is the record that means something, and the chart draws every weigh-in you logged, flat weeks included.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Day to day, the scale moves with water as much as with anything else. Salt, a larger meal, constipation, sore muscles, travel, and the menstrual cycle can all hold water for a few days.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Stored carbohydrate, glycogen, holds water with the glycogen. Eating less carbohydrate for a few days can drop water fast, and eating more again can bring the water back. Neither move is fat gained or lost overnight.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Weighing at the same time of day, on the same scale, in about the same clothing keeps readings comparable. Daily weighing suits some people and wears on other people. Weekly readings draw the same trend.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The pace is the change between your first and last weigh-ins, divided by the weeks between those two weigh-ins. The goal date counts the weeks left at that pace, starting today, and the date shows only while the pace is a loss and the goal stands ahead.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Both figures are simple averages from your own weigh-ins, not a clinical measure and not a promise. Early weeks often move faster than later weeks, so a lifetime average can read kinder or harsher than this month.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Your goal weight is yours, set in Settings and changeable at any time. The healthy range beside BMI is a population range for your height, never an assignment, and the GLP-1 Tracker never sets your goal for you.</p><p class="muted" style="margin:var(--paragraph-gap) 0">In maintenance, a band replaces the single goal: a low and a high weight you choose. The Weight view reads your seven day average, the weigh-ins dated in the seven days ending today, against the band in clear words.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A week with no weigh-in reads the latest weigh-in instead, and the line says which reading stands. Inside, above, or below carries no alarm and no advice. Your written plan decides what a move outside the band means.</p><p class="muted" style="margin:var(--paragraph-gap) 0">No daily verdict stands anywhere in the GLP-1 Tracker. A missed weigh-in is not going backwards, a higher reading is not a failure, and the record is complete at the pace you keep the record.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The pace, average, and band working stands in the open above, figured only from weigh-ins you logged.</p><h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Sources</h4><ul><li>Centers for Disease Control and Prevention, About Body Mass Index (BMI), cdc.gov/BMI/about.</li></ul></details>
@@ -2361,7 +2385,7 @@
     </div>
   </div>
 
-<script src="app.js?v=050" defer></script>
+<script src="app.js?v=051" defer></script>
 <script src="support-agent.js?v=046" defer></script>
 <script>
 // v000: on a first install there is no controlling worker yet, and the

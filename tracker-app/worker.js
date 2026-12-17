@@ -1101,7 +1101,7 @@ async function handleRecover(request, env) {
   }
 }
 
-/* ---------- Access codes (6-digit, type into the app) ---------- */
+/* ---------- Public endpoint rate limiting ---------- */
 
 async function checkPublicRateLimit(request, env, prefix, maxPerHour) {
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -1113,10 +1113,11 @@ async function checkPublicRateLimit(request, env, prefix, maxPerHour) {
     return true;
   } catch (e) {
     console.error("Rate limit error:", e);
-    // Fail closed on KV errors: these endpoints guard 6-digit codes, and
-    // every one of them needs KV to work anyway (the code or email lookup
-    // would fail too), so refusing during an outage loses nothing real
-    // while an open gate would let the code be hammered without a limit.
+    // Fail closed on KV errors: these endpoints guard the personal
+    // access link flow, and every one of them needs KV to work anyway
+    // (the link or email lookup would fail too), so refusing during an
+    // outage loses nothing real while an open gate would let the
+    // endpoints be hammered without a limit.
     return false;
   }
 }
