@@ -657,8 +657,8 @@ label textarea {
 .entry-list {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-10px);
-  margin-top: var(--sp-12px);
+  gap: var(--sp-8px);
+  margin-top: var(--sp-8px);
 }
 
 
@@ -2029,9 +2029,9 @@ canvas { max-width: 100%; height: auto; display: block; }
    class; the inline flex shares and nowrap that squeezed the three
    labels at 320px stand retired. The Set shot day button, when it
    stands, takes a full row under the three. */
-.today-quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: var(--sp-8px); }
+.today-quick-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-8px); } /* v051: the four Next shot actions stand two by two, equal shares, at every width and text setting */
 .today-quick-actions .btn { width: 100%; min-width: 0; margin: 0; padding-left: var(--sp-6px); padding-right: var(--sp-6px); white-space: normal; }
-.today-quick-actions #goto-shot-day-btn { grid-column: 1 / -1; order: 4; padding-left: var(--sp-8px); padding-right: var(--sp-8px); }
+.today-quick-actions #goto-shot-day-btn { grid-column: 1 / -1; order: 5; padding-left: var(--sp-8px); padding-right: var(--sp-8px); }
 
 /* Compact slider rows (v036): water and movement as one row with the
    big amount and the goal, a horizontal slider, and a slim progress
@@ -3400,6 +3400,7 @@ html.app-loading main { visibility: hidden; }
 .v044-line.hidden { display: none; }
 .v044-line p { margin: 0; flex: 1 1 100%; }
 .v044-toggle { min-height: var(--target-44px); }
+.v044-header-arrow { margin-left: var(--sp-8px); font-size: var(--fs-1_125rem); line-height: 1; vertical-align: middle; } /* v051: the Protein and food header arrow, the section's one fold control */
 .v044-card-summary { margin: 0 0 var(--sp-8px); color: var(--muted); font-size: var(--fs-0_9rem); }
 .v044-card-actions { display: flex; flex-wrap: wrap; gap: var(--sp-8px); margin: 0 0 var(--sp-8px); }
 .v044-card-body[hidden], .v044-details-body[hidden] { display: none; }
@@ -3472,18 +3473,18 @@ html[data-theme="dark"] .feel-level-1 { color: var(--ink); }
 /* v050 (audit item 9): the container min-height restatement stands retired; the .btn class standard governs. */
 .v044-move-chip[aria-pressed="true"] { background: var(--sage); color: var(--tone-fdfbf7); font-weight: 700; }
 .v044-room { margin: 0 0 var(--sp-8px); }
-.v044-room-panel { padding: var(--sp-12px) var(--sp-4px); line-height: 1.6; }
+.v044-room-panel { padding: var(--sp-8px) var(--sp-4px); line-height: 1.6; }
 .v044-room-panel p { line-height: 1.6; }
 .v044-rest-btn { width: 100%; min-height: var(--target-52px); font-weight: 700; }
 .v044-cardlist { display: flex; flex-direction: column; gap: var(--sp-12px); margin: var(--sp-12px) 0; }
 .v044-session-card { border: 1px solid var(--border); border-radius: var(--radius-16px); padding: var(--sp-16px); background: var(--card-bg); }
 .v044-session-card h4 { margin: 0 0 var(--sp-6px); color: var(--sage-dark); line-height: 1.4; }
 /* v050 (audit item 9): the container min-height restatement stands retired; the .btn class standard governs. */
-.v044-stage { border: 1px solid var(--sage); border-radius: var(--radius-16px); padding: var(--sp-16px); margin: var(--sp-12px) 0; background: var(--card-bg); line-height: 1.7; }
+.v044-stage { border: 1px solid var(--sage); border-radius: var(--radius-16px); padding: var(--sp-12px); margin: var(--sp-8px) 0; background: var(--card-bg); line-height: 1.7; }
 .v044-stage h4 { color: var(--sage-dark); line-height: 1.4; }
 .v044-quiet-caption { font-size: var(--fs-1_125rem); line-height: 1.7; overflow-wrap: break-word; }
 .v044-kinder { background: var(--sage-soft); border-radius: var(--radius-12px); padding: var(--sp-12px); line-height: 1.6; }
-.v044-quiet-shape { width: var(--sp-96px); height: var(--sp-96px); max-width: var(--sz-40vw); aspect-ratio: 1; border-radius: 50%; margin: var(--sp-16px) auto; background: var(--sage-soft); border: 3px solid var(--sage); display: flex; align-items: center; justify-content: center; }
+.v044-quiet-shape { width: var(--sp-96px); height: var(--sp-96px); max-width: var(--sz-40vw); aspect-ratio: 1; border-radius: 50%; margin: var(--sp-8px) auto; background: var(--sage-soft); border: 3px solid var(--sage); display: flex; align-items: center; justify-content: center; }
 /* v048: the painted gold lotus stands centered in the breathing circle
    (Jessica's phone walk, Dec 13, 2026: the empty circle). The shipped
    mark asset, sized as a share of the circle so the mark never
@@ -3493,7 +3494,7 @@ html[data-theme="dark"] .feel-level-1 { color: var(--ink); }
 .v044-quiet-count { text-align: center; font-size: var(--fs-1_125rem); font-weight: 700; color: var(--sage-dark); min-height: var(--sz-1_5em); margin: 0; }
 .v044-quiet-bar { height: var(--sp-6px); border-radius: var(--radius-pill); background: var(--sage-soft); overflow: hidden; margin: var(--sp-10px) 0; }
 .v044-quiet-bar i { display: block; height: 100%; width: 0; background: var(--gold); }
-.v044-quiet-prefs { display: flex; flex-direction: column; gap: var(--sp-10px); margin: var(--sp-12px) 0; }
+.v044-quiet-prefs { display: flex; flex-direction: column; gap: var(--sp-4px); margin: var(--sp-8px) 0; }
 .v044-quiet-prefs label { display: flex; gap: var(--sp-10px); align-items: center; min-height: var(--target-44px); line-height: 1.5; }
 .v044-quiet-prefs input { width: var(--sp-24px); height: var(--sp-24px); flex: none; accent-color: var(--sage); }
 .v044-shots-lead { line-height: 1.6; }
@@ -3571,7 +3572,7 @@ html[data-theme="dark"] .v044-portion > p { color: var(--tone-a4aea0); }
 .v044-read-chunk { display: block; }
 .v044-read-chunk + .v044-read-chunk { margin-top: var(--sp-8px); }
 
-/* v044 Wave 7: host line, red flags, glasses, repeat chips, folds.
+/* v044 Wave 7: host line, red flags, glasses, folds. v051: the repeat chips stand removed whole. */
    Tokens only; every control at house target size, words on controls. */
 .v044-host { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; }
 .v044-affirmation-line { margin: var(--sp-6px) 0 0; line-height: 1.5; }
@@ -3585,7 +3586,6 @@ html[data-theme="dark"] .v044-portion > p { color: var(--tone-a4aea0); }
 .v044-care-door, .v044-water-fold, .v044-macros-fold { margin-top: var(--sp-10px); }
 .v044-care-door summary, .v044-water-fold summary, .v044-macros-fold summary { cursor: pointer; font-weight: 700; min-height: var(--target-48px); display: flex; align-items: center; color: var(--sage-dark); }
 html[data-theme="dark"] .v044-care-door summary, html[data-theme="dark"] .v044-water-fold summary, html[data-theme="dark"] .v044-macros-fold summary { color: var(--tone-a4aea0); }
-.v044-repeat { margin-top: var(--sp-8px); }
 .v044-offline { line-height: 1.5; }
 
 
@@ -3599,14 +3599,14 @@ p { margin: var(--paragraph-gap) 0; }
 /* v047: Your seasons room. Tokens only. */
 .seasons-toggle { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: var(--sp-8px); margin: var(--sp-4px) 0; }
 .seasons-toggle .btn { width: 100%; min-width: 0; margin: 0; } /* v050 (audit item 7): the toggle stands on the grid language. */
-.season-card { border: 1px solid var(--border); border-radius: var(--radius-12px); padding: var(--sp-10px) var(--sp-12px); margin: 0 0 var(--sp-10px); background: var(--card-bg); }
+.season-card { border: 1px solid var(--border); border-radius: var(--radius-12px); padding: var(--sp-8px) var(--sp-10px); margin: 0 0 var(--sp-8px); background: var(--card-bg); }
 .season-summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; min-height: var(--target-44px); }
 .season-summary > * { margin-right: var(--sp-8px); }
-.season-name { font-weight: 700; font-size: var(--fs-1rem); }
+.season-name { font-weight: 700; font-size: var(--fs-0_95rem); }
 .season-now { color: var(--sage-deep); font-weight: 700; font-size: var(--fs-0_85rem); }
 .season-span { color: var(--muted); font-size: var(--fs-0_9rem); flex-basis: 100%; margin-top: var(--sp-2px); }
-.season-meta { color: var(--muted); font-size: var(--fs-0_9rem); flex-basis: 100%; }
-.season-body { margin-top: var(--sp-6px); }
+.season-meta { color: var(--muted); font-size: var(--fs-0_85rem); flex-basis: 100%; }
+.season-body { margin-top: var(--sp-4px); }
 
 /* v047 button sweep: balanced label wrapping, so a wrapped label never
    strands one word on its last line where balancing can prevent the
@@ -3690,6 +3690,6 @@ label:has(> input[type="checkbox"]) { min-height: var(--target-44px); }
 /* v050: consistent folding. Day rows inside the month folds of the
    food and movement histories. Tokens only; the month folds stand on
    the season-card language above. */
-.fold-day { border-top: 1px solid var(--border); padding: var(--sp-6px) 0; }
+.fold-day { border-top: 1px solid var(--border); padding: var(--sp-4px) 0; }
 .fold-day-summary { cursor: pointer; display: flex; align-items: center; min-height: var(--target-44px); font-weight: 600; }
-.fold-day-body { margin-top: var(--sp-6px); }
+.fold-day-body { margin-top: var(--sp-4px); }

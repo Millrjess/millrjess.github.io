@@ -123,6 +123,8 @@ const DEFAULTS = {
     movementFavorites: [], // v044: move names the person favorited in Edit moves; personalisation only, never a record
     whatYouCanDoSeen: false, // v044: the one time What you can do sheet was seen. The doorway wave sets the flag for a person who predates the sheet; the data layer only holds the shape.
     hostLineHidden: false, // v044 Wave 7: the one host line, hidden in place by the person; Edit layout brings the line back
+    hostLineHiddenBuild: "", // v051: the build whose own Hide control set hostLineHidden; a flag from an older build is a legacy silence, cleared by the v051 migration
+    macroBalance: { protein: 35, carbs: 33, fat: 32 }, // v051: the shipped Nutrition Balance; the Target balance line reads the stored balance, never a partial target set
     todayLayoutVersion: 0, // v044: 0 names a store that predates the quiet doorway. todayCards null keeps the v043 meaning until the doorway wave maps the layout once, with the notice.
     fiberGoal: "", // v044: optional daily fiber goal in grams; blank means none, no default, no judgment. The fiber line stands without a target until the person asks for one.
     quietPrefs: { smallerCounts: false, rests: false, tones: false, vibration: false, stillScreen: false, spokenCues: false, lengths: {} }, // v044: breathing and meditation preferences. Silence is the default room: no tones, no vibration, no rests, no spoken cues until the person chooses each one. lengths holds the last chosen minutes per piece id.
@@ -308,27 +310,20 @@ function cleanResumeState(v) {
     folds: Array.isArray(v.folds) ? v.folds.filter((f) => typeof f === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(f)).slice(0, 20) : [],
   };
 }
-/* One pure decision, gated with a fake clock. The law in order: no or
-   damaged state opens Today plain; a different local date always opens
-   Today; a clock that moved backward opens Today; an update reload
-   inside five minutes on the same local date resumes exact; thirty
-   minutes or less resumes exact, thirty minutes and one millisecond
-   opens Today. Drafts are read apart, so a damaged place can never
-   take a draft down, and the draft line stands wherever a draft waits. */
+/* One pure decision, gated with a fake clock. v051 law, at
+   Jessica's direction: a saved place resumes exact, without
+   asking, however long the app stood closed and whatever day the
+   place was left on. The thirty minute doorway law stands retired.
+   A first launch carries no saved place and opens on Today plain,
+   and a damaged place opens on Today plain, so a damaged place can
+   never take a draft down. Drafts are read apart, and the draft
+   line stands wherever a draft waits. */
 function decideResume(state, nowMs, localDate, hasDraft) {
   const draftLine = hasDraft === true;
   const s = cleanResumeState(state);
   if (!s || !Number.isFinite(nowMs) || !isValidDateStr(localDate))
     return { action: "today", returnLine: false, draftLine, reason: "no-state" };
-  const realPlace = s.panel !== "today";
-  if (s.leftLocalDate !== localDate)
-    return { action: "today", returnLine: realPlace, draftLine, reason: "new-day" };
-  const away = nowMs - s.leftAt;
-  if (away < 0) return { action: "today", returnLine: realPlace, draftLine, reason: "clock-backward" };
-  if (s.reloadIntent !== null && nowMs - s.reloadIntent >= 0 && nowMs - s.reloadIntent <= 300000)
-    return { action: "resume", returnLine: false, draftLine, reason: "update-reload" };
-  if (away <= 1800000) return { action: "resume", returnLine: false, draftLine, reason: "inside-thirty" };
-  return { action: "today", returnLine: realPlace, draftLine, reason: "away-longer" };
+  return { action: "resume", returnLine: false, draftLine, reason: "remembered-place" };
 }
 function readResumeState() {
   try { return cleanResumeState(JSON.parse(localStorage.getItem(RESUME_KEY) || "null")); } catch { return null; }
@@ -384,7 +379,7 @@ function writeDrafts(drafts) {
 var V044_SIX = ["next-shot-card", "feel-card", "foods-card", "water-card", "fitness-card", "weight-today-card"];
 var V044_CLOSED = ["feel-card", "foods-card", "nutrient-week-card"];
 var V044_HAD_STORE = false; try { V044_HAD_STORE = localStorage.getItem(LS_KEY) !== null; } catch (e) {}
-var v044FeelUndo = null, v044FeelStatus = "", v044DoorwayLine = null, v044HiddenAt = null, v044Baselines = {}, v044SetupGrouped = false;
+var v044FeelUndo = null, v044FeelStatus = "", v044HiddenAt = null, v044Baselines = {}, v044SetupGrouped = false;
 function v044El(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
 function v044DayName(iso) { var p = String(iso).split("-"); var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); return d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }); }
 function v044ApplySix() {
@@ -419,7 +414,7 @@ function v044EnsureDoorwayDom() {
     '<div class="v044-line hidden" id="v044-return-line" role="status"></div>';
   var strip = document.getElementById("week-strip");
   if (strip && strip.parentNode === tab) strip.after(box); else tab.prepend(box);
-  document.getElementById("v044-host-hide").addEventListener("click", function () { store.settings.hostLineHidden = true; saveStore(); v044HostSync(); var note = document.getElementById("v050-host-hidden-note"); if (note) note.hidden = false; /* v050: the note stands in place of the host line until the next sync */ });
+  document.getElementById("v044-host-hide").addEventListener("click", function () { store.settings.hostLineHidden = true; store.settings.hostLineHiddenBuild = "v051"; saveStore(); v044HostSync(); var note = document.getElementById("v050-host-hidden-note"); if (note) note.hidden = false; /* v050: the note stands in place of the host line until the next sync */ });
   window.addEventListener("online", v044OfflineSync); window.addEventListener("offline", v044OfflineSync);
 }
 function v044CardSummary(id) {
@@ -447,7 +442,17 @@ function v044WrapCard(id, actionLabel) {
   var btn = v044El("button", "btn btn-small v044-toggle"); btn.type = "button"; btn.id = id + "-v044-toggle";
   btn.setAttribute("aria-controls", body.id);
   btn.addEventListener("click", function () { v044SetCard(id, body.hidden); });
-  row.appendChild(btn); head.append(sum, row);
+  if (id === "foods-card") {
+    /* v051: Protein and food folds and unfolds on its header arrow
+       only. The separate Hide protein and food control is gone; the
+       arrow stands in the card header beside the title and is the
+       one fold control for the section. */
+    btn.className = "btn btn-small v044-toggle v044-header-arrow";
+    btn.textContent = "\u25B8";
+    btn.setAttribute("aria-label", "Unfold Protein and food");
+    if (title) title.appendChild(btn); else row.appendChild(btn);
+  } else row.appendChild(btn);
+  head.append(sum, row);
   if (id === "feel-card") { var st = v044El("p", "v044-feel-status"); st.id = "feel-status"; st.setAttribute("role", "status"); st.setAttribute("aria-live", "polite"); head.appendChild(st);
     var ret = v044El("button", "btn btn-small hidden", "Return to today"); ret.type = "button"; ret.id = "feel-return-today";
     ret.addEventListener("click", function () { viewOffset = 0; renderToday(); }); head.appendChild(ret); }
@@ -461,7 +466,8 @@ function v044SyncCards() {
     var open = cardDayOpen(id, todayStr(), false); /* the local morning resets: another day reads closed */
     body.hidden = !open; btn.setAttribute("aria-expanded", open ? "true" : "false");
     var name = { "feel-card": "symptoms", "foods-card": "protein and food", "nutrient-week-card": "nutrition this week" }[id];
-    btn.textContent = (open ? "Hide " : "Show ") + name;
+    if (id === "foods-card") { btn.textContent = open ? "\u25BE" : "\u25B8"; btn.setAttribute("aria-label", (open ? "Fold " : "Unfold ") + "Protein and food"); }
+    else btn.textContent = (open ? "Hide " : "Show ") + name;
     if (sum) sum.textContent = v044CardSummary(id);
   });
   var st = document.getElementById("feel-status");
@@ -474,7 +480,7 @@ function v044SyncCards() {
 }
 function v044NameDays() {
   var t = viewedDateStr(), today = t === todayStr(), day = v044DayName(t);
-  var set = function (id, base) { var c = document.getElementById(id); if (!c) return; var h = c.querySelector(":scope > h2, :scope > h3"); if (h) h.textContent = today ? base : base + ", " + day; c.setAttribute("aria-label", (today ? base : base + ", " + day)); };
+  var set = function (id, base) { var c = document.getElementById(id); if (!c) return; var h = c.querySelector(":scope > h2, :scope > h3"); if (h) { var arrow = h.querySelector(".v044-header-arrow"); h.textContent = today ? base : base + ", " + day; if (arrow) h.appendChild(arrow); } c.setAttribute("aria-label", (today ? base : base + ", " + day)); };
   set("water-card", "Water"); set("foods-card", "Protein and food"); set("weight-today-card", "Weight");
   var feel = document.getElementById("feel-card");
   if (feel) { var h = feel.querySelector(":scope > h2"); var words = today ? "How do you feel today, " + day + "?" : "How did you feel on " + day + "?";
@@ -623,7 +629,7 @@ function v044CapturePlace(intent) {
     room: search && search.value ? { kitchenSearch: search.value } : {}, folds: [] });
 }
 function v044RestorePlace(s) {
-  viewOffset = daysBetween(todayStr(), s.viewedDate); if (viewOffset > 0) viewOffset = 0;
+  viewOffset = s.leftLocalDate === todayStr() ? daysBetween(todayStr(), s.viewedDate) : 0; if (viewOffset > 0) viewOffset = 0;
   showTab(s.panel); if (s.panel === "today") renderToday();
   var search = document.getElementById("kitchen-search-input");
   if (search && s.room && s.room.kitchenSearch) { search.value = s.room.kitchenSearch; search.dispatchEvent(new Event("input", { bubbles: true })); }
@@ -662,15 +668,6 @@ function v044RenderDoorwayLine() {
     });
     line.append(resume, discard); return;
   }
-  if (v044DoorwayLine) {
-    var s = v044DoorwayLine; line.classList.remove("hidden");
-    line.appendChild(v044El("p", "", "You were in " + (V044_PLACES[s.panel] || "another room") + (s.room && s.room.kitchenSearch ? ", searching for " + s.room.kitchenSearch : "") + "."));
-    var back = v044El("button", "btn btn-primary btn-small", "Go back"); back.type = "button"; back.id = "v044-go-back";
-    var dismiss = v044El("button", "btn btn-small", "Dismiss"); dismiss.type = "button"; dismiss.id = "v044-dismiss-place";
-    back.addEventListener("click", function () { v044DoorwayLine = null; v044RestorePlace(s); });
-    dismiss.addEventListener("click", function () { v044DoorwayLine = null; try { localStorage.removeItem(RESUME_KEY); } catch (e) {} v044RenderDoorwayLine(); });
-    line.append(back, dismiss); return;
-  }
   line.classList.add("hidden");
 }
 function v044DoorwayStartup() {
@@ -687,7 +684,7 @@ function v044DoorwayStartup() {
       setTimeout(function () { try { v044RestorePlace(s); } catch (e) {} document.documentElement.classList.remove("app-loading"); v044RenderDoorwayLine(); }, 0);
       return true;
     }
-    else { viewOffset = 0; if (decision.returnLine && s) v044DoorwayLine = s; }
+    else { viewOffset = 0; }
     v044RenderDoorwayLine();
   } catch (e) { window.__v044DoorwayError = String(e && e.message || e); /* a damaged place opens Today plain */ }
 }
@@ -711,9 +708,16 @@ function v044BindDrafts() {
     else if (v044HiddenAt) {
       var s = readResumeState(), d = decideResume(s, Date.now(), todayStr(), Object.keys(readDrafts().drafts).length > 0);
       v044HiddenAt = null;
-      if (d.action !== "resume") { viewOffset = 0; showTab("today"); renderToday(); if (d.returnLine && s) v044DoorwayLine = s; v044RenderDoorwayLine(); }
+      if (d.action !== "resume") { viewOffset = 0; showTab("today"); renderToday(); v044RenderDoorwayLine(); }
     }
   });
+  /* v051: scrolling captures the place on a short debounce, so the
+     remembered position follows the person as the person moves. */
+  var v051ScrollTimer = null;
+  window.addEventListener("scroll", function () {
+    if (v051ScrollTimer) return;
+    v051ScrollTimer = setTimeout(function () { v051ScrollTimer = null; try { v044CapturePlace(null); } catch (e) {} }, 600);
+  }, { passive: true });
   window.addEventListener("pagehide", function () { v044CapturePlace(null); });
   var update = document.getElementById("update-now");
   if (update) update.addEventListener("click", function () { v044CapturePlace(Date.now()); }, true);
@@ -1247,7 +1251,14 @@ function validateStore(parsed, strict) {
     }
     out.settings.movementFavorites = Array.isArray(out.settings.movementFavorites) ? [...new Set(out.settings.movementFavorites.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 80)))].slice(0, 80) : [];
     out.settings.whatYouCanDoSeen = out.settings.whatYouCanDoSeen === true;
-    out.settings.hostLineHidden = out.settings.hostLineHidden === true;
+    /* v051: a hostLineHidden flag written by an older build is a
+       legacy silence, not a choice made under this build. The v050
+       migration kept every explicit flag, so a flag an old Hide tap
+       set, or a flag the retired affirmation card conversion left
+       behind, still silenced the line. Only a flag stamped by the
+       current build's own Hide control stands. */
+    out.settings.hostLineHidden = out.settings.hostLineHidden === true && out.settings.hostLineHiddenBuild === "v051";
+    out.settings.hostLineHiddenBuild = out.settings.hostLineHidden ? "v051" : "";
     out.settings.todayLayoutVersion = Number.isInteger(out.settings.todayLayoutVersion) && out.settings.todayLayoutVersion >= 0 && out.settings.todayLayoutVersion <= 99 ? out.settings.todayLayoutVersion : 0;
     const fgRaw = out.settings.fiberGoal;
     out.settings.fiberGoal = (fgRaw === "" || fgRaw === undefined || fgRaw === null) ? ""
@@ -1281,6 +1292,26 @@ function validateStore(parsed, strict) {
       out.settings.seasonBorrow = cleanSb;
     } else {
       out.settings.seasonBorrow = {};
+    }
+    /* v051: the stored Nutrition Balance. A balance the person set
+       (three whole percentages that add to 100) stands. A store with
+       all three gram targets set and no stored balance derives the
+       balance from those targets, by calorie share. Every other
+       store takes the shipped default, 35 protein, 33 carbs, 32
+       fat, so the Target balance line never renders a partial
+       target set as 100, 0, 0. */
+    const mbv051 = out.settings.macroBalance;
+    const mbNums = mbv051 && typeof mbv === "object" && !Array.isArray(mbv) ? [Number(mbv051.protein), Number(mbv051.carbs), Number(mbv051.fat)] : null;
+    if (mbNums && mbNums.every((n) => Number.isFinite(n) && n >= 0 && n <= 100) && Math.round(mbNums[0] + mbNums[1] + mbNums[2]) === 100) {
+      const mbP = Math.round(mbNums[0]), mbC = Math.round(mbNums[1]);
+      out.settings.macroBalance = { protein: mbP, carbs: mbC, fat: 100 - mbP - mbC };
+    } else {
+      const gpB = Number(out.settings.proteinGoal) || 0, gcB = Number(out.settings.carbGoal) || 0, gfB = Number(out.settings.fatGoal) || 0;
+      const tcB = gpB * 4 + gcB * 4 + gfB * 9;
+      if (gpB > 0 && gcB > 0 && gfB > 0 && tcB > 0) {
+        const ppB = Math.round(100 * gpB * 4 / tcB), cpB = Math.round(100 * gcB * 4 / tcB);
+        out.settings.macroBalance = { protein: ppB, carbs: cpB, fat: 100 - ppB - cpB };
+      } else out.settings.macroBalance = { protein: 35, carbs: 33, fat: 32 };
     }
     const gw = Number(out.settings.goalWeight);
     out.settings.goalWeight = Number.isFinite(gw) && gw > 0 ? gw : "";
@@ -2466,9 +2497,9 @@ function showTab(name, opts) {
     window.scrollTo(0, 0);
   }
   if (name === "weight") { renderWeight(); drawWeightChart(); renderMedLevelChart(); renderWeightCalendar(); renderSeasons(); }
-  if (name === "shots") { renderInjectionCalendar(); renderRefillCountdown(); renderPillNextLine(); renderShotNextLine(); renderLeadForm(); }
+  if (name === "shots") { renderInjectionCalendar(); renderRefillCountdown(); renderPillNextLine(); renderShotNextLine(); renderLeadForm(); renderSeasons(); }
   if (name === "journal") renderMood();
-  if (name === "side-effects") renderSideEffects(); /* v044: history never stale behind a tab tap */
+  if (name === "side-effects") { renderSideEffects(); renderSeasons(); } /* v044: history never stale behind a tab tap */
   if (name === "weight") v044WeightDetails();
   if (name === "chat") { loadCoachMemory(); renderChat(); recheckPlaySession(); refreshSubscriptionStatus(); }
   /* v029 (deep scan Defect 2): opening Settings re-renders the
@@ -2483,6 +2514,9 @@ function showTab(name, opts) {
   if (name === "settings") document.querySelectorAll("#tab-settings details.card").forEach((d) => d.removeAttribute("open"));
   if (name === "settings") { renderSnapshots(); renderPlaySubscription(); loadCoachMemory(); renderV025Settings(); }
   if (name === "recipes") renderRecipes();
+  /* v051: the place is captured as the person moves, so a relaunch
+     returns to this tab and position without asking. */
+  try { if (typeof v044CapturePlace === "function") v044CapturePlace(null); } catch (e) {}
   try {
     if (window.__nctAnalyticsAllowed === false || typeof gtag !== "function") throw new Error("analytics off on this surface");
     gtag("event", "page_view", {
@@ -3506,11 +3540,13 @@ function renderMacros() {
   // Updates whenever targets change, from the same render path.
   const balanceEl = document.getElementById("macro-balance");
   if (balanceEl) {
-    const pCal = targets.protein * 4, cCal = targets.carbs * 4, fCal = targets.fat * 9;
-    const tCal = pCal + cCal + fCal;
-    balanceEl.textContent = tCal > 0
-      ? "Target balance (share of target calories): " + Math.round(100 * pCal / tCal) + "% protein · " + Math.round(100 * cCal / tCal) + "% carbs · " + Math.round(100 * fCal / tCal) + "% fat"
-      : "";
+    /* v051: the line reads the stored Nutrition Balance, never a
+       partial target set. The old math divided by the targets that
+       stood, so a protein goal alone rendered 100% protein, 0%
+       carbs, 0% fat. The stored balance is the balance the person
+       set, or the shipped default of 35, 33, and 32. */
+    const bal = store.settings.macroBalance && Number.isFinite(Number(store.settings.macroBalance.protein)) && Number.isFinite(Number(store.settings.macroBalance.carbs)) && Number.isFinite(Number(store.settings.macroBalance.fat)) ? store.settings.macroBalance : { protein: 35, carbs: 33, fat: 32 };
+    balanceEl.textContent = "Target balance (share of target calories): " + Math.round(Number(bal.protein) || 0) + "% protein · " + Math.round(Number(bal.carbs) || 0) + "% carbs · " + Math.round(Number(bal.fat) || 0) + "% fat";
   }
   MACRO_KEYS.forEach((key) => {
     const loggedEl = document.getElementById("logged-" + key);
@@ -5488,7 +5524,7 @@ function renderFoodLog() {
   if (mealEditMode) html = "<p class=\"muted\" id=\"meal-edit-note\" style=\"font-size:var(--fs-0_9rem);margin:0 0 var(--sp-8px)\">Edit meals: rename or remove a meal you added, or add a meal like Brunch. Foods you logged stay logged.</p>" + html;
   if (mealEditMode) html += "<div class=\"meal-row\" id=\"meal-edit-add\"><label>Add a meal<input type=\"text\" id=\"meal-edit-name\" maxlength=\"60\" placeholder=\"A meal name, like Brunch\"></label><div style=\"display:flex;gap:var(--sp-8px);flex-wrap:wrap;margin-top:var(--sp-8px)\"><button type=\"button\" class=\"btn btn-small btn-primary\" data-meal-add>Add a meal</button><button type=\"button\" class=\"btn btn-small\" data-meal-edit-done>Done</button></div><p class=\"muted\" style=\"font-size:var(--fs-0_9rem)\">A meal name, like Brunch. Foods go in the Food field when you log.</p></div>";
   list.innerHTML = v044FiberLine + html + foodHistoryHtml(t, itemHtml);
-  bindFoldState(list);
+  bindFoldState(list, renderFoodLog);
   renderSavedMeals();
   list.querySelectorAll("[data-meal-log]").forEach((b) => b.addEventListener("click", () => openFoodFormForMeal(b.dataset.mealLog)));
   list.querySelectorAll("[data-meal-save]").forEach((b) => b.addEventListener("click", () => { saveMealFor = b.dataset.mealSave; renderFoodLog(); const inp = document.getElementById("save-meal-name"); if (inp) { inp.focus(); inp.select(); } }));
@@ -6506,7 +6542,7 @@ function plateDerivedConfidence(item) {
 
 const PLATE_KCAL_RANGES = {
   avocado: [100, 230], egg: [110, 180], tomato: [8, 45], bread: [180, 350],
-  lemon: [10, 65], chicken: [90, 250], rice: [90, 210], pasta: [110, 230],
+  lemon: [10, 65], chicken: [90, 250], rice: [90, 210],
   potato: [50, 130], salmon: [140, 270], cheese: [240, 460], yogurt: [35, 120],
   shrimp: [60, 130], tofu: [45, 120], banana: [65, 115], apple: [35, 75],
   carrot: [20, 60], broccoli: [18, 55], spinach: [10, 45], cucumber: [6, 30],
@@ -6563,7 +6599,7 @@ const PLATE_PORTION_RANGES = {
   salmon: [50, 350], yogurt: [50, 400], "greek yogurt": [50, 400],
   banana: [50, 250], apple: [50, 300], broccoli: [20, 300], spinach: [5, 200],
   tofu: [30, 350], shrimp: [30, 300], hummus: [15, 200], beef: [40, 450],
-  "ground beef": [40, 450], pork: [40, 450], pasta: [30, 450],
+  "ground beef": [40, 450], pork: [40, 450],
   mushroom: [10, 250], onion: [10, 250], carrot: [10, 250], cucumber: [20, 300],
   milk: [100, 500], butter: [5, 60], "olive oil": [5, 60], oatmeal: [20, 150],
   "pea shoots": [5, 60],
@@ -7281,7 +7317,7 @@ function renderMovementEntries() {
   };
   entries.forEach((e) => { box.appendChild(buildMovementRow(e)); });
   movementHistoryInto(box, buildMovementRow, date);
-  bindFoldState(box);
+  bindFoldState(box, renderMovementEntries);
 }
 
 /* v016: water entries get the same per-entry editor as
@@ -9614,6 +9650,28 @@ function renderStrengthProgram() {
     renderToday();
   });
 }
+/* v051: the Strength preservation program door on the Movement
+   surface, where the strength content lives. The program card can
+   stand hidden in a person's Today layout, so the door brings the
+   card back into the layout first, then opens the card. The long
+   explanation stays in Help, under The Strength preservation
+   program. */
+function openStrengthProgram() {
+  const card = document.getElementById("strength-program-card");
+  if (!card) return;
+  if (todayHiddenSet().has("strength-program-card")) {
+    const order = todayCardOrder();
+    const hidden = [...todayHiddenSet()].filter((id) => id !== "strength-program-card");
+    store.settings.todayCards = { order, hidden };
+    saveStore();
+    applyTodayLayout();
+  }
+  card.scrollIntoView({ block: "start" });
+  const join = document.getElementById("program-join") || document.getElementById("program-leave");
+  if (join) join.focus({ preventScroll: true });
+}
+const strengthDoorBtn = document.getElementById("strength-program-door");
+if (strengthDoorBtn) strengthDoorBtn.addEventListener("click", openStrengthProgram);
 /* Joining makes the Home resistance routine the active plan, the
    same write the plan selects make. Leaving clears the enrollment
    only; the plan in use stays as the plan in use. */
@@ -11480,22 +11538,42 @@ function foldMonthLabel(key) {
 }
 function foldOpen(key, dflt) { return key in foldOpenState ? foldOpenState[key] : !!dflt; }
 function foldDetailsHtml(key, label, meta, inner, open) {
-  return "<details class=\"season-card fold-card\" data-fold-card data-fold-key=\"" + escapeHtml(key) + "\"" + (open ? " open" : "") + ">"
+  /* v051: a closed fold takes a builder and builds nothing. The
+     interior builds on first open, when the toggle handler in
+     bindFoldState re-renders the owning list with the fold open.
+     A finished string stands as before for the standing callers. */
+  const lazy = !open && typeof inner === "function";
+  const body = lazy ? "" : (typeof inner === "function" ? inner() : inner);
+  return "<details class=\"season-card fold-card\" data-fold-card data-fold-key=\"" + escapeHtml(key) + "\"" + (lazy ? " data-lazy-fold=\"1\"" : "") + (open ? " open" : "") + ">"
     + "<summary class=\"season-summary\"><span class=\"season-name\">" + escapeHtml(label) + "</span>"
     + (meta ? "<span class=\"season-meta\">" + escapeHtml(meta) + "</span>" : "") + "</summary>"
-    + "<div class=\"season-body\">" + inner + "</div></details>";
+    + "<div class=\"season-body\">" + body + "</div></details>";
 }
 function foldDayHtml(key, label, inner, open) {
-  return "<details class=\"fold-day\" data-fold-card data-fold-key=\"" + escapeHtml(key) + "\"" + (open ? " open" : "") + ">"
+  /* v051: the day fold takes a builder on the same lazy law as the
+     month fold: a closed day fold renders its summary only. */
+  const lazy = !open && typeof inner === "function";
+  const body = lazy ? "" : (typeof inner === "function" ? inner() : inner);
+  return "<details class=\"fold-day\" data-fold-card data-fold-key=\"" + escapeHtml(key) + "\"" + (lazy ? " data-lazy-fold=\"1\"" : "") + (open ? " open" : "") + ">"
     + "<summary class=\"fold-day-summary\">" + escapeHtml(label) + "</summary>"
-    + "<div class=\"fold-day-body\">" + inner + "</div></details>";
+    + "<div class=\"fold-day-body\">" + body + "</div></details>";
 }
-function bindFoldState(root) {
-  if (!root || root.dataset.foldBound) return;
+function bindFoldState(root, rerender) {
+  if (!root) return;
+  if (typeof rerender === "function") root._foldRerender = rerender;
+  if (root.dataset.foldBound) return;
   root.dataset.foldBound = "1";
   root.addEventListener("toggle", (ev) => {
     const d = ev.target;
     if (d && d.dataset && d.dataset.foldKey) foldOpenState[d.dataset.foldKey] = d.open;
+    /* v051: first open of a lazy fold re-renders the owning list.
+       The fold stands open in the fold state, so the re-render
+       builds the interior through the list's own row builders and
+       binds the row controls the list always binds. */
+    if (d && d.open && d.dataset && d.dataset.lazyFold === "1" && typeof root._foldRerender === "function") {
+      const fn = root._foldRerender;
+      setTimeout(() => { try { fn(); } catch (e) {} }, 0);
+    }
   }, true);
 }
 function foldGroupByMonth(items) {
@@ -11519,14 +11597,14 @@ function foldShotsHtml(older, rowHtml) {
     foldGroupByMonth(inS).forEach((g) => {
       const key = "shots|" + s.from + "|" + g.key;
       const open = foldOpen(key, false) || (injJumpDate && g.items.some((e) => e.date === injJumpDate));
-      parts.push(foldDetailsHtml(key, s.name + " · " + foldMonthLabel(g.key), g.items.length + (g.items.length === 1 ? " dose" : " doses"), g.items.map(rowHtml).join(""), open));
+      parts.push(foldDetailsHtml(key, s.name + " · " + foldMonthLabel(g.key), g.items.length + (g.items.length === 1 ? " dose" : " doses"), () => g.items.map(rowHtml).join(""), open));
     });
   });
   const rest = older.filter((e) => !used.has(e.id));
   foldGroupByMonth(rest).forEach((g) => {
     const key = "shots|none|" + g.key;
     const open = foldOpen(key, false) || (injJumpDate && g.items.some((e) => e.date === injJumpDate));
-    parts.push(foldDetailsHtml(key, foldMonthLabel(g.key), g.items.length + (g.items.length === 1 ? " dose" : " doses"), g.items.map(rowHtml).join(""), open));
+    parts.push(foldDetailsHtml(key, foldMonthLabel(g.key), g.items.length + (g.items.length === 1 ? " dose" : " doses"), () => g.items.map(rowHtml).join(""), open));
   });
   return parts.join("");
 }
@@ -11534,7 +11612,7 @@ function foldWeightsHtml(older, rowHtml) {
   return foldGroupByMonth(older).map((g) => {
     const key = "weight|" + g.key;
     const open = foldOpen(key, false) || (weightJumpDate && g.items.some((e) => e.date === weightJumpDate));
-    return foldDetailsHtml(key, foldMonthLabel(g.key), g.items.length + (g.items.length === 1 ? " weigh-in" : " weigh-ins"), g.items.map(rowHtml).join(""), open);
+    return foldDetailsHtml(key, foldMonthLabel(g.key), g.items.length + (g.items.length === 1 ? " weigh-in" : " weigh-ins"), () => g.items.map(rowHtml).join(""), open);
   }).join("");
 }
 function mealHistoryRowHtml(meal, items, itemFn) {
@@ -11554,17 +11632,24 @@ function foodHistoryHtml(viewed, itemFn) {
   Object.keys(byDate).forEach((d) => { const k = foldMonthKey(d); (byMonth[k] = byMonth[k] || []).push(d); });
   return Object.keys(byMonth).sort().reverse().map((k) => {
     const days = byMonth[k].slice().sort().reverse();
-    const inner = days.map((d) => {
-      const items = byDate[d];
-      let dayInner = allListOptions("meals").map((meal) => {
-        const mi = items.filter((e) => mealOf(e) === meal);
-        return mi.length ? mealHistoryRowHtml(meal, mi, itemFn) : "";
-      }).join("");
-      const un = items.filter((e) => mealOf(e) === "");
-      if (un.length) dayInner += "<div class=\"meal-row\"><div class=\"meal-head\"><span class=\"meal-name\">Other foods</span></div>" + un.map(itemFn).join("") + "</div>";
+    const count = days.reduce((t, d) => t + byDate[d].length, 0);
+    /* v051: the month interior is a builder. A closed month builds
+       no day folds and no food rows. The first open builds the
+       month, and each closed day fold inside the month builds on
+       the day fold's own first open. */
+    const inner = () => days.map((d) => {
+      const dayInner = () => {
+        const items = byDate[d];
+        let html = allListOptions("meals").map((meal) => {
+          const mi = items.filter((e) => mealOf(e) === meal);
+          return mi.length ? mealHistoryRowHtml(meal, mi, itemFn) : "";
+        }).join("");
+        const un = items.filter((e) => mealOf(e) === "");
+        if (un.length) html += "<div class=\"meal-row\"><div class=\"meal-head\"><span class=\"meal-name\">Other foods</span></div>" + un.map(itemFn).join("") + "</div>";
+        return html;
+      };
       return foldDayHtml("food|" + d, formatDate(d), dayInner, foldOpen("food|" + d, false));
     }).join("");
-    const count = days.reduce((t, d) => t + byDate[d].length, 0);
     return foldDetailsHtml("food|" + k, foldMonthLabel(k), count + (count === 1 ? " food" : " foods"), inner, foldOpen("food|" + k, false));
   }).join("");
 }
@@ -11584,6 +11669,10 @@ function movementHistoryInto(box, buildRow, viewed) {
     det.setAttribute("data-fold-card", "");
     det.dataset.foldKey = "movement|" + k;
     det.open = foldOpen("movement|" + k, false);
+    /* v051: a closed month fold carries its summary only. The day
+       folds and the movement rows build on first open, through the
+       re-render the toggle handler in bindFoldState runs. */
+    if (!det.open) det.dataset.lazyFold = "1";
     const sum = document.createElement("summary");
     sum.className = "season-summary";
     const name = document.createElement("span");
@@ -11593,19 +11682,20 @@ function movementHistoryInto(box, buildRow, viewed) {
     det.appendChild(sum);
     const body = document.createElement("div");
     body.className = "season-body";
-    byMonth[k].slice().sort().reverse().forEach((d) => {
+    if (det.open) byMonth[k].slice().sort().reverse().forEach((d) => {
       const day = document.createElement("details");
       day.className = "fold-day";
       day.setAttribute("data-fold-card", "");
       day.dataset.foldKey = "movement|" + d;
       day.open = foldOpen("movement|" + d, false);
+      if (!day.open) day.dataset.lazyFold = "1";
       const ds = document.createElement("summary");
       ds.className = "fold-day-summary";
       ds.textContent = formatDate(d);
       day.appendChild(ds);
       const db = document.createElement("div");
       db.className = "fold-day-body";
-      byDate[d].forEach((e) => db.appendChild(buildRow(e)));
+      if (day.open) byDate[d].forEach((e) => db.appendChild(buildRow(e)));
       day.appendChild(db);
       body.appendChild(day);
     });
@@ -11628,7 +11718,7 @@ function renderInjections() {
   }
   const jumpClear = document.getElementById("inj-jump-clear");
   if (jumpClear) jumpClear.classList.toggle("hidden", !injJumpDate);
-  bindFoldState(list);
+  bindFoldState(list, renderInjections);
   /* v050: the newest 10 shots stand open; every older shot stands
      inside exactly one fold (dose season, then month). The calendar
      date jump opens the fold holding the picked date. */
@@ -11877,7 +11967,7 @@ function renderWeight() {
   // stands as before.
   /* v050: the newest 10 weigh-ins stand open; older weigh-ins fold
      by month, and the date jump opens the fold holding the date. */
-  bindFoldState(list);
+  bindFoldState(list, renderWeight);
   const visibleWeight = desc.slice(0, 10);
   const olderWeights = desc.slice(10);
   const jumpClear = document.getElementById("weight-jump-clear");
@@ -13224,9 +13314,9 @@ function renderJournal() {
     const chapterDate = new Date(key + "-01T00:00:00");
     const title = chapterDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
     const fkey = "journal|" + key;
-    return foldDetailsHtml(fkey, title, groups[key].length + (groups[key].length === 1 ? " entry" : " entries"), groups[key].map(entryHtml).join(""), foldOpen(fkey, idx === 0));
+    return foldDetailsHtml(fkey, title, groups[key].length + (groups[key].length === 1 ? " entry" : " entries"), () => groups[key].map(entryHtml).join(""), foldOpen(fkey, idx === 0));
   }).join("");
-  bindFoldState(list);
+  bindFoldState(list, renderJournal);
 
   list.querySelectorAll("[data-edit-j]").forEach((b) => b.addEventListener("click", () => {
     const j = store.journal.find((x) => x.id === b.dataset.editJ);
@@ -14066,11 +14156,11 @@ function v044RenderSeResults() {
     box.innerHTML = foldGroupByMonth(rows).map((g) => {
       const key = "symptoms|" + g.key;
       const open = active ? true : foldOpen(key, g.key === curMonth);
-      return foldDetailsHtml(key, foldMonthLabel(g.key), g.items.length + (g.items.length === 1 ? " entry" : " entries"), g.items.map(v044SeRowHtml).join(""), open);
+      return foldDetailsHtml(key, foldMonthLabel(g.key), g.items.length + (g.items.length === 1 ? " entry" : " entries"), () => g.items.map(v044SeRowHtml).join(""), open);
     }).join("")
       + (active ? `<button type="button" class="btn v044-se-more" id="se-prepare-summary">Prepare a summary with these ${rows.length} ${rows.length === 1 ? "entry" : "entries"}</button>` : "");
   }
-  bindFoldState(box);
+  bindFoldState(box, v044RenderSeResults);
   box.querySelectorAll("[data-se-expand]").forEach((h) => h.addEventListener("click", () => {
     const body = h.parentElement.querySelector(".v044-se-body"); const open = body.hidden;
     body.hidden = !open; h.setAttribute("aria-expanded", open ? "true" : "false");
@@ -27467,7 +27557,7 @@ function renderSettings() {
   // percentages" button reads what the user sees. Protein and carbs round
   // to the nearest percent; fat takes the remainder so the three always
   // add up to 100. When no goals are saved yet, the fields keep the
-  // decided split from the HTML (32/35/33).
+  // decided split from the HTML (35/33/32, the shipped Nutrition Balance).
   const calNum = Number(s.calorieTarget);
   const pGrams = Number(s.proteinGoal);
   const cGrams = Number(s.carbGoal);
@@ -27481,6 +27571,12 @@ function renderSettings() {
       document.getElementById("set-carbs-pct").value = cpct;
       document.getElementById("set-fat-pct").value = fpct;
     }
+  }
+  else if (s.macroBalance && Number.isFinite(Number(s.macroBalance.protein))) {
+    /* v051: the percentage fields read the stored Nutrition Balance. */
+    document.getElementById("set-protein-pct").value = s.macroBalance.protein;
+    document.getElementById("set-carbs-pct").value = s.macroBalance.carbs;
+    document.getElementById("set-fat-pct").value = s.macroBalance.fat;
   }
   syncMacroPctSliders();
   document.getElementById("set-height-ft").value = s.heightFt === "" || s.heightFt === undefined ? "" : s.heightFt;
@@ -27686,6 +27782,19 @@ function collectSettingsFromForm(cardId) {
   // numbers only; blank or invalid stays unset.
   const ctRaw = document.getElementById("set-calorie-target").value.trim();
   store.settings.calorieTarget = /^\d+$/.test(ctRaw) && Number(ctRaw) > 0 ? Number(ctRaw) : "";
+  /* v051: the Nutrition Balance the person set stands in the store.
+     All three gram targets together derive the balance by calorie
+     share. Otherwise the percentage fields carry the balance where
+     the three fields add to 100. */
+  const mbG = [Number(store.settings.proteinGoal) || 0, Number(store.settings.carbGoal) || 0, Number(store.settings.fatGoal) || 0];
+  const mbT = mbG[0] * 4 + mbG[1] * 4 + mbG[2] * 9;
+  if (mbG[0] > 0 && mbG[1] > 0 && mbG[2] > 0 && mbT > 0) {
+    const mbPP = Math.round(100 * mbG[0] * 4 / mbT), mbCP = Math.round(100 * mbG[1] * 4 / mbT);
+    store.settings.macroBalance = { protein: mbPP, carbs: mbCP, fat: 100 - mbPP - mbCP };
+  } else {
+    const pfB = macroPctValues();
+    if (pfB.protein + pfB.carbs + pfB.fat === 100) store.settings.macroBalance = { protein: pfB.protein, carbs: pfB.carbs, fat: pfB.fat };
+  }
   const hftRaw = document.getElementById("set-height-ft").value.trim();
   const hft = hftRaw === "" ? NaN : Number(hftRaw);
   store.settings.heightFt = Number.isFinite(hft) && hft >= 0 && hft <= 8 ? hft : "";
@@ -28294,7 +28403,7 @@ function renderTodayLayoutPanel() {
     const name = document.createElement("span"); name.className = "row-label"; name.textContent = "Host line";
     const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-small"; b.id = "v044-host-toggle";
     b.textContent = store.settings.hostLineHidden ? "Show host line" : "Hide host line";
-    b.addEventListener("click", () => { store.settings.hostLineHidden = !store.settings.hostLineHidden; saveStore(); renderToday(); renderTodayLayoutPanel(); });
+    b.addEventListener("click", () => { store.settings.hostLineHidden = !store.settings.hostLineHidden; store.settings.hostLineHiddenBuild = store.settings.hostLineHidden ? "v051" : ""; saveStore(); renderToday(); renderTodayLayoutPanel(); });
     row.append(name, b); list.appendChild(row); }
   order.forEach((id, idx) => {
     const card = TODAY_CARDS.find((c) => c.id === id);
@@ -28392,7 +28501,7 @@ function renderTodayCardToggles() {
     store.settings.allergenList = null;
     store.settings.plannerPrefList = null;
     store.settings.companionPromptsHidden = false;
-    store.settings.hostLineHidden = false; /* Wave 7: defaults bring the one host line back */
+    store.settings.hostLineHidden = false; store.settings.hostLineHiddenBuild = ""; /* Wave 7: defaults bring the one host line back */
     store.settings.cardStatesDay = null;
     store.settings.cardStatesRoom = {};
     store.settings.fiberGoal = "";
@@ -29539,6 +29648,8 @@ if (backupReminderLaterBtn) backupReminderLaterBtn.addEventListener("click", () 
    this device, and the borrowed weigh-in is read from the record
    itself, never copied into a second store. */
 let seasonsGrouping = "dose";
+let seasonsGroupingShots = "dose"; // v051: the Shots page seasons carry their own grouping choice
+let seasonsGroupingEffects = "month"; // v051: the Side Effects page seasons carry their own grouping choice
 let seasonsQuery = "";
 let seasonsScope = null;
 const seasonsFoldState = {};
@@ -29683,6 +29794,49 @@ function seSeasonFigures(s) {
   if (maint) lines.push("Maintenance check-ins: " + maint + ".");
   return lines;
 }
+/* v051: Seasons stand per section. Each section's seasons carry
+   only that section's records: Weight seasons carry weigh-ins,
+   Shots seasons carry shots and pills, Side Effects seasons carry
+   side effects. The doctor visit summary stands as the one place
+   every record stands together. Folding is a view change only;
+   no record moves and no record data changes. */
+function seSectionDates(section) {
+  const src = section === "weight" ? store.weight : section === "shots" ? store.injections : section === "effects" ? store.sideEffects : null;
+  if (!src) return seEntryDates();
+  return [...new Set((src || []).filter((e) => e && isValidDateStr(e.date)).map((e) => e.date))].sort();
+}
+function seMonthSeasonsFor(section) {
+  if (!section || section === "all") return seMonthSeasons();
+  const today = todayStr();
+  const days = seSectionDates(section);
+  const byMonth = {};
+  const future = [];
+  days.forEach((d) => {
+    if (d > today) future.push(d);
+    else { const m = d.slice(0, 7); (byMonth[m] = byMonth[m] || []).push(d); }
+  });
+  const seasons = Object.keys(byMonth).sort().reverse().map((m) => {
+    const ds = byMonth[m];
+    const d0 = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1);
+    return { kind: "month", name: d0.toLocaleDateString("en-US", { month: "long", year: "numeric" }), from: ds[0], to: ds[ds.length - 1] };
+  });
+  if (future.length) seasons.unshift({ kind: "future", name: "Dated ahead", from: future[0], to: future[future.length - 1] });
+  return seasons;
+}
+function seSectionFigures(s, section) {
+  const all = seSeasonFigures(s);
+  if (section === "weight") { const w = all.filter((l) => l.startsWith("Weight:") || l.startsWith("Weigh-in:") || l.startsWith("No weigh-ins")); return w.length ? w : ["No weigh-ins in this season."]; }
+  if (section === "shots") { const d = all.filter((l) => l.startsWith("Doses:") || l.startsWith("Dose pause:") || / doses? marked missed/.test(l)); return d.length ? d : ["No doses in this season."]; }
+  if (section === "effects") { const e = all.filter((l) => l.startsWith("Symptoms:")); return e.length ? e : ["No side effects in this season."]; }
+  return all;
+}
+function seSectionCount(s, section) {
+  const inS = (e) => e && isValidDateStr(e.date) && seInSpan(e.date, s);
+  if (section === "weight") { const rows = (store.weight || []).filter(inS); return { n: rows.length, label: rows.length === 1 ? "weigh-in" : "weigh-ins", days: new Set(rows.map((e) => e.date)).size }; }
+  if (section === "shots") { const n = seTakenDoses().filter(inS).length; return { n, label: n === 1 ? "dose" : "doses", days: new Set((store.injections || []).filter(inS).map((e) => e.date)).size }; }
+  if (section === "effects") { const rows = (store.sideEffects || []).filter(inS); return { n: rows.length, label: rows.length === 1 ? "entry" : "entries", days: new Set(rows.map((e) => e.date)).size }; }
+  return { n: seTakenDoses().filter(inS).length, label: "doses", days: seDaysLogged(s) };
+}
 function seSpanLabel(s) {
   if (s.from === s.to) return formatDate(s.from);
   return formatDate(s.from) + " to " + formatDate(s.to);
@@ -29693,53 +29847,63 @@ function seLengthLabel(s) {
   return d + (d === 1 ? " day" : " days");
 }
 function renderSeasons() {
-  const card = document.getElementById("seasons-card");
+  renderSeasonsSection("weight");
+  renderSeasonsSection("shots");
+  renderSeasonsSection("effects");
+  renderSeasonsSearch();
+}
+function renderSeasonsSection(section) {
+  const conf = {
+    weight: { card: "seasons-card", list: "seasons-list", dose: "seasons-by-dose", month: "seasons-by-month" },
+    shots: { card: "seasons-card-shots", list: "seasons-list-shots", dose: "seasons-by-dose-shots", month: "seasons-by-month-shots" },
+    effects: { card: "seasons-card-effects", list: "seasons-list-effects", dose: "seasons-by-dose-effects", month: "seasons-by-month-effects" },
+  }[section];
+  const card = document.getElementById(conf.card);
   if (!card) return;
-  const days = seEntryDates();
-  const taken = seTakenDoses();
-  const doseSeasons = seDoseSeasons();
-  const monthSeasons = seMonthSeasons();
-  const standing = taken.length ? doseSeasons : monthSeasons;
-  const span = days.length > 1 ? daysBetween(days[0], days[days.length - 1]) : 0;
-  /* v050: the Seasons card, search included, stands whenever any
-     record exists, from the first season on. */
+  const days = seSectionDates(section);
+  /* v051: a section's seasons room stands when that section holds
+     records, and the room carries that section's records only. */
   const show = days.length > 0;
   card.classList.toggle("hidden", !show);
   if (!show) return;
-  if (seasonsGrouping === "dose" && !taken.length) seasonsGrouping = "month";
-  const doseBtn = document.getElementById("seasons-by-dose");
-  const monthBtn = document.getElementById("seasons-by-month");
-  if (doseBtn) { doseBtn.setAttribute("aria-pressed", seasonsGrouping === "dose" ? "true" : "false"); doseBtn.classList.toggle("btn-primary", seasonsGrouping === "dose"); }
-  if (monthBtn) { monthBtn.setAttribute("aria-pressed", seasonsGrouping === "month" ? "true" : "false"); monthBtn.classList.toggle("btn-primary", seasonsGrouping === "month"); }
-  const list = seasonsGrouping === "dose" ? doseSeasons : monthSeasons;
+  let grouping = section === "weight" ? seasonsGrouping : section === "shots" ? seasonsGroupingShots : seasonsGroupingEffects;
+  if (grouping === "dose" && !seTakenDoses().length) grouping = "month";
+  const doseBtn = document.getElementById(conf.dose);
+  const monthBtn = document.getElementById(conf.month);
+  if (doseBtn) { doseBtn.setAttribute("aria-pressed", grouping === "dose" ? "true" : "false"); doseBtn.classList.toggle("btn-primary", grouping === "dose"); }
+  if (monthBtn) { monthBtn.setAttribute("aria-pressed", grouping === "month" ? "true" : "false"); monthBtn.classList.toggle("btn-primary", grouping === "month"); }
+  let list;
+  if (grouping === "dose") {
+    list = seDoseSeasons();
+  } else {
+    list = seMonthSeasonsFor(section);
+  }
   const display = list.slice().sort((a, b) => b.from.localeCompare(a.from));
   const today = todayStr();
   const openOne = display.find((s) => s.from <= today && s.to >= today) || display.find((s) => s.kind !== "future") || display[0];
-  const box = document.getElementById("seasons-list");
+  const box = document.getElementById(conf.list);
   if (box) {
     box.innerHTML = display.map((s) => {
-      const doseCount = seTakenDoses().filter((e) => seInSpan(e.date, s)).length;
-      const daysLogged = seDaysLogged(s);
+      const cnt = seSectionCount(s, section);
       const isNow = s.from <= today && s.to >= today;
-      const foldKey = s.kind + "|" + s.from;
+      const foldKey = (section === "weight" ? "" : section + "|") + s.kind + "|" + s.from;
       const open = foldKey in seasonsFoldState ? seasonsFoldState[foldKey] : s === openOne;
-      const figures = seSeasonFigures(s).map((l) => "<p style=\"margin:var(--sp-6px) 0\">" + escapeHtml(l) + "</p>").join("");
-      const borrowedEntry = seBorrowedWeighIn(s);
-      const borrowOn = seBorrowOn(s);
-      const borrowBtn = borrowedEntry ? "<p style=\"margin:var(--sp-8px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-season-borrow=\"" + escapeHtml(foldKey) + "\">" + (borrowOn ? "Stop borrowing the weigh-in from " : "Borrow the weigh-in from ") + escapeHtml(formatDate(borrowedEntry.date)) + "</button></p>" : "";
-      return "<details class=\"season-card\" data-season-card data-fold-key=\"" + escapeHtml(foldKey) + "\"" + (open ? " open" : "") + ">"
+      const figures = seSectionFigures(s, section).map((l) => "<p style=\"margin:var(--sp-4px) 0\">" + escapeHtml(l) + "</p>").join("");
+      const borrowedEntry = section === "weight" ? seBorrowedWeighIn(s) : null;
+      const borrowOn = section === "weight" ? seBorrowOn(s) : false;
+      const borrowBtn = borrowedEntry ? "<p style=\"margin:var(--sp-8px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-season-borrow=\"" + escapeHtml(s.kind + "|" + s.from) + "\">" + (borrowOn ? "Stop borrowing the weigh-in from " : "Borrow the weigh-in from ") + escapeHtml(formatDate(borrowedEntry.date)) + "</button></p>" : "";
+      return "<details class=\"season-card\" data-season-card data-season-section=\"" + section + "\" data-fold-key=\"" + escapeHtml(foldKey) + "\"" + (open ? " open" : "") + ">"
         + "<summary class=\"season-summary\"><span class=\"season-name\">" + escapeHtml(s.name) + "</span>"
         + (isNow ? "<span class=\"season-now\">Now</span>" : "")
         + "<span class=\"season-span\">" + escapeHtml(seSpanLabel(s)) + " · " + escapeHtml(seLengthLabel(s)) + "</span>"
-        + "<span class=\"season-meta\">" + (doseCount ? doseCount + (doseCount === 1 ? " dose" : " doses") + " · " : "") + daysLogged + (daysLogged === 1 ? " day with records" : " days with records") + "</span></summary>"
+        + "<span class=\"season-meta\">" + cnt.n + " " + cnt.label + " · " + cnt.days + (cnt.days === 1 ? " day with records" : " days with records") + "</span></summary>"
         + "<div class=\"season-body\">" + figures
-        + "<p style=\"margin:var(--sp-10px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-season-summary=\"" + s.from + "|" + s.to + "\">Prepare a prescriber summary for this season</button></p>"
-        + "<p style=\"margin:var(--sp-8px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-season-search=\"" + s.from + "|" + s.to + "|" + escapeHtml(s.name) + "\">Search inside this season</button></p>"
+        + "<p style=\"margin:var(--sp-10px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-season-summary=\"" + s.from + "|" + s.to + "\">Prepare a prescriber summary for this season</button></p>"
+        + (section === "weight" ? "<p style=\"margin:var(--sp-8px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-season-search=\"" + s.from + "|" + s.to + "|" + escapeHtml(s.name) + "\">Search inside this season</button></p>" : "")
         + borrowBtn
         + "</div></details>";
     }).join("");
   }
-  renderSeasonsSearch();
 }
 function seMatchWords(hay, words) {
   const h = v044SeNorm(hay);
@@ -29846,6 +30010,36 @@ function renderSeasonsSearch() {
     if (ev.target.closest("[data-seasons-widen]")) { seasonsScope = null; renderSeasonsSearch(); return; }
     const go = ev.target.closest("[data-se-goto]");
     if (go) showTab(go.dataset.seGoto);
+  });
+})();
+
+/* v051: the Shots and Side Effects season cards bind on the same
+   laws as the Weight card: fold state by fold key, grouping by the
+   section's own buttons, and the prescriber summary door opening
+   the doctor visit summary for the season span. */
+(function bindSeasonsSections() {
+  [["seasons-card-shots", "shots"], ["seasons-card-effects", "effects"]].forEach(([cardId, section]) => {
+    const card = document.getElementById(cardId);
+    if (!card) return;
+    const doseBtn = document.getElementById("seasons-by-dose-" + section);
+    const monthBtn = document.getElementById("seasons-by-month-" + section);
+    if (doseBtn) doseBtn.addEventListener("click", () => { if (section === "shots") seasonsGroupingShots = "dose"; else seasonsGroupingEffects = "dose"; renderSeasons(); });
+    if (monthBtn) monthBtn.addEventListener("click", () => { if (section === "shots") seasonsGroupingShots = "month"; else seasonsGroupingEffects = "month"; renderSeasons(); });
+    card.addEventListener("toggle", (ev) => {
+      const d = ev.target;
+      if (d && d.dataset && d.dataset.foldKey) seasonsFoldState[d.dataset.foldKey] = d.open;
+    }, true);
+    card.addEventListener("click", (ev) => {
+      const sum = ev.target.closest("[data-season-summary]");
+      if (sum) {
+        const parts = sum.dataset.seasonSummary.split("|");
+        const f = document.getElementById("doctor-from");
+        const t = document.getElementById("doctor-to");
+        if (f) f.value = parts[0];
+        if (t) t.value = parts[1] > todayStr() ? todayStr() : parts[1];
+        openDoctorModal();
+      }
+    });
   });
 })();
 
@@ -32906,39 +33100,6 @@ function v044RedFlagsSync() {
   box.hidden = !severe; /* unfolded, outside the closed card body, at 2 AM */
   const door = document.getElementById("feel-care-door"); if (door) door.hidden = severe;
 }
-function v044RepeatFoods() {
-  const seen = new Set(), out = [];
-  const rows = (store.protein || []).map((e, i) => ({ e, i }))
-    .filter((x) => x.e && x.e.date <= viewedDateStr() && String(x.e.food || "").trim() && !/^quick add$/i.test(String(x.e.food).trim()))
-    .sort((a, b) => a.e.date === b.e.date ? b.i - a.i : (a.e.date < b.e.date ? 1 : -1));
-  for (const { e } of rows) { const k = String(e.food).trim().toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push(e); } if (out.length === 3) break; }
-  return out;
-}
-function v044RepeatChipsSync() {
-  const card = document.getElementById("foods-card"); if (!card) return;
-  const head = card.querySelector(":scope > .v044-card-head"); if (!head) return;
-  let row = document.getElementById("v044-repeat-chips");
-  if (!row) { row = document.createElement("div"); row.id = "v044-repeat-chips"; row.className = "v044-chiprow v044-repeat"; row.setAttribute("role", "group"); row.setAttribute("aria-label", "Log a recent food again, same serving"); head.appendChild(row); }
-  row.innerHTML = "";
-  const foods = v044RepeatFoods(); row.hidden = !foods.length;
-  foods.forEach((src) => {
-    const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-small v044-repeat-chip";
-    const fiber = typeof src.fiber === "number" ? ", " + src.fiber + " grams fiber" : ", fiber not known";
-    b.textContent = "Again: " + String(src.food).trim() + " · " + (Number(src.grams) || 0) + " g protein";
-    b.setAttribute("aria-label", "Log " + String(src.food).trim() + " again, same serving: " + (Number(src.grams) || 0) + " grams protein" + fiber + ", " + (Number(src.carbs) || 0) + " grams carbs, " + (Number(src.fat) || 0) + " grams fat. Undo stands after the tap.");
-    b.addEventListener("click", () => {
-      if (typeof guardLocked === "function" && guardLocked()) return;
-      const e = { id: uid(), date: viewedDateStr(), grams: Number(src.grams) || 0, carbs: Number(src.carbs) || 0, fat: Number(src.fat) || 0,
-        food: src.food, meal: src.meal || "", calories: Number(src.calories) || 0 };
-      if (src.serving) e.serving = src.serving;
-      cleanOptionalNutrients(src, e); /* unknown fiber stays absent, never zero */
-      store.protein.push(e); saveStore();
-      if (!store.protein.some((x) => x.id === e.id)) { renderToday(); return; } /* gated save never claims Saved */
-      renderToday(); v044KitchenUndo(e.id, String(src.food).trim(), e.date);
-    });
-    row.appendChild(b);
-  });
-}
 function v044OpenRoom(id) {
   if (typeof v044EnsureMovementRooms === "function") v044EnsureMovementRooms();
   if (typeof setMovementSectionOpen === "function") setMovementSectionOpen(true);
@@ -32951,7 +33112,7 @@ function v044OfflineSync() {
   el.hidden = navigator.onLine !== false;
   el.textContent = "Offline. Your records are here, logging by hand works, and the Kitchen pages already on this device stand. Food search and the Companion need a connection.";
 }
-function v044Wave7Today() { v044HostSync(); v044RedFlagsSync(); v044RepeatChipsSync(); v044OfflineSync(); }
+function v044Wave7Today() { v044HostSync(); v044RedFlagsSync(); v044OfflineSync(); }
 /* Severe words to the Companion answer on this device first: the
    reviewed red flag list and a human path, no network, no token, no
    paywall, no reassurance, and no triage. The app never decides
@@ -32963,7 +33124,7 @@ function v044SevereLanguage(text) {
 function v044SevereReply() {
   return "Please read this first. " + V044_RED_FLAGS + " I cannot tell whether your night is urgent, and I will not guess. Where the list matches what is happening, call your prescriber now, go to urgent care, or call emergency services. This answer came from the reviewed list on your device, and your message was not sent anywhere.";
 }
-/* First render can run before late constants (red flags, gate tree) stand; sync once more with the script whole, so the host, chips, and care door stand on the first screen. */
+/* First render can run before late constants (red flags, gate tree) stand; sync once more with the script whole, so the host line and the care door stand on the first screen. */
 try { v044RenderTodayExtras(); } catch (e) {}
 
 /* v046 (owner phone finding, December 13, 2026): while the software
