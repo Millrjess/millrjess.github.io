@@ -77,6 +77,10 @@ const ASSETS = [
   "./assets/videos/maintenance-holding-steady-poster.jpg",
   "./assets/videos/reporting-a-companion-reply.vtt",
   "./assets/videos/reporting-a-companion-reply-poster.jpg",
+  "./assets/videos/seasons.vtt",
+  "./assets/videos/seasons-poster.jpg",
+  "./assets/videos/backup-restore.vtt",
+  "./assets/videos/backup-restore-poster.jpg",
 ];
 
 /* App shell: always try the network first so updates reach the user. */
