@@ -252,7 +252,7 @@ button.btn-book{font-size:var(--btn-book-font-size)}
 <select name="service" required>
 <option value="" selected>Choose a topic</option>
 <option value="ai-adoption-scoping">AI Adoption Project Scoping</option>
-<option>Website maintenance &amp; security (WordPress, Drupal, Joomla)</option>
+<option>Website care through the Webmaster App</option>
 <option>Technical SEO &amp; search optimization</option>
 <option>Accessibility (WCAG) audit</option>
 <option>Custom web app development (PWA, dashboards, database-driven sites)</option>
@@ -336,7 +336,7 @@ document.getElementById('consult-form').addEventListener('submit', function(e){
   f.website.removeAttribute('aria-describedby');
   var service = f.service.value;
   var budget = f.budget.value;
-  var isCarePlan = service.indexOf('Website maintenance') === 0;
+  var isCarePlan = service.indexOf('Website care') === 0;
   var isSomethingElse = service === 'Something else';
   var isOneTime = !isCarePlan && !isSomethingElse;
   var detailsText = f.details.value.toLowerCase();
