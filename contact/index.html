@@ -226,7 +226,7 @@ button.btn-book{font-size:var(--btn-book-font-size)}
 <p><a class="btn btn-book" href="../booking/">Book a Free 15-Min Discovery Call</a></p>
 
 <h2>New or existing client?</h2>
-<p><strong>New inquiry:</strong> Use the form below or book a free 15-minute discovery call. I will review your inquiry and confirm whether the work is a fit. If you decide to proceed, you will receive a written proposal covering scope, price, and timing. Work begins after the agreement is approved and any required initial payment is received.</p>
+<p><strong>New inquiry:</strong> Use the form below or book a free 15-minute discovery call. Each inquiry is reviewed, and the reply confirms whether the work is a fit. If you decide to proceed, you will receive a written proposal covering scope, price, and timing. Work begins after the agreement is approved and any required initial payment is received.</p>
 <p><strong>Existing clients:</strong> For an active project or care plan, use the contact details and support arrangements in your agreement. If you cannot find those details, email me with your business name and website address. Care-plan support follows the hours, response arrangements, and escalation process set out in your agreement.</p>
 
 <h2>Get in Touch</h2>
@@ -240,7 +240,7 @@ button.btn-book{font-size:var(--btn-book-font-size)}
 </ul>
 
 <h2>Project Inquiry</h2>
-<p>Describe your project below. I personally read and reply to every inquiry. Fields marked * are required.</p>
+<p>Describe your project below. Every inquiry is read and answered. Fields marked * are required.</p>
 <form id="consult-form" class="consult-form" novalidate>
 <label>Your name *
 <input type="text" name="name" required autocomplete="name"></label>
@@ -374,7 +374,7 @@ document.getElementById('consult-form').addEventListener('submit', function(e){
       f.reset();
       fields.forEach(function(item){ item.el.removeAttribute('aria-invalid'); item.el.removeAttribute('aria-describedby'); });
       f.website.removeAttribute('aria-invalid'); f.website.removeAttribute('aria-describedby');
-      note.innerHTML = 'Thanks. Your message is on its way. I personally read and reply to every inquiry.';
+      note.innerHTML = 'Thanks. Your message is on its way. Every inquiry is read and answered.';
     } else if (state === 'refused') {
       note.innerHTML = 'The form did not send your message. Please email me directly at <a href="mailto:jessica@millerwebcare.com">jessica@millerwebcare.com</a>. Your form entries are kept above, so you can copy them if you prefer.';
     } else {
