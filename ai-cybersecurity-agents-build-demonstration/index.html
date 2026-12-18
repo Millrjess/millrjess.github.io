@@ -13,13 +13,13 @@
 <script src="/assets/js/consent.js?v=1" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Cybersecurity Agents™ Build Demo | Jessica A. Miller</title>
-<meta name="description" content="Build demonstration: an AI Cybersecurity Agent strategy for your business. Four jobs, a human in charge, defense in layers, from $7,500.">
+<meta name="description" content="Build demonstration: an AI Cybersecurity Agent strategy for your business. Four jobs, a human in charge, defense in layers.">
 <meta name="keywords" content="AI cybersecurity agents, website security, malware restore, playbook, controlled demonstration, Jessica A. Miller, Miller Web Care">
 <link rel="icon" href="../assets/img/favicon-96.webp?v=2">
 <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png?v=2">
 <link rel="canonical" href="https://millerwebcare.com/ai-cybersecurity-agents-build-demonstration/">
 <meta property="og:title" content="AI Cybersecurity Agents™: Build Demonstration">
-<meta property="og:description" content="Build demonstration: an AI Cybersecurity Agent strategy for your business. Four jobs, a human in charge, defense in layers, from $7,500.">
+<meta property="og:description" content="Build demonstration: an AI Cybersecurity Agent strategy for your business. Four jobs, a human in charge, defense in layers.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://millerwebcare.com/ai-cybersecurity-agents-build-demonstration/">
 <meta property="og:image" content="https://millerwebcare.com/assets/img/ai-cybersecurity-agents-architecture.png">
@@ -29,7 +29,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://millerwebcare.com/assets/img/ai-cybersecurity-agents-architecture.png">
 <meta name="twitter:title" content="AI Cybersecurity Agents™: Build Demonstration">
-<meta name="twitter:description" content="Build demonstration: an AI Cybersecurity Agent strategy for your business. Four jobs, a human in charge, defense in layers, from $7,500.">
+<meta name="twitter:description" content="Build demonstration: an AI Cybersecurity Agent strategy for your business. Four jobs, a human in charge, defense in layers.">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/inter-latin.woff2" crossorigin>
 <style>@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('../assets/fonts/inter-latin.woff2') format('woff2')}
 
@@ -87,13 +87,14 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
   gap:10px; line-height:1.3}
 .brand-text{display:flex; flex-direction:column}
 .brand-logo{height:40px; width:auto; border-radius:10px}
-.brand-name{font-family:var(--font-head); font-weight:700; font-size:1.1rem; letter-spacing:-.01em}
-.brand-tag{font-size:.78rem; color:var(--muted)}
+.brand-name{font-family:var(--font-head); font-weight:700; font-size:1.1rem; letter-spacing:-.01em; white-space:nowrap}@media (max-width:480px){.brand-name{font-size:.95rem}}
 .nav{list-style:none; margin:0; padding:0; display:flex; flex-wrap:nowrap; gap:2px}
 .nav a{display:block; padding:.45em .55em; border-radius:999px; color:var(--slate);
   font-size:.88rem; font-weight:500; text-decoration:none; transition:background .15s; white-space:nowrap}
-.nav a:hover{background:var(--accent-soft); color:var(--navy); text-decoration:none}
+.nav a:hover{color:var(--navy); text-decoration:underline; text-underline-offset:3px}
 .nav a.active{background:var(--navy); color:#fff}
+.nav a.active:hover{background:var(--navy); color:#fff; text-decoration:none}
+@media (hover:hover) and (pointer:fine){.nav a:hover{background:var(--accent-soft); color:var(--navy); text-decoration:none} .nav a.active:hover{background:var(--navy); color:#fff; text-decoration:none}}
 
 /* page card */
 .page{padding-top:26px; padding-bottom:26px}
@@ -145,6 +146,10 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 .site-footer a{color:#fff; font-weight:500}
 .site-footer a:hover{color:#f0dfae}
 .site-footer .social a{margin:0 .45em}.site-footer .social a:first-child{margin-left:0}
+/* footer long lines (the contact email line, the social line, and the footer nav
+   line) wrap instead of overflowing the viewport at 200 percent text; the rule
+   changes nothing at default sizes, where every line already fits */
+.site-footer p{overflow-wrap:anywhere}
 
 /* responsive */
 @media (max-width:720px){
@@ -160,8 +165,10 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
   .nav-toggle{display:block; min-width:44px; min-height:44px}
   .site-header nav{display:none; width:100%}
   .site-header nav.open{display:block}
-  .site-header nav.open .nav{flex-direction:column; align-items:stretch; flex-wrap:wrap}
-  .site-header nav.open .nav a{padding:.7em .5em; white-space:normal}
+  .site-header nav.open .nav{flex-direction:column; align-items:stretch; flex-wrap:wrap; gap:0}
+  .site-header nav.open .nav li{margin:0}
+  .site-header nav.open .nav a{display:flex; align-items:center; box-sizing:border-box; min-height:44px; padding:4px 10px; line-height:1.15; white-space:normal}
+  .site-header nav.open .nav a.nav-child{padding-left:20px}
 }
 
 @media (prefers-reduced-motion: reduce){
@@ -182,10 +189,10 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 }
 </style>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebPage","name":"AI Cybersecurity Agents™: Build Demonstration","url":"https://millerwebcare.com/ai-cybersecurity-agents-build-demonstration/","description":"Build demonstration: an AI Cybersecurity Agent strategy for your business. Four jobs, a human in charge, defense in layers, from $7,500.","author":{"@type":"Person","name":"Jessica A. Miller","url":"https://millerwebcare.com/about/"}}
+{"@context":"https://schema.org","@type":"WebPage","name":"AI Cybersecurity Agents™: Build Demonstration","url":"https://millerwebcare.com/ai-cybersecurity-agents-build-demonstration/","description":"Build demonstration: an AI Cybersecurity Agent strategy for your business. Four jobs, a human in charge, defense in layers.","author":{"@type":"Person","name":"Jessica A. Miller","url":"https://millerwebcare.com/about/"}}
 </script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"Service","name":"AI Cybersecurity Agents™","serviceType":"Website cybersecurity","provider":{"@type":"ProfessionalService","name":"Jessica A. Miller | Website Operations Consultant","url":"https://millerwebcare.com/"},"url":"https://millerwebcare.com/ai-cybersecurity-agents-build-demonstration/","description":"Build demonstration: an AI Cybersecurity Agent strategy for your business. Four jobs, a human in charge, defense in layers, from $7,500.","areaServed":["North Andover MA","Andover MA","Lawrence MA","Haverhill MA"]}
+{"@context":"https://schema.org","@type":"Service","name":"AI Cybersecurity Agents™","serviceType":"Website cybersecurity","provider":{"@type":"ProfessionalService","name":"Jessica A. Miller | Website Operations Consultant","url":"https://millerwebcare.com/"},"url":"https://millerwebcare.com/ai-cybersecurity-agents-build-demonstration/","description":"Build demonstration: an AI Cybersecurity Agent strategy for your business. Four jobs, a human in charge, defense in layers.","areaServed":["North Andover MA","Andover MA","Lawrence MA","Haverhill MA"]}
 </script>
 </head>
 <body>
@@ -193,11 +200,10 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 <header class="site-header" aria-label="Site header">
   <div class="wrap header-inner">
     <div class="brand">
-      <a href="../"><img src="../assets/img/logo-96.webp" alt="Jessica A. Miller, Website Operations Consultant" class="brand-logo" width="48" height="48"><span class="brand-text"><span class="brand-name">Jessica A. Miller</span>
-      <span class="brand-tag">Website Operations Consultant</span></span></a>
+      <a href="../"><img src="../assets/img/logo-96.webp" alt="" class="brand-logo" width="48" height="48"><span class="brand-text"><span class="brand-name">Miller Web Care</span></span></a>
     </div>
     <button class="nav-toggle" aria-label="Menu" aria-expanded="false" aria-controls="site-nav">☰</button>
-    <nav id="site-nav" aria-label="Main navigation"><ul class="nav"><li><a href="../">Home</a></li><li><a href="../services/">Services</a></li><li><a href="../services/ai-adoption/">AI Adoption</a></li><li><a href="../services/app-development/">App Development</a></li><li><a href="../work-and-credentials/">Work &amp; Credentials</a></li><li><a href="../pricing/">Pricing</a></li><li><a href="../about/">About</a></li><li><a href="../faqs/">FAQs</a></li><li><a href="../contact/">Contact</a></li><li><a href="../booking/">Book a Free 15-Minute Discovery Call</a></li></ul></nav>
+    <nav id="site-nav" aria-label="Main navigation"><ul class="nav"><li><a href="../">Home</a></li><li><a href="../services/" class="active">Services</a></li><li><a href="../services/ai-adoption/" class="nav-child">AI Adoption</a></li><li><a href="../services/app-development/" class="nav-child">App Development</a></li><li><a href="../work-and-credentials/">Work &amp; Credentials</a></li><li><a href="../pricing/">Pricing</a></li><li><a href="../about/">About</a></li><li><a href="../faqs/">FAQs</a></li><li><a href="../contact/">Contact</a></li><li><a href="../booking/">Book a Free 15-Minute Discovery Call</a></li></ul></nav>
   </div>
 </header>
 <main id="main" tabindex="-1" class="wrap page">
@@ -253,7 +259,7 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 <figcaption>Your AI Defense Strategy has three layers. Within the rules the playbook sets, the agent acts on its own on eight pre-authorized actions. Anything else waits for your approval.</figcaption>
 </figure>
 
-<p>First, the Website Security Playbook, from $750: I audit the website, rank the real risks, and write a custom security plan. The playbook is a written plan, not hands-on work on the site. Second, a care plan, $150 or $300 a month: updates, backups, and monitoring kept current, so the weaknesses the agents look for are closed. Third, an AI Cybersecurity Agent strategy for your business, from $7,500, plus $200 a month per agent for the add-on: agentic AI agents built to order to monitor, detect, and respond, inside rules you approve. The monthly fee covers operation and oversight of each agent under my review, including updates and fixes.</p>
+<p>First, the Website Security Playbook: I audit the website, rank the real risks, and write a custom security plan. The playbook is a written plan, not hands-on work on the site. Second, the Miller Web Care Webmaster App™: a self-serve downloadable subscription app for website care. The only human in the loop is the app owner, the subscriber, and the app stages every fix for the subscriber’s approval. The app is coming, and the app keeps updates, backups, and monitoring current, so the weaknesses the agents look for are closed. Third, an AI Cybersecurity Agent strategy for your business: agentic AI agents built to order to monitor, detect, and respond, inside rules you approve. The monthly add-on covers operation and oversight of each agent under my review, including updates and fixes.</p>
 
 <p>The build runs in four steps. First, I assess the website: its code, its access, and its current protections. Second, I write the playbook: the plan, the controls, and the rules the agent will follow. Third, I build the agent from the playbook and test it against the site, its code, and real attack patterns. Fourth, the agent runs under the playbook, overseen by the named person: the agent will monitor, detect, and respond inside the rules the playbook sets, and the playbook stays current as the site and the threats change.</p>
 
@@ -270,7 +276,7 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 
 <p>The AI Cybersecurity Agent watches your website. The agent counts requests from each address, scans site files for known malware, and scans the files and pages named in your playbook, with the scope in writing. In the live tests below it does the eight things the playbook allows, and nothing else on its own. Everything else goes to the named person, who checks it before anything changes.</p>
 
-<blockquote><p>Third parties sell the same service to everyone. Vendor A publishes first-response times of 6 to 30 hours by tier, read November 24, 2026. My AI Cybersecurity Agent is designed for your business alone, as your own strategy. The agent monitors your site day and night, blocks attacks as they happen, and scans the files and pages named in your playbook, with the scope in writing. The controlled demonstration on a test site on November 24, 2026 restored a known-malware file in about 3 seconds. A brand-new variant still waits for a person. One avoided six-hour incident, on this model, covers the $7,500 build alone, by $210 at the low end. The saving does not cover the full first-year cost of $11,700 with the Essential care plan, or $13,500 with Professional. That is a strategy that works.</p></blockquote>
+<blockquote><p>Third parties sell the same service to everyone. Vendor A publishes first-response times of 6 to 30 hours by tier, read November 24, 2026. My AI Cybersecurity Agent is designed for your business alone, as your own strategy. The agent monitors your site day and night, blocks attacks as they happen, and scans the files and pages named in your playbook, with the scope in writing. The controlled demonstration on a test site on November 24, 2026 restored a known-malware file in about 3 seconds. A brand-new variant still waits for a person. One avoided six-hour incident, on this model, shows the value of the strategy in a single event. That is a strategy that works.</p></blockquote>
 
 <figure>
 <img src="../assets/img/case-studies/how-it-works.png" alt="How the AI Cybersecurity Agent works, in five steps" width="1200" height="675" loading="lazy">
@@ -346,9 +352,9 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 
 <ul>
 <li><strong>An AI Cybersecurity Agent strategy</strong> for your business, shaped to one website, from its playbook, tested against that site before it goes live.</li>
-<li><strong>A custom build from $7,500 per site</strong>. I offer payment plans spread out over the duration of the project and paid monthly, not half up front and half later, so this technology is accessible to small business owners and mid-size companies.</li>
-<li><strong>The security agent add-on at $200 a month per agent</strong>, on a care plan. The monthly fee covers operation and oversight of each agent under my review, including updates and fixes.</li>
-<li><strong>A care plan at $150 or $300 a month</strong> that keeps updates, backups, and monitoring current, so the weaknesses the agents look for stay closed.</li>
+<li><strong>A custom build for one site</strong>. I offer payment plans spread out over the duration of the project and paid monthly, not half up front and half later, so this technology is accessible to small business owners and mid-size companies.</li>
+<li><strong>The security agent add-on for each agent</strong>. The monthly add-on covers operation and oversight of each agent under my review, including updates and fixes.</li>
+<li><strong>The Miller Web Care Webmaster App™</strong>, a self-serve downloadable subscription app for website care. The only human in the loop is the app owner, the subscriber, and every fix waits staged for the subscriber’s approval. The app is coming, and the app keeps updates, backups, and monitoring current, so the weaknesses the agents look for stay closed.</li>
 <li><strong>A written record</strong> of what the agent did and why, for every action it takes.</li>
 </ul>
 

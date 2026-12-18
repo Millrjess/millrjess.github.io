@@ -183,6 +183,10 @@ details[id],h2[id],h3[id]{scroll-margin-top:180px}
 .site-footer a{color:#fff; font-weight:500; text-decoration:underline; text-underline-offset:2px}
 .site-footer a:hover{color:#FDFBF7}
 .site-footer .social a{margin:0 .45em}.site-footer .social a:first-child{margin-left:0}
+/* footer long lines (the contact email line, the social line, and the footer nav
+   line) wrap instead of overflowing the viewport at 200 percent text; the rule
+   changes nothing at default sizes, where every line already fits */
+.site-footer p{overflow-wrap:anywhere}
 
 /* responsive */
 @media (max-width:720px){
@@ -285,7 +289,7 @@ details[id],h2[id],h3[id]{scroll-margin-top:180px}
 <p>I was skeptical about GLP-1 medication for a long time. What changed my mind was learning that obesity is a chronic condition. For many people, long-term treatment manages it, in the same way blood pressure medication manages hypertension.</p>
 <p>Once I saw it as medical care rather than a shortcut, I talked to my doctor and started this chapter.</p>
 
-<p style="text-align:center;margin:2em 0"><a href="https://millerwebcare.com/tracker/">I also built New Chapter GLP-1 Tracker™</a>. Keep your injections, protein, water, and movement records in one place. The demo is free today. The tracker launches on Google Play in December to early January, with the Apple App Store release planned for February 2027, at $5.99 a month or $39.99 a year.</p>
+<p style="text-align:center;margin:2em 0"><a href="https://millerwebcare.com/tracker/">I also built New Chapter GLP-1 Tracker™</a>. Keep your injections, protein, water, and movement records in one place. The demo is free today. The tracker launches on Google Play in December to early January, with the Apple App Store release planned for February 2027. The stores show the subscription prices.</p>
 
 <hr>
 <h2 id="journal">From the journal</h2>

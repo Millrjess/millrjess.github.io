@@ -740,6 +740,7 @@ label textarea {
 }
 
 .photo-date {
+  box-sizing: border-box;
   position: absolute;
   bottom: 0;
   left: 0;
@@ -749,9 +750,13 @@ label textarea {
   font-size: var(--fs-0_85rem);
   padding: var(--sp-4px) var(--sp-8px);
   display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--sp-4px);
   justify-content: space-between;
   align-items: center;
 }
+
+.photo-date > * { min-width: 0; }
 
 .photo-date button {
   min-height: var(--target-44px); display: inline-flex; align-items: center;
@@ -1555,7 +1560,7 @@ input, textarea { color: var(--ink); }
    events while the wrapper stays none, so a real tap reaches it. */
 /* The logged number on each macro row is a button (v049): tapping it
    opens the same type-in row water and movement use. */
-button.macro-vals { background: none; border: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; min-height: var(--target-44px); display: inline-flex; align-items: center; }
+button.macro-vals { background: none; border: none; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; min-height: var(--target-44px); display: inline-flex; align-items: center; gap: var(--sp-4px); }
 button.macro-vals:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-4px); }
 .macro-inline-add { grid-column: 1 / -1; }
 .macro-inline-add input { user-select: text; -webkit-user-select: text; cursor: text; }
@@ -1603,6 +1608,13 @@ button.macro-name:focus-visible { outline: 3px solid var(--focus); outline-offse
    left edge. */
 .macro-bar { touch-action: none; cursor: ew-resize; padding: var(--sp-9px) var(--sp-11px); margin: 0 0 var(--sp-0_3rem); background-clip: content-box; }
 .macro-bar:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* v054: a minus and a plus stepper stand at the ends of each Today
+   macro bar, on the card face, so a one-gram change takes one tap
+   where the eye already rests. The line takes the bar's grid place
+   and its bottom margin; the bar flexes between the two 44px
+   steppers, which reuse the shared stepper control language. */
+.macro-bar-line { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--sp-8px); margin: var(--sp-0_3rem) 0; }
+.macro-bar-line .macro-bar { flex: 1; min-width: 0; margin: 0; }
 .macro-bar i { position: relative; display: block; height: 100%; border-radius: var(--radius-3px); transition: width 0.3s ease; box-sizing: border-box; border: 1px solid var(--gold-deep); }
 /* L7: the calories fill gets the same darker outline as the macro fills,
    so the filled portion reads against the track without relying on gold alone. */
@@ -2183,8 +2195,8 @@ html[data-theme="dark"] .stepper-fat { color: var(--tone-dcc9a3); }
    display:none), so the input is focusable at tap time and iOS
    summons the keyboard from the tap. .hidden still marks closed, so
    the open/closed state reads the same as before. */
-.inline-add { overflow: hidden; max-height: var(--sz-240px); opacity: 1; transition: max-height .25s ease, opacity .2s ease; }
-.inline-add.hidden { display: block; max-height: 0; opacity: 0; pointer-events: none; }
+.inline-add { overflow: hidden; max-height: var(--sz-240px); opacity: 1; visibility: visible; transition: max-height .25s ease, opacity .2s ease, visibility 0s linear 0s; }
+.inline-add.hidden { display: block; max-height: 0; opacity: 0; pointer-events: none; visibility: hidden; transition: max-height .25s ease, opacity .2s ease, visibility 0s linear .25s; }
 
 /* The strength empty state sits close under Add exercise and ends
    shortly after "No strength yet." Scoped to the strength list;
@@ -2719,7 +2731,8 @@ details.card summary { line-height: 1.35; }
    takes the same grid language as the actions row: two equal
    columns, one gap, every button full column width at one height,
    never sized to its label. The top margin seam stands. */
-.macro-links { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-10px); margin: var(--sp-10px) 0 var(--sp-12px); }
+/* v055: the macro links tracks are minmax(0,1fr), the form-row discipline, so a button's min-content cannot push a track past its half at 200 percent text (the Copy yesterday overflow). */
+.macro-links { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-10px); margin: var(--sp-10px) 0 var(--sp-12px); }
 .macro-links .btn { width: 100%; margin: 0; }
 /* v046: the Log food search row spaces its controls with margins on
    the same discipline as the macro links row, never flex gap. */
@@ -3484,7 +3497,7 @@ html[data-theme="dark"] .feel-level-1 { color: var(--ink); }
 .v044-stage h4 { color: var(--sage-dark); line-height: 1.4; }
 .v044-quiet-caption { font-size: var(--fs-1_125rem); line-height: 1.7; overflow-wrap: break-word; }
 .v044-kinder { background: var(--sage-soft); border-radius: var(--radius-12px); padding: var(--sp-12px); line-height: 1.6; }
-.v044-quiet-shape { width: var(--sp-96px); height: var(--sp-96px); max-width: var(--sz-40vw); aspect-ratio: 1; border-radius: 50%; margin: var(--sp-8px) auto; background: var(--sage-soft); border: 3px solid var(--sage); display: flex; align-items: center; justify-content: center; }
+.v044-quiet-shape { width: var(--sp-96px); height: var(--sp-96px); max-width: var(--sz-40vw); aspect-ratio: 1; border-radius: 50%; margin: var(--sp-8px) auto; background: var(--sage); border: 3px solid var(--sage); display: flex; align-items: center; justify-content: center; }
 /* v048: the painted gold lotus stands centered in the breathing circle
    (Jessica's phone walk, Dec 13, 2026: the empty circle). The shipped
    mark asset, sized as a share of the circle so the mark never
@@ -3575,8 +3588,15 @@ html[data-theme="dark"] .v044-portion > p { color: var(--tone-a4aea0); }
 /* v044 Wave 7: host line, red flags, glasses, folds. v051: the repeat chips stand removed whole. */
    Tokens only; every control at house target size, words on controls. */
 .v044-host { display: flex; flex-wrap: wrap; gap: var(--sp-8px); align-items: center; }
-.v044-affirmation-line { margin: var(--sp-6px) 0 0; line-height: 1.5; }
-.v044-host p { flex: 1 1 14rem; margin: 0; line-height: 1.5; }
+/* v053 (phone walk, December 18, 2026): the affirmation centers as
+   one block with the greeting. The greeting already centers; the
+   affirmation now centers in both of its homes, the host line and
+   the line under the host line, so the pair reads as one composed
+   block instead of ragged left-aligned lines under a centered
+   greeting. Reading text elsewhere in the app keeps its left
+   alignment; only this display block centers. */
+.v044-affirmation-line { margin: var(--sp-6px) 0 0; line-height: 1.5; text-align: center; }
+.v044-host p { flex: 1 1 14rem; margin: 0; line-height: 1.5; text-align: center; }
 /* v050 (audit item 9): the container min-height restatement stands retired; the .btn class standard governs. */
 .v044-glasses, .v044-setup-sizes { display: flex; flex-wrap: wrap; gap: var(--sp-8px); margin: var(--sp-10px) 0; }
 .v044-glasses .btn, .v044-setup-sizes .btn { flex: 1 1 7rem; }

@@ -255,7 +255,7 @@
       text: "From Today, open Log food for the day and the meal. " +
         "Search for a food by name or scan a barcode. " +
         "Search results and Your foods fill the form for your check before you tap Save, and food typed by hand saves the same way. " +
-        "A barcode is cross-checked in FatSecret and Open Food Facts. A record the databases agree on, with serving values, logs one serving at once with Undo unless an allergen warning stands. A disagreement, a missing macro, or an implausible record waits for your label check. A record with only per 100 g values, an allergen warning, or nothing to log waits for your check and a Log this food tap. " +
+        "A barcode is cross-checked in FatSecret and Open Food Facts. A scan fills the form and logs nothing on its own: check the food and the values against the package label, then tap Log this food. A disagreement between the databases, a missing macro, or an implausible record holds the filled form with the reason named, and the label governs. A record with only per 100 g values, or an allergen warning, waits for your check the same way. " +
         "Records and estimates may be wrong, so check the entry against the package label, and edit the entry, or undo a barcode entry, where the values miss. " +
         "Your foods and your recent foods stay in the app for quick logging next time."
     },
@@ -275,7 +275,7 @@
     {
       id: "recipes", source: "Help video, Kitchen",
       patterns: [[/recipe/, 2], [/kitchen/, 2], [/shopping list/, 3], [/cook/, 1]],
-      text: "Open the Kitchen tab to browse 237 recipes, 210 meals and snacks plus 27 mocktails, dressings, marinades, and spices, and tap a recipe to see the recipe. " +
+      text: "Open the Kitchen tab to browse 236 recipes, 209 meals and snacks plus 27 mocktails, dressings, marinades, and spices, and tap a recipe to see the recipe. " +
         "Save a recipe for later, make your own version of a recipe, and add ingredients to your shopping list from the recipe. " +
         "The Kitchen also holds your recipes and your shopping list."
     },

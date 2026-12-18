@@ -14,7 +14,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FAQs: Website Care, Pricing &amp; Booking | Jessica A. Miller</title>
 <meta name="description" content="Answers about working together, project timelines, booking, and sessions with independent Website Operations Consultant Jessica A. Miller.">
-<meta name="keywords" content="FAQs, website care plans, pricing, booking, website agents, Jessica A. Miller, Miller Web Care">
+<meta name="keywords" content="FAQs, webmaster app, website care, pricing, booking, website agents, Jessica A. Miller, Miller Web Care">
 <link rel="icon" href="../assets/img/favicon-96.webp?v=2">
 <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png?v=2">
 <link rel="canonical" href="https://millerwebcare.com/faqs/">
@@ -88,7 +88,7 @@
       "name": "What if no time works for a strategy session?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "If I can't find a time that works for you, the $200 fee will be refunded. Refunds take 5 to 10 business days to appear on your card. Once the session has taken place, the fee is not refundable."
+        "text": "If I can't find a time that works for you, the fee will be refunded. Refunds take 5 to 10 business days to appear on your card. Once the session has taken place, the fee is not refundable."
       }
     },
     {
@@ -167,13 +167,14 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
   gap:10px; line-height:1.3}
 .brand-text{display:flex; flex-direction:column}
 .brand-logo{height:40px; width:auto; border-radius:10px}
-.brand-name{font-family:var(--font-head); font-weight:700; font-size:1.1rem; letter-spacing:-.01em}
-.brand-tag{font-size:.78rem; color:var(--muted)}
+.brand-name{font-family:var(--font-head); font-weight:700; font-size:1.1rem; letter-spacing:-.01em; white-space:nowrap}@media (max-width:480px){.brand-name{font-size:.95rem}}
 .nav{list-style:none; margin:0; padding:0; display:flex; flex-wrap:nowrap; gap:2px}
 .nav a{display:block; padding:.45em .55em; border-radius:999px; color:var(--slate);
   font-size:.88rem; font-weight:500; text-decoration:none; transition:background .15s; white-space:nowrap}
-.nav a:hover{background:var(--accent-soft); color:var(--navy); text-decoration:none}
+.nav a:hover{color:var(--navy); text-decoration:underline; text-underline-offset:3px}
 .nav a.active{background:var(--navy); color:#fff}
+.nav a.active:hover{background:var(--navy); color:#fff; text-decoration:none}
+@media (hover:hover) and (pointer:fine){.nav a:hover{background:var(--accent-soft); color:var(--navy); text-decoration:none} .nav a.active:hover{background:var(--navy); color:#fff; text-decoration:none}}
 
 /* page card */
 .page{padding-top:26px; padding-bottom:26px}
@@ -237,6 +238,10 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 .site-footer a{color:#fff; font-weight:500}
 .site-footer a:hover{color:#f0dfae}
 .site-footer .social a{margin:0 .45em}.site-footer .social a:first-child{margin-left:0}
+/* footer long lines (the contact email line, the social line, and the footer nav
+   line) wrap instead of overflowing the viewport at 200 percent text; the rule
+   changes nothing at default sizes, where every line already fits */
+.site-footer p{overflow-wrap:anywhere}
 
 /* responsive */
 @media (max-width:720px){
@@ -262,8 +267,10 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
   .nav-toggle{display:block; min-width:44px; min-height:44px}
   .site-header nav{display:none; width:100%}
   .site-header nav.open{display:block}
-  .site-header nav.open .nav{flex-direction:column; align-items:stretch; flex-wrap:wrap}
-  .site-header nav.open .nav a{padding:.7em .5em; white-space:normal}
+  .site-header nav.open .nav{flex-direction:column; align-items:stretch; flex-wrap:wrap; gap:0}
+  .site-header nav.open .nav li{margin:0}
+  .site-header nav.open .nav a{display:flex; align-items:center; box-sizing:border-box; min-height:44px; padding:4px 10px; line-height:1.15; white-space:normal}
+  .site-header nav.open .nav a.nav-child{padding-left:20px}
 }
 
 @media (prefers-reduced-motion: reduce){
@@ -291,11 +298,10 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 <header class="site-header" aria-label="Site header">
   <div class="wrap header-inner">
     <div class="brand">
-      <a href="../"><img src="../assets/img/logo-96.webp" alt="Jessica A. Miller, Website Operations Consultant" class="brand-logo" width="48" height="48"><span class="brand-text"><span class="brand-name">Jessica A. Miller</span>
-      <span class="brand-tag">Website Operations Consultant</span></span></a>
+      <a href="../"><img src="../assets/img/logo-96.webp" alt="" class="brand-logo" width="48" height="48"><span class="brand-text"><span class="brand-name">Miller Web Care</span></span></a>
     </div>
     <button class="nav-toggle" aria-label="Menu" aria-expanded="false" aria-controls="site-nav">☰</button>
-    <nav id="site-nav" aria-label="Main navigation"><ul class="nav"><li><a href="../">Home</a></li><li><a href="../services/">Services</a></li><li><a href="../services/ai-adoption/">AI Adoption</a></li><li><a href="../services/app-development/">App Development</a></li><li><a href="../work-and-credentials/">Work &amp; Credentials</a></li><li><a href="../pricing/">Pricing</a></li><li><a href="../about/">About</a></li><li><a href="../faqs/" aria-current="page">FAQs</a></li><li><a href="../contact/">Contact</a></li><li><a href="../booking/">Book a Free 15-Minute Discovery Call</a></li></ul></nav>
+    <nav id="site-nav" aria-label="Main navigation"><ul class="nav"><li><a href="../">Home</a></li><li><a href="../services/">Services</a></li><li><a href="../services/ai-adoption/" class="nav-child">AI Adoption</a></li><li><a href="../services/app-development/" class="nav-child">App Development</a></li><li><a href="../work-and-credentials/">Work &amp; Credentials</a></li><li><a href="../pricing/">Pricing</a></li><li><a href="../about/">About</a></li><li><a href="../faqs/" class="active" aria-current="page">FAQs</a></li><li><a href="../contact/">Contact</a></li><li><a href="../booking/">Book a Free 15-Minute Discovery Call</a></li></ul></nav>
   </div>
 </header>
 <main id="main" tabindex="-1" class="wrap page">
@@ -344,7 +350,7 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 
 <details class="faq" id="what-if-we-cannot-find-a-time">
 <summary><h2>What if no time works for a strategy session?</h2></summary>
-<p>If I can&rsquo;t find a time that works for you, the $200 fee will be refunded. Refunds take 5 to 10 business days to appear on your card. Once the session has taken place, the fee is not refundable.</p>
+<p>If I can&rsquo;t find a time that works for you, the fee will be refunded. Refunds take 5 to 10 business days to appear on your card. Once the session has taken place, the fee is not refundable.</p>
 </details>
 
 <details class="faq" id="what-if-i-cannot-attend-my-session">
@@ -358,18 +364,18 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 </details>
 
 <details class="faq" id="how-much-does-a-care-plan-cost">
-<summary><h2>How much does a website care plan cost?</h2></summary>
-<p>Essential is $150 a month ($1,500 a year, two months at no charge) and Professional is $300 a month ($3,000 a year, two months at no charge). See the full comparison on the <a href="../pricing/#care-plans">Pricing page</a>.</p>
+<summary><h2>What has replaced website care plans?</h2></summary>
+<p>Website care plans are no longer offered to new clients. Website care moves to the Miller Web Care Webmaster App™, a self-serve downloadable subscription app that is coming. The only human in the loop is the app owner, the subscriber, and the app stages every fix for the subscriber's approval. Existing care agreements stand on the terms in each agreement.</p>
 </details>
 
 <details class="faq" id="how-much-does-a-website-agent-cost">
 <summary><h2>How much does a Website Agent cost?</h2></summary>
-<p>Website Agents start from $4,500, and Website Agent Management is $200 a month per agent. AI Cybersecurity Agents™ are built to order from $7,500 per site, as an add-on to a care plan at $200 a month per agent for operation and oversight under my review. On my own site, and on a client site where I run the agent, the named person is me. On a site the client runs, the named person is the client's trained lead, named in the playbook. See the full list on the <a href="../pricing/#one-time-services">Pricing page</a>.</p>
+<p>Website Agents are built to order, and Website Agent Management is a monthly service per agent. AI Cybersecurity Agents™ are built to order per site, with monthly operation and oversight per agent under my review. Each engagement is quoted in a written proposal before work begins. On my own site, and on a client site where I run the agent, the named person is me. On a site the client runs, the named person is the client's trained lead, named in the playbook. See the full list on the <a href="../pricing/#one-time-services">Pricing page</a>.</p>
 </details>
 
 <details class="faq" id="how-does-payment-work">
 <summary><h2>How does payment work?</h2></summary>
-<p>Care plans are billed monthly in advance, on the 1st. Annual payment gives two months at no charge: $1,500 a year for Essential and $3,000 a year for Professional. I offer payment plans spread out over the duration of the project and paid monthly, not half up front and half later. A signed Website Services Agreement is required before work begins. See the full rates and payment terms on the <a href="../pricing/#rates-and-payment">Pricing page</a>.</p>
+<p>Website care moves to the Miller Web Care Webmaster App, a self-serve downloadable subscription app that is coming. The only human in the loop is the app owner, the subscriber, and the app stages every fix for the subscriber's approval. Existing care agreements stand on the terms in each agreement. For project work, I offer payment plans spread out over the duration of the project and paid monthly, not half up front and half later. A signed Website Services Agreement is required before work begins. See the full rates and payment terms on the <a href="../pricing/#rates-and-payment">Pricing page</a>.</p>
 </details>
 
 <details class="faq" id="how-do-i-cancel-a-care-plan">
@@ -388,8 +394,8 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 </details>
 
 <details class="faq" id="which-plan-includes-the-monthly-report">
-<summary><h2>What does the monthly report cover, and which plan includes the report?</h2></summary>
-<p>Professional includes the monthly report. Essential includes no monthly report; I write when a decision is needed.</p>
+<summary><h2>What does the monthly report cover?</h2></summary>
+<p>The Miller Web Care Webmaster App provides a monthly report in plain language and flags decisions that need the subscriber's attention. Existing care agreements keep the report terms written in each agreement.</p>
 </details>
 
 <details class="faq" id="what-can-automated-checks-not-prove">

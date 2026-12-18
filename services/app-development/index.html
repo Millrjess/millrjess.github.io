@@ -13,13 +13,13 @@
 <script src="/assets/js/consent.js?v=1" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>App Development for Your Business | Jessica A. Miller</title>
-<meta name="description" content="Custom web app development for one job in your business: one kind of user, three to five screens, simple data with export, from $5,000 for the defined package, plus Google Play Launch from $1,500.">
+<meta name="description" content="Custom web app development for one job in your business: one kind of user, three to five screens, simple data with export, for the defined package, plus Google Play Launch.">
 <meta name="keywords" content="app development, custom web app, Google Play launch, project scoping, Jessica A. Miller, Miller Web Care">
 <link rel="icon" href="../../assets/img/favicon-96.webp?v=2">
 <link rel="apple-touch-icon" href="../../assets/img/apple-touch-icon.png?v=2">
 <link rel="canonical" href="https://millerwebcare.com/services/app-development/">
 <meta property="og:title" content="App Development | Website Operations Consultant">
-<meta property="og:description" content="Custom web app development for one job in your business: one kind of user, three to five screens, simple data with export, from $5,000 for the defined package, plus Google Play Launch from $1,500.">
+<meta property="og:description" content="Custom web app development for one job in your business: one kind of user, three to five screens, simple data with export, for the defined package, plus Google Play Launch.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://millerwebcare.com/services/app-development/">
 <meta property="og:image" content="https://millerwebcare.com/assets/img/og-home.png?v=2026-12-11">
@@ -29,7 +29,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://millerwebcare.com/assets/img/og-home.png?v=2026-12-11">
 <meta name="twitter:title" content="App Development | Website Operations Consultant">
-<meta name="twitter:description" content="Custom web app development for one job in your business: one kind of user, three to five screens, simple data with export, from $5,000 for the defined package, plus Google Play Launch from $1,500.">
+<meta name="twitter:description" content="Custom web app development for one job in your business: one kind of user, three to five screens, simple data with export, for the defined package, plus Google Play Launch.">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/inter-latin.woff2" crossorigin>
 <style>@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('../../assets/fonts/inter-latin.woff2') format('woff2')}
 
@@ -87,13 +87,14 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
   gap:10px; line-height:1.3}
 .brand-text{display:flex; flex-direction:column}
 .brand-logo{height:40px; width:auto; border-radius:10px}
-.brand-name{font-family:var(--font-head); font-weight:700; font-size:1.1rem; letter-spacing:-.01em}
-.brand-tag{font-size:.78rem; color:var(--muted)}
+.brand-name{font-family:var(--font-head); font-weight:700; font-size:1.1rem; letter-spacing:-.01em; white-space:nowrap}@media (max-width:480px){.brand-name{font-size:.95rem}}
 .nav{list-style:none; margin:0; padding:0; display:flex; flex-wrap:nowrap; gap:2px}
 .nav a{display:block; padding:.45em .55em; border-radius:999px; color:var(--slate);
   font-size:.88rem; font-weight:500; text-decoration:none; transition:background .15s; white-space:nowrap}
-.nav a:hover{background:var(--accent-soft); color:var(--navy); text-decoration:none}
+.nav a:hover{color:var(--navy); text-decoration:underline; text-underline-offset:3px}
 .nav a.active{background:var(--navy); color:#fff}
+.nav a.active:hover{background:var(--navy); color:#fff; text-decoration:none}
+@media (hover:hover) and (pointer:fine){.nav a:hover{background:var(--accent-soft); color:var(--navy); text-decoration:none} .nav a.active:hover{background:var(--navy); color:#fff; text-decoration:none}}
 
 /* page card */
 .page{padding-top:26px; padding-bottom:26px}
@@ -145,6 +146,10 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 .site-footer a{color:#fff; font-weight:500}
 .site-footer a:hover{color:#f0dfae}
 .site-footer .social a{margin:0 .45em}.site-footer .social a:first-child{margin-left:0}
+/* footer long lines (the contact email line, the social line, and the footer nav
+   line) wrap instead of overflowing the viewport at 200 percent text; the rule
+   changes nothing at default sizes, where every line already fits */
+.site-footer p{overflow-wrap:anywhere}
 
 /* responsive */
 @media (max-width:720px){
@@ -191,8 +196,10 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
   .nav-toggle{display:block; min-width:44px; min-height:44px}
   .site-header nav{display:none; width:100%}
   .site-header nav.open{display:block}
-  .site-header nav.open .nav{flex-direction:column; align-items:stretch; flex-wrap:wrap}
-  .site-header nav.open .nav a{padding:.7em .5em; white-space:normal}
+  .site-header nav.open .nav{flex-direction:column; align-items:stretch; flex-wrap:wrap; gap:0}
+  .site-header nav.open .nav li{margin:0}
+  .site-header nav.open .nav a{display:flex; align-items:center; box-sizing:border-box; min-height:44px; padding:4px 10px; line-height:1.15; white-space:normal}
+  .site-header nav.open .nav a.nav-child{padding-left:20px}
 }
 
 @media (prefers-reduced-motion: reduce){
@@ -214,7 +221,7 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 }
 </style>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"Service","name":"App Development","serviceType":"Custom web app development","provider":{"@type":"ProfessionalService","name":"Jessica A. Miller | Website Operations Consultant","url":"https://millerwebcare.com/"},"url":"https://millerwebcare.com/services/app-development/","description":"Custom web app development for one job in your business: one kind of user, three to five screens, simple data with export, from $5,000 for the defined package, plus Google Play Launch from $1,500.","areaServed":["North Andover MA","Andover MA","Lawrence MA","Haverhill MA"]}
+{"@context":"https://schema.org","@type":"Service","name":"App Development","serviceType":"Custom web app development","provider":{"@type":"ProfessionalService","name":"Jessica A. Miller | Website Operations Consultant","url":"https://millerwebcare.com/"},"url":"https://millerwebcare.com/services/app-development/","description":"Custom web app development for one job in your business: one kind of user, three to five screens, simple data with export, for the defined package, plus Google Play Launch.","areaServed":["North Andover MA","Andover MA","Lawrence MA","Haverhill MA"]}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Jessica A. Miller | Website Operations Consultant","item":"https://millerwebcare.com/"},{"@type":"ListItem","position":2,"name":"Services","item":"https://millerwebcare.com/services/"},{"@type":"ListItem","position":3,"name":"App Development","item":"https://millerwebcare.com/services/app-development/"}]}
@@ -225,21 +232,20 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 <header class="site-header" aria-label="Site header">
   <div class="wrap header-inner">
     <div class="brand">
-      <a href="../../"><img src="../../assets/img/logo-96.webp" alt="Jessica A. Miller, Website Operations Consultant" class="brand-logo" width="48" height="48"><span class="brand-text"><span class="brand-name">Jessica A. Miller</span>
-      <span class="brand-tag">Website Operations Consultant</span></span></a>
+      <a href="../../"><img src="../../assets/img/logo-96.webp" alt="" class="brand-logo" width="48" height="48"><span class="brand-text"><span class="brand-name">Miller Web Care</span></span></a>
     </div>
     <button class="nav-toggle" aria-label="Menu" aria-expanded="false" aria-controls="site-nav">☰</button>
-    <nav id="site-nav" aria-label="Main navigation"><ul class="nav"><li><a href="../../">Home</a></li><li><a href="../../services/">Services</a></li><li><a href="../../services/ai-adoption/">AI Adoption</a></li><li><a href="../../services/app-development/">App Development</a></li><li><a href="../../work-and-credentials/">Work &amp; Credentials</a></li><li><a href="../../pricing/">Pricing</a></li><li><a href="../../about/">About</a></li><li><a href="../../faqs/">FAQs</a></li><li><a href="../../contact/">Contact</a></li><li><a href="../../booking/">Book a Free 15-Minute Discovery Call</a></li></ul></nav>
+    <nav id="site-nav" aria-label="Main navigation"><ul class="nav"><li><a href="../../">Home</a></li><li><a href="../../services/">Services</a></li><li><a href="../../services/ai-adoption/" class="nav-child">AI Adoption</a></li><li><a href="../../services/app-development/" class="nav-child active" aria-current="page">App Development</a></li><li><a href="../../work-and-credentials/">Work &amp; Credentials</a></li><li><a href="../../pricing/">Pricing</a></li><li><a href="../../about/">About</a></li><li><a href="../../faqs/">FAQs</a></li><li><a href="../../contact/">Contact</a></li><li><a href="../../booking/">Book a Free 15-Minute Discovery Call</a></li></ul></nav>
   </div>
 </header>
 <main id="main" tabindex="-1" class="wrap page">
 <article>
 <h1>App Development</h1>
-<p class="lede">Your business runs one process that no off-the-shelf tool quite fits. I build a custom web app around that one job, at a defined package price, and I can carry the finished app through Google Play launch.</p>
+<p class="lede">Your business runs one process that no off-the-shelf tool quite fits. I build a custom web app around that one job, as a defined package, and I can carry the finished app through Google Play launch.</p>
 <h2>What App Development is</h2>
-<p>App Development is client work: an app designed and built for your business, around your users and your workflow. The package is deliberately small. A small, defined package keeps the price known before the work starts and keeps the build the size your business actually needs.</p>
+<p>App Development is client work: an app designed and built for your business, around your users and your workflow. The package is deliberately small. A small, defined package keeps the scope known before the work starts and keeps the build the size your business actually needs.</p>
 <h2>The Custom Web App package</h2>
-<p>Custom Web App Development starts from $5,000 for a defined package:</p>
+<p>Custom Web App Development covers a defined package:</p>
 <ul>
 <li>One job: the app does one thing for your business, and does the job well.</li>
 <li>One kind of user: your staff, your customers, or your members, not everyone at once.</li>
@@ -251,11 +257,11 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 </ul>
 <p>Work past the package is quoted on scope, in writing, before the extra work begins.</p>
 <h2>Google Play Launch</h2>
-<p>When the app should reach customers through Google Play, launch is a separate service, from $1,500: the store listing, the declarations, the closed test, and the production application, handled in the order Google Play requires. The $25 Google developer fee is paid by you directly to Google, and any paid tester service is extra at cost. iOS is not included.</p>
-<h2>Pricing</h2>
-<p><strong>Project Scoping: $500 flat.</strong> Credited in full when you sign for the build. Scoping settles what a discovery call cannot: the job, the kind of user, the screens, the data, and the fixed price, in a one-page scope you keep either way.</p>
-<p><strong>Custom Web App Development: from $5,000</strong> for the defined package above.</p>
-<p><strong>Google Play Launch: from $1,500</strong>, separate from Custom Web App Development from $5,000.</p>
+<p>When the app should reach customers through Google Play, launch is a separate service: the store listing, the declarations, the closed test, and the production application, handled in the order Google Play requires. The $25 Google developer fee is paid by you directly to Google, and any paid tester service is extra at cost. iOS is not included.</p>
+<h2>Scoping and the packages</h2>
+<p><strong>Project Scoping.</strong> Credited in full when you sign for the build. Scoping settles what a discovery call cannot: the job, the kind of user, the screens, the data, and the fixed price, in a one-page scope you keep either way.</p>
+<p><strong>Custom Web App Development</strong> covers the defined package above.</p>
+<p><strong>Google Play Launch</strong> is separate from Custom Web App Development.</p>
 <h2>How an engagement runs</h2>
 <p><strong>Phase 1, Scoping.</strong> The scope is one page and fixed before work: the job, the kind of user, the screens, the data, the integration, and the price.</p>
 <p><strong>Phase 2, Build.</strong> The app is built to the signed scope, and every build passes checks before the build ships.</p>
@@ -268,11 +274,11 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 <p><strong>Who answers for the work?</strong> A named person. Jessica A. Miller builds your app and answers for the record.</p>
 <p><strong>Related:</strong> <a href="../ai-adoption/">AI Adoption</a> builds a working AI workforce into your business, under the same approval rules.</p>
 <h2>Start with scoping</h2>
-<p>Book a scoping session. The fee is $500, credited in full when you sign for the build, and the written scope is yours to keep either way.</p>
+<p>Book a scoping session. The scoping fee is credited in full when you sign for the build, and the written scope is yours to keep either way.</p>
 <p class="hero-cta"><a class="btn btn-book" href="../../booking/">Book a scoping session</a></p>
 <h2>Sources</h2>
 <ul>
-<li>Miller Web Care settled rate card, December 2026: Custom Web App Development from $5,000 for the defined package (one job, one kind of user, three to five screens, simple data with export, at most one standard integration, one revision round, fixed one-page scope signed before work); Google Play Launch from $1,500; Project Scoping $500, credited in full on signing. The $25 Google developer fee is paid directly to Google, and any paid tester service is extra at cost. iOS is not included in Google Play Launch.</li>
+<li>Miller Web Care service definitions, December 2026: Custom Web App Development for the defined package (one job, one kind of user, three to five screens, simple data with export, at most one standard integration, one revision round, fixed one-page scope signed before work); Google Play Launch as a separate service; Project Scoping, credited in full on signing. The $25 Google developer fee is paid directly to Google, and any paid tester service is extra at cost. iOS is not included in Google Play Launch.</li>
 </ul>
 </article>
 </main>

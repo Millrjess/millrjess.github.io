@@ -57,13 +57,14 @@ a:focus-visible{outline:3px solid var(--navy);outline-offset:2px;border-radius:4
   gap:10px; line-height:1.3}
 .brand-text{display:flex; flex-direction:column}
 .brand-logo{height:40px; width:auto; border-radius:10px}
-.brand-name{font-family:var(--font); font-weight:700; font-size:1.1rem; letter-spacing:-.01em}
-.brand-tag{font-size:.78rem; color:var(--muted)}
+.brand-name{font-family:var(--font); font-weight:700; font-size:1.1rem; letter-spacing:-.01em; white-space:nowrap}@media (max-width:480px){.brand-name{font-size:.95rem}}
 .nav{list-style:none; margin:0; padding:0; display:flex; flex-wrap:nowrap; gap:2px}
 .nav a{display:block; padding:.45em .55em; border-radius:999px; color:var(--slate);
   font-size:.88rem; font-weight:500; text-decoration:none; transition:background .15s; white-space:nowrap}
-.nav a:hover{background:var(--accent-soft); color:var(--navy); text-decoration:none}
+.nav a:hover{color:var(--navy); text-decoration:underline; text-underline-offset:3px}
 .nav a.active{background:var(--navy); color:#fff}
+.nav a.active:hover{background:var(--navy); color:#fff; text-decoration:none}
+@media (hover:hover) and (pointer:fine){.nav a:hover{background:var(--accent-soft); color:var(--navy); text-decoration:none} .nav a.active:hover{background:var(--navy); color:#fff; text-decoration:none}}
 /* mobile hamburger menu */
 .nav-toggle{display:none; font-family:inherit; background:none; border:1px solid var(--border); border-radius:8px; padding:.5em .7em; font-size:1.1em; cursor:pointer; color:var(--navy)}
 @media (max-width:720px){
@@ -71,8 +72,10 @@ a:focus-visible{outline:3px solid var(--navy);outline-offset:2px;border-radius:4
   .nav-toggle{display:block; min-width:44px; min-height:44px}
   .site-header nav{display:none; width:100%}
   .site-header nav.open{display:block}
-  .site-header nav.open .nav{flex-direction:column; align-items:stretch; flex-wrap:wrap}
-  .site-header nav.open .nav a{padding:.7em .5em; white-space:normal}
+  .site-header nav.open .nav{flex-direction:column; align-items:stretch; flex-wrap:wrap; gap:0}
+  .site-header nav.open .nav li{margin:0}
+  .site-header nav.open .nav a{display:flex; align-items:center; box-sizing:border-box; min-height:44px; padding:4px 10px; line-height:1.15; white-space:normal}
+  .site-header nav.open .nav a.nav-child{padding-left:20px}
 }
 .skip-link{position:absolute;left:-9999px;top:8px;background:#0b1a30;color:#f0dfae;padding:.6em 1em;z-index:200;border-radius:8px}
 .skip-link:focus{left:8px}
@@ -111,6 +114,10 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .site-footer a{color:#fff; font-weight:500}
 .site-footer a:hover{color:var(--gold)}
 .site-footer .social a{margin:0 .45em}.site-footer .social a:first-child{margin-left:0}
+/* footer long lines (the contact email line, the social line, and the footer nav
+   line) wrap instead of overflowing the viewport at 200 percent text; the rule
+   changes nothing at default sizes, where every line already fits */
+.site-footer p{overflow-wrap:anywhere}
 .site-footer a:focus-visible{outline:3px solid var(--gold); outline-offset:3px; border-radius:4px}
 @media (max-width:720px){
   .footer-inner{flex-direction:column; align-items:flex-start}
@@ -132,11 +139,10 @@ td.num,th.num{text-align:right;white-space:nowrap}
 <header class="site-header" aria-label="Site header">
   <div class="wrap header-inner">
     <div class="brand">
-      <a href="../../"><img src="../../assets/img/logo-96.webp" alt="Jessica A. Miller, Website Operations Consultant" class="brand-logo" width="48" height="48"><span class="brand-text"><span class="brand-name">Jessica A. Miller</span>
-      <span class="brand-tag">Website Operations Consultant</span></span></a>
+      <a href="../../"><img src="../../assets/img/logo-96.webp" alt="" class="brand-logo" width="48" height="48"><span class="brand-text"><span class="brand-name">Miller Web Care</span></span></a>
     </div>
     <button class="nav-toggle" aria-label="Menu" aria-expanded="false" aria-controls="site-nav">☰</button>
-    <nav id="site-nav" aria-label="Main navigation"><ul class="nav"><li><a href="../../">Home</a></li><li><a href="../../services/">Services</a></li><li><a href="../../services/ai-adoption/" class="active" aria-current="page">AI Adoption</a></li><li><a href="../../services/app-development/">App Development</a></li><li><a href="../../work-and-credentials/">Work &amp; Credentials</a></li><li><a href="../../pricing/">Pricing</a></li><li><a href="../../about/">About</a></li><li><a href="../../faqs/">FAQs</a></li><li><a href="../../contact/">Contact</a></li><li><a href="../../booking/">Book a Free 15-Minute Discovery Call</a></li></ul></nav>
+    <nav id="site-nav" aria-label="Main navigation"><ul class="nav"><li><a href="../../">Home</a></li><li><a href="../../services/">Services</a></li><li><a href="../../services/ai-adoption/" class="nav-child active" aria-current="page">AI Adoption</a></li><li><a href="../../services/app-development/" class="nav-child">App Development</a></li><li><a href="../../work-and-credentials/">Work &amp; Credentials</a></li><li><a href="../../pricing/">Pricing</a></li><li><a href="../../about/">About</a></li><li><a href="../../faqs/">FAQs</a></li><li><a href="../../contact/">Contact</a></li><li><a href="../../booking/">Book a Free 15-Minute Discovery Call</a></li></ul></nav>
   </div>
 </header>
 
@@ -147,11 +153,11 @@ td.num,th.num{text-align:right;white-space:nowrap}
     <section class="hero">
       <p class="kicker">AI Adoption, by Miller Web Care</p>
       <h1>The work that waits until night</h1>
-      <p class="lede">A working AI workforce for website health, cybersecurity, release checks, and records, with your approval on every send, spend, delete, and deploy. Starter build from $19,500, run $1,500 a month.</p>
+      <p class="lede">A working AI workforce for website health, cybersecurity, release checks, and records, with your approval on every send, spend, delete, and deploy.</p>
       <p class="lede">Your website needs updates. Your security needs watching. Your records need filing. Your reviews need answers. None of that work makes you money, and all of that work lands on the same desk: yours, after hours.</p>
       <p class="lede">AI Adoption is the third road. A working AI workforce, integrated into your business, doing the routine work on schedule and bringing you evidence instead of promises.</p>
       <div class="hero-cta">
-        <a class="btn btn-book" href="/contact/?service=ai-adoption-scoping">Book Project Scoping, $500, credited on signing</a>
+        <a class="btn btn-book" href="/contact/?service=ai-adoption-scoping">Book Project Scoping, credited on signing</a>
         <a class="btn btn-ghost" href="../../assets/presentations/ai-adoption-scope-sheet.pdf">Download the scope sheet (PDF)</a>
       </div>
     </section>
@@ -218,25 +224,25 @@ td.num,th.num{text-align:right;white-space:nowrap}
     </table>
     </div>
     <p>The website work line prices one quarter of one full stack developer, not a developer's salary: the full developer, at the BLS Software Developers median of $135,980 loaded at 1.30, costs $176,774 a year, and the full figure stands in Sources below.</p>
-    <p>The Starter AI Adoption build for that company is $19,500, and the run cost is $1,500 a month. With the $500 scoping fee credited on signing, first year cash is $37,000. Against the $97,780 labor stack, the saving in year one is $60,780. In each year after, the run cost is $18,000 against the same $97,780 stack, a saving of $79,780 a year.</p>
+    <p>Priced as fractional hired labor, the same coverage costs about $97,780 a year, as the table shows. AI Adoption provides that coverage as a working AI workforce, and your written proposal carries the scope for your business before any build starts.</p>
     <div class="callout">
       <p>One honest line, because the number deserves one: the saving becomes cash only where the business actually cuts contractor hours or avoids a hire. Where the business keeps the people, the saving arrives as capacity and coverage instead.</p>
     </div>
 
-    <h2>Pricing</h2>
+    <h2>The engagement options</h2>
     <div class="price">
-      <p><span class="amount">Project Scoping: $500 flat</span><br>
-      Credited in full when you sign for the build. The scoping produces your written blueprint: the functions, the systems each function touches, the evidence each function produces, and the fixed build price.</p>
+      <p><span class="amount">Project Scoping</span><br>
+      Credited in full when you sign for the build. The scoping produces your written blueprint: the functions, the systems each function touches, the evidence each function produces, and the scope for the build.</p>
     </div>
     <div class="price">
-      <p><span class="amount">AI Adoption Starter: build from $19,500, run $1,500 a month</span><br>
-      The run price is four managed agents at $200 a month each, plus the Professional care plan at $300 a month, plus AI Adoption management at $400 a month for the console, the morning status, and the monthly review.</p>
+      <p><span class="amount">AI Adoption Starter</span><br>
+      The run is made up of four managed agents, plus the Professional care plan, plus AI Adoption management for the console, the morning status, and the monthly review.</p>
     </div>
     <div class="price">
       <p><span class="amount">Full Workforce AI Adoption: quoted on scope</span><br>
       Quoted on scope after scoping. The Full tier adds the private team console, social media and reputation drafting, standards and accessibility flagging, and legal deadline tracking to the Starter foundation.</p>
     </div>
-    <p>Every figure on this page is a settled rate from the Miller Web Care rate card or arithmetic shown from those rates. Estimates wear their name, and your written proposal carries your exact price before any build starts.</p>
+    <p>Estimates wear their name, and your written proposal carries your exact price before any build starts.</p>
     <p><a href="../../assets/presentations/ai-adoption-scope-sheet.pdf">Download the AI Adoption scope sheet (PDF)</a> for the one page summary.</p>
 
     <h2>How an engagement runs</h2>
@@ -279,9 +285,9 @@ td.num,th.num{text-align:right;white-space:nowrap}
 
     <section class="cta">
       <h2>Start with scoping</h2>
-      <p>Book a scoping session. The fee is $500, credited in full when you sign for the build, and the written blueprint is yours to keep either way.</p>
+      <p>Book a scoping session. The scoping fee is credited in full when you sign for the build, and the written blueprint is yours to keep either way.</p>
       <div class="hero-cta">
-        <a class="btn btn-book" href="/contact/?service=ai-adoption-scoping">Book Project Scoping, $500, credited on signing</a>
+        <a class="btn btn-book" href="/contact/?service=ai-adoption-scoping">Book Project Scoping, credited on signing</a>
       </div>
       <p>Scoping starts with a short inquiry, not the free discovery call. Send the inquiry and I reply with the scoping agreement.</p>
       <p>AI Adoption, by Miller Web Care. AI is not just a tool. AI is a capability.</p>
@@ -290,7 +296,6 @@ td.num,th.num{text-align:right;white-space:nowrap}
     <h2>Sources</h2>
     <ul class="sources">
       <li>U.S. Bureau of Labor Statistics, Occupational Employment and Wage Statistics and Occupational Outlook Handbook, May 2025 medians: Software Developers $135,980; Information Security Analysts $129,180; Software Quality Assurance Analysts and Testers $104,300; Administrative Services Managers $114,130. Loaded at 1.30 in the worked example to approximate employer costs. The website work line prices one quarter of one full stack developer on the Software Developers median: $135,980 loaded at 1.30 is $176,774 for the full developer, and one quarter of that developer is $44,194.</li>
-      <li>Miller Web Care settled rate card, December 2026: Project Scoping $500 credited on signing; Website Agents from $4,500; AI Autonomous Cybersecurity Agents™ custom build from $7,500 per site plus $200 a month per agent; Custom Web App Development from $5,000; agent management $200 a month per agent; Professional care plan $300 a month; AI Adoption management $400 a month.</li>
     </ul>
 
   </article>

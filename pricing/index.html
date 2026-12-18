@@ -12,24 +12,24 @@
 </script>
 <script src="/assets/js/consent.js?v=1" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Website Care Plans &amp; Service Pricing | Jessica A. Miller</title>
-<meta name="description" content="Straightforward pricing: website care plans from $150/month, site health audits from $500, malware cleanup from $199, and technical SEO from $1,000.">
-<meta name="keywords" content="pricing, website care plans, WCAG accessibility audit, website agents, AI cybersecurity agents, fee schedule, Jessica A. Miller, Miller Web Care">
+<title>Website Care and Services | Jessica A. Miller</title>
+<meta name="description" content="Services and how engagements work: the Miller Web Care Webmaster App for website care, plus audits, standards work, security, and custom builds. Book a free 15-minute discovery call to discuss scope.">
+<meta name="keywords" content="website care, Webmaster App, WCAG accessibility audit, website agents, AI cybersecurity agents, Jessica A. Miller, Miller Web Care">
 <link rel="icon" href="../assets/img/favicon-96.webp?v=2">
 <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png?v=2">
 <link rel="canonical" href="https://millerwebcare.com/pricing/">
-<meta property="og:title" content="Pricing | Jessica A. Miller">
-<meta property="og:description" content="Straightforward pricing: website care plans from $150/month, site health audits from $500, malware cleanup from $199, and technical SEO from $1,000.">
+<meta property="og:title" content="Website Care and Services | Jessica A. Miller">
+<meta property="og:description" content="Services and how engagements work: the Miller Web Care Webmaster App for website care, plus audits, standards work, security, and custom builds. Book a free 15-minute discovery call to discuss scope.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://millerwebcare.com/pricing/">
 <meta property="og:image" content="https://millerwebcare.com/assets/img/og-pricing.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Pricing | Jessica A. Miller">
+<meta property="og:image:alt" content="Website Care and Services | Jessica A. Miller">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://millerwebcare.com/assets/img/og-home.png?v=2026-12-11">
-<meta name="twitter:title" content="Pricing | Jessica A. Miller">
-<meta name="twitter:description" content="Straightforward pricing: website care plans from $150/month, site health audits from $500, malware cleanup from $199, and technical SEO from $1,000.">
+<meta name="twitter:title" content="Website Care and Services | Jessica A. Miller">
+<meta name="twitter:description" content="Services and how engagements work: the Miller Web Care Webmaster App for website care, plus audits, standards work, security, and custom builds. Book a free 15-minute discovery call to discuss scope.">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/inter-latin.woff2" crossorigin>
 <style>@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('../assets/fonts/inter-latin.woff2') format('woff2')}
 
@@ -87,13 +87,14 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
   gap:10px; line-height:1.3}
 .brand-text{display:flex; flex-direction:column}
 .brand-logo{height:40px; width:auto; border-radius:10px}
-.brand-name{font-family:var(--font-head); font-weight:700; font-size:1.1rem; letter-spacing:-.01em}
-.brand-tag{font-size:.78rem; color:var(--muted)}
+.brand-name{font-family:var(--font-head); font-weight:700; font-size:1.1rem; letter-spacing:-.01em; white-space:nowrap}@media (max-width:480px){.brand-name{font-size:.95rem}}
 .nav{list-style:none; margin:0; padding:0; display:flex; flex-wrap:nowrap; gap:2px}
 .nav a{display:block; padding:.45em .55em; border-radius:999px; color:var(--slate);
   font-size:.88rem; font-weight:500; text-decoration:none; transition:background .15s; white-space:nowrap}
-.nav a:hover{background:var(--accent-soft); color:var(--navy); text-decoration:none}
+.nav a:hover{color:var(--navy); text-decoration:underline; text-underline-offset:3px}
 .nav a.active{background:var(--navy); color:#fff}
+.nav a.active:hover{background:var(--navy); color:#fff; text-decoration:none}
+@media (hover:hover) and (pointer:fine){.nav a:hover{background:var(--accent-soft); color:var(--navy); text-decoration:none} .nav a.active:hover{background:var(--navy); color:#fff; text-decoration:none}}
 
 /* page card */
 .page{padding-top:26px; padding-bottom:26px}
@@ -145,6 +146,10 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 .site-footer a{color:#fff; font-weight:500}
 .site-footer a:hover{color:#f0dfae}
 .site-footer .social a{margin:0 .45em}.site-footer .social a:first-child{margin-left:0}
+/* footer long lines (the contact email line, the social line, and the footer nav
+   line) wrap instead of overflowing the viewport at 200 percent text; the rule
+   changes nothing at default sizes, where every line already fits */
+.site-footer p{overflow-wrap:anywhere}
 
 /* responsive */
 @media (max-width:720px){
@@ -202,8 +207,10 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
   .nav-toggle{display:block; min-width:44px; min-height:44px}
   .site-header nav{display:none; width:100%}
   .site-header nav.open{display:block}
-  .site-header nav.open .nav{flex-direction:column; align-items:stretch; flex-wrap:wrap}
-  .site-header nav.open .nav a{padding:.7em .5em; white-space:normal}
+  .site-header nav.open .nav{flex-direction:column; align-items:stretch; flex-wrap:wrap; gap:0}
+  .site-header nav.open .nav li{margin:0}
+  .site-header nav.open .nav a{display:flex; align-items:center; box-sizing:border-box; min-height:44px; padding:4px 10px; line-height:1.15; white-space:normal}
+  .site-header nav.open .nav a.nav-child{padding-left:20px}
 }
 
 @media (prefers-reduced-motion: reduce){
@@ -224,7 +231,7 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 }
 </style>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebPage","name":"Pricing","url":"https://millerwebcare.com/pricing/","description":"Straightforward pricing: website care plans from $150/month, site health audits from $500, malware cleanup from $199, and technical SEO from $1,000.","author":{"@type":"Person","name":"Jessica A. Miller","url":"https://millerwebcare.com/about/"}}
+{"@context":"https://schema.org","@type":"WebPage","name":"Website Care and Services","url":"https://millerwebcare.com/pricing/","description":"Services and how engagements work: the Miller Web Care Webmaster App for website care, plus audits, standards work, security, and custom builds. Book a free 15-minute discovery call to discuss scope.","author":{"@type":"Person","name":"Jessica A. Miller","url":"https://millerwebcare.com/about/"}}
 </script>
 </head>
 <body>
@@ -232,129 +239,102 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 <header class="site-header" aria-label="Site header">
   <div class="wrap header-inner">
     <div class="brand">
-      <a href="../"><img src="../assets/img/logo-96.webp" alt="Jessica A. Miller, Website Operations Consultant" class="brand-logo" width="48" height="48"><span class="brand-text"><span class="brand-name">Jessica A. Miller</span>
-      <span class="brand-tag">Website Operations Consultant</span></span></a>
+      <a href="../"><img src="../assets/img/logo-96.webp" alt="" class="brand-logo" width="48" height="48"><span class="brand-text"><span class="brand-name">Miller Web Care</span></span></a>
     </div>
     <button class="nav-toggle" aria-label="Menu" aria-expanded="false" aria-controls="site-nav">☰</button>
-    <nav id="site-nav" aria-label="Main navigation"><ul class="nav"><li><a href="../">Home</a></li><li><a href="../services/">Services</a></li><li><a href="../services/ai-adoption/">AI Adoption</a></li><li><a href="../services/app-development/">App Development</a></li><li><a href="../work-and-credentials/">Work &amp; Credentials</a></li><li><a href="../pricing/" class="active" aria-current="page">Pricing</a></li><li><a href="../about/">About</a></li><li><a href="../faqs/">FAQs</a></li><li><a href="../contact/">Contact</a></li><li><a href="../booking/">Book a Free 15-Minute Discovery Call</a></li></ul></nav>
+    <nav id="site-nav" aria-label="Main navigation"><ul class="nav"><li><a href="../">Home</a></li><li><a href="../services/">Services</a></li><li><a href="../services/ai-adoption/" class="nav-child">AI Adoption</a></li><li><a href="../services/app-development/" class="nav-child">App Development</a></li><li><a href="../work-and-credentials/">Work &amp; Credentials</a></li><li><a href="../pricing/" class="active" aria-current="page">Pricing</a></li><li><a href="../about/">About</a></li><li><a href="../faqs/">FAQs</a></li><li><a href="../contact/">Contact</a></li><li><a href="../booking/">Book a Free 15-Minute Discovery Call</a></li></ul></nav>
   </div>
 </header>
 <main id="main" tabindex="-1" class="wrap page">
 <article>
-<h1>Straightforward pricing</h1>
-<p>Whether your business needs ongoing maintenance, emergency support as a care-plan client, or a custom web solution, one person maintains your website for security, accessibility, speed, and reliability. Updates, backups, and monitoring run on a set schedule. Website care never lands on your to-do list.</p>
+<h1>How services and engagements work</h1>
+<p>Whether your business needs ongoing website care, emergency support, or a custom web solution, I help you keep your website secure, accessible, fast, and reliable. The Miller Web Care Webmaster App™ handles ongoing website care as a self-serve app. Custom services start with a written proposal, and website care never lands on your to-do list.</p>
 <p><a class="btn btn-book" href="../booking/">Book a Free 15-Min Discovery Call</a></p>
-<p class="muted">On this page: <a href="#how-pricing-works">How Pricing Works</a> &middot; <a href="#care-plans">Website Care Plans</a> &middot; <a href="#how-project-billing-works">How Project Billing Works</a> &middot; <a href="#one-time-services">One-time Services</a> &middot; <a href="#rates-and-payment">Rates and Payment</a> &middot; <a href="#how-it-works">How an Engagement Works</a> &middot; <a href="#consultations">Consultations and Advisory Sessions</a></p>
+<p class="muted">On this page: <a href="#how-pricing-works">How Engagements Work</a> &middot; <a href="#care-plans">Website Care and the Webmaster App</a> &middot; <a href="#how-project-billing-works">How Project Billing Works</a> &middot; <a href="#one-time-services">One-time Services</a> &middot; <a href="#rates-and-payment">Standards and Payment</a> &middot; <a href="#how-it-works">How an Engagement Works</a> &middot; <a href="#consultations">Consultations and Advisory Sessions</a></p>
 
 <p>Before work begins, you receive a written proposal.</p>
 
-<p><a href="../assets/presentations/website-pricing-guide.pdf?v=2">Download the Website Pricing Guide (PDF)</a>. The guide lists the care plans, one-time services, and add-ons in a formal presentation for executives.</p>
-
-<h2 id="how-pricing-works">How Pricing Works</h2>
-<p>Most of my prices are flat fees set by scope, not by the hour. A Site Health Audit starts at $500. A Website Standards Pass starts at $750 for a small site.</p>
-<p>A strategy session is different: $200 per hour, in one-hour blocks, <a href="../booking/">paid at booking</a>. Ad hoc development work is also available at that rate, when agreed in advance.</p>
-<p>For a service with a listed starting price, I quote the exact price after a short review. The price is fixed before work starts.</p>
-<p>The Free 15-Minute Discovery Call carries no obligation, and it is the only free service I offer.</p>
+<h2 id="how-pricing-works">How Engagements Work</h2>
+<p>Most services are flat-fee engagements set by scope, not by the hour. A Site Health Audit and a Website Standards Pass are each scoped after a short review.</p>
+<p>A strategy session is scheduled in one-hour blocks, <a href="../booking/">paid at booking</a>. Ad hoc development work is also available when agreed in advance.</p>
+<p>For each service, I confirm the scope after a short review. The written proposal fixes the scope before work starts.</p>
+<p>The Free 15-Minute Discovery Call carries no obligation, and the call is the only free service I offer.</p>
 <p>You own your domain, hosting, files, backups, content, playbook, records, and evidence. The agent internals and methods stay mine. The signed Website Services Agreement states the license, the exit export, and the handover terms for your site in plain language. I handle your data under the access rules and backup terms stated in your proposal.</p>
-<p>Hosting is yours. Your site runs on your own hosting account, in your name, and hosting fees are paid by you directly to your host. No price on this page includes hosting.</p>
+<p>Hosting is yours. Your site runs on your own hosting account, in your name, and hosting fees are paid by you directly to your host. Hosting is separate from every service on this page.</p>
 
-<h2 id="care-plans">Website Care Plans</h2>
-<p>Essential is $150 a month ($1,500 a year, two months at no charge) and Professional is $300 a month ($3,000 a year, two months at no charge). Both plans include basic security scanning. Professional adds security hardening and malware scanning, attack reporting with severity levels and a ready-to-file log, performance checks, one hour of content or design updates, and priority support. <a href="../assets/presentations/care-plans-scope-sheet.pdf">Scope sheet (PDF)</a>.</p>
-<p>A care plan keeps the agents working properly: oversight, updates, and fixes.</p>
-<div class="plan-table-wrap">
-<table class="plan-table">
-<caption style="text-align:left; font-weight:700; color:var(--navy); padding-bottom:.4em">What each plan includes</caption>
-<thead>
-<tr><th scope="col">Feature</th><th scope="col">Essential, $150/month</th><th scope="col">Professional, $300/month</th></tr>
-</thead>
-<tbody>
-<tr><th scope="row">CMS core, theme, and plugin updates</th><td data-label="Essential, $150/month">Included</td><td data-label="Professional, $300/month">Included</td></tr>
-<tr><th scope="row">Daily off-site backups</th><td data-label="Essential, $150/month">Included</td><td data-label="Professional, $300/month">Included</td></tr>
-<tr><th scope="row">Uptime monitoring</th><td data-label="Essential, $150/month">Included</td><td data-label="Professional, $300/month">Included</td></tr>
-<tr><th scope="row">Monthly report in plain language</th><td data-label="Essential, $150/month">Not included</td><td data-label="Professional, $300/month">Included</td></tr>
-<tr><th scope="row">W3C validation</th><td data-label="Essential, $150/month">Included</td><td data-label="Professional, $300/month">Included</td></tr>
-<tr><th scope="row">Basic security scanning</th><td data-label="Essential, $150/month">Included</td><td data-label="Professional, $300/month">Included</td></tr>
-<tr><th scope="row">Security hardening</th><td data-label="Essential, $150/month">Not included</td><td data-label="Professional, $300/month">Included</td></tr>
-<tr><th scope="row">Attack reporting with severity levels and a ready-to-file log</th><td data-label="Essential, $150/month">Not included</td><td data-label="Professional, $300/month">Included</td></tr>
-<tr><th scope="row">Performance checks</th><td data-label="Essential, $150/month">Not included</td><td data-label="Professional, $300/month">Included</td></tr>
-<tr><th scope="row">One hour of content or design updates per month</th><td data-label="Essential, $150/month">Not included</td><td data-label="Professional, $300/month">Included</td></tr>
-<tr><th scope="row">Priority support</th><td data-label="Essential, $150/month">Not included</td><td data-label="Professional, $300/month">Included</td></tr>
-</tbody>
-</table>
-<p>Priority support means Professional clients are answered before Essential clients during support hours.</p>
-<p>Uptime monitoring: checks run from my systems, with downtime flagged to the named person. Monitoring is not guaranteed uptime.</p>
-</div>
-<p>The proposal defines the covered website, the access requirements, the support hours, and how to reach me. The proposal also states the backup retention and restoration terms. Malware cleanup and full incident response are billed separately and are not included in a care plan: cleanup from $199, and malware removal and full incident response from $500 per incident. Automatic restore of a known-malware file is included in the AI Cybersecurity Agents™ add-on, at $200 a month per agent.</p>
-<p>If your site is hacked, how fast I can help depends on the damage. Emergency help is for clients on a care plan. If you are not on a care plan yet, I start with a call and a written scope.</p>
+<h2 id="care-plans">Website Care and the Webmaster App</h2>
+<p>The Miller Web Care Webmaster App is a self-serve downloadable subscription app for website care. You, the app owner and subscriber, are the only human in the loop. The app stages fixes for your approval, and no staged fix applies to your website until you approve the fix.</p>
+<p>The app is coming and is not yet on sale. Book a free 15-minute discovery call to discuss your website care needs and the next step for your website.</p>
+<p>Existing website care agreements continue on the terms in those agreements. The Webmaster App is the website care offer for new subscribers.</p>
+<p>If your site is hacked, how fast I can help depends on the damage. I start emergency help with a call and a written scope.</p>
 
 <h2 id="add-ons">Add-ons</h2>
 <ul>
-<li><strong>AI Cybersecurity Agents™, add-on to a care plan:</strong> AI Cybersecurity Agents™ use agentic AI and are built to order for your website. A custom build from $7,500 per site, plus $200 a month per agent. A website can have more than one agent, each with a defined job. The monthly fee covers operation and oversight of each agent under my review, including updates and fixes. The add-on is the Run for you shape. Built with you and handed-over agents answer to your named lead, at the oversight and support rates in your proposal. The agent also refreshes its threat watch list every hour from ThreatView, OpenPhish, and the CISA Known Exploited Vulnerabilities Catalog, so newly identified malware becomes known malware under the playbook. <a href="../assets/presentations/cybersecurity-agents-scope-sheet.pdf">Scope sheet (PDF)</a>.</li>
+<li><strong>AI Cybersecurity Agents™:</strong> AI Cybersecurity Agents™ use agentic AI and are built to order for your website. A website can have more than one agent, each with a defined job. Operation and oversight of each agent under my review includes updates and fixes, and automatic restore of a known-malware file is included. The service is the Run for you shape. Built with you and handed-over agents answer to your named lead, under the oversight and support terms in your proposal. The agent also refreshes its threat watch list every hour from ThreatView, OpenPhish, and the CISA Known Exploited Vulnerabilities Catalog, so newly identified malware becomes known malware under the playbook. <a href="../assets/presentations/cybersecurity-agents-scope-sheet.pdf">Scope sheet (PDF)</a>.</li>
 </ul>
 
 <h2 id="how-project-billing-works">How Project Billing Works</h2>
 <p>Project builds, custom web apps, Website Agents, and AI Cybersecurity Agents run in four phases: scope and design; build; review and testing; and launch and handoff. Each phase ends with a deliverable and your sign-off, and the next phase begins only when your payments are current.</p>
 <p>The price is fixed before work starts, and payment plans spread the price out over the duration of the project and are paid monthly, not half up front and half later. The first payment is made before work starts. If a payment is not received, work pauses until the account is current.</p>
 <p>A change beyond the agreed scope is quoted in writing and approved by you before the work is done, and the change is billed as its own line. When you sign, the scope sheet for your service is attached to the Website Services Agreement as the scope exhibit, and work outside the sheet follows the change process above.</p>
-<p>Custom web app and AI Cybersecurity Agent builds whose scope a discovery call cannot settle begin with <a href="#one-time-services">Project Scoping</a>, a flat $500, credited in full when you sign for the build. The full terms stand under Project Scoping in One-time Services below.</p>
+<p>Custom web app and AI Cybersecurity Agent builds whose scope a discovery call cannot settle begin with <a href="#one-time-services">Project Scoping</a>. Scoping is credited in full when you sign for the build. The full terms stand under Project Scoping in One-time Services below.</p>
 
 <h2 id="one-time-services">One-time Services</h2>
 <h3>Accessibility and standards</h3>
 <ul>
-<li><strong><a href="../services/#website-standards-pass">Website Standards Pass</a>, from $750:</strong> This covers hands-on W3C validation, WCAG 2.2 AA accessibility corrections, and user experience fixes on your existing site or web application. Small sites of up to 10 pages start at $750, medium sites of 11 to 30 pages start at $1,500, and large sites of 31 pages or more start at $2,500. Web applications and very large sites are quoted individually after a short review.</li>
-<li><strong><a href="../services/#wcag-accessibility-audit">WCAG Accessibility Audit</a>, from $1,250:</strong> This covers a full accessibility review against WCAG 2.2 AA, with a prioritized fix list: the findings and the order to fix them. The starting price covers a small site (up to 10 pages). Remediation, the fixes themselves, is quoted separately in writing, and wider correction work is the Website Standards Pass. Larger sites and web applications are quoted individually. <a href="../assets/presentations/wcag-audit-scope-sheet.pdf">Scope sheet (PDF)</a>.</li>
+<li><strong><a href="../services/#website-standards-pass">Website Standards Pass</a>:</strong> The Standards Pass covers hands-on W3C validation, WCAG 2.2 AA accessibility corrections, and user experience fixes on your existing site or web application. Small sites cover up to 10 pages, medium sites cover 11 to 30 pages, and large sites cover 31 pages or more. Web applications and very large sites are scoped individually after a short review.</li>
+<li><strong><a href="../services/#wcag-accessibility-audit">WCAG Accessibility Audit</a>:</strong> The audit covers a full accessibility review against WCAG 2.2 AA, with a prioritized fix list: the findings and the order to fix them. The standard scope covers a small site (up to 10 pages). Remediation, the fixes themselves, is scoped separately in writing, and wider correction work is the Website Standards Pass. Larger sites and web applications are scoped individually. <a href="../assets/presentations/wcag-audit-scope-sheet.pdf">Scope sheet (PDF)</a>.</li>
 </ul>
 <h3>Audit</h3>
 <ul>
-<li><strong><a href="../services/#site-health-audit">Site Health Audit</a>, from $500:</strong> This covers a technical SEO, security, and performance review with a prioritized action plan.</li>
+<li><strong><a href="../services/#site-health-audit">Site Health Audit</a>:</strong> The audit covers a technical SEO, security, and performance review with a prioritized action plan.</li>
 </ul>
 <h3>Security</h3>
 <ul>
-<li><strong><a href="../services/#website-security-and-incident-response">Malware Cleanup</a>, from $199:</strong> This covers removal of a malware infection from your website.</li>
-<li><strong><a href="../services/#website-security-and-incident-response">Malware Removal &amp; Full Incident Response</a>, from $500 per incident:</strong> This covers investigation, cleanup, credential rotation, and hardening within the agreed scope.</li>
-<li><strong><a href="../services/#website-security-and-incident-response">Website Security Playbook</a>, from $750:</strong> I audit your website, rank the real risks, and write your custom security plan. This is a written plan, not hands-on work on your site.</li>
+<li><strong><a href="../services/#website-security-and-incident-response">Malware Cleanup</a>:</strong> Malware Cleanup covers removal of a malware infection from your website.</li>
+<li><strong><a href="../services/#website-security-and-incident-response">Malware Removal &amp; Full Incident Response</a>:</strong> The service covers investigation, cleanup, credential rotation, and hardening within the agreed scope.</li>
+<li><strong><a href="../services/#website-security-and-incident-response">Website Security Playbook</a>:</strong> I audit your website, rank the real risks, and write your custom security plan. The playbook is a written plan, not hands-on work on your site.</li>
 </ul>
 <h3>Search and measurement</h3>
 <ul>
-<li><strong><a href="../services/#technical-seo-and-performance">Technical SEO &amp; Search Optimization</a>, from $1,000:</strong> This covers structured data, crawl and indexing fixes, page speed, and GA4 setup. Search rankings are not guaranteed.</li>
-<li><strong><a href="../services/#analytics-and-reporting-dashboards">Analytics &amp; Reporting Dashboards</a>, from $1,000:</strong> This covers GA4 configuration, custom dashboards, and automated reporting built around your questions.</li>
+<li><strong><a href="../services/#technical-seo-and-performance">Technical SEO &amp; Search Optimization</a>:</strong> The service covers structured data, crawl and indexing fixes, page speed, and GA4 setup. Search rankings are not guaranteed.</li>
+<li><strong><a href="../services/#analytics-and-reporting-dashboards">Analytics &amp; Reporting Dashboards</a>:</strong> The service covers GA4 configuration, custom dashboards, and automated reporting built around your questions.</li>
 </ul>
 <h3>Build</h3>
 <ul>
-<li><strong><a href="../services/#custom-web-application-development">Front-End Development</a>, from $1,500:</strong> This covers responsive HTML, CSS, and JavaScript interfaces for new sites, existing sites, or rescue work.</li>
-<li><strong><a href="../services/#custom-web-application-development">Custom Web App Development</a>, from $5,000:</strong> The from $5,000 price is the defined package: one job, one kind of user, three to five screens, simple data with export, at most one standard integration, one revision round, and a fixed one-page scope signed before work. Work past the package is quoted on scope. See <a href="../tracker/">New Chapter GLP-1 Tracker™</a> as an example. <a href="../assets/presentations/custom-app-scope-sheet.pdf">Scope sheet (PDF)</a>.</li>
-<li><strong>Project Scoping, $500:</strong> For a custom web app or an AI Cybersecurity Agent build whose scope a discovery call cannot settle, scoping comes first. The $500 fee is paid before the scoping work starts, and the scoping produces the written scope for your build: what the build does, what the build excludes, the phase plan, and the fixed price. The full $500 is credited against the build price when you sign for the build, with no deadline on the credit. If you do not sign, the scope document is yours to keep; you paid for the document.</li>
-<li><strong><a href="../services/#google-play-launch">Google Play Launch</a>, from $1,500:</strong> This covers the Google Play store listing, the closed test with at least 12 testers for at least 14 days, and the production release for your Android app. The $25 Google developer fee is paid directly to Google, and any paid tester service is extra at cost. iOS is not included.</li>
-<li><strong><a href="../services/#website-agents">Website Agents</a>, from $4,500:</strong> This covers custom agents for lead qualification, customer support, and multi-step workflows. Website Agent Management is $200 a month per agent. <a href="../assets/presentations/website-agents-scope-sheet.pdf">Scope sheet (PDF)</a>.</li>
+<li><strong><a href="../services/#custom-web-application-development">Front-End Development</a>:</strong> Front-End Development covers responsive HTML, CSS, and JavaScript interfaces for new sites, existing sites, or rescue work.</li>
+<li><strong><a href="../services/#custom-web-application-development">Custom Web App Development</a>:</strong> The defined package covers one job, one kind of user, three to five screens, simple data with export, at most one standard integration, one revision round, and a fixed one-page scope signed before work. Work past the package is scoped in writing. See <a href="../tracker/">New Chapter GLP-1 Tracker™</a> as an example. <a href="../assets/presentations/custom-app-scope-sheet.pdf">Scope sheet (PDF)</a>.</li>
+<li><strong>Project Scoping:</strong> For a custom web app or an AI Cybersecurity Agent build whose scope a discovery call cannot settle, scoping comes first. The scoping fee is paid before the scoping work starts, and the scoping produces the written scope for your build: what the build does, what the build excludes, the phase plan, and the terms for the build. The full scoping fee is credited against the build when you sign for the build, with no deadline on the credit. If you do not sign, the scope document is yours to keep; you paid for the document.</li>
+<li><strong><a href="../services/#google-play-launch">Google Play Launch</a>:</strong> The launch covers the Google Play store listing, the closed test with at least 12 testers for at least 14 days, and the production release for your Android app. The $25 Google developer fee is paid directly to Google, and any paid tester service is extra at cost. iOS is not included.</li>
+<li><strong><a href="../services/#website-agents">Website Agents</a>:</strong> Website Agents covers custom agents for lead qualification, customer support, and multi-step workflows. Website Agent Management covers operation and oversight of each agent. <a href="../assets/presentations/website-agents-scope-sheet.pdf">Scope sheet (PDF)</a>.</li>
 </ul>
-<p>Website Agents: build from $4,500, plus Website Agent Management at $200 a month per agent. The two figures together come to $6,900 in year one and $2,400 a year after, before any care plan.</p>
+<p>Website Agents are built to order, and Website Agent Management covers ongoing operation and oversight for each agent.</p>
 <h3>Testing</h3>
 <ul>
-<li><strong><a href="../services/#independent-usability-studies">Independent Usability Studies</a>, from $1,000 per round:</strong> Each round covers one user group, typically 5 users, with prioritized findings. Recruitment quoted separately.</li>
+<li><strong><a href="../services/#independent-usability-studies">Independent Usability Studies</a>:</strong> Each round covers one user group, typically 5 users, with prioritized findings. Recruitment is scoped separately.</li>
 </ul>
 <p>Full details for each service are on the <a href="../services/">Services page</a>.</p>
 <p>The Standards Pass corrects toward WCAG 2.2 AA, the current version of the standard.</p>
 <p>Read <a href="../accessibility/">why accessibility and UX matter for your business</a>.</p>
 
-<h2 id="rates-and-payment">Rates and Payment</h2>
+<h2 id="rates-and-payment">Standards and Payment</h2>
 <p>I am based in North Andover, MA 01845, and serve remote clients nationwide.</p>
-<p>Every engagement follows the same standards I hold my own site to: valid W3C code, WCAG 2.2 AA as my working standard, and user experience grounded in published research. Published rates are fixed. I will not cut those standards to lower a price. Scope can be adjusted to fit a budget, with a clear statement of what is included and what is not.</p>
-<p>Care plans are billed monthly in advance, on the 1st. Annual payment gives two months at no charge: $1,500 a year for Essential and $3,000 a year for Professional. I offer payment plans spread out over the duration of the project and paid monthly, not half up front and half later. If a project payment is not received halfway through the project, work pauses until payment is received. If payment is 14 days past due, new work pauses. If payment is 30 days past due, services are suspended. Work and services resume when the account is brought current. A signed Website Services Agreement is required before work begins.</p>
-<p>Month-to-month care plans can be canceled with 30 days' notice. Annual prepay cancellation and refund terms are defined in the proposal before payment. To cancel, complete the <a href="../assets/presentations/care-plan-cancellation-form.pdf">Care Plan Cancellation Form (PDF)</a>, sign it, and email it to jessica@millerwebcare.com.</p>
-<p>A small budget starts with a smaller standalone scope, not a reduced rate. Options include a Site Health Audit from $500, a strategy session at $200 per hour, or phased work, with critical fixes first and later phases priced separately. If your budget is below the smallest standalone scope, you can still ask about options before you book, with no obligation.</p>
+<p>Every engagement follows the same standards I hold my own site to: valid W3C code, WCAG 2.2 AA as my working standard, and user experience grounded in published research. I will not cut those standards to fit a budget. Scope can be adjusted to fit a budget, with a clear statement of what is included and what is not.</p>
+<p>I offer payment plans spread out over the duration of the project and paid monthly, not half up front and half later. If a project payment is not received halfway through the project, work pauses until payment is received. If payment is 14 days past due, new work pauses. If payment is 30 days past due, services are suspended. Work and services resume when the account is brought current. A signed Website Services Agreement is required before work begins.</p>
+<p>A small budget starts with a smaller standalone scope, not a reduced rate. Options include a Site Health Audit, a strategy session, or phased work, with critical fixes first and later phases scoped separately. If your budget is below the smallest standalone scope, you can still ask about options before you book, with no obligation.</p>
 
 <h2 id="how-it-works">How an Engagement Works</h2>
 <ol>
 <li><strong>First call:</strong> Start with a short phone call to discuss your website, goals, and immediate concerns.</li>
-<li><strong>Written proposal:</strong> You receive the scope, timeline, price, and deliverables. I will send a Website Services Agreement to sign before work begins.</li>
+<li><strong>Written proposal:</strong> You receive the scope, timeline, terms, and deliverables. I will send a Website Services Agreement to sign before work begins.</li>
 <li><strong>Work and reporting:</strong> I complete the agreed work and provide a written summary of changes, findings, or recommended next steps.</li>
 </ol>
-<p>Care plan start dates are confirmed during onboarding. Incident response timing depends on severity, access, and availability; I confirm a start time in the proposal.</p>
+<p>Incident response timing depends on severity, access, and availability; I confirm a start time in the proposal.</p>
 <h2 id="consultations">Consultations and Advisory Sessions</h2>
 <ul>
 <li><strong>Free 15-Minute Discovery Call:</strong> A phone call to discuss your website, your goals, and the problem you want to solve. I confirm whether the work is a good fit and identify a practical next step.</li>
-<li><strong>Strategy and Technical Sessions, $200 per hour, payment at booking:</strong> This covers scheduled working sessions for website strategy, technical reviews, troubleshooting, and planning. Bring your questions, analytics, or a specific decision you need to make. Book a <a href="../booking/">strategy session</a>. Sessions are on Zoom nationwide, and on-site by arrangement in Greater Boston's North Shore and the Merrimack Valley, including the Andovers. After payment, I will arrange a time with you. If I cannot find a time that works for you, you will be <a href="../faqs/#what-if-we-cannot-find-a-time">refunded in full</a>.</li>
-<li><strong>Developer Training, $250 per hour, paid in advance:</strong> Training a new developer is not included in a project or a care plan. Training, by call or in person, is agreed separately.</li>
+<li><strong>Strategy and Technical Sessions, payment at booking:</strong> This covers scheduled working sessions for website strategy, technical reviews, troubleshooting, and planning. Bring your questions, analytics, or a specific decision you need to make. Book a <a href="../booking/">strategy session</a>. Sessions are on Zoom nationwide, and on-site by arrangement in Greater Boston's North Shore and the Merrimack Valley, including the Andovers. After payment, I will arrange a time with you. If I cannot find a time that works for you, you will be <a href="../faqs/#what-if-we-cannot-find-a-time">refunded in full</a>.</li>
+<li><strong>Developer Training, paid in advance:</strong> Training a new developer is not included in a project. Training, by call or in person, is agreed separately.</li>
 </ul>
 
 <p>Not sure which service is right for you? Book a call and get clear next steps for your website.</p>

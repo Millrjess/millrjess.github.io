@@ -122,8 +122,6 @@ const DEFAULTS = {
     cardStatesRoom: {}, // v044: explicit open and closed taps for the standing rooms (charts, calendars, Body details, the maintenance workshop), { surface id: true or false }. fitnessRows keeps its own name and meaning.
     movementFavorites: [], // v044: move names the person favorited in Edit moves; personalisation only, never a record
     whatYouCanDoSeen: false, // v044: the one time What you can do sheet was seen. The doorway wave sets the flag for a person who predates the sheet; the data layer only holds the shape.
-    hostLineHidden: false, // v044 Wave 7: the one host line, hidden in place by the person; Edit layout brings the line back
-    hostLineHiddenBuild: "", // v051: the build whose own Hide control set hostLineHidden; a flag from an older build is a legacy silence, cleared by the v051 migration
     macroBalance: { protein: 35, carbs: 33, fat: 32 }, // v051: the shipped Nutrition Balance; the Target balance line reads the stored balance, never a partial target set
     todayLayoutVersion: 0, // v044: 0 names a store that predates the quiet doorway. todayCards null keeps the v043 meaning until the doorway wave maps the layout once, with the notice.
     fiberGoal: "", // v044: optional daily fiber goal in grams; blank means none, no default, no judgment. The fiber line stands without a target until the person asks for one.
@@ -407,14 +405,12 @@ function v044EnsureDoorwayDom() {
   var tab = document.getElementById("tab-today"); if (!tab || document.getElementById("v044-doorway")) return;
   var box = v044El("div", "v044-doorway"); box.id = "v044-doorway";
   box.innerHTML = '<p class="greeting-line" id="greeting-line" aria-live="off"></p>' +
-    '<div class="v044-host" id="v044-host"><p id="affirmation-text" aria-live="off"></p><button type="button" class="btn btn-small" id="v044-host-hide">Hide</button></div>' +
-    '<p class="v044-affirmation-line" id="v050-host-hidden-note" hidden>Hidden. Edit layout brings the line back.</p>' +
+    '<div class="v044-host" id="v044-host"><p id="affirmation-text" aria-live="off"></p></div>' +
     '<p class="v044-affirmation-line" id="v044-affirmation-line" hidden></p>' +
     '<p class="v044-offline" id="v044-offline-line" role="status" hidden></p>' +
     '<div class="v044-line hidden" id="v044-return-line" role="status"></div>';
   var strip = document.getElementById("week-strip");
   if (strip && strip.parentNode === tab) strip.after(box); else tab.prepend(box);
-  document.getElementById("v044-host-hide").addEventListener("click", function () { store.settings.hostLineHidden = true; store.settings.hostLineHiddenBuild = "v051"; saveStore(); v044HostSync(); var note = document.getElementById("v050-host-hidden-note"); if (note) note.hidden = false; /* v050: the note stands in place of the host line until the next sync */ });
   window.addEventListener("online", v044OfflineSync); window.addEventListener("offline", v044OfflineSync);
 }
 function v044CardSummary(id) {
@@ -825,11 +821,10 @@ function validateStore(parsed, strict) {
     out.settings.movementRecentsDismissed = Array.isArray(out.settings.movementRecentsDismissed) ? [...new Set(out.settings.movementRecentsDismissed.filter((x) => typeof x === "string" && x).map((x) => x.slice(0, 64)))].slice(0, 100) : [];
     const tcv = out.settings.todayCards;
     if (tcv && typeof tcv === "object" && !Array.isArray(tcv)) {
-      /* v050: the legacy "affirmation-card" hidden entry no longer sets
-         the host line silence on its own. An explicit hostLineHidden
-         choice in the person's own settings stands as copied above,
-         and a restore that cannot show the choice leaves the line
-         standing. */
+      /* v052: the legacy "affirmation-card" hidden entry carries no
+         host line silence. The Hide apparatus stands removed whole in
+         v052, and the validator deletes the retired flag keys from
+         every store, so the line stands for every store. */
       const known = TODAY_CARD_IDS;
       const core = TODAY_CORE_IDS;
       out.settings.todayCards = {
@@ -1093,6 +1088,13 @@ function validateStore(parsed, strict) {
       }
     }
     out.settings.customLists = cleanedLists;
+    /* v052: a custom meal entry named Pasta stands removed from every
+       store, under Jessica's standing direction. Entries logged under
+       the Pasta meal are rewritten to the ungrouped meal value, so the
+       records render under Other foods. No record is deleted, and the
+       entry counts stand unchanged. */
+    out.settings.customLists.meals = out.settings.customLists.meals.filter((m) => m.name.trim().toLowerCase() !== "pasta");
+    if (Array.isArray(out.protein)) out.protein.forEach((e) => { if (e && typeof e.meal === "string" && e.meal.trim().toLowerCase() === "pasta") e.meal = ""; });
     out.settings.customListRemoved = unionCustomTombstones(out.settings.customListRemoved, null);
     filterTombstonedLists(out.settings);
 
@@ -1251,14 +1253,11 @@ function validateStore(parsed, strict) {
     }
     out.settings.movementFavorites = Array.isArray(out.settings.movementFavorites) ? [...new Set(out.settings.movementFavorites.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 80)))].slice(0, 80) : [];
     out.settings.whatYouCanDoSeen = out.settings.whatYouCanDoSeen === true;
-    /* v051: a hostLineHidden flag written by an older build is a
-       legacy silence, not a choice made under this build. The v050
-       migration kept every explicit flag, so a flag an old Hide tap
-       set, or a flag the retired affirmation card conversion left
-       behind, still silenced the line. Only a flag stamped by the
-       current build's own Hide control stands. */
-    out.settings.hostLineHidden = out.settings.hostLineHidden === true && out.settings.hostLineHiddenBuild === "v051";
-    out.settings.hostLineHiddenBuild = out.settings.hostLineHidden ? "v051" : "";
+    /* v052: the affirmation Hide apparatus stands removed whole.
+       The validator deletes both retired flag keys from any stored
+       settings, so the host line stands for every store, including a
+       store where a person pressed Hide in an older build. */
+    for (const retiredKey of Object.keys(out.settings)) if (retiredKey.indexOf("hostLine") === 0) delete out.settings[retiredKey];
     out.settings.todayLayoutVersion = Number.isInteger(out.settings.todayLayoutVersion) && out.settings.todayLayoutVersion >= 0 && out.settings.todayLayoutVersion <= 99 ? out.settings.todayLayoutVersion : 0;
     const fgRaw = out.settings.fiberGoal;
     out.settings.fiberGoal = (fgRaw === "" || fgRaw === undefined || fgRaw === null) ? ""
@@ -1301,7 +1300,7 @@ function validateStore(parsed, strict) {
        fat, so the Target balance line never renders a partial
        target set as 100, 0, 0. */
     const mbv051 = out.settings.macroBalance;
-    const mbNums = mbv051 && typeof mbv === "object" && !Array.isArray(mbv) ? [Number(mbv051.protein), Number(mbv051.carbs), Number(mbv051.fat)] : null;
+    const mbNums = mbv051 && typeof mbv051 === "object" && !Array.isArray(mbv051) ? [Number(mbv051.protein), Number(mbv051.carbs), Number(mbv051.fat)] : null;
     if (mbNums && mbNums.every((n) => Number.isFinite(n) && n >= 0 && n <= 100) && Math.round(mbNums[0] + mbNums[1] + mbNums[2]) === 100) {
       const mbP = Math.round(mbNums[0]), mbC = Math.round(mbNums[1]);
       out.settings.macroBalance = { protein: mbP, carbs: mbC, fat: 100 - mbP - mbC };
@@ -1341,7 +1340,7 @@ function validateStore(parsed, strict) {
       out.savedMeals = parsed.savedMeals.filter((m) => m && typeof m === "object" && typeof m.name === "string" && m.name.trim() !== "" && Array.isArray(m.items)).slice(0, 50).map((m) => ({
         id: typeof m.id === "string" && m.id ? m.id : uid(),
         name: m.name.trim().slice(0, 80),
-        meal: typeof m.meal === "string" ? m.meal.slice(0, 40) : "",
+        meal: (typeof m.meal === "string" && m.meal.trim().toLowerCase() === "pasta") ? "" : (typeof m.meal === "string" ? m.meal.slice(0, 40) : ""),
         items: m.items.filter((it) => it && typeof it === "object").slice(0, 30).map((it) => cleanOptionalNutrients(it, { food: String(it.food || "Logged food").slice(0, 120), grams: smNum(it.grams), carbs: smNum(it.carbs), fat: smNum(it.fat), calories: smNum(it.calories), serving: typeof it.serving === "string" ? it.serving.slice(0, 80) : "" })),
       }));
     }
@@ -1465,7 +1464,7 @@ function validateStore(parsed, strict) {
     lastValidateDropped.push("hiddenKitchen");
   } else if (Array.isArray(parsed.hiddenKitchen)) {
     const seen = new Set();
-    out.hiddenKitchen = parsed.hiddenKitchen.filter((id) => typeof id === "string" && id.trim() !== "" && !seen.has(id) && seen.add(id)).slice(0, 500); // v044: the library passes 210 meals and snacks
+    out.hiddenKitchen = parsed.hiddenKitchen.filter((id) => typeof id === "string" && id.trim() !== "" && !seen.has(id) && seen.add(id)).slice(0, 500); // v044: the library passes 209 meals and snacks
   }
   // Kitchen favorites: the same ids-only shape as hiddenKitchen,
   // validated the same way.
@@ -1473,7 +1472,7 @@ function validateStore(parsed, strict) {
     lastValidateDropped.push("favoriteKitchen");
   } else if (Array.isArray(parsed.favoriteKitchen)) {
     const seen = new Set();
-    out.favoriteKitchen = parsed.favoriteKitchen.filter((id) => typeof id === "string" && id.trim() !== "" && !seen.has(id) && seen.add(id)).slice(0, 500); // v044: the library passes 210 meals and snacks
+    out.favoriteKitchen = parsed.favoriteKitchen.filter((id) => typeof id === "string" && id.trim() !== "" && !seen.has(id) && seen.add(id)).slice(0, 500); // v044: the library passes 209 meals and snacks
   }
   // Saved online recipes (v008): FatSecret recipe IDs only, the one
   // value FatSecret's terms allow the app to store. Same ids-only
@@ -2149,7 +2148,7 @@ function saveStore() {
     // Storage full or unavailable: say so in plain words instead of
     // failing silently. The app keeps working in memory.
     saveFailed = true;
-    showStorageWarning("Your latest change could not be saved on this device. It may be out of space. Try downloading a backup from Settings, then deleting a few old photos.");
+    showStorageWarning("Your latest change could not be saved on this device. The device may be out of space. Try downloading a backup from Settings, then deleting a few old photos.");
     return false;
   }
   saveFailed = false;
@@ -2966,7 +2965,7 @@ function renderWeekStrip() {
     const isViewed = iso === viewed;
     const isToday = iso === todayS;
     const isFuture = iso > todayS;
-    html += '<button type="button" class="week-day' + (isViewed ? " viewed" : "") + (isToday ? " today" : "") + '" data-week-day="' + iso + '"' + (isFuture ? " disabled" : "") + ' aria-label="' + letters[i] + d.getDate() + ", " + d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) + '"' + (isViewed ? ' aria-current="date"' : "") + '><span class="week-letter">' + letters[i] + '</span><span class="week-num">' + d.getDate() + "</span>" + (logged.has(iso) ? '<span class="week-fill" aria-hidden="true"></span>' : "") + "</button>";
+    html += '<button type="button" class="week-day' + (isViewed ? " viewed" : "") + (isToday ? " today" : "") + '" data-week-day="' + iso + '"' + (isFuture ? " disabled" : "") + ' aria-label="' + letters[i] + " " + d.getDate() + ", " + d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) + '"' + (isViewed ? ' aria-current="date"' : "") + '><span class="week-letter">' + letters[i] + '</span><span class="week-num">' + d.getDate() + "</span>" + (logged.has(iso) ? '<span class="week-fill" aria-hidden="true"></span>' : "") + "</button>";
   }
   strip.innerHTML = html;
   strip.classList.remove("filled");
@@ -3181,7 +3180,7 @@ function renderToday() {
   renderBackupNudge();
   renderTrialReminder();
   renderCorruptNotice();
-  if (saveFailed) showStorageWarning("Your latest change could not be saved on this device. It may be out of space. Try downloading a backup from Settings, then deleting a few old photos.");
+  if (saveFailed) showStorageWarning("Your latest change could not be saved on this device. The device may be out of space. Try downloading a backup from Settings, then deleting a few old photos.");
   renderMonthlyReview();
   renderWeeklyDigest();
   renderWaterEntries();
@@ -3450,11 +3449,25 @@ function macroTotals(dateStr) {
   };
 }
 function macroTargets() {
-  return {
-    protein: Number(store.settings.proteinGoal) || 90,
-    carbs: Number(store.settings.carbGoal) || 150,
-    fat: Number(store.settings.fatGoal) || 60
+  /* v052: a set gram goal stands as set. An unset macro derives its
+     grams from the stored Nutrition Balance and the calorie target,
+     by the same formula the Settings percentage fields use
+     (protein and carbs at 4 kcal per gram, fat at 9). With no
+     calorie target this tree's shipped fallback goals stand. */
+  const targets = {
+    protein: Number(store.settings.proteinGoal) || 0,
+    carbs: Number(store.settings.carbGoal) || 0,
+    fat: Number(store.settings.fatGoal) || 0
   };
+  const cal = Number(store.settings.calorieTarget) || 0;
+  if (cal > 0) {
+    const bal = store.settings.macroBalance || { protein: 35, carbs: 33, fat: 32 };
+    if (!targets.protein) targets.protein = Math.round(cal * (Number(bal.protein) || 0) / 100 / 4);
+    if (!targets.carbs) targets.carbs = Math.round(cal * (Number(bal.carbs) || 0) / 100 / 4);
+    if (!targets.fat) targets.fat = Math.round(cal * (Number(bal.fat) || 0) / 100 / 9);
+    return targets;
+  }
+  return { protein: targets.protein || 90, carbs: targets.carbs || 150, fat: targets.fat || 60 };
 }
 /* Calories for one logged food entry: the calories stored on the entry
    when present, otherwise 4/4/9 from the entry's own macros. */
@@ -3793,6 +3806,15 @@ bindStepper("exercise-plus-btn", () => nudgeGoal("exercise", "minutes", { label:
 MACRO_KEYS.forEach((key) => {
   bindStepper(key + "-minus-btn", () => adjustMacroBy(key, -1));
   bindStepper(key + "-plus-btn", () => adjustMacroBy(key, 1));
+});
+/* v054: the same one-gram steppers stand on the card face, at the
+   ends of each macro bar. A face stepper tap changes the gram and
+   nothing else: the click stops at the button, so the tap never
+   also selects the row. The write rides adjustMacroBy, the one
+   path every macro adjustment already takes. */
+MACRO_KEYS.forEach((key) => {
+  bindStepper(key + "-face-minus-btn", (e) => { if (e) e.stopPropagation(); adjustMacroBy(key, -1); });
+  bindStepper(key + "-face-plus-btn", (e) => { if (e) e.stopPropagation(); adjustMacroBy(key, 1); });
 });
 
 /* Your foods first (v049, R-23): when the Log food form opens, the
@@ -5610,11 +5632,15 @@ let scanStream = null;
 let scanZxingReader = null;
 let scanSession = 0;
 let scanLoopTimer = null;
+/* v053 (barcode audit Finding 1): a camera start in flight, so the
+   return-from-hidden restart never doubles a start. */
+let scanStartInFlight = false;
 /* Serving size from the last barcode lookup (v071): filled into the
    logged entry when the scan is saved. Blank when the label has none. */
 let scanServing = "";
 async function stopScanCamera() {
   scanSession++;
+  scanStartInFlight = false;
   if (scanLoopTimer) { clearTimeout(scanLoopTimer); scanLoopTimer = null; }
   try { if (scanZxingReader) scanZxingReader.reset(); } catch {}
   scanZxingReader = null;
@@ -5622,10 +5648,12 @@ async function stopScanCamera() {
 }
 /* The ZXing reader, loaded from the app's own files first (the
    service worker caches the library, so the reader works
-   offline). A fresh reader per scan session and per Capture tap,
-   so no reader state carries between scans. Throws when the
-   library cannot load, which callers report as the reader not
-   loading, never as a camera failure. */
+   offline). One reader is built and shared by every scan session
+   and every Capture tap (v023): the reader carries no state the
+   app depends on between decodes, and the shared reader is keyed
+   to the library constructor, so a reloaded library rebuilds the
+   reader. Throws when the library cannot load, which callers
+   report as the reader not loading, never as a camera failure. */
 let sharedBarcodeReader = null;
 let sharedBarcodeReaderCtor = null;
 async function makeBarcodeReader() {
@@ -5798,9 +5826,7 @@ function acceptBarcode(code) {
    guide sits over the live camera. */
 function setScanView(which) {
   const video = document.getElementById("scan-video");
-  const reader = document.getElementById("scan-reader");
   if (video) video.style.display = which === "video" ? "block" : "none";
-  if (reader) reader.style.display = which === "reader" ? "block" : "none";
 }
 function openScanModal() {
   const m = document.getElementById("scan-modal");
@@ -5821,6 +5847,23 @@ function closeScanModal() {
   if (m) { m.classList.add("hidden"); m.style.display = "none"; }
   returnDialogFocus("scan-modal", "macro-scan-food");
 }
+/* v053 (barcode audit Finding 1): a hidden page has no use for a
+   live camera. Hiding the page, by a tab switch, an app
+   backgrounding, or the page going away whole, stops the stream
+   and the decode loop at once through the same stop every other
+   close uses. On return, a scan modal still standing open
+   restarts its camera, so the session resumes where the person
+   left the session; a modal closed while hidden stays closed,
+   and a start already in flight is never doubled. */
+function scanModalIsOpen() {
+  const m = document.getElementById("scan-modal");
+  return !!(m && !m.classList.contains("hidden"));
+}
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "hidden") { stopScanCamera(); return; }
+  if (scanModalIsOpen() && !scanStream && !scanStartInFlight) startScanCamera();
+});
+window.addEventListener("pagehide", function () { stopScanCamera(); });
 /* Fill the scan form from a normalized food record (the shape the
    Open Food Facts, USDA, and FatSecret paths all return), save the
    food to the library, show any allergen warning, and log the food
@@ -5835,6 +5878,13 @@ function fillScanFromFood(code, food, status, hold) {
     scanStatedKcal = scanCals;
     scanMacrosEdited = false;
     scanServing = food.servingSize;
+    // v053 (barcode audit fiber observation): park the record's
+    // extended nutrients the way the search and form fills do, so
+    // logScanForm lands the record's stated fiber on the entry
+    // through takePendingFoodNutrients instead of discarding the
+    // figure on this path. An absent fiber stays null in the
+    // parked record, so the no-false-zero law stands untouched.
+    setPendingFoodNutrients(food);
     // v023 (audit H3): the lookup no longer saves to Your foods
     // before review. The save happens at log time in logScanForm,
     // with the values the user actually logged, so an unreviewed
@@ -6046,20 +6096,38 @@ async function startScanCamera() {
   const status = document.getElementById("scan-status");
   const video = document.getElementById("scan-video");
   const session = ++scanSession;
+  scanStartInFlight = true;
   let stream = null;
+  let camError = null;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: "continuous" }] } });
-  } catch (e) {
+  } catch (e) { camError = e; }
+  if (!stream && !(camError && camError.name === "NotAllowedError")) {
+    /* v053 (barcode audit Finding 3, first limit): facingMode is
+       the one required-form constraint in the call above, and a
+       device with no rear camera can reject the request whole
+       instead of substituting another camera. One retry with no
+       facing constraint gives such a device its remaining camera
+       before the unavailable line stands. A permission refusal is
+       never retried: the refusal is the answer, and the line
+       below names the fix. */
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      camError = null;
+    } catch (e) { camError = e; }
+  }
+  if (!stream) {
     // v023 (audit M7): a refused permission names the fix; a
     // missing or busy camera keeps the plain line.
-    status.textContent = e && e.name === "NotAllowedError"
+    status.textContent = camError && camError.name === "NotAllowedError"
       ? "Camera permission is off. Allow the camera in your browser settings, or type the barcode number below."
       : "Camera is not available here. Type the barcode number below instead.";
+    scanStartInFlight = false;
     return;
   }
   // The modal may have closed while the camera was starting; a
   // late stream is stopped at once and nothing starts.
-  if (session !== scanSession) { stream.getTracks().forEach((tr) => tr.stop()); return; }
+  if (session !== scanSession) { stream.getTracks().forEach((tr) => tr.stop()); scanStartInFlight = false; return; }
   scanStream = stream;
   video.srcObject = stream;
   try { await video.play(); } catch {}
@@ -6072,9 +6140,10 @@ async function startScanCamera() {
     reader = await makeBarcodeReader();
   } catch (e) {
     status.textContent = "Camera reader did not load. Type the number below, or try again.";
+    scanStartInFlight = false;
     return;
   }
-  if (session !== scanSession) return;
+  if (session !== scanSession) { scanStartInFlight = false; return; }
   scanZxingReader = reader;
   status.textContent = "Hold the barcode inside the frame, or tap Capture barcode.";
   // The continuous detection loop: draw the live frame to the
@@ -6131,6 +6200,7 @@ async function startScanCamera() {
     }
   };
   scanLoopTimer = setTimeout(tick, 250);
+  scanStartInFlight = false;
 }
 /* v002: the reader's not-found error. ZXing throws the error when a
    photo simply contains no readable barcode. The shipped
@@ -6262,7 +6332,13 @@ function logScanForm(autoFood) {
   }
   const loggedKcal = scanMacrosEdited ? Math.round(proteinG * 4 + carbs * 4 + fat * 9) : statedOrComputedKcal(scanStatedKcal, proteinG, carbs, fat);
   const id = uid();
-  store.protein.push({ id, date: viewedDateStr(), grams: proteinG, carbs, fat, food, calories: loggedKcal, ...(scanServing ? { serving: scanServing } : {}) });
+  // v053 (barcode audit fiber observation): take the nutrients the
+  // scan fill parked, scaled the way the form path scales them, so
+  // a stated fiber figure lands on the entry. Nothing parked, or a
+  // name the person changed, takes nothing, and an absent fiber
+  // still lands as no fiber field at all, never a zero.
+  const scanExtraNutrients = takePendingFoodNutrients(food, proteinG, loggedKcal);
+  store.protein.push({ id, date: viewedDateStr(), grams: proteinG, carbs, fat, food, calories: loggedKcal, ...(scanServing ? { serving: scanServing } : {}), ...(scanExtraNutrients || {}) });
   lastScanLog = { id, food: autoFood || food }; /* v044 review fix: the tapped log carries Undo too; no path logs without a way back */
   // Save the logged values to Your foods, so an edit made here wins
   // over the lookup values saved earlier. Uses the barcode when there
@@ -11107,6 +11183,8 @@ document.getElementById("show-injection-form").addEventListener("click", () => {
   document.getElementById("inj-date").value = todayStr();
   document.getElementById("inj-med").value = medFormOf(store.settings.medication) === "pill" ? "" : (store.settings.medication || "");
   document.getElementById("inj-dose").value = store.settings.dose || "";
+  document.getElementById("inj-dose-unit").value = "mg";
+  document.getElementById("inj-split").checked = false;
   const shotDayName = store.settings.shotDay;
   let defaultStatus = "On time";
   if (shotDayName) {
@@ -11222,12 +11300,15 @@ injForm.addEventListener("submit", (e) => {
     date: document.getElementById("inj-date").value,
     medication: document.getElementById("inj-med").value.trim(),
     dose: Number(document.getElementById("inj-dose").value),
+    unit: (document.getElementById("inj-dose-unit") || {}).value === "units" ? "units" : "mg",
     site: document.getElementById("inj-site").value,
     status: document.getElementById("inj-status").value || "On time",
     notes: document.getElementById("inj-notes").value.trim().slice(0, 2000)
   };
   const shotMark = document.getElementById("inj-dose-mark");
   if (shotMark && shotMark.value) entry.doseMark = shotMark.value;
+  const splitBox = document.getElementById("inj-split");
+  if (splitBox && splitBox.checked) entry.split = true;
   const injMsg = document.getElementById("inj-saved-msg");
   if (!entry.date) { setFormStatus(injMsg, "Add a date first.", true); document.getElementById("inj-date").focus(); return; }
   if (!entry.medication) { setFormStatus(injMsg, "Add the medication name first.", true); document.getElementById("inj-med").focus(); return; }
@@ -11386,6 +11467,7 @@ pillForm.addEventListener("submit", (e) => {
     time: document.getElementById("pill-time").value || "",
     medication: document.getElementById("pill-med").value.trim(),
     dose: Number(document.getElementById("pill-dose").value),
+    unit: (document.getElementById("pill-dose-unit") || {}).value === "units" ? "units" : "mg",
     site: "",
     form: "pill",
     status: document.getElementById("pill-status").value || "On time",
@@ -11727,8 +11809,8 @@ function renderInjections() {
     const missedOrDelayed = status === "Missed" || status === "Delayed";
     return `
     <div class="entry entry-row">
-      <button type="button" class="entry-row-head" data-expand-row aria-expanded="false" aria-label="${inj.form === "pill" ? "Pill" : "Injection"}: ${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " mg" : ""} on ${escapeHtml(formatDate(inj.date))}. Tap to show actions.">
-        <span class="entry-row-main">${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " mg" : ""}</span>
+      <button type="button" class="entry-row-head" data-expand-row aria-expanded="false" aria-label="${inj.form === "pill" ? "Pill" : "Injection"}: ${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " " + doseUnitOf(inj) : ""} on ${escapeHtml(formatDate(inj.date))}. Tap to show actions.">
+        <span class="entry-row-main">${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " " + doseUnitOf(inj) : ""}${inj.split ? " (one part of a split dose)" : ""}</span>
         <span class="entry-row-sub">${escapeHtml(formatDate(inj.date))}&nbsp;&middot;&nbsp;${inj.form === "pill" ? "Daily pill" + (inj.time ? "&nbsp;&middot;&nbsp;" + escapeHtml(inj.time) : "") : escapeHtml(inj.site)}&nbsp;&middot;&nbsp;${escapeHtml(status)}</span>
         <span class="entry-row-chev" aria-hidden="true">▸</span>
       </button>
@@ -11736,8 +11818,8 @@ function renderInjections() {
       ${inj.notes && inj.notes.trim().toLowerCase() !== status.toLowerCase() ? `<p class="entry-notes">${escapeHtml(inj.notes)}</p>` : ""}
       ${missedOrDelayed ? `<p class="entry-notes">Always consult your healthcare provider about your medication, dosing, and health decisions. Never change your dose based on this app.</p>` : ""}
       <div class="entry-actions">
-        <button class="btn btn-small" data-edit-inj="${inj.id}" aria-label="Edit ${inj.form === "pill" ? "pill" : "injection"}: ${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " mg" : ""} on ${escapeHtml(formatDate(inj.date))}">Edit</button>
-        <button class="btn btn-small btn-danger" data-del-inj="${inj.id}" aria-label="Delete ${inj.form === "pill" ? "pill" : "injection"}: ${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " mg" : ""} on ${escapeHtml(formatDate(inj.date))}">Delete</button>
+        <button class="btn btn-small" data-edit-inj="${inj.id}" aria-label="Edit ${inj.form === "pill" ? "pill" : "injection"}: ${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " " + doseUnitOf(inj) : ""} on ${escapeHtml(formatDate(inj.date))}">Edit</button>
+        <button class="btn btn-small btn-danger" data-del-inj="${inj.id}" aria-label="Delete ${inj.form === "pill" ? "pill" : "injection"}: ${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " " + doseUnitOf(inj) : ""} on ${escapeHtml(formatDate(inj.date))}">Delete</button>
       </div>
       </div>
     </div>`;
@@ -11758,6 +11840,7 @@ function renderInjections() {
       document.getElementById("pill-time").value = inj.time || "";
       document.getElementById("pill-med").value = inj.medication || "";
       document.getElementById("pill-dose").value = inj.dose || "";
+      document.getElementById("pill-dose-unit").value = inj.unit === "units" ? "units" : "mg";
       document.getElementById("pill-status").value = inj.status || "On time";
       document.getElementById("pill-notes").value = inj.notes || "";
       document.getElementById("pill-status-note").classList.toggle("hidden", inj.status !== "Missed" && inj.status !== "Delayed");
@@ -11769,6 +11852,8 @@ function renderInjections() {
     document.getElementById("inj-date").value = inj.date;
     document.getElementById("inj-med").value = inj.medication;
     document.getElementById("inj-dose").value = inj.dose;
+    document.getElementById("inj-dose-unit").value = inj.unit === "units" ? "units" : "mg";
+    document.getElementById("inj-split").checked = !!inj.split;
     document.getElementById("inj-site").value = inj.site;
     document.getElementById("inj-status").value = inj.status || "On time";
     const missedOrDelayed = (inj.status || "On time") === "Missed" || (inj.status || "On time") === "Delayed";
@@ -12153,9 +12238,17 @@ function buildDoctorSummary(fromDate, toDate) {
   }
   if (sortedI.length) {
     const last = sortedI[0];
-    lines.push("Last shot: " + formatDate(last.date) + " (" + (last.site || "site not recorded") + ", " + (last.medication || "medication not recorded") + (last.dose ? ", " + last.dose : "") + ").");
+    lines.push("Last shot: " + formatDate(last.date) + " (" + (last.site || "site not recorded") + ", " + (last.medication || "medication not recorded") + (last.dose ? ", " + last.dose + " " + doseUnitOf(last) : "") + ").");
     const recent = sortedI.filter((s) => inRange(s.date));
-    lines.push("Shots from " + rangeLabel + ": " + recent.length + ".");
+    /* v052: the count credits a split dose as one regimen, and a
+       split-dose line names the parts and the whole dose. */
+    const recentTaken = recent.filter((s) => (s.status || "On time") !== "Missed");
+    const recentRegimens = seRegimenCombine(recentTaken.slice().sort(byDate));
+    const recentMissed = recent.length - recentTaken.length;
+    lines.push("Shots from " + rangeLabel + ": " + (recentRegimens.length + recentMissed) + ".");
+    recentRegimens.filter((c) => c.parts > 1).forEach((c) => {
+      lines.push("Split dose on " + formatDate(c.date) + ": " + c.partDoses.join(" + ") + " " + doseUnitOf(c) + " together make the " + c.dose + " " + doseUnitOf(c) + " dose.");
+    });
     // v050 slice 2: dose pauses whose later dose lands inside the
     // chosen range, in the same wording the season fold prints.
     // Taken doses only, in date order; the gap limit follows the
@@ -19359,7 +19452,7 @@ const KITCHEN_RECIPES = [
       "Scatter the sun-dried tomatoes on top.",
       "Cover and cook on low for 6 hours, until the chicken is cooked through.",
       "Stir in the kale and Parmesan and cook 5 minutes more, until the kale is tender and the sauce comes together.",
-      "Serve over whole-grain pasta or brown rice, or on its own."
+      "Serve over brown rice, or on its own."
     ],
     "fiber": 0.3,
     "fiberConfidence": "medium",
@@ -19684,7 +19777,7 @@ const KITCHEN_RECIPES = [
     ],
     "ingredients": [
       "1 lb large shrimp, peeled and deveined (about 450 g)",
-      "6 oz whole-grain spaghetti (about 170 g)",
+      "6 oz brown-rice noodles (about 170 g)",
       "2 tablespoons olive oil",
       "1 tablespoon butter",
       "5 garlic cloves, minced",
@@ -19700,12 +19793,12 @@ const KITCHEN_RECIPES = [
       "1 teaspoon grated fresh ginger"
     ],
     "steps": [
-      "Cook the pasta in salted water until just tender, about 9 minutes. Drain, saving 1/2 cup of the pasta water.",
+      "Cook the brown-rice noodles in salted water until just tender, about 9 minutes. Drain, saving 1/2 cup of the cooking water.",
       "Warm the olive oil and butter in a large pan over medium heat. Add the garlic and red pepper flakes and cook 1 minute, until fragrant.",
       "Add the shrimp in a single layer and cook 2 minutes per side, until pink.",
       "Add the kale, tomatoes, zucchini, and ginger and cook 3 minutes, until just soft and the kale is tender.",
       "Stir in the lemon juice and toss until everything is coated, about 1 minute.",
-      "Toss in the pasta and the zucchini ribbons with a splash of the saved pasta water. Top with Parmesan and parsley and serve."
+      "Toss in the brown-rice noodles and the zucchini ribbons with a splash of the saved cooking water. Top with Parmesan and parsley and serve."
     ],
     "fiber": 2.4,
     "fiberConfidence": "medium",
@@ -19804,7 +19897,7 @@ const KITCHEN_RECIPES = [
       "1 teaspoon dried Italian herbs (basil and oregano)",
       "1/2 teaspoon ground turmeric",
       "Salt and pepper",
-      "1 cup small whole-grain pasta (ditalini or small shells)",
+      "1 cup diced potato",
       "Grated Parmesan, for serving"
     ],
     "steps": [
@@ -19813,7 +19906,7 @@ const KITCHEN_RECIPES = [
       "Add the garlic and zucchini. Cook 2 minutes more.",
       "Add the tomatoes, both beans, green beans, broth, herbs, salt, and pepper. Bring to a boil.",
       "Lower the heat and simmer 20 minutes.",
-      "Stir in the pasta. Cook 10 minutes until the pasta is tender.",
+      "Stir in the potato. Cook 10 minutes until the potato is tender.",
       "Taste and add more salt or pepper if you like.",
       "Serve with grated Parmesan on top."
     ],
@@ -20120,7 +20213,7 @@ const KITCHEN_RECIPES = [
       "Spray a large pan with olive oil spray and brown the meatballs on all sides over medium heat, about 6 minutes.",
       "Pour the tomato sauce over the meatballs and bring it to a gentle simmer.",
       "Cover and cook for 15 minutes, until the meatballs are cooked through.",
-      "Serve over whole-grain pasta or with whole-grain bread, or on their own. Scatter the basil over the top before serving."
+      "Serve with whole-grain bread, or on their own. Scatter the basil over the top before serving."
     ],
     "fiber": 2.1,
     "fiberConfidence": "medium",
@@ -20275,54 +20368,6 @@ const KITCHEN_RECIPES = [
     "visualFamily": "stir-fry",
     "proteinGroup": "chicken-turkey",
     "displayPosition": 71
-  },
-  {
-    "id": "baked-ziti-kale-ricotta",
-    "image": "kitchen/baked-ziti-kale-ricotta.jpg",
-    "credit": "",
-    "name": "Baked Ziti with Kale and Ricotta",
-    "category": "Dinner",
-    "time": 40,
-    "difficulty": "Medium",
-    "servings": 6,
-    "protein": 17,
-    "carbs": 36,
-    "fat": 5,
-    "saturatedFat": 2.5,
-    "calories": 258,
-    "sodium": 410,
-    "tags": [
-      "dinner",
-      "balanced-macros",
-      "vegetarian",
-      "easy-prep",
-      "nut-free"
-    ],
-    "ingredients": [
-      "8 oz whole-grain ziti pasta (about 225 g)",
-      "2 cups tomato sauce",
-      "1 cup blended low-fat (1%) cottage cheese",
-      "1 cup shredded part-skim mozzarella, divided",
-      "2 cups chopped kale, stems removed",
-      "1 cup broccoli florets, chopped small",
-      "1 teaspoon olive oil",
-      "1/2 teaspoon dried Italian herbs",
-      "A pinch of salt (optional) and pepper"
-    ],
-    "steps": [
-      "Heat the oven to 375°F and oil a baking dish.",
-      "Cook the ziti in salted water until just tender, about 9 minutes, adding the kale and broccoli for the last 2 minutes. Drain.",
-      "Stir the kale through the hot pasta until it is tender.",
-      "Mix in the tomato sauce, cottage cheese, half the mozzarella, the herbs, salt, and pepper.",
-      "Tip everything into the baking dish and scatter the rest of the mozzarella on top.",
-      "Bake for 20 minutes, until the cheese is melted and bubbling.",
-      "Let it sit for 5 minutes before serving."
-    ],
-    "fiber": 2.3,
-    "fiberConfidence": "medium",
-    "visualFamily": "plate-baked-ziti-kale-ricotta",
-    "proteinGroup": "dairy",
-    "displayPosition": 72
   },
   {
     "id": "veggie-fried-rice-egg",
@@ -20675,7 +20720,7 @@ const KITCHEN_RECIPES = [
       "1 large orange, freshly juiced",
       "1 lemon, freshly juiced",
       "6-8 fresh mint leaves",
-      "1 cup cold sparkling water, unflavoured",
+      "1 cup cold sparkling water, unflavored",
       "Ice",
       "Orange slices and mint sprigs, to garnish (optional)",
       "Stevia or monk fruit to taste (optional, only if more sweetness is wanted)"
@@ -20900,7 +20945,7 @@ const KITCHEN_RECIPES = [
     ],
     "ingredients": [
       "1 cup (240 ml) 100% unsweetened cranberry juice, no added sugar",
-      "2 cups (480 ml) cold sparkling water, unflavoured",
+      "2 cups (480 ml) cold sparkling water, unflavored",
       "1/2 orange, juiced",
       "4 fresh rosemary sprigs",
       "Stevia or monk fruit to taste (optional)",
@@ -20947,7 +20992,7 @@ const KITCHEN_RECIPES = [
     ],
     "ingredients": [
       "2 cups (480 ml) unsweetened apple cider, no added sugar",
-      "2 cups (480 ml) cold sparkling water, unflavoured",
+      "2 cups (480 ml) cold sparkling water, unflavored",
       "2 cinnamon sticks",
       "4 whole cloves",
       "1 orange, sliced",
@@ -20994,7 +21039,7 @@ const KITCHEN_RECIPES = [
     ],
     "ingredients": [
       "1/2 cup (120 ml) 100% pomegranate juice, no added sugar",
-      "1 cup (240 ml) cold sparkling water, unflavoured",
+      "1 cup (240 ml) cold sparkling water, unflavored",
       "1 tablespoon fresh ginger, finely grated",
       "Juice of 1/2 lemon",
       "Stevia or monk fruit to taste (optional)",
@@ -21087,7 +21132,7 @@ const KITCHEN_RECIPES = [
       "1 ripe pear, peeled and cut into chunks",
       "4 fresh sage leaves",
       "1 tablespoon lemon juice",
-      "1 cup (240 ml) cold sparkling water, unflavoured",
+      "1 cup (240 ml) cold sparkling water, unflavored",
       "Stevia or monk fruit to taste (optional)",
       "Ice",
       "Thin pear slices and sage leaves, to garnish"
@@ -21451,7 +21496,7 @@ const KITCHEN_RECIPES = [
     "steps": [
       "Mix the oil, lemon juice, Herbes de Provence, garlic, and pepper.",
       "Coat the chicken, fish, or vegetables and grill, roast, or barbecue.",
-      "For stronger flavour, refrigerate chicken in the marinade before cooking (30 minutes for fish, 2-4 hours for chicken, do not leave fish in citrus for hours)."
+      "For stronger flavor, refrigerate chicken in the marinade before cooking (30 minutes for fish, 2-4 hours for chicken, do not leave fish in citrus for hours)."
     ],
     "fiber": null,
     "fiberConfidence": "unknown",
@@ -21859,7 +21904,7 @@ const KITCHEN_RECIPES = [
     "steps": [
       "Rinse the brined olives well and omit the anchovies and any added salt.",
       "Pulse the olives, parsley, olive oil, and red pepper flakes until coarsely chopped, not smooth.",
-      "Use no more than 1 tbsp per person as a flavour condiment on grilled fish or vegetables, not as a spread in quantity.",
+      "Use no more than 1 tbsp per person as a flavor condiment on grilled fish or vegetables, not as a spread in quantity.",
       "Do not make it a daily item for high blood pressure or kidney disease."
     ],
     "fiber": 0.4,
@@ -27874,7 +27919,7 @@ document.getElementById("settings-form").addEventListener("submit", (e) => {
   const savedMsg = document.getElementById("settings-saved-msg");
   if (savedMsg && (tokenSaveFailed || keySaved)) {
     savedMsg.textContent = tokenSaveFailed
-      ? "The companion key could not be saved on this device. It may be out of space. Download a backup from Settings, then delete a few old photos, and enter the key again."
+      ? "The companion key could not be saved on this device. The device may be out of space. Download a backup from Settings, then delete a few old photos, and enter the key again."
       : "Companion key saved.";
     savedMsg.classList.toggle("success", !tokenSaveFailed);
   }
@@ -28398,13 +28443,6 @@ function renderTodayLayoutPanel() {
   if (!list) return;
   const order = todayCardOrder();
   list.innerHTML = "";
-  { const row = document.createElement("div");
-    row.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-8px);padding:var(--sp-6px) 0";
-    const name = document.createElement("span"); name.className = "row-label"; name.textContent = "Host line";
-    const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-small"; b.id = "v044-host-toggle";
-    b.textContent = store.settings.hostLineHidden ? "Show host line" : "Hide host line";
-    b.addEventListener("click", () => { store.settings.hostLineHidden = !store.settings.hostLineHidden; store.settings.hostLineHiddenBuild = store.settings.hostLineHidden ? "v051" : ""; saveStore(); renderToday(); renderTodayLayoutPanel(); });
-    row.append(name, b); list.appendChild(row); }
   order.forEach((id, idx) => {
     const card = TODAY_CARDS.find((c) => c.id === id);
     const row = document.createElement("div");
@@ -28501,7 +28539,6 @@ function renderTodayCardToggles() {
     store.settings.allergenList = null;
     store.settings.plannerPrefList = null;
     store.settings.companionPromptsHidden = false;
-    store.settings.hostLineHidden = false; store.settings.hostLineHiddenBuild = ""; /* Wave 7: defaults bring the one host line back */
     store.settings.cardStatesDay = null;
     store.settings.cardStatesRoom = {};
     store.settings.fiberGoal = "";
@@ -29585,8 +29622,9 @@ function backupDateLabel(d) {
 
 /* The stamp line and the quiet reminder in Backup & restore. The
    reminder shows when the last backup file is more than 30 days old,
-   or when no backup file exists and at least 3 days of entries are
-   logged. Dismissing the reminder snoozes the reminder for 30 days.
+   or when no backup file exists yet (v052: the decided backup
+   reminder stands for a store with no backup, with no entry-count
+   floor). Dismissing the reminder snoozes the reminder for 30 days.
    The reminder lives only in this section: no modal, no popup. */
 function renderBackupStamp() {
   const line = document.getElementById("backup-stamp-line");
@@ -29610,7 +29648,7 @@ function renderBackupStamp() {
       if (daysBetween(stampDay, todayStr()) > 30) {
         text = "Your last backup file is from " + backupDateLabel(stamp) + ". Your records live only on this phone, and a fresh backup file is the copy that survives the phone.";
       }
-    } else if (loggedDayCount() >= 3) {
+    } else {
       text = "You have not made a backup file yet. Your records live only on this phone, and a backup file is the copy that survives the phone.";
     }
   }
@@ -29650,6 +29688,7 @@ if (backupReminderLaterBtn) backupReminderLaterBtn.addEventListener("click", () 
 let seasonsGrouping = "dose";
 let seasonsGroupingShots = "dose"; // v051: the Shots page seasons carry their own grouping choice
 let seasonsGroupingEffects = "month"; // v051: the Side Effects page seasons carry their own grouping choice
+let seasonsGroupingJournal = "month"; // v052: the Journal page seasons carry their own grouping choice
 let seasonsQuery = "";
 let seasonsScope = null;
 const seasonsFoldState = {};
@@ -29670,13 +29709,29 @@ function seEntryDates() {
 function seInSpan(date, s) { return date >= s.from && date <= s.to; }
 function seDaysLogged(s) { return seEntryDates().filter((d) => seInSpan(d, s)).length; }
 function seTakenDoses() {
-  return (store.injections || []).filter((e) => e && isValidDateStr(e.date) && (e.status || "On time") !== "Missed").slice().sort(byDate);
+  return seRegimenCombine((store.injections || []).filter((e) => e && isValidDateStr(e.date) && (e.status || "On time") !== "Missed").slice().sort(byDate));
+}
+function doseUnitOf(e) { return e && e.unit === "units" ? "units" : "mg"; }
+/* v052: split-dose regimen crediting. Injection entries on one day,
+   for one medication, in one form and one unit, where a part carries
+   the split mark, stand as parts of one regimen: the combined entry
+   carries the summed dose, so Seasons and the summaries credit the
+   regimen as the whole dose. Unmarked entries pass through whole. */
+function seRegimenCombine(list) {
+  const out = []; const groups = {};
+  (list || []).forEach((e) => {
+    if (!e || !e.split) { out.push(e); return; }
+    const key = [e.date, (e.medication || "").trim().toLowerCase(), e.form === "pill" ? "pill" : "shot", doseUnitOf(e)].join("|");
+    if (groups[key]) { const g = groups[key]; g.dose = Math.round(((Number(g.dose) || 0) + (Number(e.dose) || 0)) * 100) / 100; g.parts += 1; g.partDoses.push(Number(e.dose) || 0); }
+    else { const c = Object.assign({}, e, { parts: 1, partDoses: [Number(e.dose) || 0] }); groups[key] = c; out.push(c); }
+  });
+  return out;
 }
 function seDoseName(e) {
   const med = (e.medication || "").trim();
   const fig = e.dose === undefined || e.dose === null || e.dose === "" ? "" : String(Number(e.dose));
   let name = med || "Dose";
-  if (fig) name += " " + fig + " mg";
+  if (fig) name += " " + fig + " " + doseUnitOf(e);
   else name += ", as logged";
   if (e.form === "pill") name += " pill";
   return name;
@@ -29801,7 +29856,7 @@ function seSeasonFigures(s) {
    every record stands together. Folding is a view change only;
    no record moves and no record data changes. */
 function seSectionDates(section) {
-  const src = section === "weight" ? store.weight : section === "shots" ? store.injections : section === "effects" ? store.sideEffects : null;
+  const src = section === "weight" ? store.weight : section === "shots" ? store.injections : section === "effects" ? store.sideEffects : section === "journal" ? store.journal : null;
   if (!src) return seEntryDates();
   return [...new Set((src || []).filter((e) => e && isValidDateStr(e.date)).map((e) => e.date))].sort();
 }
@@ -29828,6 +29883,7 @@ function seSectionFigures(s, section) {
   if (section === "weight") { const w = all.filter((l) => l.startsWith("Weight:") || l.startsWith("Weigh-in:") || l.startsWith("No weigh-ins")); return w.length ? w : ["No weigh-ins in this season."]; }
   if (section === "shots") { const d = all.filter((l) => l.startsWith("Doses:") || l.startsWith("Dose pause:") || / doses? marked missed/.test(l)); return d.length ? d : ["No doses in this season."]; }
   if (section === "effects") { const e = all.filter((l) => l.startsWith("Symptoms:")); return e.length ? e : ["No side effects in this season."]; }
+  if (section === "journal") { const j = all.filter((l) => l.startsWith("Journal:")); return j.length ? j : ["No journal entries in this season."]; }
   return all;
 }
 function seSectionCount(s, section) {
@@ -29835,6 +29891,7 @@ function seSectionCount(s, section) {
   if (section === "weight") { const rows = (store.weight || []).filter(inS); return { n: rows.length, label: rows.length === 1 ? "weigh-in" : "weigh-ins", days: new Set(rows.map((e) => e.date)).size }; }
   if (section === "shots") { const n = seTakenDoses().filter(inS).length; return { n, label: n === 1 ? "dose" : "doses", days: new Set((store.injections || []).filter(inS).map((e) => e.date)).size }; }
   if (section === "effects") { const rows = (store.sideEffects || []).filter(inS); return { n: rows.length, label: rows.length === 1 ? "entry" : "entries", days: new Set(rows.map((e) => e.date)).size }; }
+  if (section === "journal") { const rows = (store.journal || []).filter(inS); return { n: rows.length, label: rows.length === 1 ? "entry" : "entries", days: new Set(rows.map((e) => e.date)).size }; }
   return { n: seTakenDoses().filter(inS).length, label: "doses", days: seDaysLogged(s) };
 }
 function seSpanLabel(s) {
@@ -29850,6 +29907,7 @@ function renderSeasons() {
   renderSeasonsSection("weight");
   renderSeasonsSection("shots");
   renderSeasonsSection("effects");
+  renderSeasonsSection("journal");
   renderSeasonsSearch();
 }
 function renderSeasonsSection(section) {
@@ -29857,6 +29915,7 @@ function renderSeasonsSection(section) {
     weight: { card: "seasons-card", list: "seasons-list", dose: "seasons-by-dose", month: "seasons-by-month" },
     shots: { card: "seasons-card-shots", list: "seasons-list-shots", dose: "seasons-by-dose-shots", month: "seasons-by-month-shots" },
     effects: { card: "seasons-card-effects", list: "seasons-list-effects", dose: "seasons-by-dose-effects", month: "seasons-by-month-effects" },
+    journal: { card: "seasons-card-journal", list: "seasons-list-journal", dose: "seasons-by-dose-journal", month: "seasons-by-month-journal" },
   }[section];
   const card = document.getElementById(conf.card);
   if (!card) return;
@@ -29866,7 +29925,7 @@ function renderSeasonsSection(section) {
   const show = days.length > 0;
   card.classList.toggle("hidden", !show);
   if (!show) return;
-  let grouping = section === "weight" ? seasonsGrouping : section === "shots" ? seasonsGroupingShots : seasonsGroupingEffects;
+  let grouping = section === "weight" ? seasonsGrouping : section === "shots" ? seasonsGroupingShots : section === "journal" ? seasonsGroupingJournal : seasonsGroupingEffects;
   if (grouping === "dose" && !seTakenDoses().length) grouping = "month";
   const doseBtn = document.getElementById(conf.dose);
   const monthBtn = document.getElementById(conf.month);
@@ -29898,7 +29957,7 @@ function renderSeasonsSection(section) {
         + "<span class=\"season-span\">" + escapeHtml(seSpanLabel(s)) + " · " + escapeHtml(seLengthLabel(s)) + "</span>"
         + "<span class=\"season-meta\">" + cnt.n + " " + cnt.label + " · " + cnt.days + (cnt.days === 1 ? " day with records" : " days with records") + "</span></summary>"
         + "<div class=\"season-body\">" + figures
-        + "<p style=\"margin:var(--sp-10px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-season-summary=\"" + s.from + "|" + s.to + "\">Prepare a prescriber summary for this season</button></p>"
+        + (section === "journal" ? "" : "<p style=\"margin:var(--sp-10px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-season-summary=\"" + s.from + "|" + s.to + "\">Prepare a prescriber summary for this season</button></p>")
         + (section === "weight" ? "<p style=\"margin:var(--sp-8px) 0 0\"><button type=\"button\" class=\"btn btn-small\" data-season-search=\"" + s.from + "|" + s.to + "|" + escapeHtml(s.name) + "\">Search inside this season</button></p>" : "")
         + borrowBtn
         + "</div></details>";
@@ -30018,13 +30077,13 @@ function renderSeasonsSearch() {
    section's own buttons, and the prescriber summary door opening
    the doctor visit summary for the season span. */
 (function bindSeasonsSections() {
-  [["seasons-card-shots", "shots"], ["seasons-card-effects", "effects"]].forEach(([cardId, section]) => {
+  [["seasons-card-shots", "shots"], ["seasons-card-effects", "effects"], ["seasons-card-journal", "journal"]].forEach(([cardId, section]) => {
     const card = document.getElementById(cardId);
     if (!card) return;
     const doseBtn = document.getElementById("seasons-by-dose-" + section);
     const monthBtn = document.getElementById("seasons-by-month-" + section);
-    if (doseBtn) doseBtn.addEventListener("click", () => { if (section === "shots") seasonsGroupingShots = "dose"; else seasonsGroupingEffects = "dose"; renderSeasons(); });
-    if (monthBtn) monthBtn.addEventListener("click", () => { if (section === "shots") seasonsGroupingShots = "month"; else seasonsGroupingEffects = "month"; renderSeasons(); });
+    if (doseBtn) doseBtn.addEventListener("click", () => { if (section === "shots") seasonsGroupingShots = "dose"; else if (section === "journal") seasonsGroupingJournal = "dose"; else seasonsGroupingEffects = "dose"; renderSeasons(); });
+    if (monthBtn) monthBtn.addEventListener("click", () => { if (section === "shots") seasonsGroupingShots = "month"; else if (section === "journal") seasonsGroupingJournal = "month"; else seasonsGroupingEffects = "month"; renderSeasons(); });
     card.addEventListener("toggle", (ev) => {
       const d = ev.target;
       if (d && d.dataset && d.dataset.foldKey) seasonsFoldState[d.dataset.foldKey] = d.open;
@@ -33036,8 +33095,7 @@ function v044EasyReading(root) {
    return welcome with no denominator, or the day's affirmation.
    A Severe symptom, lapse, and a past day silence the host
    whole, because the red flags and the one banner already
-   speak. Hide stands in place; Edit layout brings
-   the line back. No streak, score, target nag, or insight card. */
+   speak. No streak, score, target nag, or insight card. */
 function v044SevereOn(date) { return (store.sideEffects || []).some((e) => e && e.date === date && v044FeelLevel(e) === "Severe"); }
 function v044AffirmationText() {
   const now = new Date();
@@ -33045,16 +33103,12 @@ function v044AffirmationText() {
   return AFFIRMATIONS[dayIndex % AFFIRMATIONS.length];
 }
 function v044HostSync() {
-  /* v050: the Hide tap note is transient; every sync clears the note
-     first, so the note stands only from the tap until the next sync. */
-  const hiddenNote = document.getElementById("v050-host-hidden-note");
-  if (hiddenNote) hiddenNote.hidden = true;
   const wrap = document.getElementById("v044-host"), line = document.getElementById("affirmation-text");
   if (!wrap || !line) return;
   if (typeof renderGreeting === "function") renderGreeting();
   const today = todayStr();
   const gated = typeof v044GateState === "function" && v044GateState().gated;
-  const silent = viewOffset !== 0 || store.settings.hostLineHidden === true || v044SevereOn(today) || gated;
+  const silent = viewOffset !== 0 || v044SevereOn(today) || gated;
   wrap.hidden = silent;
   /* v049 (phone walk, December 13, 2026): the day's affirmation keeps
      a home of its own. On an ordinary day the host line carries the
@@ -33062,8 +33116,8 @@ function v044HostSync() {
      back day the host line carries that message and the affirmation
      stands on the line directly under the host line, so the day's
      affirmation stands on Today every day the host line stands. The
-     silences stand whole: a line the person hid, a Severe symptom
-     day, a past day, and a paused subscription silence both lines. */
+     silences stand whole: a Severe symptom day, a past day, and a
+     paused subscription silence both lines. */
   const affLine = document.getElementById("v044-affirmation-line");
   if (silent) { line.textContent = ""; if (affLine) { affLine.hidden = true; affLine.textContent = ""; } return; }
   const maint = store.settings.maintenanceMode;

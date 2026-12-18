@@ -13,13 +13,13 @@
 <script src="/assets/js/consent.js?v=1" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Book a Free 15-Minute Discovery Call | Jessica A. Miller</title>
-<meta name="description" content="Book a Free 15-Minute Discovery Call or a 1-hour strategy session, $200, payment at booking, with Jessica A. Miller, Website Operations Consultant.">
+<meta name="description" content="Book a Free 15-Minute Discovery Call or a 1-hour strategy session, payment at booking, with Jessica A. Miller, Website Operations Consultant.">
 <meta name="keywords" content="book a discovery call, strategy session, website consultant, North Andover MA, Jessica A. Miller, Miller Web Care">
 <link rel="icon" href="../assets/img/favicon-96.webp?v=2">
 <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png?v=2">
 <link rel="canonical" href="https://millerwebcare.com/booking/">
 <meta property="og:title" content="Book a Free 15-Minute Discovery Call | Jessica A. Miller">
-<meta property="og:description" content="Book a Free 15-Minute Discovery Call or a 1-hour strategy session, $200, payment at booking, with Jessica A. Miller, Website Operations Consultant.">
+<meta property="og:description" content="Book a Free 15-Minute Discovery Call or a 1-hour strategy session, payment at booking, with Jessica A. Miller, Website Operations Consultant.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://millerwebcare.com/booking/">
 <meta property="og:image" content="https://millerwebcare.com/assets/img/og-booking.png?v=2026-12-11">
@@ -29,7 +29,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://millerwebcare.com/assets/img/og-booking.png?v=2026-12-11">
 <meta name="twitter:title" content="Book a Free 15-Minute Discovery Call | Jessica A. Miller">
-<meta name="twitter:description" content="Book a Free 15-Minute Discovery Call or a 1-hour strategy session, $200, payment at booking, with Jessica A. Miller, Website Operations Consultant.">
+<meta name="twitter:description" content="Book a Free 15-Minute Discovery Call or a 1-hour strategy session, payment at booking, with Jessica A. Miller, Website Operations Consultant.">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/inter-latin.woff2" crossorigin>
 <style>@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('../assets/fonts/inter-latin.woff2') format('woff2')}
 
@@ -87,13 +87,14 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
   gap:10px; line-height:1.3}
 .brand-text{display:flex; flex-direction:column}
 .brand-logo{height:40px; width:auto; border-radius:10px}
-.brand-name{font-family:var(--font-head); font-weight:700; font-size:1.1rem; letter-spacing:-.01em}
-.brand-tag{font-size:.78rem; color:var(--muted)}
+.brand-name{font-family:var(--font-head); font-weight:700; font-size:1.1rem; letter-spacing:-.01em; white-space:nowrap}@media (max-width:480px){.brand-name{font-size:.95rem}}
 .nav{list-style:none; margin:0; padding:0; display:flex; flex-wrap:nowrap; gap:2px}
 .nav a{display:block; padding:.45em .55em; border-radius:999px; color:var(--slate);
   font-size:.88rem; font-weight:500; text-decoration:none; transition:background .15s; white-space:nowrap}
-.nav a:hover{background:var(--accent-soft); color:var(--navy); text-decoration:none}
+.nav a:hover{color:var(--navy); text-decoration:underline; text-underline-offset:3px}
 .nav a.active{background:var(--navy); color:#fff}
+.nav a.active:hover{background:var(--navy); color:#fff; text-decoration:none}
+@media (hover:hover) and (pointer:fine){.nav a:hover{background:var(--accent-soft); color:var(--navy); text-decoration:none} .nav a.active:hover{background:var(--navy); color:#fff; text-decoration:none}}
 
 /* page card */
 .page{padding-top:26px; padding-bottom:26px}
@@ -146,6 +147,10 @@ button.btn{font-family:inherit; cursor:pointer}
 .site-footer a{color:#fff; font-weight:500}
 .site-footer a:hover{color:#f0dfae}
 .site-footer .social a{margin:0 .45em}.site-footer .social a:first-child{margin-left:0}
+/* footer long lines (the contact email line, the social line, and the footer nav
+   line) wrap instead of overflowing the viewport at 200 percent text; the rule
+   changes nothing at default sizes, where every line already fits */
+.site-footer p{overflow-wrap:anywhere}
 
 /* responsive */
 @media (max-width:720px){
@@ -161,8 +166,10 @@ button.btn{font-family:inherit; cursor:pointer}
   .nav-toggle{display:block; min-width:44px; min-height:44px}
   .site-header nav{display:none; width:100%}
   .site-header nav.open{display:block}
-  .site-header nav.open .nav{flex-direction:column; align-items:stretch; flex-wrap:wrap}
-  .site-header nav.open .nav a{padding:.7em .5em; white-space:normal}
+  .site-header nav.open .nav{flex-direction:column; align-items:stretch; flex-wrap:wrap; gap:0}
+  .site-header nav.open .nav li{margin:0}
+  .site-header nav.open .nav a{display:flex; align-items:center; box-sizing:border-box; min-height:44px; padding:4px 10px; line-height:1.15; white-space:normal}
+  .site-header nav.open .nav a.nav-child{padding-left:20px}
 }
 
 @media (prefers-reduced-motion: reduce){
@@ -185,7 +192,7 @@ button.btn-book{font-size:var(--btn-book-font-size)}
 }
 </style>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebPage","name":"Book a Discovery Call","url":"https://millerwebcare.com/booking/","description":"Book a Free 15-Minute Discovery Call or a 1-hour strategy session, $200, payment at booking, with Jessica A. Miller, Website Operations Consultant.","author":{"@type":"Person","name":"Jessica A. Miller","url":"https://millerwebcare.com/about/"}}
+{"@context":"https://schema.org","@type":"WebPage","name":"Book a Discovery Call","url":"https://millerwebcare.com/booking/","description":"Book a Free 15-Minute Discovery Call or a 1-hour strategy session, payment at booking, with Jessica A. Miller, Website Operations Consultant.","author":{"@type":"Person","name":"Jessica A. Miller","url":"https://millerwebcare.com/about/"}}
 </script>
 </head>
 <body>
@@ -193,11 +200,10 @@ button.btn-book{font-size:var(--btn-book-font-size)}
 <header class="site-header" aria-label="Site header">
   <div class="wrap header-inner">
     <div class="brand">
-      <a href="../"><img src="../assets/img/logo-96.webp" alt="Jessica A. Miller, Website Operations Consultant" class="brand-logo" width="48" height="48"><span class="brand-text"><span class="brand-name">Jessica A. Miller</span>
-      <span class="brand-tag">Website Operations Consultant</span></span></a>
+      <a href="../"><img src="../assets/img/logo-96.webp" alt="" class="brand-logo" width="48" height="48"><span class="brand-text"><span class="brand-name">Miller Web Care</span></span></a>
     </div>
     <button class="nav-toggle" aria-label="Menu" aria-expanded="false" aria-controls="site-nav">☰</button>
-    <nav id="site-nav" aria-label="Main navigation"><ul class="nav"><li><a href="../">Home</a></li><li><a href="../services/">Services</a></li><li><a href="../services/ai-adoption/">AI Adoption</a></li><li><a href="../services/app-development/">App Development</a></li><li><a href="../work-and-credentials/">Work &amp; Credentials</a></li><li><a href="../pricing/">Pricing</a></li><li><a href="../about/">About</a></li><li><a href="../faqs/">FAQs</a></li><li><a href="../contact/">Contact</a></li><li><a href="../booking/" aria-current="page">Book a Free 15-Minute Discovery Call</a></li></ul></nav>
+    <nav id="site-nav" aria-label="Main navigation"><ul class="nav"><li><a href="../">Home</a></li><li><a href="../services/">Services</a></li><li><a href="../services/ai-adoption/" class="nav-child">AI Adoption</a></li><li><a href="../services/app-development/" class="nav-child">App Development</a></li><li><a href="../work-and-credentials/">Work &amp; Credentials</a></li><li><a href="../pricing/">Pricing</a></li><li><a href="../about/">About</a></li><li><a href="../faqs/">FAQs</a></li><li><a href="../contact/">Contact</a></li><li><a href="../booking/" class="active" aria-current="page">Book a Free 15-Minute Discovery Call</a></li></ul></nav>
   </div>
 </header>
 <main id="main" tabindex="-1" class="wrap page">
@@ -215,7 +221,7 @@ button.btn-book{font-size:var(--btn-book-font-size)}
 <p><button type="button" class="btn btn-book" onclick="window.hcBookCall&&window.hcBookCall()">Book a Free 15-Min Discovery Call</button></p>
 <p>The button opens the booking chat. If the chat does not open, email <a href="mailto:jessica@millerwebcare.com">jessica@millerwebcare.com</a> or call (978) 267-5304.</p>
 
-<h2>1-Hour Strategy Session, $200, Payment at Booking</h2>
+<h2>1-Hour Strategy Session, Payment at Booking</h2>
 <p>This is a scheduled working session in one-hour blocks. I focus on one defined website question, problem, or decision. The aim is to leave you with a clearer diagnosis, a decision, or prioritized next steps. Some issues need further investigation or separately scoped work.</p>
 <h3>What Is Included</h3>
 <ul>
@@ -224,9 +230,9 @@ button.btn-book{font-size:var(--btn-book-font-size)}
 <li>Bring your questions, your analytics, or one specific decision you need to make.</li>
 </ul>
 <p>Troubleshooting sessions are time-limited investigations, not guaranteed fixes. Any additional work is agreed separately.</p>
-<p>The session fee is $200, <a href="../pricing/#consultations">paid at booking</a>. After payment, I will arrange a time with you and confirm it personally. If I cannot find a time that works for you, you will be <a href="../faqs/#what-if-we-cannot-find-a-time">refunded in full</a>.</p>
+<p>The session fee is <a href="../pricing/#consultations">paid at booking</a>. After payment, I will arrange a time with you and confirm it personally. If I cannot find a time that works for you, you will be <a href="../faqs/#what-if-we-cannot-find-a-time">refunded in full</a>.</p>
 <p><button type="button" class="btn btn-book" onclick="window.hcStrategy&&window.hcStrategy()">Book a Strategy Session</button></p>
-<p><a href="https://buy.stripe.com/aFa7sMfCM43Nc8JdOF6EU02">Pay $200 for a strategy session through Stripe</a>. After payment, I arrange a time with you and confirm the time personally.</p>
+<p><a href="https://buy.stripe.com/aFa7sMfCM43Nc8JdOF6EU02">Pay for a strategy session through Stripe</a>. After payment, I arrange a time with you and confirm the time personally.</p>
 <p>Once the session has taken place, or if you do not attend a scheduled session, the fee is not refundable. You may reschedule once with at least 24 hours' notice.</p>
 <p>Need a particular date or time? <a href="mailto:jessica@millerwebcare.com">Email me</a> to confirm availability before purchasing.</p>
 <p>Confirm location, availability, and any additional charges for an on-site session with me before paying.</p>
