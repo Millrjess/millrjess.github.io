@@ -344,7 +344,7 @@ document.getElementById('consult-form').addEventListener('submit', function(e){
   var scopeHit = outOfScope.some(function(w){ return detailsText.indexOf(w) > -1; });
   var turnawayHtml = '';
   if (budget === 'Under $500' && isOneTime) {
-    turnawayHtml = 'One-time work has a minimum project size. The minimum applies to an audit, SEO, accessibility, or a new site or app. For website care, the Miller Web Care Webmaster App™ is coming. The Webmaster App is a self-serve downloadable subscription app, and the only human in the loop is the app owner, the subscriber. A 1-hour strategy session is payable at booking. See <a href="../pricing/">pricing</a> or <a href="https://buy.stripe.com/aFa7sMfCM43Nc8JdOF6EU02">pay for a strategy session</a>.';
+    turnawayHtml = 'One-time work has a minimum project size. The minimum applies to an audit, SEO, accessibility, or a new site or app. For website care, the Miller Web Care Webmaster App™ is coming. The Webmaster App is a self-serve downloadable subscription app, and the only human in the loop is the app owner, the subscriber. I maintain and update the app. A 1-hour strategy session is payable at booking. See <a href="../pricing/">pricing</a> or <a href="https://buy.stripe.com/aFa7sMfCM43Nc8JdOF6EU02">pay for a strategy session</a>.';
   } else if (isSomethingElse && scopeHit) {
     turnawayHtml = 'I do website work. That request is outside that scope. Prices are on the <a href="../pricing/">pricing page</a>. If your website is the real need, say so and <a href="../booking/">book a call</a>.';
   }
