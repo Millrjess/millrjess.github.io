@@ -29,6 +29,9 @@
   --ink:#22314a; --muted:#5B6B7F; --bg:#EDF1F6; --card:#ffffff; --border:#E2E8F0;
   --slate:#334155; --accent-soft:#f7f3e8;
   --font:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --btn-font-size:.95rem; --btn-book-font-size:.9rem; --btn-line-height:1.5;
+  --btn-padding-y:.7em; --btn-padding-x:1em; --btn-book-padding-x:.8em;
+  --btn-gap:16px; --btn-border-width:2px;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -79,8 +82,8 @@ article{background:var(--card);border:1px solid var(--border);border-radius:20px
 .hero h1{color:#fff}
 .hero .kicker{color:var(--gold);font-weight:600;font-size:.9rem;letter-spacing:.06em;text-transform:uppercase;margin:0 0 .6em}
 .hero .lede{font-size:1.12rem;color:#D7E2EF;max-width:62ch}
-.hero-cta{margin-top:1.4em;display:flex;gap:1em;flex-wrap:wrap;align-items:center}
-.btn{display:inline-block;background:var(--gold);color:var(--navy-deep);font-weight:700;padding:.7em 1.6em;border-radius:999px;text-decoration:none;border:2px solid var(--gold)}
+.hero-cta{margin-top:1.4em;display:flex;gap:var(--btn-gap);flex-wrap:wrap;align-items:center}
+.btn{display:inline-block;background:var(--gold);color:var(--navy-deep);font-weight:700;padding:var(--btn-padding-y) var(--btn-padding-x);font-size:var(--btn-font-size);line-height:var(--btn-line-height);box-sizing:border-box;border-radius:999px;text-decoration:none;border:var(--btn-border-width) solid var(--gold)}
 .btn-ghost{background:transparent;color:#fff;border-color:#fff}
 .card{border:1px solid var(--border);border-radius:14px;padding:1.1em 1.3em;margin:1em 0;background:#fff}
 .card h3{margin-top:.2em}
@@ -116,11 +119,11 @@ td.num,th.num{text-align:right;white-space:nowrap}
 @media (max-width:350px){ .wrap{padding:0 16px} article{padding-left:.85rem;padding-right:.85rem} table{font-size:.88rem} }
 
 @media (max-width:640px){
-.hero-cta{flex-direction:column; align-items:stretch; display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:1fr}
+.hero-cta{flex-direction:column; align-items:stretch; display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:1fr; gap:var(--btn-gap)}
 .hero-cta .btn{width:100%; height:100%}
-.btn{font-size:.95rem; padding:.7em 1em; text-wrap:balance; box-sizing:border-box}
-.btn-book{font-size:.9rem; padding:.7em .8em}
-.hero-cta .btn-book{font-size:.9rem; padding:.7em .8em}
+.btn{font-size:var(--btn-font-size); padding:var(--btn-padding-y) var(--btn-padding-x); line-height:var(--btn-line-height); text-wrap:balance; box-sizing:border-box}
+.btn-book{font-size:var(--btn-book-font-size); padding:var(--btn-padding-y) var(--btn-book-padding-x)}
+.hero-cta .btn-book{font-size:var(--btn-book-font-size); padding:var(--btn-padding-y) var(--btn-book-padding-x)}
 }
 </style>
 </head>
@@ -148,7 +151,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
       <p class="lede">Your website needs updates. Your security needs watching. Your records need filing. Your reviews need answers. None of that work makes you money, and all of that work lands on the same desk: yours, after hours.</p>
       <p class="lede">AI Adoption is the third road. A working AI workforce, integrated into your business, doing the routine work on schedule and bringing you evidence instead of promises.</p>
       <div class="hero-cta">
-        <a class="btn" href="/contact/?service=ai-adoption-scoping">Book Project Scoping, $500, credited on signing</a>
+        <a class="btn btn-book" href="/contact/?service=ai-adoption-scoping">Book Project Scoping, $500, credited on signing</a>
         <a class="btn btn-ghost" href="../../assets/presentations/ai-adoption-scope-sheet.pdf">Download the scope sheet (PDF)</a>
       </div>
     </section>
@@ -196,7 +199,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
     </div>
 
     <h2>A worked example</h2>
-    <p>A worked example. The example prices four part time jobs at Bureau of Labor Statistics median pay, plus 30 percent for employer costs such as payroll tax and benefits. The 30 percent addition is the loaded rate of 1.30 in the table.</p>
+    <p>A worked example. The example prices four part-time jobs at Bureau of Labor Statistics median pay, plus 30 percent for employer costs such as payroll tax and benefits. The 30 percent addition is the loaded rate of 1.30 in the table.</p>
     <p>Take a home services company: one website, fourteen staff, an owner updating the site at night, records kept in spare moments, and no real security monitoring.</p>
     <p>Priced as fractional pieces of hired labor, at U.S. Bureau of Labor Statistics May 2025 median pay loaded at 1.30 to cover employer costs, the same coverage costs about $97,780 a year:</p>
     <div class="table-scroll">
@@ -278,9 +281,9 @@ td.num,th.num{text-align:right;white-space:nowrap}
       <h2>Start with scoping</h2>
       <p>Book a scoping session. The fee is $500, credited in full when you sign for the build, and the written blueprint is yours to keep either way.</p>
       <div class="hero-cta">
-        <a class="btn" href="/contact/?service=ai-adoption-scoping">Book Project Scoping, $500, credited on signing</a>
+        <a class="btn btn-book" href="/contact/?service=ai-adoption-scoping">Book Project Scoping, $500, credited on signing</a>
       </div>
-      <p>Scoping starts with a short inquiry, not the free discovery call. Send the inquiry and I reply within 1 business day with the scoping agreement.</p>
+      <p>Scoping starts with a short inquiry, not the free discovery call. Send the inquiry and I reply with the scoping agreement.</p>
       <p>AI Adoption, by Miller Web Care. AI is not just a tool. AI is a capability.</p>
     </section>
 

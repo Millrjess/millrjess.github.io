@@ -55,7 +55,7 @@
       "hasMerchantReturnPolicy": {
         "@type": "MerchantReturnPolicy",
         "applicableCountry": "US",
-        "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteWindow",
+        "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
         "merchantReturnDays": 30,
         "returnFees": "https://schema.org/FreeReturn"
       }
@@ -79,7 +79,7 @@
       "hasMerchantReturnPolicy": {
         "@type": "MerchantReturnPolicy",
         "applicableCountry": "US",
-        "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteWindow",
+        "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
         "merchantReturnDays": 30,
         "returnFees": "https://schema.org/FreeReturn"
       }
@@ -109,12 +109,12 @@
     {
       "@type": "Question",
       "name": "How do I cancel, and what about refunds?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Subscriptions run through Google Play or the Apple App Store. You cancel in the store where you subscribed, and your cancellation takes effect at the end of the period you paid for. You keep access until then. Refunds follow the rules of the store where you subscribed. For help with a subscription, email help@millerwebcare.com." }
+      "acceptedAnswer": { "@type": "Answer", "text": "Subscriptions run through Google Play or the Apple App Store. You cancel in the store where you subscribed, and your cancellation takes effect at the end of the period you paid for. You keep access until then. Refunds follow the rules of the store where you subscribed. Your rate is locked at the price you join. If prices ever change, the change is for new members only, and your records stay open to you whatever you decide. For help with a subscription, email help@millerwebcare.com." }
     },
     {
       "@type": "Question",
       "name": "What happens to my data if I cancel?",
-      "acceptedAnswer": { "@type": "Answer", "text": "When your paid period ends, logging and the Companion pause. Your records never pause: reading, history search, the archive, export, backup, restore, and delete stay open, subscribed or not. Tender day, rest, and breathing and meditation stay open too. You can resubscribe anytime in the store where you subscribed. If you change phones or lose your device, your entries do not move on their own. Download a backup in Settings regularly, and restore that backup on your new device." }
+      "acceptedAnswer": { "@type": "Answer", "text": "When your paid period ends, logging and the Companion pause. Your records never pause: reading, history search, the archive, the doctor visit summary, export, backup, restore, and delete stay open, subscribed or not. Tender day, rest, and breathing and meditation stay open too. You can resubscribe anytime in the store where you subscribed. If you change phones or lose your device, your entries do not move on their own. Download a backup in Settings regularly, and restore that backup on your new device." }
     },
     {
       "@type": "Question",
@@ -489,7 +489,7 @@
           <p>Protein, shots, and a clear record for your doctor, in one calm place.</p>
         </div>
         <div class="pillars-list">
-          <article class="pillar"><h3>Log food and strength</h3><p>Set your protein, carb, and fat targets. A new barcode is cross-checked in FatSecret and Open Food Facts first. Nothing logs on its own: check the food and amount against the package label, then tap to log. Records and estimates may be wrong, so the package label governs. Food search checks USDA FoodData Central, FatSecret, and Open Food Facts, with the source named on every result. Search, voice, and food typed by hand wait for your check and Save. Records and estimates may be wrong, so the package label governs. Build your own strength routine from moves you choose, and log a session in seconds. When you finish every set of a move at 12 reps with a weight, the tracker suggests considering the next weight. Follow your clinician's guidance and stop with pain; the suggestion is a logging prompt, not exercise advice for your body.</p></article>
+          <article class="pillar"><h3>Log food and strength</h3><p>Set your protein, carb, and fat targets. A new barcode is cross-checked in FatSecret and Open Food Facts first. Nothing logs on its own: check the food and amount against the package label, then tap to log. Records and estimates may be wrong, so the package label governs. Food search checks USDA FoodData Central, FatSecret, and Open Food Facts, with the source named on every result. Search, voice, and food typed by hand wait for your check and Save. Build your own strength routine from moves you choose, and log a session in seconds. When you finish every set of a move at 12 reps with a weight, the tracker suggests considering the next weight. Follow your clinician's guidance and stop with pain; the suggestion is a logging prompt, not exercise advice for your body.</p></article>
           <article class="pillar"><h3>Stay on schedule</h3><p>Your next shot date is always visible. Log a dose in seconds, rotate injection sites, and keep water and side effects in the same place.</p></article>
           <article class="pillar"><h3>Arrive prepared</h3><p>At each refill, send your doctor one summary of your dose, weight, exercise, and side effects through your medical portal.</p></article>
         </div>
@@ -506,9 +506,9 @@
     <section class="why-different" style="background:var(--surface)">
       <div class="wrap" style="max-width:68ch;margin:0 auto;padding:0 20px">
         <h2 style="margin-bottom:16px">Private by design</h2>
-        <p>Your tracking data stays on your device. When you message the Companion, your message goes to Cloudflare for a reply. A summary goes along only where you turned that choice on in Settings, under Companion memory, and the summary holds your medication, dose, and shot day; today's protein logged against your target, movement minutes, and water; your latest weight and change since starting; and recent side effects from the last 30 days, up to five, each symptom and severity. The Companion may also use your saved goals and note where Companion Memory stands on. The choice starts off, and your name and allergens never go. Chat messages are not stored.</p>
+        <p>Your tracking data stays on your device. When you message the Companion, your message goes to Cloudflare for a reply. A summary goes along only where you turned that choice on in Settings, under Companion Memory. The choice starts off, and your name and allergens never go. Chat messages are not stored.</p>
         <p>I cannot see your chats or your entries. No one at New Chapter can. Your entries leave your phone only when you choose to send entries: to your doctor through your medical portal, or to the Companion to get a reply. On the website version only, anonymous usage statistics go to Google as neutral app screen views, without health tab names, entries, or values. The store app sends no analytics.</p>
-        <p>Companion Memory is optional, off by default, and you can delete it with Forget me. The app also sends anonymous usage statistics to Google as neutral app screen views, without health tab names, entries, or values. Your entries, photos, and journal content are never included.</p>
+        <p>Companion Memory is optional, off by default, and you can delete it with Forget me. Your entries, photos, and journal content are never included.</p>
         <p>No ads. I do not sell your health information. Your health information stays on your phone, where it belongs, except for what you choose to send.</p>
       </div>
     </section>
@@ -518,12 +518,14 @@
         <h2 style="margin-bottom:16px">Included, not extra</h2>
         <p>MyFitnessPal Premium puts these tools behind a paid plan, at $19.99 a month. New Chapter GLP-1 Tracker™ includes the barcode scanner, voice logging, and data export at $5.99 a month in the stores.</p>
         <p>A year of MyFitnessPal Premium is $79.99 in the App Store. A year of New Chapter is $39.99.</p>
+        <p>One bundle at one price: build-your-own strength routines with a next-weight suggestion after a finished move, the Kitchen at 236 recipes, records that stay on your device, and a Companion that names its model, Meta Llama 3.3 70B through Cloudflare.</p>
         <ul style="list-style:none;padding:0;margin:18px 0 0;display:flex;flex-direction:column;gap:10px">
           <li><strong>Scan barcode.</strong> FatSecret and Open Food Facts are cross-checked first. Agreeing serving values log with Undo; a disagreement waits for your label check, and the label governs.</li>
           <li><strong>Log by voice.</strong> Say what you ate.</li>
           <li><strong>Wellness Companion.</strong> A GLP-1 conversation partner, with memory.</li>
           <li><strong>Weekly insights.</strong> Your week at a glance, with no failure language.</li>
-          <li><strong>Recipes.</strong> New Chapter Kitchen: 228 recipes, with macros per serving and live dietary filter counts.</li>
+          <li><strong>Recipes.</strong> New Chapter Kitchen: 236 recipes, with macros per serving and live dietary filter counts.</li>
+          <li><strong>Seasons.</strong> Your records fold by dose and month, right on the page where each record lives. Weight seasons stand on the Weight page. Shot seasons stand on the Shots page. Side effect seasons stand with your side effect records. Search finds a whole record across your seasons, and the doctor visit summary holds every season together for your prescriber.</li>
           <li><strong>GLP-1 tools.</strong> Doses, reminders, side effects, and a doctor summary.</li>
           <li><strong>Download your diary.</strong> Export your entries as a CSV file.</li>
         </ul>
@@ -553,7 +555,7 @@
         <p>At each refill, your doctor may ask about your current dose, your current weight, your exercise, and any side effects. The tracker puts all four in one summary you can copy or download and send through your medical portal.</p>
         <p>The doctor summary is a record you can share through your usual medical portal, not just a printout. Your information stays yours and goes only where you send it.</p>
         <p>New Chapter is not a medical device. The app does not replace your doctor's advice, your dietitian's guidance, or medical supervision. The app works alongside them. When you arrive with a clear record, your doctor and dietitian can see the whole picture and make better decisions with you.</p>
-        <p>I don't pretend to be your doctor. And I don't charge a high membership fee.</p>
+        <p>I do not pretend to be your doctor, and I do not charge a high membership fee.</p>
       </div>
     </section>
 
@@ -604,8 +606,8 @@
         <div class="faq-copy"><h2>Questions, answered</h2><p>Clear information before you decide.</p></div>
         <div class="accordion">
           <details><summary>Can I try it first?<span aria-hidden="true" class="faq-icon"></span></summary><p>Yes. The demo is free, with no sign-in, no credit card, and sample data only. Subscriptions open when the store listings open: Google Play in December to early January, with the Apple App Store release planned for February 2027, at $5.99 a month or $39.99 a year.</p></details>
-          <details><summary>How do I cancel, and what about refunds?<span aria-hidden="true" class="faq-icon"></span></summary><p>Subscriptions run through Google Play or the Apple App Store. You cancel in the store where you subscribed, and your cancellation takes effect at the end of the period you paid for. You keep access until then. Refunds follow the rules of the store where you subscribed. For help with a subscription, email help@millerwebcare.com.</p></details>
-          <details><summary>What happens to my data if I cancel?<span aria-hidden="true" class="faq-icon"></span></summary><p>When your paid period ends, logging and the Companion pause. Your records never pause: reading, history search, the archive, export, backup, restore, and delete stay open, subscribed or not. Tender day, rest, and breathing and meditation stay open too. You can resubscribe anytime in the store where you subscribed. If you change phones or lose your device, your entries do not move on their own. Download a backup in Settings regularly, and restore that backup on your new device.</p></details>
+          <details><summary>How do I cancel, and what about refunds?<span aria-hidden="true" class="faq-icon"></span></summary><p>Subscriptions run through Google Play or the Apple App Store. You cancel in the store where you subscribed, and your cancellation takes effect at the end of the period you paid for. You keep access until then. Refunds follow the rules of the store where you subscribed. Your rate is locked at the price you join. If prices ever change, the change is for new members only, and your records stay open to you whatever you decide. For help with a subscription, email help@millerwebcare.com.</p></details>
+          <details><summary>What happens to my data if I cancel?<span aria-hidden="true" class="faq-icon"></span></summary><p>When your paid period ends, logging and the Companion pause. Your records never pause: reading, history search, the archive, the doctor visit summary, export, backup, restore, and delete stay open, subscribed or not. Tender day, rest, and breathing and meditation stay open too. You can resubscribe anytime in the store where you subscribed. If you change phones or lose your device, your entries do not move on their own. Download a backup in Settings regularly, and restore that backup on your new device.</p></details>
           <details><summary>Is my data private?<span aria-hidden="true" class="faq-icon"></span></summary><p>Everything you track stays on your phone. I cannot see your entries. The only things that leave are what you choose to send, either to the Companion for a reply or to your doctor through your medical portal, and anonymous usage statistics sent to Google automatically as neutral app screen views, without health tab names, entries, or values. Cloudflare, which runs the Companion, processes your messages to generate a reply. Messages are not stored afterward and are not used to train AI models.</p></details>
           <details><summary>Does it give medical advice?<span aria-hidden="true" class="faq-icon"></span></summary><p>No. This is a personal organization tool and does not diagnose, treat, or replace your prescriber, dietitian, or doctor. Always follow your prescriber's instructions.</p></details>
           <details><summary>Is this only for Zepbound?<span aria-hidden="true" class="faq-icon"></span></summary><p>No. New Chapter works with Zepbound, Wegovy, Ozempic, Mounjaro, and other GLP-1 medications. You enter your own medication and dose.</p></details>
