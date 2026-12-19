@@ -10,3 +10,67 @@
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Permissions-Policy: camera=(self), microphone=(self), geolocation=(), accelerometer=(), gyroscope=(), magnetometer=(), payment=(), usb=(), midi=(), display-capture=(), interest-cohort=()
   Referrer-Policy: strict-origin-when-cross-origin
+
+# Cache lifetimes for consulting assets alone, December 2026.
+# Tracker, demo, sandbox, wellness, PDFs, and captions carry no rule
+# here on purpose. HTML keeps max-age 0 so a content fix lands at once.
+/assets/fonts/inter-latin.woff2
+  Cache-Control: public, max-age=31536000, immutable
+/assets/js/*
+  Cache-Control: public, max-age=604800
+/assets/img/archive/*
+  Cache-Control: public, max-age=2592000
+/assets/img/case-studies/*
+  Cache-Control: public, max-age=2592000
+/assets/img/cards/*
+  Cache-Control: public, max-age=2592000
+/assets/img/ai-cybersecurity-agents-architecture.jpg
+  Cache-Control: public, max-age=2592000
+/assets/img/apple-touch-icon.png
+  Cache-Control: public, max-age=2592000
+/assets/img/favicon-96.webp
+  Cache-Control: public, max-age=2592000
+/assets/img/google-advanced-data-analytics-cert.jpeg
+  Cache-Control: public, max-age=2592000
+/assets/img/google-business-intelligence-cert.jpeg
+  Cache-Control: public, max-age=2592000
+/assets/img/google-data-analytics-cert.jpeg
+  Cache-Control: public, max-age=2592000
+/assets/img/google-ux-design-cert.jpeg
+  Cache-Control: public, max-age=2592000
+/assets/img/jack-anthony-mauro.jpg
+  Cache-Control: public, max-age=2592000
+/assets/img/jessica-miller-headshot.jpg
+  Cache-Control: public, max-age=2592000
+/assets/img/ledger-series-card-landscape.png
+  Cache-Control: public, max-age=2592000
+/assets/img/ledger-series-card.png
+  Cache-Control: public, max-age=2592000
+/assets/img/logo-96.webp
+  Cache-Control: public, max-age=2592000
+/assets/img/og-accessibility.png
+  Cache-Control: public, max-age=2592000
+/assets/img/og-booking.png
+  Cache-Control: public, max-age=2592000
+/assets/img/og-home.png
+  Cache-Control: public, max-age=2592000
+/assets/img/og-portfolio.png
+  Cache-Control: public, max-age=2592000
+/assets/img/og-resume.png
+  Cache-Control: public, max-age=2592000
+/assets/videos/ai-cybersecurity-agents-super-dome.mp4
+  Cache-Control: public, max-age=2592000
+/assets/videos/ai-cybersecurity-agents-super-dome-poster.jpg
+  Cache-Control: public, max-age=2592000
+/assets/videos/ai-cybersecurity-agents-walkthrough.mp4
+  Cache-Control: public, max-age=2592000
+/assets/videos/ai-cybersecurity-agents-walkthrough-poster.jpg
+  Cache-Control: public, max-age=2592000
+/assets/videos/ai-cybersecurity-agent-motion-simulation-v5.mp4
+  Cache-Control: public, max-age=2592000
+/assets/videos/ai-cybersecurity-agent-motion-simulation-v5-poster.jpg
+  Cache-Control: public, max-age=2592000
+/assets/videos/ai-cybersecurity-agent-motion-simulation-v4.mp4
+  Cache-Control: public, max-age=2592000
+/assets/videos/ai-cybersecurity-agent-motion-simulation-v4-poster.jpg
+  Cache-Control: public, max-age=2592000
