@@ -170,7 +170,7 @@
         <button type="button" data-shape="meniscus">Meniscus</button>
       </div>
       <div class="ctl">
-        <div class="ctl-top"><label for="nIdx">Refractive index <span class="unit">n — glass</span></label><output id="oN">1.52</output></div>
+        <div class="ctl-top"><label for="nIdx">Refractive index <span class="unit">n (glass)</span></label><output id="oN">1.52</output></div>
         <input type="range" id="nIdx" min="1.30" max="1.90" step="0.01" value="1.52">
       </div>
       <div class="ctl">
@@ -208,7 +208,7 @@
         <input type="range" id="ho" min="10" max="70" step="1" value="38">
       </div>
       <div class="ctl">
-        <div class="ctl-top"><label for="diam">Lens diameter <span class="unit">D mm — aperture</span></label><output id="oD">25 mm</output></div>
+        <div class="ctl-top"><label for="diam">Lens diameter <span class="unit">D mm (aperture)</span></label><output id="oD">25 mm</output></div>
         <input type="range" id="diam" min="8" max="80" step="1" value="25">
       </div>
       <div class="formula" id="thinOut">1/f = 1/dₒ + 1/dᵢ</div>
@@ -220,7 +220,7 @@
       <p class="hint">Every number below is computed live from the two equations. Change any slider and the whole plate updates: lens, rays, and readings together.</p>
       <div class="formula" id="checkOut">Check: 1/f − (1/dₒ + 1/dᵢ) = 0</div>
       <div class="ctl" style="margin-top:14px">
-        <div class="ctl-top"><label for="wave">Wavelength <span class="unit">λ nm — for diffraction</span></label><output id="oW">550 nm</output></div>
+        <div class="ctl-top"><label for="wave">Wavelength <span class="unit">λ nm (for diffraction)</span></label><output id="oW">550 nm</output></div>
         <input type="range" id="wave" min="400" max="700" step="10" value="550">
       </div>
       <p class="hint">The Airy disc is the smallest spot this aperture can form: 2.44 · λ · N. No lens, however well corrected, focuses light tighter than diffraction allows.</p>
@@ -253,10 +253,10 @@
     <section class="note">
       <h3>How to read the diagram</h3>
       <ul>
-        <li><strong>Parallel ray</strong> — leaves the object tip parallel to the axis, bends at the lens, and passes through the far focal point.</li>
-        <li><strong>Focal ray</strong> — passes through the near focal point, then leaves the lens parallel to the axis.</li>
-        <li><strong>Centre ray</strong> — passes straight through the centre of a thin lens, undeviated.</li>
-        <li>Where the three meet is the image tip. Dashed lines are virtual extensions — the eye sees the image there, but no light reaches it.</li>
+        <li><strong>Parallel ray</strong>: leaves the object tip parallel to the axis, bends at the lens, and passes through the far focal point.</li>
+        <li><strong>Focal ray</strong>: passes through the near focal point, then leaves the lens parallel to the axis.</li>
+        <li><strong>Centre ray</strong>: passes straight through the centre of a thin lens, undeviated.</li>
+        <li>Where the three meet is the image tip. Dashed lines are virtual extensions: the eye sees the image there, but no light reaches it.</li>
       </ul>
     </section>
   </div>
@@ -435,7 +435,7 @@
     if (c.atInfinity){
       // emergent parallel rays
       ctx.font = "600 11px 'IBM Plex Mono', monospace"; ctx.fillStyle = "#fbbf24"; ctx.textAlign = "left";
-      ctx.fillText("IMAGE AT ∞ — emergent rays parallel", lensX + 18, 26);
+      ctx.fillText("IMAGE AT ∞: emergent rays parallel", lensX + 18, 26);
     } else if (imgX !== null){
       var iTipY = axisY - c.hi*sy;
       var virtual = c.di < 0;
@@ -519,14 +519,14 @@
     var r2s = isFinite(s.R2) ? fmtSigned(s.R2,0) : "∞ (plano)";
     $("lensmakerOut").textContent = "R₁ " + r1s + " · R₂ " + r2s + " · n " + lm.n.toFixed(2) + "  →  f = " + (isFinite(lm.f) ? fmt(lm.f,1) + " mm" : "∞");
     $("thinOut").textContent = c.atInfinity
-      ? "Object at the focal point — image at infinity."
+      ? "Object at the focal point: image at infinity."
       : "1/" + fmt(c.f,1) + " = 1/" + c.do.toFixed(0) + " + 1/" + fmt(c.di,1) + "   (mm⁻¹ check below)";
 
     var power = isFinite(c.f) && c.f !== 0 ? 1000/c.f : 0;
     $("rF").textContent = isFinite(c.f) ? fmt(c.f,1) + " mm" : "∞";
     $("rPower").textContent = isFinite(c.f) ? fmt(power,2) + " dioptres" + (c.f < 0 ? " · diverging" : " · converging") : "afocal";
     $("rDi").textContent = c.atInfinity ? "∞" : fmt(c.di,1) + " mm";
-    $("rDiType").textContent = c.atInfinity ? "object at focal point" : (c.di > 0 ? "real — light reaches it" : "virtual — same side as object");
+    $("rDiType").textContent = c.atInfinity ? "object at focal point" : (c.di > 0 ? "real: light reaches it" : "virtual: same side as object");
     $("rMag").textContent = c.atInfinity ? "—" : fmtSigned(c.m,2) + "×";
     $("rMagType").textContent = c.atInfinity ? "collimated output" : (c.m < 0 ? "inverted" : "upright") + " · " + (Math.abs(c.m) >= 1 ? "enlarged" : "reduced");
     $("rFnum").textContent = isFinite(c.N) ? "f/" + fmt(c.N,1) : "—";
@@ -535,19 +535,19 @@
     var v = $("verdict");
     if (c.atInfinity){ v.textContent = "Image at infinity"; v.className = "verdict warn"; }
     else if (c.di > 0){ v.textContent = "Real image · " + (c.m < 0 ? "inverted" : "upright"); v.className = "verdict good"; }
-    else { v.textContent = "Virtual image · upright — the magnifier case"; v.className = "verdict warn"; }
+    else { v.textContent = "Virtual image · upright: the magnifier case"; v.className = "verdict warn"; }
 
     $("tRadii").textContent = r1s + " / " + r2s + " mm";
     $("tPower").textContent = isFinite(c.f) ? fmt(power,2) + " D" : "0 D";
     $("tHi").textContent = c.atInfinity ? "∞" : fmt(c.hi,1) + " mm (" + fmtSigned(c.m,2) + "×)";
     $("tChar").textContent = c.atInfinity ? "At infinity" : (c.di > 0 ? "Real, " : "Virtual, ") + (c.m < 0 ? "inverted" : "upright");
     var rel = !isFinite(c.f) ? "—" : (Math.abs(c.do - Math.abs(c.f)) < 1 ? "at F" : (c.do < Math.abs(c.f) ? "inside F" : (c.do < 2*Math.abs(c.f) ? "between F and 2F" : (Math.abs(c.do - 2*Math.abs(c.f)) < 2 ? "at 2F" : "beyond 2F"))));
-    $("tObjPos").textContent = c.do.toFixed(0) + " mm — " + rel;
+    $("tObjPos").textContent = c.do.toFixed(0) + " mm: " + rel;
     $("tAiry").textContent = isFinite(c.airy) ? fmt(c.airy,2) + " µm at " + c.lambda + " nm" : "—";
     $("tD").textContent = c.D.toFixed(0) + " mm" + (isFinite(c.N) ? " · f/" + fmt(c.N,1) : "");
     var resid = (isFinite(c.f) && isFinite(c.di)) ? (1/c.f - (1/c.do + 1/c.di)) : 0;
     $("tResid").textContent = c.atInfinity ? "— (dᵢ = ∞)" : resid.toExponential(1) + " mm⁻¹ ≈ 0";
-    $("checkOut").textContent = c.atInfinity ? "Check: dₒ = f, so 1/dᵢ = 0 — the emergent beam is collimated." :
+    $("checkOut").textContent = c.atInfinity ? "Check: dₒ = f, so 1/dᵢ = 0: the emergent beam is collimated." :
       "Check: 1/f − (1/dₒ + 1/dᵢ) = " + resid.toExponential(1) + " ≈ 0 · m = −dᵢ/dₒ = " + fmtSigned(c.m,3);
 
     draw(c);

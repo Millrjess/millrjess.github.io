@@ -264,10 +264,7 @@ button.btn-book{font-size:var(--btn-book-font-size)}
 <label>Your budget *
 <select name="budget" required>
 <option value="" selected>Choose a budget</option>
-<option>Under $500</option>
-<option>$500 to $1,500</option>
-<option>$1,500 to $5,000</option>
-<option>Over $5,000</option>
+<option>To discuss on the discovery call</option>
 <option>Not sure yet</option>
 </select></label>
 <label>Your timeline *
@@ -343,10 +340,8 @@ document.getElementById('consult-form').addEventListener('submit', function(e){
   var outOfScope = ['logo', 'social media', 'graphic design', 'copywriting', 'video editing', 'photography'];
   var scopeHit = outOfScope.some(function(w){ return detailsText.indexOf(w) > -1; });
   var turnawayHtml = '';
-  if (budget === 'Under $500' && isOneTime) {
-    turnawayHtml = 'One-time work has a minimum project size. The minimum applies to an audit, SEO, accessibility, or a new site or app. For website care, the Miller Web Care Webmaster App™ is coming. The Webmaster App is a self-serve downloadable subscription app, and the only human in the loop is the app owner, the subscriber. I maintain and update the app. A 1-hour strategy session is payable at booking. See <a href="../pricing/">pricing</a> or <a href="https://buy.stripe.com/aFa7sMfCM43Nc8JdOF6EU02">pay for a strategy session</a>.';
-  } else if (isSomethingElse && scopeHit) {
-    turnawayHtml = 'I do website work. That request is outside that scope. Prices are on the <a href="../pricing/">pricing page</a>. If your website is the real need, say so and <a href="../booking/">book a call</a>.';
+  if (isSomethingElse && scopeHit) {
+    turnawayHtml = 'I do website work. That request is outside that scope. Every engagement starts with the free discovery call, and the price stands in a written proposal after the call. If your website is the real need, say so and <a href="../booking/">book a call</a>.';
   }
   if (turnawayHtml) {
     turnaway.innerHTML = turnawayHtml;
@@ -413,7 +408,7 @@ document.getElementById('consult-form').addEventListener('submit', function(e){
   <div class="wrap footer-inner">
     <p>&copy; 2026 Jessica A. Miller &middot; Website Operations Consultant</p>
     <p>North Andover, MA &middot; (978) 267-5304 &middot; <a href="mailto:jessica@millerwebcare.com">jessica@millerwebcare.com</a></p>
-    <p class="social"><a href="https://www.linkedin.com/in/millrjess">LinkedIn</a> &middot; <a href="https://github.com/Millrjess">GitHub</a> &middot; <a href="https://www.facebook.com/JessicaAMillerMA">Facebook Page</a> &middot; <a href="https://www.amazon.com/author/millrjess">Author</a> &middot; <a href="https://www.facebook.com/millrjess">Facebook</a> &middot; <a href="https://share.google/GILQ5br754xXLVYOg">Google</a></p>
+    <p class="social"><a href="https://www.linkedin.com/in/millrjess">LinkedIn</a> &middot; <a href="https://github.com/Millrjess">GitHub</a> &middot; <a href="https://www.facebook.com/JessicaAMillerMA">Facebook Page</a> &middot; <a href="https://www.facebook.com/millrjess">Facebook</a> &middot; <a href="https://share.google/GILQ5br754xXLVYOg">Google</a></p>
     <p class="footer-nav"><a href="/services/">Services</a> &middot; <a href="/work-and-credentials/">Work &amp; Credentials</a> &middot; <a href="/pricing/">Pricing</a> &middot; <a href="/booking/">Book a Free 15-Minute Discovery Call</a> &middot; <a href="/about/">About</a> &middot; <a href="/testimonials/">Testimonials</a> &middot; <a href="/contact/">Contact</a> &middot; <a href="/faqs/">FAQs</a> &middot; <a href="/privacy-policy/">Privacy Policy</a> &middot; <a href="/books/">Books</a> &middot; <a href="/wellness/">Wellness</a> &middot; <a href="/sitemap/">Sitemap</a></p>
   </div>
 </footer>
