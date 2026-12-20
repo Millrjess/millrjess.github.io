@@ -278,6 +278,7 @@ button.btn-book{font-size:var(--btn-book-font-size)}
 <label>Project details *
 <textarea name="details" rows="5" required placeholder="What&rsquo;s going wrong, what you&rsquo;d like to achieve&hellip;"></textarea></label>
 <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" aria-hidden="true">
+<div id="consult-turnstile"></div>
 <p id="consult-errors" role="alert" aria-live="assertive" hidden></p>
 <p id="consult-turnaway" class="consult-turnaway" role="alert" aria-live="assertive" tabindex="-1" hidden></p>
 <p><button class="btn" type="submit" id="consult-submit">Send My Request</button> Prefer email? Write to <a href="mailto:jessica@millerwebcare.com">jessica@millerwebcare.com</a> directly.</p>
@@ -293,7 +294,64 @@ button.btn-book{font-size:var(--btn-book-font-size)}
   if (select) select.value = service;
 })();
 </script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
 <script>
+// Invisible Cloudflare Turnstile check. The widget shows no puzzle and
+// carries no tracking; the widget renders into #consult-turnstile and
+// hands back a token, and the token rides with the form submission for
+// the server to verify. A token serves once and ages out, so the submit
+// handler asks for a fresh token whenever the stored token is spent or
+// older than four minutes. If the check cannot run in a browser, the
+// submission carries an empty token and the server answers with the
+// refusal message, which points the visitor to email.
+var tsSitekey = '0x4AAAAAAG4O5zIayLPaojCu';
+var tsWidgetId = null;
+var tsToken = '';
+var tsTokenAt = 0;
+var tsWaiters = [];
+function tsRender(){
+  if (tsWidgetId !== null || typeof window.turnstile === 'undefined') return;
+  try {
+    tsWidgetId = window.turnstile.render('#consult-turnstile', {
+      sitekey: tsSitekey,
+      execution: 'execute',
+      callback: function(token){
+        tsToken = token; tsTokenAt = Date.now();
+        var waiters = tsWaiters; tsWaiters = [];
+        waiters.forEach(function(fn){ fn(token); });
+      },
+      'error-callback': function(){
+        var waiters = tsWaiters; tsWaiters = [];
+        waiters.forEach(function(fn){ fn(''); });
+      }
+    });
+  } catch (err) { tsWidgetId = null; }
+}
+function tsReset(){
+  tsToken = ''; tsTokenAt = 0;
+  if (tsWidgetId !== null && typeof window.turnstile !== 'undefined') {
+    try { window.turnstile.reset(tsWidgetId); } catch (err) {}
+  }
+}
+function tsGetToken(done){
+  if (tsToken && (Date.now() - tsTokenAt) < 240000) { done(tsToken); return; }
+  tsRender();
+  if (tsWidgetId === null || typeof window.turnstile === 'undefined') { done(''); return; }
+  var settled = false;
+  var timer = setTimeout(function(){
+    if (!settled) { settled = true; done(''); }
+  }, 10000);
+  tsWaiters.push(function(token){
+    if (!settled) { settled = true; clearTimeout(timer); done(token); }
+  });
+  try { window.turnstile.execute(tsWidgetId); }
+  catch (err) {
+    if (!settled) { settled = true; clearTimeout(timer); done(''); }
+  }
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', tsRender);
+} else { tsRender(); }
 document.getElementById('consult-form').addEventListener('submit', function(e){
   e.preventDefault();
   if (e.target._honey && e.target._honey.value.trim()) return;
@@ -359,11 +417,14 @@ document.getElementById('consult-form').addEventListener('submit', function(e){
   body.append('timeline', f.timeline.value);
   body.append('details', f.details.value);
   body.append('_honey', f._honey ? f._honey.value : '');
+  tsGetToken(function(tsTokenValue){
+  body.append('cf-turnstile-response', tsTokenValue);
   var finished = false;
   var finish = function(state){
     if (finished) return;
     finished = true;
     clearTimeout(timer);
+    tsReset();
     if (state === 'sent') {
       if (typeof window.gtag === 'function') { window.gtag('event', 'contact_submitted'); }
       f.reset();
@@ -392,6 +453,7 @@ document.getElementById('consult-form').addEventListener('submit', function(e){
     finish(data && data.success ? 'sent' : 'refused');
   }, function(){
     finish('noresponse');
+  });
   });
 });
 ['budget', 'service', 'details'].forEach(function(name){
