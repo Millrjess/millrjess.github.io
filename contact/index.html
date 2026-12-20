@@ -281,8 +281,7 @@ button.btn-book{font-size:var(--btn-book-font-size)}
 <div id="consult-turnstile"></div>
 <p id="consult-errors" role="alert" aria-live="assertive" hidden></p>
 <p id="consult-turnaway" class="consult-turnaway" role="alert" aria-live="assertive" tabindex="-1" hidden></p>
-<p><button class="btn" type="submit" id="consult-submit">Send My Request</button> Prefer email? Write to <a href="mailto:jessica@millerwebcare.com">jessica@millerwebcare.com</a> directly.</p>
-<p>This contact form is for general inquiries and does not guarantee an emergency response.</p>
+<p><button class="btn" type="submit" id="consult-submit">Send My Request</button></p>
 <p class="muted" id="consult-note" role="status" aria-live="polite">Your message goes straight to my inbox. Nothing is stored on this site.</p>
 <p>Please do not include passwords, payment information, or other sensitive details in your initial message.</p>
 </form>
@@ -408,6 +407,48 @@ document.getElementById('consult-form').addEventListener('submit', function(e){
     return;
   }
   btn.disabled = true; btn.textContent = 'Sending\u2026';
+  // One end-state function for the whole submission, declared before
+  // the token step so every stage shares the same finish: the token
+  // wait, the fetch, and one overall watchdog armed the moment the
+  // button enters the sending state. The watchdog is the guarantee
+  // that the sending state always resolves; the token wait carries a
+  // ten second ceiling and the fetch a thirty second one, and the
+  // watchdog stands behind both at forty-five seconds, so no silent
+  // failure in any single step can leave the visitor on "Sending...".
+  // (Dec 19, 2026: a delivered message whose page never left the
+  // sending state is the founding case for this shape.)
+  var finished = false;
+  var fetchTimer = null;
+  var watchdog = null;
+  var finish = function(state){
+    if (finished) return;
+    finished = true;
+    if (watchdog) clearTimeout(watchdog);
+    if (fetchTimer) clearTimeout(fetchTimer);
+    // The end state goes on the page first: the note and the restored
+    // button are the visitor's confirmation, and nothing that runs
+    // after this point may stand between the visitor and them.
+    if (state === 'sent') {
+      note.innerHTML = 'Thanks. Your message is on its way. Every inquiry is read and answered.';
+    } else if (state === 'refused') {
+      note.innerHTML = 'The form did not send your message. Please email me directly at <a href="mailto:jessica@millerwebcare.com">jessica@millerwebcare.com</a>. Your form entries are kept above, so you can copy them if you prefer.';
+    } else {
+      note.innerHTML = 'The form did not respond. Please email me directly at <a href="mailto:jessica@millerwebcare.com">jessica@millerwebcare.com</a>. Your form entries are kept above, so you can copy them if you prefer.';
+    }
+    btn.disabled = false; btn.textContent = 'Send My Request';
+    // Secondary effects, each isolated in its own guard: a failure in
+    // any one of them cannot wedge or undo the end state above.
+    try { tsReset(); } catch (err) {}
+    if (state === 'sent') {
+      try { if (typeof window.gtag === 'function') { window.gtag('event', 'contact_submitted'); } } catch (err) {}
+      try {
+        f.reset();
+        fields.forEach(function(item){ item.el.removeAttribute('aria-invalid'); item.el.removeAttribute('aria-describedby'); });
+        f.website.removeAttribute('aria-invalid'); f.website.removeAttribute('aria-describedby');
+      } catch (err) {}
+    }
+  };
+  watchdog = setTimeout(function(){ finish('noresponse'); }, 45000);
   var body = new URLSearchParams();
   body.append('name', f.name.value);
   body.append('email', f.email.value);
@@ -419,27 +460,8 @@ document.getElementById('consult-form').addEventListener('submit', function(e){
   body.append('_honey', f._honey ? f._honey.value : '');
   tsGetToken(function(tsTokenValue){
   body.append('cf-turnstile-response', tsTokenValue);
-  var finished = false;
-  var finish = function(state){
-    if (finished) return;
-    finished = true;
-    clearTimeout(timer);
-    tsReset();
-    if (state === 'sent') {
-      if (typeof window.gtag === 'function') { window.gtag('event', 'contact_submitted'); }
-      f.reset();
-      fields.forEach(function(item){ item.el.removeAttribute('aria-invalid'); item.el.removeAttribute('aria-describedby'); });
-      f.website.removeAttribute('aria-invalid'); f.website.removeAttribute('aria-describedby');
-      note.innerHTML = 'Thanks. Your message is on its way. Every inquiry is read and answered.';
-    } else if (state === 'refused') {
-      note.innerHTML = 'The form did not send your message. Please email me directly at <a href="mailto:jessica@millerwebcare.com">jessica@millerwebcare.com</a>. Your form entries are kept above, so you can copy them if you prefer.';
-    } else {
-      note.innerHTML = 'The form did not respond. Please email me directly at <a href="mailto:jessica@millerwebcare.com">jessica@millerwebcare.com</a>. Your form entries are kept above, so you can copy them if you prefer.';
-    }
-    btn.disabled = false; btn.textContent = 'Send My Request';
-  };
   var controller = ('AbortController' in window) ? new AbortController() : null;
-  var timer = setTimeout(function(){
+  fetchTimer = setTimeout(function(){
     if (controller) controller.abort();
     finish('noresponse');
   }, 30000);
