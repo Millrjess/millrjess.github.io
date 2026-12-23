@@ -174,6 +174,8 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 .entry-head{margin:0; scroll-margin-top:90px}
 .viz-details h4.entry-head{font-size:1em}
 .entry-btn{display:block; width:100%; min-height:44px; padding:.35em 0; border:0; background:none; font:inherit; color:inherit; text-align:left; cursor:pointer; border-radius:4px}
+.entry-head-row{display:flex; align-items:baseline; gap:1em}
+.entry-btn.entry-btn-inline{display:inline-block; width:auto; min-height:44px}
 .entry-btn:focus-visible{outline:3px solid var(--accent); outline-offset:2px; border-radius:4px}
 .viz-details .entry-lede{display:block}
 .viz-details .entry-toggle{display:inline-block; margin-top:.5em; margin-left:.6em; font-weight:600; color:var(--navy); text-decoration:underline; text-underline-offset:2px}
@@ -245,21 +247,21 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 <article>
 <h1>Qualifications</h1>
 <p>This page shows selected work in design, product, and data. A website is only good if people can use it. Book a free call to discuss yours.</p>
-<p>The work stands on this page. The <a href="../certifications/">course certificates</a> and <a href="../testimonials/">recommendations</a> stand on their own pages, and one recommendation comes from my 11 years as an independent contractor. See my <a href="../resume/">resume</a> for the full work history.</p>
+<p>The work stands on this page. The <a href="../certifications/">course certificates</a> and <a href="../testimonials/">recommendations</a> stand on their own pages, and one recommendation comes from Phillip Hankins of Bruce Technologies, from an engagement that ran 11 years. See my <a href="../resume/">resume</a> for the full work history.</p>
 <p><button type="button" class="expand-all" id="expand-all" aria-expanded="false">Expand all</button></p>
 
 <h2>Product</h2>
 <h3>New Chapter GLP-1 Tracker™ (Independent Product, Founder)</h3>
 <p><a href="https://millerwebcare.com/tracker/"><img src="/assets/img/cards/card-new-chapter.jpg" alt="New Chapter GLP-1 Tracker™ app" width="1200" height="630" loading="lazy" style="width:100%; max-width:720px; border-radius:16px; display:block; margin:0.8em 0;"></a></p>
-<p><strong>Problem:</strong> Most trackers log injections, protein, and movement in separate places. None I found was built around protecting strength as the central job.</p>
+<p><strong>Problem:</strong> Most trackers log injections, protein, and movement in separate places. None I found was built around supporting muscle goals as the central job.</p>
 <p>A GLP-1 lifestyle tool with a personal AI coach. Everything in one place. Tracking data stays on the device. Companion messages go to Cloudflare Workers AI for a reply. A message carries a summary only where you turned that choice on in Settings, under Companion Memory. The summary holds your medication, dose, and shot day; today's protein logged against your target; movement minutes and water; your latest weight and change since starting; recent side effects from the last 30 days, up to five, each symptom and severity; your saved goals; and a note where Companion Memory stands on. The choice starts off. The name and allergens never go. Messages are not stored or used to train.</p>
 <p class="role">Founder &middot; Designer and developer &middot; In final testing for the app stores, with a free demo on the web</p>
 <div class="viz-details">
-<h4 class="entry-head"><button type="button" class="entry-btn" aria-expanded="true" aria-controls="panel-how-i-built-it-new-chapter-glp-1-tracker"><span class="entry-lede">How I built it: New Chapter GLP-1 Tracker™</span><span class="entry-toggle" aria-hidden="true"><span class="read-more">Read more</span><span class="show-less">Show less</span></span></button></h4>
+<div class="entry-head-row"><h4 class="entry-head"><span class="entry-lede">How I built it: New Chapter GLP-1 Tracker™</span></h4><button type="button" class="entry-btn entry-btn-inline" aria-expanded="true" aria-controls="panel-how-i-built-it-new-chapter-glp-1-tracker"><span class="entry-toggle"><span class="read-more">Read more</span><span class="show-less">Show less</span></span></button></div>
 <div class="entry-panel" id="panel-how-i-built-it-new-chapter-glp-1-tracker">
 <p><strong>Approach:</strong> I designed and built a progressive web app from scratch around a simple framework: eat enough protein, keep moving, never miss a shot.</p>
 <p>A six-tab interface (Today, Shots, Weight, Kitchen, Companion, More) runs offline-first with a service worker and installs on iPhone and Android, using no frameworks and no build step. I built in Google Analytics for usage insights and a tab-delimited data export. Subscriptions are sold through the app stores only, where the stores show the price, with a 30-day trial. Logging works offline, and records stay on the device.</p>
-<p>The Companion is a real agentic AI, built on large language models on Cloudflare Workers AI. Companion Memory is optional and off by default. The feature stores the user's goals and a note in the user's own words, and nothing else. Messages are rate-limited to 40 per user per day, origin-gated, with no API key in client code and guardrails against medical advice.</p>
+<p>The Companion is a real agentic AI. The model is Meta Llama 3.3 70B, served through Cloudflare Workers AI. Companion Memory is optional and off by default. The feature stores the user's goals and a note in the user's own words, and nothing else. Messages are rate-limited to 40 per user per day, origin-gated, with no API key in client code and guardrails against medical advice.</p>
 <p><strong>Design decisions:</strong> I iterated the interface based on real user testing. I added Undo and per-entry Remove controls after testing revealed users could not fix mistakes. I ran a self-assessment against WCAG 2.2 AA, Apple Human Interface Guidelines, and W3C mobile guidance:</p>
 <ul>
 <li>Text contrast ratios checked, with legible type sizes and 44px touch targets.</li>
@@ -270,10 +272,8 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 </div>
 </div>
 <p><strong>Outcome:</strong> I designed and built it as an independent product, now in final testing for the app stores, including a sales page and a custom app icon. The data export gives users a spreadsheet-ready record to share with their healthcare providers. Validation: usability testing with real users and a self-assessment against WCAG 2.2 AA. I checked the app against the same standards I apply to client sites, and the check is a self-assessment, stated plainly. <a href="https://millerwebcare.com/tracker/">Sales page</a> &middot; <a href="../assets/presentations/new-chapter-executive.pdf">Founder and product showcase (PDF)</a>.</p>
-<p><a class="btn btn-book" href="../booking/">Book a Free 15-Min Discovery Call</a></p>
-<div class="viz-details">
-<h4 class="entry-head"><button type="button" class="entry-btn" aria-expanded="false" aria-controls="panel-sources"><span class="entry-lede">Sources</span><span class="entry-toggle" aria-hidden="true"><span class="read-more">Read more</span><span class="show-less">Show less</span></span></button></h4>
-<div class="entry-panel" id="panel-sources" hidden>
+<p><a class="btn btn-book" href="../booking/">Book a Free 15-Minute Discovery Call</a></p>
+<h4>Sources</h4>
 <ul>
 <li>Why strength is the central job on tirzepatide: <a href="https://pubmed.ncbi.nlm.nih.gov/39996356/">the SURMOUNT-1 body composition substudy, Diabetes, Obesity and Metabolism, 2025, found about 25 percent of the weight lost was lean mass (PMID 39996356)</a>.</li>
 <li>The same pattern across the medicine class: <a href="https://pubmed.ncbi.nlm.nih.gov/39719170/">Karakasis et al., Metabolism, March 2025, across GLP-1 receptor agonists as a class, lean mass loss comprised approximately 25 percent of total weight loss (PMID 39719170)</a>. Class-wide, never the tirzepatide figure.</li>
@@ -281,15 +281,14 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 <li>A secondary report of the STEP-1 figure: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12536186/">Tinsley and Nadolsky, 2025, a case series reporting the STEP-1 DXA subset figure, about 40 percent of weight loss as lean soft tissue</a>. Secondary only, never the lead citation.</li>
 </ul>
 <p>Lean mass includes water and organ tissue along with muscle. Lean mass is not pure muscle, and protecting strength is still the job.</p>
-</div>
-</div>
+
 
 <h2>Design case studies</h2>
 <h3>Parish Website Redesign (Joomla)</h3>
 <p class="role">Lead UX Designer &middot; 2012 to 2013 &middot; Volunteer</p>
 <p><strong>Problem:</strong> Two partner parishes, The Church of the Most Precious Blood and Saint Theresa of Lisieux, had websites that didn&rsquo;t convey their collaboration. Navigation was confusing, search was poor, links were broken, pages loaded slowly, and neither site met Archdiocese of Boston standards.</p>
 <div class="viz-details">
-<h4 class="entry-head"><button type="button" class="entry-btn" aria-expanded="false" aria-controls="panel-how-i-got-there-parish-website-redesign"><span class="entry-lede">How I got there: Parish Website Redesign</span><span class="entry-toggle" aria-hidden="true"><span class="read-more">Read more</span><span class="show-less">Show less</span></span></button></h4>
+<div class="entry-head-row"><h4 class="entry-head"><span class="entry-lede">How I got there: Parish Website Redesign</span></h4><button type="button" class="entry-btn entry-btn-inline" aria-expanded="false" aria-controls="panel-how-i-got-there-parish-website-redesign"><span class="entry-toggle"><span class="read-more">Read more</span><span class="show-less">Show less</span></span></button></div>
 <div class="entry-panel" id="panel-how-i-got-there-parish-website-redesign" hidden>
 <p><strong>What I learned from users:</strong> I ran user interviews and built empathy maps. The research showed that convenience and accessibility matter most for community engagement, and poor navigation kept people from finding information and connecting with the church. The primary persona was Eleanor Vance, a 62-year-old retired teacher whose goals were to find service times, contact info, and events, and to donate online.</p>
 <p><strong>Approach:</strong> I built a sitemap to fix the information architecture, created paper and digital wireframes, and built a low-fidelity prototype to test the primary user flow. Usability studies found three problems: key information was hard to locate, the donation process was confusing and lengthy, and the layout broke on smaller screens. I revised the mockups around those findings, simplifying the donation process and the navigation, and finalized a high-fidelity prototype. I built the redesign on Joomla so parish staff could update content themselves. Accessibility was included from the start: sufficient font size and contrast, full keyboard navigation, and screen reader compatibility.</p>
@@ -300,7 +299,7 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 <p class="role">Lead UX Designer &middot; January to June 2025 &middot; Capstone project</p>
 <p><strong>Problem:</strong> David, a busy professional, needs a reliable and efficient way to look up recipes and order groceries online. Time constraints are the top pain point in meal planning and grocery shopping. The app needs to remove friction, not add features.</p>
 <div class="viz-details">
-<h4 class="entry-head"><button type="button" class="entry-btn" aria-expanded="false" aria-controls="panel-how-i-got-there-foodie-explorer"><span class="entry-lede">How I got there: Foodie Explorer</span><span class="entry-toggle" aria-hidden="true"><span class="read-more">Read more</span><span class="show-less">Show less</span></span></button></h4>
+<div class="entry-head-row"><h4 class="entry-head"><span class="entry-lede">How I got there: Foodie Explorer</span></h4><button type="button" class="entry-btn entry-btn-inline" aria-expanded="false" aria-controls="panel-how-i-got-there-foodie-explorer"><span class="entry-toggle"><span class="read-more">Read more</span><span class="show-less">Show less</span></span></button></div>
 <div class="entry-panel" id="panel-how-i-got-there-foodie-explorer" hidden>
 <p><strong>What I learned from users:</strong> I ran user research through surveys and usability tests. The persona was David Miller, a 42-year-old freelance photographer who wants to save time, enjoy family time, explore new foods, support local businesses, and simplify life. He is frustrated by time constraints, grocery hassle, limited cooking time, difficulty finding quality ingredients, and inconsistent quality. The pain points are complex navigation in existing apps and limited tailored recipe recommendations.</p>
 <p><strong>Approach:</strong> I followed a full UX lifecycle covering user research, synthesis, personas, journey mapping, wireframing, prototyping, and iterative design rounds. The design centered on the following:</p>
@@ -319,13 +318,18 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 <p class="role">Build demonstration &middot; Built to order</p>
 <p><strong>Problem:</strong> Attackers now use AI agents to break into websites. In October 2026, researchers documented autonomous AI agents probing more than 1,200 company websites and reaching sites belonging to more than 100 companies, at about $5 per attempt, and about $50 per successful intrusion. At that price, a small business website is worth trying.</p>
 <div class="viz-details">
-<h4 class="entry-head"><button type="button" class="entry-btn" aria-expanded="true" aria-controls="panel-how-i-got-there-ai-cybersecurity-agents"><span class="entry-lede">How I got there: AI Cybersecurity Agents™</span><span class="entry-toggle" aria-hidden="true"><span class="read-more">Read more</span><span class="show-less">Show less</span></span></button></h4>
+<div class="entry-head-row"><h4 class="entry-head"><span class="entry-lede">How I got there: AI Cybersecurity Agents™</span></h4><button type="button" class="entry-btn entry-btn-inline" aria-expanded="true" aria-controls="panel-how-i-got-there-ai-cybersecurity-agents"><span class="entry-toggle"><span class="read-more">Read more</span><span class="show-less">Show less</span></span></button></div>
 <div class="entry-panel" id="panel-how-i-got-there-ai-cybersecurity-agents">
-<p><strong>What this is:</strong> a build demonstration, not a finished client project. The page shows the design and the build: four jobs, defense in three layers, and a playbook that pre-authorizes exactly eight actions. The four jobs are a daily Predict check, detect, intercept, and thwart. The Predict check compares the site's component versions against the CISA catalog of vulnerabilities under active attack; the check is a version comparison, never a prediction of unseen attacks. The three layers are the playbook, care that keeps the site current, and agents built to order. The eight pre-authorized actions are: restoring a known-malware file from backup, blocking one attacking address for a set time, blocking a request that matches a SQL injection pattern, applying a virtual patch, quarantining an infected file and restoring the clean copy, rolling back its own change if it broke the site, learning a new attack pattern and blocking it, and refreshing its threat watch list every hour from ThreatView, OpenPhish, and the CISA Known Exploited Vulnerabilities Catalog. The eight pre-authorized actions run at once, the named person reviews the record after, and everything else waits for the named person's check.</p>
+<p><strong>What this is:</strong> a build demonstration, not a finished client project. The page shows the design and the build: four jobs, defense in three layers, and a playbook that pre-authorizes exactly eight actions. The four jobs are a daily Predict check, detect, intercept, and thwart. The Predict check compares the site's component versions against the CISA catalog of vulnerabilities under active attack; the check is a version comparison, never a prediction of unseen attacks. The three layers are the playbook, care that keeps the site current, and agents built to order. The eight pre-authorized actions are: restoring a known-malware file from backup, blocking one attacking address for a set time, blocking a request that matches a SQL injection pattern, applying a virtual patch, quarantining an infected file and restoring the clean copy, rolling back its own change if it broke the site, learning a new attack pattern and blocking it, and refreshing its threat watch list every hour from ThreatView, OpenPhish, and the CISA Known Exploited Vulnerabilities Catalog. Each of the eight pre-authorized actions can run at once, and the named person reviews the record; everything else waits for the named person's check.</p>
 <p><strong>Approach:</strong> I start with the business problem, not the tool. I assess the website, write the playbook, build the agent from the playbook, and test it against the site and real attack patterns. The agent is designed to run on Cloudflare at the edge, with an origin-side component that scans files and restores clean copies from backup.</p>
 </div>
 </div>
 <p><strong>Outcome:</strong> An agent built to order for one website, from its playbook, tested before it goes live. A custom build for one site, offered as an add-on with operation and oversight of each agent under my review. The add-on is the Run for you shape. Built with you and handed-over agents answer to your named lead, at the oversight and support rates in your proposal. <a href="../ai-cybersecurity-agents-build-demonstration/">Full build demonstration</a> &middot; <a href="../assets/presentations/ai-cybersecurity-agents-executive-deck.pdf">Executive presentation (PDF)</a>.</p>
+<h4>Sources</h4>
+<ul>
+<li><a href="https://labs.cloudsecurityalliance.org/wp-content/uploads/2026/10/CSA_research_note_cairn_autonomous_agent_web_intrusions_20261021-csa-styled.pdf">NorForge, "Inside Cairn," October 19, 2026</a>: AI agents probed more than 1,200 company websites and reached sites belonging to more than 100 companies.</li>
+<li><a href="https://www.reuters.com/legal/government/how-one-hacker-used-ai-agents-few-thousand-dollars-break-into-scores-sites-2026-10-19/">Reuters, October 19, 2026</a>: about $5 per attempt, and about $50 per successful intrusion.</li>
+</ul>
 
 <h2>Archive of Past Client Sites</h2>
 <p>Past client sites from 2016 are in the archive. <a href="archive/">View the archive</a>.</p>
@@ -335,14 +339,14 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 <p class="role">Data science and visualization &middot; Python, SQL, Tableau, BigQuery</p>
 <p><strong>Problem:</strong> Manual reporting was slow and error-prone, and decision makers needed a data-driven view of what drives protest activity in the US.</p>
 <div class="viz-details">
-<h4 class="entry-head"><button type="button" class="entry-btn" aria-expanded="false" aria-controls="panel-how-the-model-works-predictive-analytics-dashboard"><span class="entry-lede">How the model works: Predictive Analytics Dashboard</span><span class="entry-toggle" aria-hidden="true"><span class="read-more">Read more</span><span class="show-less">Show less</span></span></button></h4>
+<div class="entry-head-row"><h4 class="entry-head"><span class="entry-lede">How the model works: Predictive Analytics Dashboard</span></h4><button type="button" class="entry-btn entry-btn-inline" aria-expanded="false" aria-controls="panel-how-the-model-works-predictive-analytics-dashboard"><span class="entry-toggle"><span class="read-more">Read more</span><span class="show-less">Show less</span></span></button></div>
 <div class="entry-panel" id="panel-how-the-model-works-predictive-analytics-dashboard" hidden>
 <p><strong>Approach:</strong> I combined ACLED event data with BLS economic indicators, built a negative binomial regression model to identify associations, and piped the results into an automated Tableau dashboard. The reporting now refreshes itself instead of requiring manual work each time. The dashboard presents the same model through three views: coefficients for policymakers, protest patterns by day of week and month for community organizers, and an accessible overview of trends and drivers for the general public. I created a dashboard view that separates location indicators from the selected socioeconomic variables, making those variables easier to inspect.</p>
 </div>
 </div>
 <p><strong>Outcome:</strong> The model is a negative binomial regression on 3,523 state-month observations (ACLED event counts with BLS unemployment, data through January 2026). Log population exposure carries a coefficient of 0.8017, unemployment 0.1131, and the time trend 0.0342. These are associations, not proof of cause. The automated pipeline keeps the reporting current. <a href="https://github.com/Millrjess/Jess/blob/main/protest_analysis_2026_gold_standard.ipynb">Notebook on GitHub</a> &middot; <a href="https://public.tableau.com/app/profile/aiuxjm/vizzes">Dashboard on Tableau Public</a>.</p>
 <div class="viz-details">
-<h4 class="entry-head"><button type="button" class="entry-btn" aria-expanded="false" aria-controls="panel-protest-data-dashboard"><span class="entry-lede">Protest Data Dashboard</span><span class="entry-toggle" aria-hidden="true"><span class="read-more">Read more</span><span class="show-less">Show less</span></span></button></h4>
+<div class="entry-head-row"><h4 class="entry-head"><span class="entry-lede">Protest Data Dashboard</span></h4><button type="button" class="entry-btn entry-btn-inline" aria-expanded="false" aria-controls="panel-protest-data-dashboard"><span class="entry-toggle"><span class="read-more">Read more</span><span class="show-less">Show less</span></span></button></div>
 <div class="entry-panel" id="panel-protest-data-dashboard" hidden>
 <div class="tableau-embed" style="margin: 16px 0;">
 <iframe loading="lazy" data-src="https://public.tableau.com/views/ProtestData/Dashboard?:showVizHome=no&:embed=true" height="600" title="Protest Data Dashboard"></iframe>
@@ -438,7 +442,7 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 
 <section class="cta-band">
 <h2>Like what you see?</h2>
-<p><a class="btn btn-book" href="../booking/">Book a Free 15-Min Discovery Call</a></p>
+<p><a class="btn btn-book" href="../booking/">Book a Free 15-Minute Discovery Call</a></p>
 </section>
 </main>
 <footer class="site-footer" aria-label="Site footer">
