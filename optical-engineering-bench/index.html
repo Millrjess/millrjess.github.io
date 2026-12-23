@@ -9,48 +9,52 @@
 <meta name="description" content="An interactive optical engineering bench from Miller Web Care: design a lens from its glass and curves, and watch the lensmaker's equation trace the rays." />
 <meta name="keywords" content="optical engineering bench, lensmaker equation, thin lens, Dr. Jack Mauro, interactive optics model, Jessica A. Miller">
 <link rel="canonical" href="https://millerwebcare.com/optical-engineering-bench/">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
-<style>
+<style>@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('../assets/fonts/inter-latin.woff2') format('woff2')}
   :root{
-    --bg:#e9edf0; --panel:#f7f8f7; --panel2:#ffffff; --ink:#14243e; --muted:#5a6b84;
-    --line:#c3cedb; --line-strong:#8ea0b8; --accent:#9a741f; --accent-ink:#7a5c14;
-    --teal:#0f766e; --amber:#b45309; --slate-ray:#475569;
-    --glass:rgba(56,130,190,.20); --glass-edge:#2b5f8a;
-    --bench-bg:#101f38; --bench-grid:rgba(147,180,220,.16); --bench-axis:rgba(220,232,245,.55);
-    --good:#166534; --warn:#9a3412; --chip:#e2e8f0;
-    --radius:14px;
+    --bg:#f8fafc; --ink:#14202e; --muted:#44536a; --line:#d7dee8; --gold-ink:#7a5c14;
+    --panel:#ffffff; --panel2:#f8fafc; --line-strong:#8ea0b8;
+    --ray-parallel:#9a741f; --ray-focal:#0f4c9c; --ray-centre:#44536a;
+    --glass:rgba(15,76,156,.20); --glass-edge:#0f4c9c;
+    --bench-bg:#0f2340; --bench-grid:rgba(198,210,226,.16); --bench-axis:rgba(198,210,226,.55);
+    --bench-label:rgba(198,210,226,.75); --bench-label-mid:rgba(198,210,226,.8); --bench-label-strong:rgba(198,210,226,.85);
+    --bench-dim:rgba(198,210,226,.4); --bench-text:rgba(198,210,226,.9);
+    --bench-gold:#e8c766; --bench-gold-text:rgba(232,199,102,.95); --bench-object:#f8fafc;
+    --bench-image:#7db3e8; --bench-image-virtual:#e8c766;
+    --bench-ray-parallel:#e8c766; --bench-ray-focal:#7db3e8; --bench-ray-centre:#9db0c8;
+    --good:#0f4c9c; --warn:#7a5c14; --chip:#e6ebf2;
+    --radius:18px;
+    --font-body:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --font-head:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   }
   @media (prefers-color-scheme: dark){
     :root{
-      --bg:#0b1524; --panel:#111e33; --panel2:#15253f; --ink:#e6edf6; --muted:#9db0c8;
-      --line:#2b405f; --line-strong:#46628a; --accent:#d9a92f; --accent-ink:#eec95e;
-      --teal:#2dd4bf; --amber:#fbbf24; --slate-ray:#94a3b8;
-      --glass:rgba(96,165,250,.22); --glass-edge:#7db3e8;
-      --bench-bg:#0a1830; --bench-grid:rgba(147,180,220,.14); --bench-axis:rgba(220,232,245,.5);
-      --good:#4ade80; --warn:#fb923c; --chip:#1e3353;
+      --bg:#0b1a30; --panel:#0f2340; --panel2:#15253f; --ink:#f8fafc; --muted:#9db0c8;
+      --line:#2b405f; --line-strong:#46628a; --gold-ink:#e8c766;
+      --ray-parallel:#e8c766; --ray-focal:#7db3e8; --ray-centre:#9db0c8;
+      --glass:rgba(125,179,232,.22); --glass-edge:#7db3e8;
+      --bench-bg:#0b1a30; --bench-grid:rgba(198,210,226,.14); --bench-axis:rgba(198,210,226,.5);
+      --good:#7db3e8; --warn:#e8c766; --chip:#2b405f;
     }
   }
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",system-ui,sans-serif;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
   button,select,input{font:inherit}
   button,[role="button"],select,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
   .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
   /* header */
-  .kicker{font-family:"IBM Plex Mono",monospace;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-ink);font-weight:600;margin:0 0 8px}
-  h1{font-family:"Source Serif 4",Georgia,serif;font-size:clamp(1.9rem,5vw,3rem);line-height:1.02;margin:0 0 10px;font-weight:700}
+  .kicker{font-family:var(--font-body);font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-ink);font-weight:600;margin:0 0 8px}
+  h1{font-family:var(--font-head);font-size:clamp(1.9rem,5vw,3rem);line-height:1.02;margin:0 0 10px;font-weight:700}
   .lede{font-size:1.02rem;line-height:1.6;color:var(--muted);max-width:44rem;margin:0}
   .lede strong{color:var(--ink)}
   .plate{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
-  .plate span{font-family:"IBM Plex Mono",monospace;font-size:.72rem;border:1px solid var(--line-strong);border-radius:999px;padding:7px 11px;background:var(--panel);color:var(--ink)}
+  .plate span{font-family:var(--font-body);font-size:.72rem;border:1px solid var(--line-strong);border-radius:999px;padding:7px 11px;background:var(--panel);color:var(--ink)}
   /* bench */
   .bench-card{margin-top:20px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
   .bench-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
   .bench-head h2{font-size:.95rem;margin:0;font-weight:700}
   .bench-head p{margin:2px 0 0;font-size:.82rem;color:var(--muted)}
-  .verdict{font-family:"IBM Plex Mono",monospace;font-size:.78rem;font-weight:600;border-radius:999px;padding:8px 12px;background:var(--chip);white-space:nowrap}
+  .verdict{font-family:var(--font-body);font-size:.78rem;font-weight:600;border-radius:999px;padding:8px 12px;background:var(--chip);white-space:nowrap}
   .verdict.good{color:var(--good)} .verdict.warn{color:var(--warn)}
   .canvas-wrap{background:var(--bench-bg);position:relative}
   canvas{display:block;width:100%;height:340px}
@@ -60,15 +64,15 @@
   .readout-strip{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}
   .readout-strip>div{padding:12px 14px;border-right:1px solid var(--line)}
   .readout-strip>div:last-child{border-right:0}
-  .readout-strip .lab{font-family:"IBM Plex Mono",monospace;font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-  .readout-strip .val{font-family:"IBM Plex Mono",monospace;font-size:1.18rem;font-weight:600;margin-top:3px}
+  .readout-strip .lab{font-family:var(--font-body);font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .readout-strip .val{font-family:var(--font-body);font-size:1.18rem;font-weight:600;margin-top:3px}
   .readout-strip .sub{font-size:.76rem;color:var(--muted);margin-top:1px}
   @media (max-width:700px){.readout-strip{grid-template-columns:1fr 1fr}.readout-strip>div{border-bottom:1px solid var(--line)}}
   /* presets */
   .presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;align-items:center}
-  .presets .plabel{font-family:"IBM Plex Mono",monospace;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+  .presets .plabel{font-family:var(--font-body);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-right:2px}
   .preset-btn{border:1px solid var(--line-strong);background:var(--panel2);color:var(--ink);border-radius:999px;padding:9px 14px;cursor:pointer;font-weight:600;font-size:.86rem;min-height:2.5rem}
-  .preset-btn:hover{border-color:var(--accent)} .preset-btn.active{border-color:var(--accent);color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent)}
+  .preset-btn:hover{border-color:var(--gold-ink)} .preset-btn.active{border-color:var(--gold-ink);color:var(--gold-ink);box-shadow:inset 0 0 0 1px var(--gold-ink)}
   /* controls grid */
   .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:14px}
   @media (max-width:960px){.grid{grid-template-columns:1fr 1fr}}
@@ -79,21 +83,20 @@
   .seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
   .seg button{flex:1 1 auto;border:1px solid var(--line-strong);background:var(--panel2);color:var(--ink);border-radius:9px;padding:8px 8px;cursor:pointer;font-size:.8rem;font-weight:600;min-height:2.5rem}
   .seg button.active{background:var(--ink);color:var(--panel);border-color:var(--ink)}
-  @media (prefers-color-scheme: dark){.seg button.active{background:#e6edf6;color:#0b1524;border-color:#e6edf6}}
   .ctl{margin:13px 0}
   .ctl-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
   .ctl label{font-size:.86rem;font-weight:600}
   .ctl .unit{color:var(--muted);font-weight:400;font-size:.78rem}
-  .ctl output{font-family:"IBM Plex Mono",monospace;font-size:.86rem;font-weight:600;color:var(--accent-ink);white-space:nowrap}
-  input[type="range"]{width:100%;accent-color:var(--accent);min-height:2.25rem;cursor:pointer}
-  .formula{font-family:"IBM Plex Mono",monospace;font-size:.78rem;background:var(--chip);border-radius:9px;padding:10px 11px;line-height:1.6;word-break:break-word}
+  .ctl output{font-family:var(--font-body);font-size:.86rem;font-weight:600;color:var(--gold-ink);white-space:nowrap}
+  input[type="range"]{width:100%;accent-color:var(--gold-ink);min-height:2.25rem;cursor:pointer}
+  .formula{font-family:var(--font-body);font-size:.78rem;background:var(--chip);border-radius:9px;padding:10px 11px;line-height:1.6;word-break:break-word}
   /* results table */
   .results{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
   .results h3{margin:0 0 10px;font-size:.98rem}
   .rows{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
   @media (max-width:640px){.rows{grid-template-columns:1fr}}
   .row{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:.9rem}
-  .row b{font-family:"IBM Plex Mono",monospace;font-weight:600;text-align:right}
+  .row b{font-family:var(--font-body);font-weight:600;text-align:right}
   .row span{color:var(--muted)}
   /* notes */
   .notes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
@@ -102,7 +105,7 @@
   .note h3{margin:0 0 8px;font-size:.95rem}
   .note p,.note li{font-size:.9rem;line-height:1.65;color:var(--muted)}
   .note p{margin:0 0 8px}.note ul{margin:0;padding-left:18px}
-  .note .eq{font-family:"IBM Plex Mono",monospace;color:var(--ink);font-size:.84rem;background:var(--chip);border-radius:8px;padding:9px 10px;display:block;margin:8px 0;line-height:1.6}
+  .note .eq{font-family:var(--font-body);color:var(--ink);font-size:.84rem;background:var(--chip);border-radius:8px;padding:9px 10px;display:block;margin:8px 0;line-height:1.6}
   footer{margin-top:22px;border-top:1px solid var(--line);padding-top:14px;font-size:.84rem;line-height:1.65;color:var(--muted)}
   footer strong{color:var(--ink)}
   .hidden{display:none !important}
@@ -134,9 +137,9 @@
       <canvas id="bench" aria-label="Ray diagram: object, lens, focal points and traced rays"></canvas>
     </div>
     <div class="legend" aria-hidden="true">
-      <span><i style="background:var(--amber)"></i>Parallel ray</span>
-      <span><i style="background:var(--teal)"></i>Focal ray</span>
-      <span><i style="background:var(--slate-ray)"></i>Centre ray</span>
+      <span><i style="background:var(--ray-parallel)"></i>Parallel ray</span>
+      <span><i style="background:var(--ray-focal)"></i>Focal ray</span>
+      <span><i style="background:var(--ray-centre)"></i>Centre ray</span>
       <span><i style="background:repeating-linear-gradient(90deg,var(--muted) 0 5px,transparent 5px 9px)"></i>Virtual extension</span>
     </div>
     <div class="readout-strip">
@@ -369,8 +372,8 @@
     for (var gx = lensX % 50; gx < W; gx += 50){ ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,H); ctx.stroke(); }
     for (var gy = axisY % 50; gy < H; gy += 50){ ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(W,gy); ctx.stroke(); }
     // distance ticks every 100mm
-    ctx.fillStyle = "rgba(200,216,235,.75)"; ctx.font = "10px 'IBM Plex Mono', monospace"; ctx.textAlign = "center";
-    ctx.strokeStyle = "rgba(200,216,235,.4)";
+    ctx.fillStyle = cssVar("--bench-label"); ctx.font = "10px " + cssVar("--font-body"); ctx.textAlign = "center";
+    ctx.strokeStyle = cssVar("--bench-dim");
     for (var mm = -600; mm <= 600; mm += 100){
       if (mm === 0) continue;
       var tx = lensX + mm*sx; if (tx < 14 || tx > W-14) continue;
@@ -386,8 +389,8 @@
       if (!isFinite(dist)) return;
       [-1,1].forEach(function(sgn){
         var x = lensX + sgn*dist*sx; if (x < 10 || x > W-10) return;
-        ctx.fillStyle = "#e8c766"; ctx.beginPath(); ctx.arc(x, axisY, 3.4, 0, Math.PI*2); ctx.fill();
-        ctx.fillStyle = "rgba(232,199,102,.95)"; ctx.font = "600 11px 'IBM Plex Mono', monospace";
+        ctx.fillStyle = cssVar("--bench-gold"); ctx.beginPath(); ctx.arc(x, axisY, 3.4, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = cssVar("--bench-gold-text"); ctx.font = "600 11px " + cssVar("--font-body");
         ctx.fillText(label, x, axisY - 12);
       });
     }
@@ -411,10 +414,10 @@
     ctx.fillStyle = cssVar("--glass"); ctx.fill();
     ctx.strokeStyle = cssVar("--glass-edge"); ctx.lineWidth = 1.8; ctx.stroke();
     // aperture stops
-    ctx.fillStyle = "rgba(226,232,240,.9)";
+    ctx.fillStyle = cssVar("--bench-text");
     ctx.fillRect(lensX-13, axisY - lensHalfH - 12, 26, 5);
     ctx.fillRect(lensX-13, axisY + lensHalfH + 7, 26, 5);
-    ctx.fillStyle = "rgba(200,216,235,.8)"; ctx.font = "10px 'IBM Plex Mono', monospace";
+    ctx.fillStyle = cssVar("--bench-label-mid"); ctx.font = "10px " + cssVar("--font-body");
     ctx.fillText("D = " + c.D + " mm", lensX, axisY - lensHalfH - 18);
 
     // object arrow
@@ -425,21 +428,21 @@
       ctx.beginPath(); ctx.moveTo(x, axisY); ctx.lineTo(x, yTip); ctx.stroke(); ctx.setLineDash([]);
       var dir = yTip < axisY ? -1 : 1;
       ctx.beginPath(); ctx.moveTo(x, yTip); ctx.lineTo(x-5, yTip - dir*9); ctx.lineTo(x+5, yTip - dir*9); ctx.closePath(); ctx.fill();
-      ctx.font = "600 11px 'IBM Plex Mono', monospace"; ctx.textAlign = "center";
+      ctx.font = "600 11px " + cssVar("--font-body"); ctx.textAlign = "center";
       ctx.fillText(label, x, yTip + (dir < 0 ? -14 : 22));
-      ctx.font = "10px 'IBM Plex Mono', monospace";
+      ctx.font = "10px " + cssVar("--font-body");
       ctx.fillText(hLabel, x, axisY + (dir < 0 ? 32 : -26));
     }
-    arrow(objX, oTipY, "#f1f5f9", false, "OBJECT", c.ho.toFixed(0) + " mm");
+    arrow(objX, oTipY, cssVar("--bench-object"), false, "OBJECT", c.ho.toFixed(0) + " mm");
 
     if (c.atInfinity){
       // emergent parallel rays
-      ctx.font = "600 11px 'IBM Plex Mono', monospace"; ctx.fillStyle = "#fbbf24"; ctx.textAlign = "left";
+      ctx.font = "600 11px " + cssVar("--font-body"); ctx.fillStyle = cssVar("--bench-gold"); ctx.textAlign = "left";
       ctx.fillText("IMAGE AT ∞: emergent rays parallel", lensX + 18, 26);
     } else if (imgX !== null){
       var iTipY = axisY - c.hi*sy;
       var virtual = c.di < 0;
-      arrow(Math.max(12, Math.min(W-12, imgX)), iTipY, virtual ? "#fda4af" : "#7dd3fc", virtual, virtual ? "VIRTUAL IMAGE" : "IMAGE", Math.abs(c.hi).toFixed(0) + " mm");
+      arrow(Math.max(12, Math.min(W-12, imgX)), iTipY, virtual ? cssVar("--bench-image-virtual") : cssVar("--bench-image"), virtual, virtual ? "VIRTUAL IMAGE" : "IMAGE", Math.abs(c.hi).toFixed(0) + " mm");
     }
 
     // rays
@@ -465,12 +468,12 @@
       if (c.di < 0){ // virtual: real segment goes lens -> diverging direction away; draw lens->right extrapolated + dashed to image
         var slopeP = (iY - oTipY) / (iX - lensX || 1);
         var extX = W - 10, extY = oTipY + slopeP*(extX - lensX);
-        ray([O, lensAtObjY, {x:extX, y:extY}], "#f59e0b", { y: oTipY });
+        ray([O, lensAtObjY, {x:extX, y:extY}], cssVar("--bench-ray-parallel"), { y: oTipY });
       } else {
-        ray([O, lensAtObjY, endP], "#f59e0b", null);
+        ray([O, lensAtObjY, endP], cssVar("--bench-ray-parallel"), null);
       }
       // centre ray
-      ray([O, C, { x: iX, y: iY }], "#94a3b8", null);
+      ray([O, C, { x: iX, y: iY }], cssVar("--bench-ray-centre"), null);
       // focal ray: through near focal point
       if (isFinite(f) && f !== 0){
         var Fx = lensX - f*sx;
@@ -480,22 +483,22 @@
           if (c.di < 0){
             var slopeF = (iY - yAtLens) / (iX - lensX || 1);
             var extX2 = W - 10, extY2 = yAtLens + slopeF*(extX2 - lensX);
-            ray([O, lensPt, {x:extX2, y:extY2}], "#14b8a6", { y: yAtLens });
+            ray([O, lensPt, {x:extX2, y:extY2}], cssVar("--bench-ray-focal"), { y: yAtLens });
           } else {
-            ray([O, lensPt, { x: iX, y: iY }], "#14b8a6", null);
+            ray([O, lensPt, { x: iX, y: iY }], cssVar("--bench-ray-focal"), null);
           }
         }
       }
     } else if (c.atInfinity && isFinite(f)){
       var O2 = { x: objX, y: oTipY };
       var slope = (axisY - oTipY) / (f*sx || 1); // emergent direction
-      ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 1.7;
+      ctx.strokeStyle = cssVar("--bench-ray-parallel"); ctx.lineWidth = 1.7;
       ctx.beginPath(); ctx.moveTo(O2.x, O2.y); ctx.lineTo(lensX, oTipY); ctx.lineTo(W-10, oTipY + slope*(W-10-lensX)); ctx.stroke();
-      ctx.strokeStyle = "#94a3b8";
+      ctx.strokeStyle = cssVar("--bench-ray-centre");
       ctx.beginPath(); ctx.moveTo(O2.x, O2.y); ctx.lineTo(W-10, oTipY + (axisY-oTipY)*((W-10-objX)/((lensX-objX)||1)) - (axisY-oTipY) + (axisY - oTipY)*((W-10-objX)/(lensX-objX||1))*0 + ( (axisY-oTipY) )); ctx.stroke();
     }
     // lens label
-    ctx.fillStyle = "rgba(200,216,235,.85)"; ctx.font = "10px 'IBM Plex Mono', monospace"; ctx.textAlign = "center";
+    ctx.fillStyle = cssVar("--bench-label-strong"); ctx.font = "10px " + cssVar("--font-body"); ctx.textAlign = "center";
     ctx.fillText("f = " + (isFinite(f) ? fmt(f,1) + " mm" : "∞"), lensX, H - 10);
   }
 
