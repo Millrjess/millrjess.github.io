@@ -7,20 +7,20 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>New Chapter GLP-1 Tracker™</title>
-<meta name="description" content="Your GLP-1 wellness journey, beautifully tracked. Injection logging, weight, measurements, progress photos, side effects, and daily journal for Zepbound, Wegovy, Ozempic, and Mounjaro.">
+<meta name="description" content="Your records stay on your device. No account, and no tracking. Track protein, injections, weight, side effects, and your day for Zepbound, Wegovy, Ozempic, and Mounjaro.">
 <meta name="author" content="Jessica A. Miller">
 <meta name="copyright" content="© 2026 Jessica A. Miller. All rights reserved.">
 <meta name="keywords" content="GLP-1 tracker, Zepbound tracker, protein, fiber, shot tracker, records on your device, Jessica A. Miller">
 <meta name="robots" content="noindex, nofollow">
 <link rel="canonical" href="https://millerwebcare.com/tracker-app/">
 <meta property="og:title" content="New Chapter GLP-1 Tracker™">
-<meta property="og:description" content="Your GLP-1 wellness journey, beautifully tracked.">
+<meta property="og:description" content="Your records stay on your device. No account, and no tracking. Track protein, injections, weight, side effects, and your day for Zepbound, Wegovy, Ozempic, and Mounjaro.">
 <meta property="og:image" content="https://millerwebcare.com/tracker-app/icons/lotus-icon-512.png">
 <meta property="og:url" content="https://millerwebcare.com/tracker-app/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="New Chapter GLP-1 Tracker™">
-<meta name="twitter:description" content="Your GLP-1 wellness journey, beautifully tracked.">
+<meta name="twitter:description" content="Your records stay on your device. No account, and no tracking. Track protein, injections, weight, side effects, and your day for Zepbound, Wegovy, Ozempic, and Mounjaro.">
 <meta name="twitter:image" content="https://millerwebcare.com/tracker-app/icons/lotus-icon-512.png">
 <meta name="theme-color" content="#5A6B52">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -59,7 +59,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/lotus-icon-192.png">
 <style>html{background:#EBEDEA}html[data-theme="dark"]{background:#20261F}html[data-theme="cream"]{background:#F1EDE3}@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('assets/fonts/inter-latin.woff2') format('woff2')}</style>
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/inter-latin.woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=055">
+<link rel="stylesheet" href="styles.css?v=065">
 <noscript><style>#strength-week-row{display:none}</style></noscript>
 </head>
 <body>
@@ -137,7 +137,7 @@
     </div>
     <div class="day-nav" style="display:flex;align-items:center;justify-content:space-between;gap:var(--sp-12px)">
       <button id="day-prev" class="btn btn-small" aria-label="Previous day">←</button>
-      <div style="text-align:center;flex:1;cursor:pointer" id="date-tap" role="button" aria-label="Today. Change the date shown." tabindex="0">
+      <div style="text-align:center;flex:1 1 9rem;cursor:pointer" id="date-tap" role="button" aria-label="Today. Change the date shown." tabindex="0">
         <p style="margin:0;font-size:var(--fs-1_75rem);font-weight:700;letter-spacing:-0.01em" id="today-heading">Today</p>
         <p class="date-line" id="today-date" style="margin:var(--sp-4px) 0 0"></p>
         <p class="hidden" id="maintenance-today-line" role="status" style="margin:var(--sp-8px) 0 0"><span style="display:inline-block;background:var(--sage-soft);color:var(--ink);border-radius:999px;padding:var(--sp-4px) var(--sp-12px);font-size:var(--fs-0_85rem);font-weight:600;white-space:nowrap">Maintenance mode is on</span></p>
@@ -192,7 +192,7 @@
         <button class="btn btn-small hidden" id="goto-shot-day-btn">Set shot day</button>
         <button type="button" class="btn btn-small" id="qa-reminders">Reminders</button>
         <button type="button" class="btn btn-small" id="qa-log-effect">Side effects</button>
-        <button type="button" class="btn btn-small hidden" id="next-shot-add-cal">Add to&nbsp;calendar</button>
+        <button type="button" class="btn btn-small hidden" id="next-shot-add-cal">Add to calendar</button>
       </div>
       <p class="muted hidden" id="today-refill-line" style="margin:var(--sp-8px) 0 0;font-size:var(--fs-0_9rem)"><span id="today-refill-text"></span> <button type="button" class="btn-link" id="today-refill-settings-btn">Change it in Settings</button></p>
     </div>
@@ -243,7 +243,7 @@
       <div id="movement-body">
         <div id="strength-program-door-row" style="margin:var(--sp-10px) 0">
           <p class="muted" style="margin:var(--paragraph-gap) 0;font-size:var(--fs-0_9rem)">Strength protects the muscle the medicine puts at risk. The Strength preservation program pairs a protein range with a home resistance routine.</p>
-          <button type="button" class="btn btn-small" id="strength-program-door">Strength preservation&nbsp;program</button>
+          <button type="button" class="btn btn-small" id="strength-program-door">Strength preservation program</button>
         </div>
         <button type="button" class="fitness-row" id="movement-row" aria-expanded="false" aria-controls="movement-detail">
           <span class="fitness-row-label">Movement</span>
@@ -342,7 +342,7 @@
           <span class="section-toggle-chevron" aria-hidden="true">▸</span>
         </button>
         <div id="strength-detail" hidden>
-          <p class="muted" style="margin:var(--paragraph-gap) 0">Log strength to protect muscle. Saved to today and shown in your <button type="button" class="linklike doctor-summary-btn">doctor summary</button>.</p>
+          <p class="muted" style="margin:var(--paragraph-gap) 0">Log strength to support muscle. Saved to today and shown in your <button type="button" class="linklike doctor-summary-btn">doctor summary</button>.</p>
           <div class="strength-tabs" role="tablist" aria-label="Strength">
             <button type="button" role="tab" class="strength-tab" id="strength-tab-mine" aria-selected="true" aria-controls="strength-tab-panel-mine" data-strength-tab="mine">Today's routine</button>
             <button type="button" role="tab" class="strength-tab" id="strength-tab-history" aria-selected="false" aria-controls="strength-tab-panel-history" data-strength-tab="history" tabindex="-1">Log an exercise</button>
@@ -357,7 +357,7 @@
           <h4 style="margin:0 0 var(--sp-8px)">My plan</h4>
           <p class="muted" style="margin:var(--paragraph-gap) 0">Build your own plan. Pick the days, then add exercises to each day.</p>
           <div id="strength-custom-days"></div>
-          <p class="muted" id="strength-custom-48h" style="margin:var(--sp-8px) 0 0" hidden>Give each muscle 48 hours rest.</p>
+          <p class="muted" id="strength-custom-48h" style="margin:var(--sp-8px) 0 0" hidden>Give each muscle 48 hours of rest.</p>
           <label style="display:block;margin:var(--sp-10px) 0"><input type="checkbox" id="strength-custom-lighter"> Lighter start (1 set of 12 reps for new exercises)</label>
           <div id="strength-custom-day-sections"></div>
           <p class="muted" id="strength-custom-msg" style="margin:var(--sp-8px) 0 0" role="status"></p>
@@ -428,7 +428,7 @@
         <div id="strength-week-day-list"></div>
         <div id="strength-week-day-add" style="margin-top:var(--sp-8px)"></div>
         <div id="strength-week-day-reset" style="margin-top:var(--sp-8px)"></div>
-        <p class="muted" id="strength-week-day-shot" style="margin:var(--sp-4px) 0 0;font-size:var(--fs-0_9rem)">A shot-day session in this week can be lighter, shorter, or moved when nausea or tiredness asks.</p>
+        <p class="muted" id="strength-week-day-shot" style="margin:var(--sp-4px) 0 0;font-size:var(--fs-0_9rem)">A shot-day session in this week can be lighter, shorter, or moved when nausea or tiredness calls for a change.</p>
         <div style="margin-top:var(--sp-8px)"><button type="button" class="btn btn-small" id="strength-week-close">Close week view</button></div>
       </div>
       <noscript>
@@ -456,23 +456,25 @@
       <h3 class="macro-face-title">Calories, carbs, and fat</h3>
       <p class="muted hidden" id="macro-setup-note" style="margin:var(--sp-8px) 0 0;font-size:var(--fs-0_9rem)">The Target balance line shows your Nutrition Balance. Set your own balance and targets in Settings.</p>
       <p class="muted" id="macro-balance" style="margin:var(--sp-8px) 0 0;font-size:var(--fs-0_9rem)"></p>
+      <p class="muted" id="macro-fresh-line" style="margin:var(--sp-8px) 0 0;font-size:var(--fs-0_9rem)" hidden>A fresh start today. Nothing logged yet.</p>
+      <p class="muted" id="macro-slider-label" style="margin:var(--sp-8px) 0 0;font-size:var(--fs-0_9rem)">These sliders and steppers change what you logged today, not your targets. Targets stand in Settings, under Daily targets.</p>
       <div class="macro-rows">
         <div class="macro-row selected" data-macro="protein">
           <button type="button" class="macro-name" aria-label="Protein">Protein</button>
           <button type="button" class="macro-vals" id="logged-protein-btn" aria-label="Protein logged today, 0 of - grams. Tap to add more."><strong id="logged-protein">0</strong> <span class="of">of</span> <span id="target-protein-label">-</span> <span class="of">grams</span></button>
           <div class="macro-bar-line">
             <button type="button" class="stepper-btn stepper-protein" id="protein-face-minus-btn" aria-label="Protein, one gram less">−</button>
-            <span class="macro-bar" id="macro-bar-protein" tabindex="0" role="slider" aria-label="Adjust protein logged today" aria-valuemin="0" aria-valuemax="999" aria-valuenow="0"><i id="bar-protein" style="background:var(--gold)"></i></span>
+            <input type="range" class="goal-slider macro-slider" id="macro-slider-protein" min="0" max="999" step="1" value="0" aria-label="Adjust protein logged today">
             <button type="button" class="stepper-btn stepper-protein" id="protein-face-plus-btn" aria-label="Protein, one gram more">+</button>
           </div>
-          <span class="macro-detail"><span class="macro-why muted">Protects muscle</span><span class="macro-pct" id="pct-protein"></span></span>
+          <span class="macro-detail"><span class="macro-why muted">Supports muscle goals</span><span class="macro-pct" id="pct-protein"></span></span>
         </div>
         <div class="macro-row" data-macro="carbs">
           <button type="button" class="macro-name" aria-label="Carbs">Carbs</button>
           <button type="button" class="macro-vals" id="logged-carbs-btn" aria-label="Carbs logged today, 0 of - grams. Tap to add more."><strong id="logged-carbs">0</strong> <span class="of">of</span> <span id="target-carbs-label">-</span> <span class="of">grams</span></button>
           <div class="macro-bar-line">
             <button type="button" class="stepper-btn stepper-carbs" id="carbs-face-minus-btn" aria-label="Carbs, one gram less">−</button>
-            <span class="macro-bar" id="macro-bar-carbs" tabindex="0" role="slider" aria-label="Adjust carbs logged today" aria-valuemin="0" aria-valuemax="999" aria-valuenow="0"><i id="bar-carbs" style="background:var(--sage)"></i></span>
+            <input type="range" class="goal-slider macro-slider" id="macro-slider-carbs" min="0" max="999" step="1" value="0" aria-label="Adjust carbs logged today">
             <button type="button" class="stepper-btn stepper-carbs" id="carbs-face-plus-btn" aria-label="Carbs, one gram more">+</button>
           </div>
           <span class="macro-detail"><span class="macro-why muted">Energy for the day</span><span class="macro-pct" id="pct-carbs"></span></span>
@@ -482,7 +484,7 @@
           <button type="button" class="macro-vals" id="logged-fat-btn" aria-label="Fat logged today, 0 of - grams. Tap to add more."><strong id="logged-fat">0</strong> <span class="of">of</span> <span id="target-fat-label">-</span> <span class="of">grams</span></button>
           <div class="macro-bar-line">
             <button type="button" class="stepper-btn stepper-fat" id="fat-face-minus-btn" aria-label="Fat, one gram less">−</button>
-            <span class="macro-bar" id="macro-bar-fat" tabindex="0" role="slider" aria-label="Adjust fat logged today" aria-valuemin="0" aria-valuemax="999" aria-valuenow="0"><i id="bar-fat" style="background:var(--tone-dcc9a3)"></i></span>
+            <input type="range" class="goal-slider macro-slider" id="macro-slider-fat" min="0" max="999" step="1" value="0" aria-label="Adjust fat logged today">
             <button type="button" class="stepper-btn stepper-fat" id="fat-face-plus-btn" aria-label="Fat, one gram more">+</button>
           </div>
           <span class="macro-detail"><span class="macro-why muted">Essential body functions</span><span class="macro-pct" id="pct-fat"></span></span>
@@ -699,8 +701,8 @@
       <ul style="margin:0 0 var(--sp-10px);padding-left:var(--sp-20px);font-size:var(--fs-0_9rem)">
         <li style="margin:0 0 var(--sp-6px)">On a maintenance dose, the shot schedule stays alive: the next shot countdown, the site rotation guide, and the next-dose lines carry on, because the next dose is still planned.</li>
         <li style="margin:0 0 var(--sp-6px)">After a last dose, the shot prompts and the next-dose lines pause, because no next dose is planned.</li>
-        <li style="margin:0 0 var(--sp-6px)">The weight band appears on the Weight tab, and the Weight view reads your seven day average against the band.</li>
-        <li style="margin:0 0 var(--sp-6px)">The maintenance card carries a thirty second check-in for hunger, food noise, and energy, and the card shows the trend across your last fourteen days.</li>
+        <li style="margin:0 0 var(--sp-6px)">The weight band appears on the Weight tab, and the Weight view reads your seven-day average against the band.</li>
+        <li style="margin:0 0 var(--sp-6px)">The maintenance card carries a thirty-second check-in for hunger, food noise, and energy, and the card shows the trend across your last fourteen days.</li>
         <li style="margin:0 0 var(--sp-6px)">A protein floor stands in place of the loss target, figured from your goal weight.</li>
         <li style="margin:0 0 var(--sp-6px)">A written plan in your own words waits on the maintenance card, ready for the day the average moves outside the band.</li>
         <li style="margin:0 0 var(--sp-6px)">A maintenance summary for your prescriber gathers your weight trend, protein, movement, and check-ins since the mode began.</li>
@@ -903,8 +905,7 @@
         <details>
           <summary>About BMI</summary>
           <p class="bmi-cutoffs">Underweight below 18.5 · Healthy 18.5–24.9 · Overweight 25–29.9 · Obesity Class I 30–34.9 · Class II 35–39.9 · Class III 40+</p>
-          <p class="bmi-cutoffs">The bands follow the World Health Organization classification that the CDC uses. The weight range in pounds uses the standard conversion: BMI times your height in inches squared, divided by 703.</p>
-          <p class="bmi-cutoffs">BMI is a screening measure, never a diagnosis or a measure of worth. Help carries the whole working and the limits, under How BMI works.</p>
+          <p class="bmi-cutoffs">The whole working and the limits stand in Help, under How BMI works.</p>
         </details>
       </div>
     </div>
@@ -944,21 +945,7 @@
       <p class="muted empty-state" id="weight-chart-empty">Log two weigh-ins to see your chart.</p>
     </div>
 
-    <div class="stats-row">
-      <div class="card stat-card">
-        <p class="stat-label">Starting weight</p>
-        <p class="stat-value"><span id="starting-weight">--</span> <span class="stat-unit">lbs</span></p>
-      </div>
-      <div class="card stat-card">
-        <p class="stat-label" id="total-lost-label">Total lost</p>
-        <p class="stat-value loss"><span id="total-lost">--</span> <span class="stat-unit">lbs</span></p>
-      </div>
-      <div class="card stat-card">
-        <p class="stat-label" id="percent-lost-label">Percent lost</p>
-        <p class="stat-value loss"><span id="percent-lost">--</span> <span class="stat-unit">%</span></p>
-      </div>
-    </div>
-    <p class="stat-date-line" id="starting-weight-date"></p>
+    <p class="weight-stats-line" id="weight-stats-line" aria-live="off"></p>
     <p class="muted" id="weight-change-note" style="font-size:var(--fs-0_9rem)"></p>
 
     <div class="card" id="med-level-card">
@@ -974,9 +961,9 @@
         <button type="button" class="btn btn-small med-range-btn" data-med-range="0" aria-pressed="true">All time</button>
       </div>
       <canvas id="med-level-chart" width="600" height="260" aria-label="Estimated medication level chart" aria-describedby="med-level-note"></canvas>
-      <p class="muted" id="med-level-today-line" style="font-size:var(--fs-0_9rem);margin:var(--sp-8px) 0 0"></p>
       <p class="muted" id="med-level-note" style="font-size:var(--fs-0_9rem);margin:var(--sp-8px) 0 0"></p>
-      <p class="muted" id="med-level-device-line" style="font-size:var(--fs-0_9rem);margin:var(--sp-8px) 0 0">This tracker is not a medical device and does not diagnose, treat, cure, or prevent any medical condition.</p>
+      <p class="muted" id="med-level-today-line" style="font-size:var(--fs-0_9rem);margin:var(--sp-8px) 0 0"></p>
+      <p class="muted" id="med-level-device-line" style="font-size:var(--fs-0_9rem);margin:var(--sp-8px) 0 0">This tracker is not a medical device.</p>
       <details id="med-level-more"><summary style="cursor:pointer;font-weight:600;padding:var(--sp-6px) 0;min-height:44px">How this estimate works</summary><div id="med-level-more-text"></div></details>
       <p class="muted empty-state" id="med-level-empty">Log a shot to see your estimated level.</p>
     </div>
@@ -1017,7 +1004,7 @@
 
     <div class="card hidden" id="seasons-card">
       <h3>Your seasons</h3>
-      <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--paragraph-gap) 0">Weight seasons carry weigh-ins only. Nothing here is moved or hidden. Seasons are a way of looking at your record. Every chart, search, and backup always holds everything.</p>
+      <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--paragraph-gap) 0">Weight seasons carry weigh-ins only. Seasons are a way of looking at your record.</p>
       <div class="seasons-toggle" role="group" aria-label="Group your seasons">
         <button type="button" class="btn btn-small" id="seasons-by-dose" aria-pressed="true">By dose</button>
         <button type="button" class="btn btn-small" id="seasons-by-month" aria-pressed="false">By month</button>
@@ -1026,7 +1013,7 @@
       <input type="search" id="seasons-search" enterkeyhint="search" placeholder="A word in any record or note" style="width:100%;padding:var(--sp-10px);border:1px solid var(--input-border);border-radius:10px;font-size:var(--fs-16px)">
       <div id="seasons-search-results"></div>
       <div id="seasons-list" style="margin-top:var(--sp-12px)"></div>
-      <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--paragraph-gap) 0">Seasons follow your dose record, so an edited dose can move a boundary. Nothing was moved or deleted.</p>
+      <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--paragraph-gap) 0">Seasons follow your dose record, so an edited dose can move a boundary.</p>
     </div>
 
 
@@ -1141,7 +1128,7 @@
     <div id="journal-list" class="entry-list"></div>
     <div class="card hidden" id="seasons-card-journal">
       <h3>Your journal seasons</h3>
-      <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--paragraph-gap) 0">Journal seasons carry journal entries only. Nothing here is moved or hidden. Journal entries never stand in the doctor visit summary.</p>
+      <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--paragraph-gap) 0">Journal seasons carry journal entries only. Journal entries never stand in the doctor visit summary.</p>
       <div class="seasons-toggle" role="group" aria-label="Group your journal seasons">
         <button type="button" class="btn btn-small" id="seasons-by-dose-journal" aria-pressed="false">By dose</button>
         <button type="button" class="btn btn-small" id="seasons-by-month-journal" aria-pressed="true">By month</button>
@@ -1200,7 +1187,7 @@
 
     <div class="card hidden" id="seasons-card-effects">
       <h3>Your side effect seasons</h3>
-      <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--paragraph-gap) 0">Side effect seasons carry side effects only. Nothing here is moved or hidden. The doctor visit summary stands as the one place every record stands together.</p>
+      <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--paragraph-gap) 0">Side effect seasons carry side effects only. Your side effects also stand in the doctor visit summary.</p>
       <div class="seasons-toggle" role="group" aria-label="Group your side effect seasons">
         <button type="button" class="btn btn-small" id="seasons-by-dose-effects" aria-pressed="false">By dose</button>
         <button type="button" class="btn btn-small" id="seasons-by-month-effects" aria-pressed="true">By month</button>
@@ -1276,7 +1263,7 @@
         <label class="kitchen-dietary-row"><input type="checkbox" data-dietary="fiber-8"> Fiber 8 g or more</label>
       </div>
     </div>
-    <p class="muted">Quiet appetite today? Small, protein first plates count. The longer note, When appetite goes quiet, stands in Help.</p>
+    <p class="muted">Quiet appetite today? Small, protein first plates count. For more, see When appetite goes quiet in Help.</p>
     <p class="muted" id="kitchen-count" style="font-size:var(--fs-0_9rem)">Recipes</p>
     <div id="cook-tonight"></div>
     <h3 id="kitchen-list-heading">All recipes</h3>
@@ -1365,10 +1352,10 @@
       <img id="chat-header-avatar" class="chat-header-avatar" src="icons/lotus-gold-only-transparent.png" alt="">
       <h2 id="chat-title">Companion</h2>
     </div>
-    <details class="chat-privacy"><summary>The Companion is an AI. Encouragement only, not medical advice.</summary><p class="muted" style="font-size:var(--fs-0_85rem);margin:var(--paragraph-gap) 0">When you message the Companion, your message goes to Cloudflare for a reply from Meta's Llama 3.3 70B model. A summary goes along only where you turned that choice on in Settings, under Companion memory, and the choice starts off.</p><p class="muted" style="font-size:var(--fs-0_85rem);margin:var(--paragraph-gap) 0">The summary holds your medication, dose, and shot day, today's protein logged against your target, movement minutes, and water, your latest weight and change since starting, and recent side effects from the last 30 days, up to five, each symptom and severity.</p><p class="muted" style="font-size:var(--fs-0_85rem);margin:var(--paragraph-gap) 0">The Companion may also use your saved goals and note where Companion Memory stands on. Your name and allergens never go. Chat messages are not stored on our servers. <a href="https://millerwebcare.com/tracker-app/privacy" target="_blank" rel="noopener">Privacy Policy</a></p></details>
+    <div class="chat-privacy"><p class="chat-privacy-line">The Companion is an AI. Encouragement only, not medical advice. <a href="https://millerwebcare.com/tracker-app/privacy" target="_blank" rel="noopener">Privacy Policy</a></p></div>
     <div class="card hidden" id="chat-not-connected" style="border-left:4px solid var(--gold);margin-bottom:var(--sp-12px)">
       <p style="margin:0 0 var(--sp-4px);font-weight:700" id="chat-not-connected-title">Your Wellness Companion is not connected yet.</p>
-      <p style="margin:0" id="chat-not-connected-web">Your subscription connects the Companion. Subscribe in the app, then open Settings and tap Connect Companion. An access key provided for review or support can be entered in Settings.</p>
+      <p style="margin:0" id="chat-not-connected-web">Your subscription connects the Companion. Subscribe in the app, then open Settings and tap Connect Companion.</p>
       <p style="margin:0" id="chat-not-connected-play" class="hidden">Your Play subscription is active, and your Wellness Companion is ready. Open Settings and tap Connect Companion to link your subscription.</p>
       
       <p style="margin:var(--paragraph-gap) 0"><button type="button" class="btn-link" id="chat-goto-settings">Go to Settings to connect</button></p>
@@ -1380,6 +1367,15 @@
       <p class="muted hidden" id="morning-checkin-connect" style="margin:var(--sp-8px) 0 0">Connect your Companion above to reply.</p>
     </div>
     <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
+    <div class="card hidden" id="companion-consent-card" style="margin-bottom:var(--sp-12px)">
+      <h4 style="margin:0 0 var(--sp-8px)">Before your first message</h4>
+      <p style="margin:0 0 var(--sp-8px)">The Companion is an AI. The Companion's model is Meta Llama 3.3 70B, from Meta, running through Cloudflare. When you send a message, your message and a short summary of your day go to Cloudflare so the model can reply. Your chats are not stored, and Jessica cannot see your messages. The rest of the app works the same whether you allow messages or not.</p>
+      <div style="display:flex;gap:var(--sp-8px);flex-wrap:wrap">
+        <button type="button" class="btn btn-primary" id="companion-consent-grant">Allow messages</button>
+        <button type="button" class="btn" id="companion-consent-decline">Not now</button>
+      </div>
+      <p class="muted hidden" id="companion-consent-declined" style="margin:var(--sp-8px) 0 0">No message was sent. You can allow messages here whenever you are ready.</p>
+    </div>
     <form id="chat-form" class="chat-form">
       <textarea id="chat-input" rows="1" placeholder="Ask the Companion..." aria-label="Type your message" autocomplete="off" maxlength="500"></textarea>
       <button type="button" class="btn btn-small chat-mic hidden" id="chat-mic" aria-label="Talk instead of typing" title="Talk instead of typing"><svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
@@ -1489,7 +1485,7 @@
         <label>Daily protein goal (grams)
           <input type="number" id="set-protein-goal" min="0" step="1" placeholder="Set your target">
         </label>
-        <p class="muted">Protein helps protect muscle during weight loss.</p>
+        <p class="muted">Protein helps support muscle during weight loss.</p>
         <p class="muted" id="set-protein-basis" style="font-size:var(--fs-0_9rem)"></p>
       </div>
 <div style="margin-bottom:var(--sp-16px)">
@@ -1522,19 +1518,19 @@
             <label style="margin-bottom:0">Protein %
               <input type="number" id="set-protein-pct" min="0" max="100" step="1" value="35">
             </label>
-            <input type="range" class="goal-slider pct-fill" id="set-protein-pct-slider" min="0" max="100" step="1" value="35" aria-label="Protein percentage">
+            <input type="range" class="goal-slider" id="set-protein-pct-slider" min="0" max="100" step="1" value="35" aria-label="Protein percentage">
           </div>
           <div style="flex:1">
             <label style="margin-bottom:0">Carbs %
               <input type="number" id="set-carbs-pct" min="0" max="100" step="1" value="33">
             </label>
-            <input type="range" class="goal-slider pct-fill" id="set-carbs-pct-slider" min="0" max="100" step="1" value="33" aria-label="Carbs percentage">
+            <input type="range" class="goal-slider" id="set-carbs-pct-slider" min="0" max="100" step="1" value="33" aria-label="Carbs percentage">
           </div>
           <div style="flex:1">
             <label style="margin-bottom:0">Fat %
               <input type="number" id="set-fat-pct" min="0" max="100" step="1" value="32">
             </label>
-            <input type="range" class="goal-slider pct-fill" id="set-fat-pct-slider" min="0" max="100" step="1" value="32" aria-label="Fat percentage">
+            <input type="range" class="goal-slider" id="set-fat-pct-slider" min="0" max="100" step="1" value="32" aria-label="Fat percentage">
           </div>
         </div>
         <div style="margin-top:var(--sp-10px)">
@@ -1658,9 +1654,9 @@
       <details class="card" id="settings-your-companion-card">
         <summary style="cursor:pointer;font-weight:600"><h3 style="display:inline;margin:0">Companion name and look</h3></summary>
         <div style="margin-top:var(--sp-12px)">
-        <p class="muted">Give your Wellness Companion a name and a look.</p>
+        <p class="muted">Give your Companion a name and a look. The name stands as Sasha, the name Jessica chose, until you change the name.</p>
         <label>Companion name
-          <input type="text" id="set-companion-name" maxlength="60" placeholder="Wellness Companion" autocomplete="off">
+          <input type="text" id="set-companion-name" maxlength="60" placeholder="Sasha" autocomplete="off">
         </label>
         <fieldset class="picker-fieldset" id="companion-avatar-picker">
           <legend>Companion avatar</legend>
@@ -1678,11 +1674,16 @@
         </label>
         <label style="display:block;font-weight:600;margin-top:var(--sp-12px)" for="set-companion-voice">Companion voice</label>
         <select id="set-companion-voice" style="width:100%;padding:var(--sp-0_7em) var(--sp-0_9em);border:1px solid var(--border);border-radius:10px;font:inherit;color:var(--ink);background-color:var(--cream);margin-top:var(--sp-0_35em)">
-          <option value="azure:en-US-JennyNeural">Jenny (Azure)</option>
+          <option value="">Phone default voice</option>
         </select>
         <button type="button" class="btn btn-small" id="companion-voice-preview" style="margin-top:var(--sp-8px)">Preview this voice</button>
-        <p class="muted">Only Azure voices are offered. They are the natural cloud voices.</p>
-        <p class="muted">Azure voices send the reply text to Microsoft Azure to be spoken. Azure does not store it.</p>
+        <label style="display:block;font-weight:600;margin-top:var(--sp-12px)" for="set-companion-voice-rate">Voice speed</label>
+        <input type="range" id="set-companion-voice-rate" min="0.5" max="1.5" step="0.1" value="1" style="width:100%">
+        <p class="muted" style="font-size:var(--fs-0_9rem);margin:var(--sp-6px) 0 0">Reading speed: <span id="companion-voice-rate-value">1.0×</span> the calm pace.</p>
+        <p class="muted" id="companion-voice-note">Sasha speaks with a voice on your phone. The reply text stays on your phone to be spoken, and the reply text goes to no speech service.</p>
+          <p class="muted" id="companion-consent-state" style="margin:var(--sp-8px) 0 0;font-size:var(--fs-0_9rem)"></p>
+          <button type="button" class="btn btn-small hidden" id="companion-consent-withdraw" style="margin-top:var(--sp-8px)">Withdraw Companion consent</button>
+        <p class="muted" id="set-companion-voice-hint" hidden>For a more natural sound, download an enhanced voice in your phone's settings. If you don't see a Premium voice in the list after downloading one, the iPhone has not offered the downloaded voice to web apps.</p>
         <p class="muted">When on, new Companion replies and the morning check-in are read aloud.</p>
         <div style="margin-top:var(--sp-16px)">
           <p class="code-msg settings-save-msg" role="status" style="min-height:1.2em"></p>
@@ -1702,7 +1703,7 @@
         <label style="display:flex;align-items:flex-start;gap:var(--sp-10px);font-weight:600;margin:var(--sp-12px) 0"><input type="checkbox" id="companion-include-profile" style="width:24px;height:24px;flex:none"><span>Include a summary with my Companion messages. The summary holds my medication, dose, and shot day, today's protein logged against my target, movement minutes, and water, my latest weight and change since starting, and recent side effects from the last 30 days, up to five, each symptom and severity. The Companion may also use my saved goals and note where Companion Memory stands on. My name and allergens never go. Nothing is included until you turn this choice on.</span></label>
         <div id="memory-fields" class="hidden" style="margin-top:var(--sp-12px)">
           <label>Your goals
-            <input type="text" id="memory-goals" maxlength="500" placeholder="e.g. Protect muscle, steady energy">
+            <input type="text" id="memory-goals" maxlength="500" placeholder="e.g. Support muscle, steady energy">
           </label>
           <label>A note in your words
             <input type="text" id="memory-preferences" maxlength="500" placeholder="e.g. Vegetarian, early riser">
@@ -1757,8 +1758,8 @@
         <p class="muted" id="subscription-status-line">Manage your subscription</p>
         <button type="button" id="resubscribe-btn" class="btn btn-primary btn-block" aria-expanded="false" aria-controls="resubscribe-plans">Subscribe</button>
         <div id="resubscribe-plans" class="hidden" style="margin-top:var(--sp-12px)">
-          <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.anewchaptertracker.app" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Subscribe on Google Play · $5.99 a month or $39.99 a year</a>
-          <p class="muted">Subscriptions are sold only in Google Play. Resubscribe in Google Play, as you did today: open the New Chapter GLP-1 Tracker listing in Google Play and subscribe there.</p>
+          <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.anewchaptertracker.app" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Subscribe on Google Play · $4.99 a month or $34.99 a year</a>
+          <p class="muted">Subscriptions are sold only in Google Play. To resubscribe, open the New Chapter GLP-1 Tracker listing in Google Play and subscribe there.</p>
         </div>
         <p class="muted">Cancel or rejoin anytime. Your records stay yours, open to view, search, export, back up, restore, and delete, subscribed or not. Logging and the Companion are the subscription. Your history never is.</p>
         <div style="margin-top:var(--sp-16px)">
@@ -1846,33 +1847,37 @@
       <summary style="cursor:pointer;font-weight:600"><h3 style="display:inline;margin:0">About</h3></summary>
       <div style="margin-top:var(--sp-12px)">
     <div>
-      <p>Your records stay on your device. Everything you track is stored in your browser on this device, not on a company server, and no one at New Chapter can see your entries. The Privacy section below says exactly what leaves the device, and when.</p>
-      <p>New Chapter GLP-1 Tracker™ tracks the habits that protect muscle while the medicine works: protein, water, and movement, plus your injections and your weight.</p>
-      <p class="muted">Developed by Jessica A. Miller, Founder, New Chapter.</p>
-      <p>I am inspired by the beautiful Berkshires of western Massachusetts. We travel from the Andovers to the Berkshires year round and enjoy farm to table meals.</p>
+      <h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Why I built it</h4>
+      <p>I am on Zepbound, and I needed a way to stay organized during treatment. So I built the app I wanted: one that keeps my food, shots, and routines together, never makes me feel guilty about food, and keeps my health information on my phone. I chose the lotus as a symbol of beginning again. You start where you are and log one day at a time.</p>
+      <p>I am a developer, and health privacy comes first with me. I do not want my sensitive information used by third parties, bought, sold, or exploited, and the tracker treats your information the same way. A free app is rarely free. The price usually stands hidden in your information. I designed the tracker to stand cost-efficient and practical, with privacy up front and price transparency throughout. I will never increase prices for existing customers.</p>
+      <p>The differences stand in the open. The tracker needs no account and no sign-in. The Companion names its model, Meta Llama 3.3 70B, and chats are never stored. Export, backup, restore, and delete stay open forever, whether you subscribe or not. The price stands at $4.99 a month or $34.99 a year, with a 30 day trial on both plans. The design never punishes: gentle streaks only, entries always editable, and every estimate labeled an estimate in plain sight. Seasons follows the year as the year turns, and the Kitchen holds 236 recipes built on whole foods, each recipe stating its protein.</p>
+      <p class="muted">Jessica A. Miller, Inventor of New Chapter GLP-1 Tracker™</p>
+      <p>Your records stay on your device. Everything you track is stored in your browser on this device, not on a company server, and no one at New Chapter can see your entries.</p>
       <h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">More than weight loss. A healthier way forward.</h4>
-      <p><strong>Who it is for:</strong> Adults navigating GLP-1 treatment. <strong>Why it is different:</strong> More than a food diary, the GLP-1 Tracker keeps food, medication, symptoms, and everyday routines together, with practical tools to help you stay informed, build healthy habits, and stay strong. <strong>Why you need it:</strong> Appetite suppression can make it easy to undereat, lose muscle, and become dehydrated. The goal is to lose body fat while staying strong.</p>
-      <h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Why protecting muscle matters</h4>
-      <p>About 25 percent of the weight lost on Zepbound can be lean mass, not just fat. For semaglutide, the STEP-1 DXA subset found about 40 percent was lean mass. DXA measures lean mass, which includes water and organ tissue along with muscle. Lean mass is not pure muscle.</p>
-      <h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Sources</h4>
-      <ul>
-        <li>Karakasis et al., Metabolism, March 2025 (PMID 39719170): across GLP-1 medicines as a class, about 25 percent of weight loss was lean mass.</li>
-        <li>SURMOUNT-1 body composition, Diabetes, Obesity and Metabolism, 2025 (PMID 39996356): about 75 percent fat mass and 25 percent lean mass.</li>
-        <li>Wilding et al., STEP-1, New England Journal of Medicine, 2021: in the DXA subset, about 40 percent of the weight lost on semaglutide was lean soft tissue.</li>
-      </ul>
-      <p><strong>What the GLP-1 Tracker keeps together:</strong> Protein, strength, shots, weight, side effects, and everyday routines. Track injections, weight, protein, hydration, movement, and side effects. Get support from a Wellness Companion that remembers your preferences and goals when you ask the Companion to.</p>
-      <p style="font-weight:600">A GLP-1 lifestyle tool with a personal AI coach. Everything in one place.</p>
-      <h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Medical Disclaimer</h4>
-      <p>This app is for personal tracking only. The GLP-1 Tracker does not provide medical advice, diagnosis, or treatment. Always consult your healthcare provider about your medication, dosing, and health decisions. Never change your dose based on this app.</p>
-      <h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Privacy</h4>
-      <p><strong>Stays on this device:</strong> everything you track, including water, protein, injections, weight, measurements, photos, journal entries, side effects, moods, and your settings. This data is stored in your browser's local storage on this device.</p>
-      <p><strong>Wellness Companion messages:</strong> when you chat with your Wellness Companion, your message leaves this device and is processed by Cloudflare to generate a reply. A short summary goes along only where you turned that choice on in Settings, under Companion memory, and the choice starts off.</p><p>The summary is not your full log.</p><p>Where the choice stands on, the summary holds your medication, dose, and shot day. Today's protein logged against your target, movement minutes, and water. Your latest weight and change since starting.</p><p>And recent side effects from the last 30 days, up to five, each symptom and severity, and the Companion may also use your saved goals and note where Companion Memory stands on.</p><p>The summary never includes your name, your allergens, food names, journal text, moods, photos, measurements, or injection timing.</p><p>Messages are not stored on our servers afterward. Your recent chat messages are kept on this device (the last 20) so the conversation has context.</p>
-      <p><strong>Companion memory:</strong> Companion Memory is different. Companion Memory is optional, and the feature is off by default. If you turn Companion Memory on, Companion Memory stores your goals in your words and a note in your words.</p><p>Your name and allergens stay in your Settings on this device and never go with a Companion message. The summary named above goes with a Companion message only where you turned that choice on in Settings, under Companion memory, and your saved goals and note are used only where the choice stands on.</p><p>That saved memory is kept until you delete it with Forget me in Settings, under Your Companion.</p>
+      <p>The GLP-1 Tracker is for adults navigating GLP-1 treatment. More than a food diary, the tracker keeps food, medication, symptoms, and everyday routines together. Appetite suppression can make it easy to undereat, lose muscle, and become dehydrated. The goal is to lose body fat while staying strong.</p>
+      <h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Why supporting muscle matters</h4>
+      <p>About 25 percent of the weight lost on tirzepatide can be lean mass, not just fat. For semaglutide, the STEP-1 DXA subset found about 40 percent was lean mass. The two figures come from different trials and are not a direct comparison. DXA measures lean mass, which includes water and organ tissue along with muscle. Lean mass is not pure muscle. That is why the tracker pays attention to protein and strength while the medicine works.</p>
+      <h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Three things the tracker does</h4>
+      <p><strong>Log food and strength.</strong> Set your protein, carb, and fat targets. Search checks USDA FoodData Central, FatSecret, and Open Food Facts, with the source named on every result, and a new barcode is cross-checked in FatSecret and Open Food Facts first. Nothing logs on its own: check the food and the amount against the package label, then tap to log, because the label governs. Build your own strength routine from moves you choose, and log a session in seconds.</p>
+      <p><strong>Stay on schedule.</strong> Your next shot date is always visible. Log a dose in seconds, rotate injection sites, and keep water and side effects in the same place.</p>
+      <p><strong>Arrive prepared.</strong> At each refill, send your doctor one summary of your dose, weight, exercise, and side effects through your medical portal.</p>
+      <h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Private by design</h4>
+      <p>Everything you track stays on this device, including water, protein, injections, weight, measurements, photos, journal entries, side effects, moods, and your settings. When you chat with the Companion, your message leaves this device and is processed by Cloudflare to generate a reply. A short summary goes along only where you turned that choice on in Settings, under Companion Memory, and the choice starts off. The summary is not your full log: the summary holds your medication, dose, and shot day, today’s protein against your target, movement minutes, water, your latest weight and change since starting, and recent side effects from the last 30 days, up to five. The summary never includes your name, your allergens, food names, journal text, moods, photos, measurements, or injection timing. Messages are not stored on our servers afterward; your recent chat messages are kept on this device, the last 20, so the conversation has context. Companion Memory is optional and off by default, and Forget me in Settings deletes the saved memory. On the website version only, anonymous usage statistics go to Google as neutral app screen views, without health tab names, entries, or values; the store app sends no analytics. No ads. I do not sell your health information.</p>
       <div style="display:flex;gap:var(--sp-10px);flex-wrap:wrap;margin-top:var(--sp-8px)">
         <a class="btn btn-small" href="https://millerwebcare.com/tracker-app/privacy" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Privacy Policy</a>
         <a class="btn btn-small" href="https://millerwebcare.com/tracker-app/terms" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Terms of&nbsp;Service</a>
       </div>
-      <p><strong>Sent to Google, on the website only:</strong> usage statistics as neutral app screen views, without health tab names, entries, or values. The store app loads no analytics tag and sends no analytics request. Your entries, photos, and journal content are never included.</p>
+      <h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Included, not extra</h4>
+      <p>The barcode scanner and data export come included, with the Kitchen at 236 recipes and a Companion that names its model, Meta Llama 3.3 70B through Cloudflare, at 40 messages a day. The monthly and annual plans stand in Google Play, where the store shows the price for each plan.</p>
+      <h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">The Kitchen</h4>
+      <p>The Kitchen holds 236 recipes built on whole foods: vegetables, fruits, whole grains, beans, eggs, fish, and lean meats, with protein at the center of every plate. Each recipe names its ingredients plainly and states its protein, so a meal can be chosen for the day in front of you.</p>
+      <h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Medical Disclaimer</h4>
+      <p>This app is for personal tracking only. The GLP-1 Tracker does not provide medical advice, diagnosis, or treatment. Always consult your healthcare provider about your medication, dosing, and health decisions. Never change your dose based on this app.</p>
+      <h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Sources</h4>
+      <ul>
+        <li>SURMOUNT-1 body composition, Diabetes, Obesity and Metabolism, 2025 (PMID 39996356): about 75 percent fat mass and 25 percent lean mass on tirzepatide.</li>
+        <li>Wilding et al., STEP-1, New England Journal of Medicine, 2021: in the DXA subset, about 40 percent of the weight lost on semaglutide was lean soft tissue.</li>
+      </ul>
       <p class="muted" id="app-version-line"></p>
     </div>
       </div>
@@ -2020,10 +2025,11 @@
           <p>Trends read the last 30 days from your entries. A cluster after shot days can become visible over time, without the tracker claiming a cause.</p>
           <p>The pattern list places symptoms beside shot days, day by day. Patterns are easier to discuss when dates stand together.</p>
           <p>Any entry can be edited or deleted. The doctor visit summary on the Shots tab can carry the list into your appointment.</p>
-          <p>This tracker gives no medical advice. Call your prescriber or urgent care for severe, frightening, or urgent symptoms, and call right away.</p>
+          <p>This tracker gives no medical advice. Call your prescriber or urgent care right away for severe, frightening, or urgent symptoms.</p>
           <p>Clear notes make a clearer conversation.</p>
         </details>
       </details>
+      <details class="help-fold"><summary>Side effects and dose rises</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Doses rise no sooner than every 4 weeks, and side effects are most common in the weeks after a dose increase.</p><p class="muted" style="margin:var(--paragraph-gap) 0">In the trials behind the FDA label for tirzepatide, nausea showed up in 25 to 29 percent of people, diarrhea in 19 to 23 percent, and constipation in 11 to 17 percent, and most of those events happened while the dose was rising.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Source: Zepbound (tirzepatide) prescribing information, U.S. Food and Drug Administration label. This framing is information only. The GLP-1 Tracker does not give medical advice. Always share symptoms with your prescribing doctor.</p></details>
       <details class="help-video" style="margin:0 0 var(--sp-8px)">
         <summary>Fitness · 1 min 40 sec</summary>
         <video id="help-video-fitness" controls playsinline preload="metadata" title="Fitness: New Chapter GLP-1 Tracker™" poster="assets/videos/fitness-poster.jpg">
@@ -2094,9 +2100,9 @@
         <details class="help-video-transcript" style="margin:0 0 var(--sp-8px)">
           <summary>Video transcript: Holding Steady</summary>
           <p>Maintenance Mode: Holding Steady, in New Chapter GLP-1 Tracker™.</p>
-          <p>A weight band is a range around the weight you are holding. The Weight view reads your seven day average against the band in clear words, with no alarm attached.</p>
+          <p>A weight band is a range around the weight you are holding. The Weight view reads your seven-day average against the band in clear words, with no alarm attached.</p>
           <p>Set the low and high ends yourself, edit the band, or clear the band. One morning number never decides the story. The average carries more truth.</p>
-          <p>A thirty second check-in asks about hunger, food noise, and energy. Fourteen days in view can show a drift before the scale makes the drift loud.</p>
+          <p>A thirty-second check-in asks about hunger, food noise, and energy. Fourteen days in view can show a drift before the scale makes the drift loud.</p>
           <p>A protein floor stands in place of a loss target. The floor is figured from goal weight at the low end of the strength program range. Muscle still deserves daily care.</p>
           <p>Write a plan in your own words for a day the average moves outside the band. A calm plan written early beats a frightened decision written late. The app only keeps your words.</p>
           <p>The maintenance summary gathers weight trend, protein, movement, and check-ins. Take the summary to your prescriber where a dose or health question needs a clinician.</p>
@@ -2139,7 +2145,7 @@
           <p>A season opens with one tap, and the open fold shows the records inside the span. Folding changes the view only. No record moves, and no record is copied or hidden.</p>
           <p>Seasons reach all the way back to your first record. No month cutoff stands in the way, and the earliest span stands in the list beside the newest one.</p>
           <p>The search at the head of the Weight seasons searches all your records on this device. Folding a season never removes a record from search, from a chart, or from a backup.</p>
-          <p>The doctor visit summary stands as the one place every record stands together. Choose a date range, and the summary gathers weight, shots, side effects, and movement for your clinician. Each open season also carries a door that prepares a prescriber summary for that season alone.</p>
+          <p>The whole record stands together in the doctor visit summary. Choose a date range, and the summary gathers weight, shots, side effects, and movement for your clinician. Each open season also carries a door that prepares a prescriber summary for that season alone.</p>
           <p>Every record in its place, and the whole story together.</p>
         </details>
       </details>
@@ -2159,7 +2165,7 @@
           <p>Tap Download backup. Where your phone offers a share sheet, the backup can go straight to your own files, to Drive, or to your email.</p>
           <p>Where no share sheet stands, the file downloads to your Downloads folder.</p>
           <p>Your records, your shopping list, and your pantry staples all ride inside the backup file.</p>
-          <p>The app also keeps copies inside the app as you log, and the app holds the three newest copies. Each copy stands in this section with a Restore button. Photo pictures stay out of the copies inside the app to save room, and a downloaded backup file holds the photos in full.</p>
+          <p>The app also keeps copies inside the app as you log, and the app holds the three newest copies. Each copy stands in this section with a Restore button. Photos stay out of the copies inside the app to save room, and a downloaded backup file holds the photos in full.</p>
           <p>To restore, tap Restore backup and pick the backup file from your files or Downloads. The app reads the file first and names what the file holds before anything changes.</p>
           <p>A restore replaces the records on this device with the records in the backup. The app keeps a safety copy of your current records first, and the safety copy stands in the same list, so a mistaken restore can be undone.</p>
           <p>On a new phone, the first setup offers a door for a backup from an old phone. The same backup file restores there, and your records stand in the same place.</p>
@@ -2173,24 +2179,25 @@
       <details class="help-fold"><summary>Reset to defaults and Start over</summary>
         <p>The Settings screen carries two different reset controls, and the two do different work. <strong>Reset to defaults</strong> restores the personalization layer only: your movement presets, your Today card choices and order, and your targets go back to the app's starting values.</p><p>The reset never touches logged entries, history, recipes, or plans. <strong>Start over</strong> wipes everything the app holds on this device: every logged entry, your settings, your Companion history, and the stored records, and the app returns to its first-run state.</p><p>Your records live only on this device, so a start over cannot be undone. Export a backup first if you want to keep a copy. The Start over screen offers the export before the confirmation step, and the wipe asks you to type START OVER before the final button works.</p>
       </details>
-      <details class="help-fold"><summary>Connecting the Companion</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Subscribe in the app, then open Settings and tap Connect Companion. If you subscribed in Google Play or the Apple App Store, you need no key: your subscription connects the Companion on its own. An access key provided for review or support can be entered in Settings under Wellness Companion access.</p></details>
+            <details class="help-fold"><summary>A warmer voice for the Companion</summary><p class="muted" style="margin:var(--paragraph-gap) 0">The Companion speaks with a voice on your phone, and your phone carries more voices than the voice you hear first. A warmer voice waits in your phone Settings, free to download. After the download, open Settings in the app, under Your Companion, and choose the new voice in the Companion voice list.</p><p class="muted" style="margin:var(--paragraph-gap) 0">On an iPhone, open Settings, then Accessibility, then Read &amp; Speak, then Voices, then English. Choose a voice such as Ava, and download the Premium version of the voice where the Premium version stands offered. The Enhanced version is the second choice where no Premium version stands offered. The download is free. Where the phone offers the downloaded voice to web apps, the voice then stands in the app list, and the picker chooses the Premium voice first and the Enhanced voice second. On an iPhone the phone may not offer a downloaded voice to web apps; the Companion then speaks with the best voice the phone offers.</p><p class="muted" style="margin:var(--paragraph-gap) 0">On an Android phone, open Settings, then Accessibility, then Text-to-speech output. Open the settings for the speech engine the phone uses, and install voice data where the engine offers the install. Choose a voice you like, then return to the app and choose the voice in the Companion voice list in Settings.</p></details>
+      <details class="help-fold"><summary>Connecting the Companion</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Subscribe in the app, then open Settings and tap Connect Companion. Your subscription connects the Companion on its own.</p></details>
       <details class="help-fold"><summary>How to resubscribe</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Resubscribe in the store where your subscription began: Google Play today. The Apple App Store release is planned for February 2027. The subscription reconnects the Companion on its own, and there is no key to enter.</p></details>
       <details class="help-fold"><summary>What the trial and subscription cover</summary><p class="muted" style="margin:var(--paragraph-gap) 0">In the store app, the 30-day free trial opens logging and the Wellness Companion on either plan, monthly or yearly. On the website, logging stays open unless a subscription on this device is known to have ended. The demo is a sample with sample data and no trial.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The subscription covers logging and the Companion. A failed payment keeps access through the store grace period of 7 days.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Where a subscription ends, logging pauses at every door alike: shots, food, water, movement, steps, mood, weight, photos, journal, side effects, and recipes.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Your records never pause. Reading, history search, the archive, every export, backup, restore of your own backup, and delete stay open forever, subscribed or not. Rest and breathing and meditation stay open too, because kindness is not logging.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Offline never locks you out wrongly. The app keeps the last word the store gave, and silence is never treated as an ending.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Resubscribe whenever you wish. The same records stand in the same place, with no guilt screen and no price trick.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The rate a member joins at is the rate the member keeps. A price change reaches new members only.</p></details>
       <details class="help-fold"><summary>The Kitchen library, counted honestly</summary><p class="muted" style="margin:var(--paragraph-gap) 0">The Kitchen holds 236 recipes: 209 meals and snacks, plus 27 mocktails, dressings, marinades, and spices. The count is never 236 meals.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Ten duplicate recipes were retired in this update and ten new recipes took the room. A copy you saved to My recipes stays yours, picture and all, and logged history keeps the figures you logged.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Greek Salad became Greek Chicken Salad, because the recipe holds chicken and the name should say so.</p></details>
       <details class="help-fold"><summary>How scanning works</summary><h4>What leaves your phone</h4><p class="muted" style="margin:var(--paragraph-gap) 0">Barcode scan: the barcode number goes to FatSecret through our service and to Open Food Facts directly, and the two records are cross-checked before anything logs, and the services return the product record. The values come from the product record and may be wrong.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Food search checks USDA FoodData Central, Open Food Facts, and FatSecret. Your search words go to Open Food Facts directly, and to USDA FoodData Central and FatSecret through our service, to run the lookup.</p><h4>When the app logs</h4><p class="muted" style="margin:var(--paragraph-gap) 0">Nothing logs on its own. A record the two databases agree on waits on the scan screen with the serving values filled in and any allergen warning standing with the record, and the record logs only after your label check and your tap on Log this food. Undo then stands on Today.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The barcode check also stands in short form on the scanner screen. Every record, agreeing or not, carries the check on the scan result, before you tap Log this food.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Every path asks first. Food search and Your foods fill the food form when you tap a result, and nothing logs until you check the values and tap Save. Food typed by hand follows the same form and the same Save, and a food name spoken aloud runs the same search.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The barcode follows the same rule: the cross-check and allergen warnings come first, your label check comes next, and your tap logs the food.</p><h4>When the app stops and asks</h4><p class="muted" style="margin:var(--paragraph-gap) 0">A disagreement between FatSecret and Open Food Facts, a missing macro, or an implausible record never logs on its own: the scan screen shows both records where both stand and asks for your label check.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A barcode already in Your foods is rechecked against FatSecret first, and a conflict holds for the same label check, so a bad first record cannot repeat in silence.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A record with only per 100 g values, a record carrying one of your allergens, or a record with nothing to log waits on the scan screen: check the food, scale or fill the grams, then tap Log this food.</p><h4>The label governs</h4><p class="muted" style="margin:var(--paragraph-gap) 0">Check every scanned record against the package label before you log the record, and edit or undo the entry where a record still proves wrong. When the record and the label disagree, the label governs.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The Wellness Companion answers with Meta&#x27;s Llama 3.3 70B model. The GLP-1 Tracker is continually refined with feedback, to make a better product and a better experience. Your chats are never used to train a model.</p></details>
       <details class="help-fold"><summary>Today, simplified: macros, water, and the host line</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Protein and food leads with protein against your target, where a target exists, and fiber. Calories, carbs, and fat stand on the face of the same card and in Your week, and the quick adjustments stand in the fold below the figures. No record or target changed when the separate Macros card left.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Water starts with a small glass, a glass, or a bottle. The exact amount, the slider, and the entries stand in the fold below.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The water goal starts at 92 oz. The starting number is a personal starting goal, not a recommended amount, and no medical claim stands behind the number. Set any number in Settings, under Daily targets, and change the number whenever the goal stops suiting your day.</p><p class="muted" style="margin:var(--paragraph-gap) 0">One host line stands under the greeting: a shot errand, a welcome back, or the affirmation. On a shot errand day or a welcome back day, the day's affirmation stands on the line directly under the host line, so the affirmation stands on Today every day. Severe symptoms and a paused subscription silence the line.</p></details>
       <details class="help-fold"><summary>Unsaved drafts, exactly</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Some unfinished forms wait on this device when you leave. The waiting draft is named on Today, with Resume and Discard, and Discard asks first. Nothing unsaved leaves the device.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Drafts wait for these forms: food, shot, pill dose, weigh-in, measurements, journal, side effect, strength entry, your own recipe, a pasted recipe, and a message to the Companion you did not send.</p><p class="muted" style="margin:var(--paragraph-gap) 0">These do not wait yet, so finish or save them before you leave: recipe ingredient rows and a recipe photo, the custom strength plan and routine editor, and the maintenance check-in and written plan.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A barcode result waiting for your label check, an inline edit of a saved entry, steps and quick inline adds, first setup, and the support chat also do not wait yet.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Saved records are a different thing from drafts. A saved record stands until you edit or delete the record, and backups carry saved records, never drafts.</p></details>
-      <details class="help-fold"><summary>Back up</summary><p class="muted" style="margin:var(--paragraph-gap) 0">In Settings, under Backup &amp; restore, tap Download backup. The app also keeps a copy inside it, and makes automatic copies. The backup file and the copies inside the app hold your shopping list and your pantry staples too, so a restore brings them back with your records.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A backup reminder stands in the Backup and restore section of Settings when no backup file has been made for more than thirty days, or when no backup file has been made yet. The reminder carries a Download backup button, and the Remind me in 30 days button in the same section quiets the reminder for thirty days.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The reminder stands in the app when the app is open. The app cannot remind you while the app stays closed.</p></details>
-      <details class="help-fold"><summary>Your seasons</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Your seasons fold each section of your record into spans you can open one at a time: by dose, or by month. Weight seasons stand on the Weight tab and carry weigh-ins only. Shot seasons stand on the Shots tab and carry shots and pills only. Side effect seasons stand on the Side Effects tab and carry side effects only. Journal seasons stand on the Journal tab and carry journal entries only. Journal entries never stand in the doctor visit summary. Sharing a journal entry stays an act you take entry by entry. The doctor visit summary stands as the one place every record stands together. Nothing is moved or hidden. Every chart, search, and backup always holds everything, folded or open.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The search at the head of the room searches all your records on this device: symptoms, journal, food, doses, movement, your own recipes, and dates. Photographs, Companion chats, and the Kitchen library are not searched there. The Kitchen has its own search in the Kitchen.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Each open season carries a door that prepares a prescriber summary for that season alone.</p></details>
+      <details class="help-fold"><summary>Back up</summary><p class="muted" style="margin:var(--paragraph-gap) 0">In Settings, under Backup &amp; restore, tap Download backup. The app also keeps a copy inside the app and makes automatic copies. The backup file and the copies inside the app hold your shopping list and your pantry staples too, so a restore brings them back with your records.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A backup reminder stands in the Backup and restore section of Settings when no backup file has been made for more than thirty days, or when no backup file has been made yet. The reminder carries a Download backup button, and the Remind me in 30 days button in the same section quiets the reminder for thirty days.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The reminder stands in the app when the app is open. The app cannot remind you while the app stays closed.</p></details>
+      <details class="help-fold"><summary>Your seasons</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Your seasons fold each section of your record into spans you can open one at a time: by dose, or by month. Weight seasons stand on the Weight tab and carry weigh-ins only. Shot seasons stand on the Shots tab and carry shots and pills only. Side effect seasons stand on the Side Effects tab and carry side effects only. Journal seasons stand on the Journal tab and carry journal entries only. Journal entries never stand in the doctor visit summary. Sharing a journal entry stays an act you take entry by entry. Every other record stands together in the doctor visit summary. Nothing is moved or hidden. Every chart, search, and backup always holds everything, folded or open.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The search at the head of the room searches all your records on this device: symptoms, journal, food, doses, movement, your own recipes, and dates. Photographs, Companion chats, and the Kitchen library are not searched there. The Kitchen has its own search in the Kitchen.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Each open season carries a door that prepares a prescriber summary for that season alone.</p></details>
       <details class="help-fold"><summary>Restore</summary><p class="muted" style="margin:var(--paragraph-gap) 0">In Settings, under Backup &amp; restore, tap Restore backup, then pick On My iPhone or Downloads. Or restore from a copy inside the app.</p></details>
       <details class="help-fold"><summary>Archive</summary><p class="muted" style="margin:var(--paragraph-gap) 0">In Your foods, tap Archive to move a food out of the list. Tap Archived foods to see them, Restore to bring one back, or the x to delete one for good. Archiving never deletes a food.</p></details>
-      <details class="help-fold"><summary>How weight works</summary><p class="muted" style="margin:var(--paragraph-gap) 0">A weigh-in is one reading on one day, and one reading is never a verdict. The trend across weeks is the record that means something, and the chart draws every weigh-in you logged, flat weeks included.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Day to day, the scale moves with water as much as with anything else. Salt, a larger meal, constipation, sore muscles, travel, and the menstrual cycle can all hold water for a few days.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Stored carbohydrate, glycogen, holds water with the glycogen. Eating less carbohydrate for a few days can drop water fast, and eating more again can bring the water back. Neither move is fat gained or lost overnight.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Weighing at the same time of day, on the same scale, in about the same clothing keeps readings comparable. Daily weighing suits some people and wears on other people. Weekly readings draw the same trend.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The pace is the change between your first and last weigh-ins, divided by the weeks between those two weigh-ins. The goal date counts the weeks left at that pace, starting today, and the date shows only while the pace is a loss and the goal stands ahead.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Both figures are simple averages from your own weigh-ins, not a clinical measure and not a promise. Early weeks often move faster than later weeks, so a lifetime average can read kinder or harsher than this month.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Your goal weight is yours, set in Settings and changeable at any time. The healthy range beside BMI is a population range for your height, never an assignment, and the GLP-1 Tracker never sets your goal for you.</p><p class="muted" style="margin:var(--paragraph-gap) 0">In maintenance, a band replaces the single goal: a low and a high weight you choose. The Weight view reads your seven day average, the weigh-ins dated in the seven days ending today, against the band in clear words.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A week with no weigh-in reads the latest weigh-in instead, and the line says which reading stands. Inside, above, or below carries no alarm and no advice. Your written plan decides what a move outside the band means.</p><p class="muted" style="margin:var(--paragraph-gap) 0">No daily verdict stands anywhere in the GLP-1 Tracker. A missed weigh-in is not going backwards, a higher reading is not a failure, and the record is complete at the pace you keep the record.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The pace, average, and band working stands in the open above, figured only from weigh-ins you logged.</p><h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Sources</h4><ul><li>Centers for Disease Control and Prevention, About Body Mass Index (BMI), cdc.gov/BMI/about.</li></ul></details>
+      <details class="help-fold"><summary>How weight works</summary><p class="muted" style="margin:var(--paragraph-gap) 0">A weigh-in is one reading on one day, and one reading is never a verdict. The trend across weeks is the record that means something, and the chart draws every weigh-in you logged, flat weeks included.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Day to day, the scale moves with water as much as with anything else. Salt, a larger meal, constipation, sore muscles, travel, and the menstrual cycle can all hold water for a few days.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Stored carbohydrate (glycogen) holds water. Eating less carbohydrate for a few days can drop water fast, and eating more again can bring the water back. Neither move is fat gained or lost overnight.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Weighing at the same time of day, on the same scale, in about the same clothing keeps readings comparable. Daily weighing suits some people and wears on other people. Weekly readings draw the same trend.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The pace and the goal date are figured from your first and last weigh-ins, and the working stands in the Help fold named How the pace and goal date are figured. The date shows only while the pace is a loss and the goal stands ahead.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Both figures are simple averages from your own weigh-ins, not a clinical measure and not a promise. Early weeks often move faster than later weeks, so a lifetime average can read kinder or harsher than this month.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Your goal weight is yours, set in Settings and changeable at any time. The healthy range beside BMI is a population range for your height, never an assignment, and the GLP-1 Tracker never sets your goal for you.</p><p class="muted" style="margin:var(--paragraph-gap) 0">In maintenance, a band replaces the single goal: a low and a high weight you choose. The Weight view reads your seven-day average, the weigh-ins dated in the seven days ending today, against the band in clear words.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A week with no weigh-in reads the latest weigh-in instead, and the line says which reading stands. Inside, above, or below carries no alarm and no advice. Your written plan decides what a move outside the band means.</p><p class="muted" style="margin:var(--paragraph-gap) 0">No daily verdict stands anywhere in the GLP-1 Tracker. A missed weigh-in is not going backwards, a higher reading is not a failure, and the record is complete at the pace you keep the record.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The pace, average, and band working stands in the open above, figured only from weigh-ins you logged.</p><h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Sources</h4><ul><li>Centers for Disease Control and Prevention, About Body Mass Index (BMI), cdc.gov/BMI/about.</li></ul></details>
       <details class="help-fold"><summary>How BMI works</summary><p class="muted" style="margin:var(--paragraph-gap) 0">BMI, body mass index, is weight relative to height, and two numbers are the whole working. Metric: BMI equals weight in kilograms divided by height in meters squared.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Imperial, the form the GLP-1 Tracker figures: BMI equals 703 times weight in pounds, divided by height in inches squared. The 703 is the standard unit conversion, and the two forms agree.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Your height comes from Settings, in feet and inches, and both parts must stand before a BMI shows. Your weight is your latest logged weigh-in, and the line names the weight and height used, so you or your doctor can verify the figure by hand.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The healthy range in pounds runs the formula backward: BMI times your height in inches squared, divided by 703, at 18.5 and at 24.9. The range is rounded to whole pounds on the card.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Adult categories, the CDC and World Health Organization bands: underweight below 18.5, healthy weight 18.5 to 24.9, overweight 25 to 29.9, obesity 30 and above, in Class I 30 to 34.9, Class II 35 to 39.9, and Class III 40 and above.</p><p class="muted" style="margin:var(--paragraph-gap) 0">BMI is a screening measure, never a diagnosis and never a measure of worth. The CDC says BMI does not directly measure body fat and cannot distinguish fat mass from lean body mass, muscle and bone included.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A person carrying a great deal of muscle can land in the overweight or obesity band with little excess fat. A person who has lost muscle, as can happen with age or illness, can read healthy while carrying more fat than the number suggests.</p><p class="muted" style="margin:var(--paragraph-gap) 0">BMI says nothing about where fat sits, and location matters to health. Age and sex change body composition at the same BMI, and the same BMI can carry different body fat and different risk across ethnic groups, which the standard bands do not adjust for.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Pregnancy, and bodies under 20, read BMI differently again. The GLP-1 Tracker is built for adults on GLP-1 medicine and shows the adult bands only.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Read BMI beside the records that see more: your trend, your waist measurement where you keep the measurement, your strength, and how you feel. Questions about what your number means for your health belong with your care team, who can see the whole person.</p><h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Sources</h4><ul><li>Centers for Disease Control and Prevention, About Body Mass Index (BMI), cdc.gov/BMI/about.</li><li>Centers for Disease Control and Prevention, BMI Frequently Asked Questions, cdc.gov/bmi/faq.</li><li>Categories follow the World Health Organization classification that the CDC uses.</li></ul></details>
       <details class="help-fold"><summary>How the pace and goal date are figured</summary><p class="muted" style="margin:var(--paragraph-gap) 0">The pace is the change between your first and last weigh-ins, divided by the weeks between those two weigh-ins. The goal date counts the weeks left at that pace, starting today. Both figures are simple averages from your own weigh-ins, not a clinical measure.</p></details>
-      <details class="help-fold"><summary>The Strength preservation program</summary><p class="muted" style="margin:var(--paragraph-gap) 0">The program pairs two habits that protect muscle while the medicine works: enough protein, and regular resistance training.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Protein: the program sets your range from your latest weigh-in, at 1.0 to 1.2 grams per kilogram of body weight a day. At 180 lbs, that range is 82 to 98 grams a day. The Set my protein goal button on the program card sets your daily protein goal to the middle of your range.</p><p class="muted" style="margin:var(--paragraph-gap) 0">You can change the goal at any time in Settings, under Daily targets, where the range and its basis are shown.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Training: joining the program makes the Home resistance routine your strength plan. The routine runs Monday, Wednesday, and Friday with bands and bodyweight, no gym needed. The routine lives in Fitness, under Plan the week, and each day logs like any other strength day.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Leaving the program turns the program off and leaves the strength plan in use as the plan in use.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Why muscle matters: about 25 percent of the weight lost on Zepbound can be lean mass, not just fat. For semaglutide, the STEP-1 DXA subset found about 40 percent. Lean mass includes water and organ tissue along with muscle, so lean mass is not pure muscle.</p><h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Sources</h4><ul><li>Look et al., SURMOUNT-1 body composition substudy, Diabetes, Obesity and Metabolism, 2025 (PMID 39996356).</li><li>Wilding et al., STEP-1, New England Journal of Medicine, 2021 (PMID 33567185).</li><li>Protein range: PROT-AGE Study Group, Journal of the American Medical Directors Association, 2013.</li></ul></details>
-      <details class="help-fold"><summary>When appetite goes quiet</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Some days food sounds like work. A small plate eaten slowly is a good day, not a failed one, and the Light Meals and Snacks shelves were built for exactly those days. Protein first while appetite is strongest helps the plate do the most good, and a drinkable option such as a smoothie or a blended soup counts as a meal.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The pattern to notice is days in a row of barely eating, or meals skipped so often that protein and energy stay far under what your body needs. The GLP-1 Tracker cannot set that amount for you, and the GLP-1 Tracker will not scold you about the amount.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Your records make the pattern easy to see and easy to show. Bring the records to your prescriber or dietitian and let a person who knows your history help you decide what enough looks like, and whether the dose, the timing or the plate should change.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Feeling unwell, unable to keep fluids down, or worried about how little you are eating are all reasons to contact your care team sooner rather than waiting for a routine visit.</p></details>
+      <details class="help-fold"><summary>The Strength preservation program</summary><p class="muted" style="margin:var(--paragraph-gap) 0">The program pairs two habits that support muscle while the medicine works: enough protein, and regular resistance training.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Protein: the program sets your range from your latest weigh-in, at 1.0 to 1.2 grams per kilogram of body weight a day. At 180 lbs, that range is 82 to 98 grams a day. The Set my protein goal button on the program card sets your daily protein goal to the middle of your range.</p><p class="muted" style="margin:var(--paragraph-gap) 0">You can change the goal at any time in Settings, under Daily targets, where the range and its basis are shown.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Training: joining the program makes the Home resistance routine your strength plan. The routine runs Monday, Wednesday, and Friday with bands and bodyweight, no gym needed. The routine lives in Fitness, under Plan the week, and each day logs like any other strength day.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Leaving the program turns the program off and leaves the strength plan in use as the plan in use.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Why muscle matters: about 25 percent of the weight lost on Zepbound can be lean mass, not just fat. For semaglutide, the STEP-1 DXA subset found about 40 percent. Lean mass includes water and organ tissue along with muscle, so lean mass is not pure muscle.</p><h4 style="margin:var(--sp-16px) 0 var(--sp-8px)">Sources</h4><ul><li>Look et al., SURMOUNT-1 body composition substudy, Diabetes, Obesity and Metabolism, 2025 (PMID 39996356).</li><li>Wilding et al., STEP-1, New England Journal of Medicine, 2021 (PMID 33567185).</li><li>Protein range: PROT-AGE Study Group, Journal of the American Medical Directors Association, 2013.</li></ul></details>
+      <details class="help-fold"><summary>When appetite goes quiet</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Some days food sounds like work. A small plate eaten slowly is a good day, not a failed one, and the Light Meals and Snacks shelves were built for exactly those days. Protein first while appetite is strongest helps the plate do the most good, and a drinkable option such as a smoothie or a blended soup counts as a meal.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The pattern to notice is days in a row of barely eating, or meals skipped so often that protein and energy stay far under what your body needs. The GLP-1 Tracker cannot set that amount for you, and the GLP-1 Tracker will not scold you about the amount.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Your records make the pattern easy to see and easy to show. Bring the records to your prescriber or dietitian and let a person who knows your history help you decide what enough looks like, and whether the dose, the timing or the plate should change.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Feeling unwell, unable to keep fluids down, or worried about how little you are eating are all reasons to contact your care team instead of waiting for a routine visit.</p></details>
       <details class="help-fold"><summary>A note on bubbles</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Most of the mocktail glasses are sparkling. Bubbles fill some people up fast and sit badly on a tender stomach day. Still water, half sparkling, or a glass left to settle for a few minutes keeps the flavor and softens the fizz.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Carbonation is a comfort question, and the answer is personal. Some people on GLP-1 medicine find sparkling drinks filling, gassy or hard to finish, especially near a meal or in the days after a dose. Other people enjoy the fizz and notice nothing. Neither answer is wrong.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Every sparkling recipe here works still. Use cold still water in the same amount, mix half sparkling and half still, or pour the glass and let the glass settle before drinking. A mocktail is a pleasure, not a meal, and a glass that fills you up before dinner has done the opposite of the job.</p><p class="muted" style="margin:var(--paragraph-gap) 0">If drinks or meals keep coming back up, or nausea is running your days, tell your prescriber. The GLP-1 Tracker can show the pattern. The decision belongs with your care team.</p></details>
-      <details class="help-fold"><summary>Maintenance mode</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Maintenance mode is for the stage after weight loss, when the goal is holding near your current weight. Your weight, protein, and movement tracking carries on as before. The Weight tab stops projecting a goal date and the goal milestone card steps aside, because the goal in maintenance is holding steady.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The mode starts when you mark a dose change on a logged shot or pill: My dose went down, or This was my last dose.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A dose that went down, and the Settings switch, start the mode with the dose continuing: the next shot countdown, the site rotation guide, and the next pill line stay on schedule, because the next dose is still planned.</p><p class="muted" style="margin:var(--paragraph-gap) 0">After a last dose, the next shot countdown, the site rotation guide, and the next pill line pause, because no next dose is planned.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Maintenance mode follows what you and your prescriber decided. The GLP-1 Tracker never advises changing or stopping a dose, and the mode never recommends a taper. Questions about doses belong to your prescriber.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The mode is a switch, not a one-way door. The switch is in Settings, under Your goals, and the switch turns the mode on or off at any time. The Shots tab card carries a switch back as well.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Switching loses nothing: your records stay, and switching back restores the goals and targets you had before, exactly as they were. Editing or deleting the entry that carried the mark does not change the mode.</p><p class="muted" style="margin:var(--paragraph-gap) 0">In maintenance you can set a weight band on the Weight tab: a range around the weight you are holding. The Weight view reads your seven day average against the band in clear words, with no alarm and no advice attached, and the band can be edited or cleared at any time.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The maintenance card carries the rest: a thirty second check-in for hunger, food noise, and energy, with the last fourteen days in view. A protein floor figured from your goal weight at the low end of the strength program range.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A written plan in your own words for the day the average moves outside the band. And a maintenance summary you can hand your prescriber, covering your weight trend, protein, movement, and check-ins since your last dose.</p><p class="muted" style="margin:var(--paragraph-gap) 0">What changes in maintenance mode: on a maintenance dose, the shot schedule stays alive, and the countdown, the site rotation guide, and the next-dose lines carry on. After a last dose, the shot prompts and the next-dose lines pause, because no next dose is planned.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The Weight tab carries a weight band, and the Weight view reads your seven day average against the band.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The maintenance card carries a thirty second check-in for hunger, food noise, and energy, with the trend across your last fourteen days. A protein floor stands in place of the loss target. A written plan in your own words for the day the average moves outside the band. And a maintenance summary for your prescriber.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The mode switches back off in Settings, under Your goals, or with the Return to regular tracking button on the maintenance card.</p></details>
+      <details class="help-fold"><summary>Maintenance mode</summary><p class="muted" style="margin:var(--paragraph-gap) 0">Maintenance mode is for the stage after weight loss, when the goal is holding near your current weight. Your weight, protein, and movement tracking carries on as before. The Weight tab stops projecting a goal date and the goal milestone card steps aside, because the goal in maintenance is holding steady.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The mode starts when you mark a dose change on a logged shot or pill: My dose went down, or This was my last dose.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A dose that went down, and the Settings switch, start the mode with the dose continuing: the next shot countdown, the site rotation guide, and the next pill line stay on schedule, because the next dose is still planned.</p><p class="muted" style="margin:var(--paragraph-gap) 0">After a last dose, the next shot countdown, the site rotation guide, and the next pill line pause, because no next dose is planned.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Maintenance mode follows what you and your prescriber decided. The GLP-1 Tracker never advises changing or stopping a dose, and the mode never recommends a taper. Questions about doses belong to your prescriber.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The mode is a switch, not a one-way door. The switch is in Settings, under Your goals, and the switch turns the mode on or off at any time. The Shots tab card carries a switch back as well.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Switching loses nothing: your records stay, and switching back restores the goals and targets you had before, exactly as they were. Editing or deleting the entry that carried the mark does not change the mode.</p><p class="muted" style="margin:var(--paragraph-gap) 0">In maintenance you can set a weight band on the Weight tab: a range around the weight you are holding. The Weight view reads your seven-day average against the band in clear words, with no alarm and no advice attached, and the band can be edited or cleared at any time.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The maintenance card carries the rest: a thirty-second check-in for hunger, food noise, and energy, with the last fourteen days in view, and a protein floor figured from your goal weight at the low end of the strength program range.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The card also carries a written plan in your own words for the day the average moves outside the band, and a maintenance summary you can hand your prescriber, covering your weight trend, protein, movement, and check-ins since your last dose.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The mode switches back off in Settings, under Your goals, or with the Return to regular tracking button on the maintenance card.</p></details>
       <details class="help-fold"><summary>How the medication level estimate works</summary><p class="muted" style="margin:var(--paragraph-gap) 0">The estimate uses the published half-life of each medicine: about 5 days for tirzepatide, about 1 week for semaglutide, about 13 hours for liraglutide, and about 5 days for dulaglutide.</p><p class="muted" style="margin:var(--paragraph-gap) 0">Each dose rises to its peak over the first day or two, then fades by half every half-life, and the doses you took add up under the standard accumulation model, the model pharmacokinetics uses for repeated doses.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A dose marked Missed adds nothing to the estimate, and a dose marked Delayed counts on the day you logged the dose.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The half-lives come from the FDA prescribing information: the Zepbound and Mounjaro labels give tirzepatide a half-life of about 5 days, and the Wegovy and Ozempic labels give semaglutide a half-life of about 1 week, the Saxenda label gives liraglutide about 13 hours, and the Trulicity label gives dulaglutide about 5 days.</p><p class="muted" style="margin:var(--paragraph-gap) 0">A logged medicine that cannot be matched to a known half-life is figured at 5 days, and the level card says when that happens.</p><p class="muted" style="margin:var(--paragraph-gap) 0">The dashed part of the line past today is a projection. A marker shows the next dose day, from your shot pattern. Gold dots mark the days your dose changed.</p></details>
     </div>
     <button type="button" class="btn btn-primary" data-goto="today" style="width:100%">Back to Today</button>
@@ -2218,8 +2225,8 @@
     <textarea id="doctor-text" readonly rows="6" aria-label="Doctor visit summary text" style="width:100%;white-space:pre-wrap;font-size:var(--fs-0_9rem);line-height:1.6;background:var(--sage-tint);border:1px solid var(--sage-border);border-radius:12px;padding:var(--sp-14px) var(--sp-16px);font-family:inherit;resize:vertical;flex:0 1 auto;min-height:120px;overflow-y:auto"></textarea>
     <div class="form-actions" style="flex-wrap:wrap;flex:none">
       <button type="button" class="btn btn-primary" id="doctor-copy">Copy summary</button>
-      <button type="button" class="btn" id="doctor-download">Download (.txt)</button>
-      <button type="button" class="btn" id="doctor-pdf">Download (.pdf)</button>
+      <button type="button" class="btn" id="doctor-download">Download text</button>
+      <button type="button" class="btn" id="doctor-pdf">Download PDF</button>
       <button type="button" class="btn" id="doctor-se-all" hidden>Show every symptom in this range</button>
       <button type="button" class="btn" id="doctor-close">Close</button>
     </div>
@@ -2286,7 +2293,7 @@
     <div class="setup-step" data-step="1">
       <p style="margin:var(--paragraph-gap) 0"><strong>Text size</strong></p>
       <div class="v044-setup-sizes" role="group" aria-label="Text size"><button type="button" class="btn" id="setup-text-normal" aria-pressed="true">Default</button><button type="button" class="btn" id="setup-text-large" aria-pressed="false">Large</button></div>
-      <p style="margin:var(--paragraph-gap) 0"><strong>Your records stay on your device,</strong> and no one at New Chapter can see your entries. Only what you choose to send leaves, such as a Companion message, a food search, or a summary you share, beside anonymous app screen views without health entries or values. The full account stands in Privacy.</p>
+      <p style="margin:var(--paragraph-gap) 0"><strong>Your records stay on your device,</strong> and no one at New Chapter can see your entries. Only what you choose to send leaves, such as a Companion message, a food search, or a summary you share, along with anonymous app screen views without health entries or values. The full account stands in Privacy.</p>
       <p><button type="button" class="btn" id="setup-restore-door">I have a backup from my old phone</button></p>
       <p class="muted">The picker can look in Downloads, Files, or the place your email saved the backup. Restoring reads the counts back before anything is replaced.</p>
     </div>
@@ -2369,7 +2376,7 @@
       <label>Protein target (grams a day)
         <input type="number" id="setup-protein-goal" min="0" step="1" placeholder="Grams">
       </label>
-      <p class="muted" id="setup-protein-note" style="font-size:var(--fs-0_9rem)">The target is computed from your weight at 1.1 grams per kilogram, the middle of the 1.0 to 1.2 grams per kilogram range for protecting muscle during weight loss. Change it to anything you like.</p>
+      <p class="muted" id="setup-protein-note" style="font-size:var(--fs-0_9rem)">The target is computed from your weight at 1.1 grams per kilogram, the middle of the 1.0 to 1.2 grams per kilogram range for supporting muscle during weight loss. Change it to anything you like.</p>
     </div>
 
     <div class="setup-step hidden" data-step="10">
@@ -2399,12 +2406,11 @@
 
     <div class="setup-step hidden" data-step="12">
       <p style="margin:var(--paragraph-gap) 0"><strong>Your tracker is set up around your answers.</strong></p>
-      <div id="setup-plan-reveal"></div>
     </div>
 
     <div class="setup-step hidden" data-step="13">
       <p style="margin:var(--paragraph-gap) 0"><strong>Your free trial</strong></p>
-      <p style="margin:var(--paragraph-gap) 0">In Google Play, choose monthly at $5.99 a month or yearly at $39.99 a year, each with a 30-day free trial where Google Play offers the trial on the purchase sheet. The Play purchase sheet shows the exact plan, trial, and price before you confirm. Cancel anytime before the trial ends and you will not be charged.</p>
+      <p style="margin:var(--paragraph-gap) 0">In Google Play, choose monthly at $4.99 a month or yearly at $34.99 a year, each with a 30-day free trial where Google Play offers the trial on the purchase sheet. The Play purchase sheet shows the exact plan, trial, and price before you confirm. Cancel anytime before the trial ends and you will not be charged.</p>
       <p class="muted" style="margin:var(--paragraph-gap) 0">Subscribing happens in the app store on your phone. Finishing here charges nothing today. In the final 3 days of the trial, the app shows the exact date your paid plan starts, so the first charge never arrives as a surprise.</p>
       <p>The first week can feel strange. Rest is part of the work, and nothing here is behind.</p>
     </div>
@@ -2457,8 +2463,8 @@
     </div>
   </div>
 
-<script src="app.js?v=055" defer></script>
-<script src="support-agent.js?v=053" defer></script>
+<script src="app.js?v=065" defer></script>
+<script src="support-agent.js?v=059" defer></script>
 <script>
 // v000: on a first install there is no controlling worker yet, and the
 // new worker skips waiting and claims the page, which fires

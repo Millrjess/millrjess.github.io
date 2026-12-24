@@ -9,7 +9,7 @@
  * https://millerwebcare.com/tracker/
  *
  * Freshness strategy (S16/S17/S18/S19):
- * - The page requests styles.css?v=048 and app.js?v=048, so the precache
+ * - The page requests styles.css?v=060 and app.js?v=060, so the precache
  *   lists those exact versioned URLs; a bare "./app.js" would never match.
  * - App shell files (HTML, JS, CSS) are network-first with a cache fallback,
  *   so an installed app picks up new code instead of serving old code forever.
@@ -39,13 +39,13 @@
  *   a waiting worker to take over, then reloads; it never unregisters.
  */
 
-const CACHE_NAME = "new-chapter-tracker-v055";
+const CACHE_NAME = "new-chapter-tracker-v065";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=055",
-  "./app.js?v=055",
-  "./support-agent.js?v=053",
+  "./styles.css?v=065",
+  "./app.js?v=065",
+  "./support-agent.js?v=059",
   "./assets/js/zxing-browser.min.js",
   "./assets/js/jspdf.umd.min.js",
   "./manifest.json",

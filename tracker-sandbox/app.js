@@ -44,6 +44,10 @@ let lastValidateDropped = [];
 
 // Companion auth token storage (must be defined before any render calls)
 const TOKEN_KEY = "newChapterTracker.sandbox.authToken.v1";
+/* v063 cure round 12 (Dec 22, 2026, Jessica's direction): the access
+   key path stands disabled in this store build.
+   No key entered by link or by hand opens this build; store entitlement is the only door. The code stands inert behind this one constant, so the state is provable, not merely unused. */
+const ACCESS_KEY_ENABLED = false;
 function getAuthToken() {
   try {
     return localStorage.getItem(TOKEN_KEY) || "";
@@ -90,12 +94,13 @@ const DEFAULTS = {
     refillDate: "",
     goalWeight: "",
     startingWeight: null, // { value, date } frozen from the first weigh-in (K3); null until the first weigh-in
-    companionName: "", // v000: the Companion's chosen name; blank means the default "Wellness Companion"
+    companionName: "", // v000: the Companion's chosen name; blank means the default "Sasha", the name Jessica chose (December 22, 2026)
     companionAvatar: "gold", // v000: gold | sage | deep-gold; a saved sage-tile reads as gold, the disc retired v044
     theme: "sage", // v000: sage | dark | cream
     textSize: "normal", // v000: normal | large
     readAloud: false, // v000: read Companion replies aloud with the phone's own voice
-    companionVoice: "azure:en-US-JennyNeural", // v001: the chosen speech voice name; v114: "azure:..." picks an Azure voice; v118: Azure voices only, Jenny is the default
+    companionVoice: "", // v001: the chosen speech voice name; v062: a voice on the phone itself; blank resolves to the best voice the phone offers
+    companionVoiceRate: 1, // v063: the voice speed multiplier on the calm reading pace; set in Settings under Your Companion
     yourName: "", // v004: your own first name, for the greeting on Today; blank means just "Good morning."
     watchSymptoms: [], // v013: the side effects the user chose to watch in onboarding; the picks lead the Side Effects lists. Names only.
     movementPresets: null, // v016: the user's own Quick add presets [{ label, minutes, intensity }]; null means the shipped set (Walk 10, 20, 30)
@@ -107,11 +112,11 @@ const DEFAULTS = {
     customListRemoved: { symptoms: [], sites: [], moods: [], meals: [], medications: [], foods: [] }, // v041: removed custom entry ids per kind
     companionIncludeProfile: false, // v041: profile facts ride in a Companion message only where the person turned this choice on
     companionPromptsHidden: false, // v028 finding 7: the Companion prompt ideas row, hidden by the person's own choice
-    plannerFilters: [], // v021: the standing Meal Planner filter keys; every new plan starts from these
-    mealPlannerOpen: false, // v034 item 19: the Meal Planner card's remembered open choice; false and absent both read closed, so the card starts closed
+    plannerFilters: [], // v021 legacy: the Meal Planner filter keys, kept so old stores and backups keep their shape; the planner was removed and no plan reads them now
+    mealPlannerOpen: false, // v034 item 19 legacy: the Meal Planner card's remembered open choice, kept for store shape; the card was removed with the planner
     plannerFilterSet: ["glp1-friendly", "low-sodium", "no-refined-sugar"], // v023 item 39: the built-in filters in a new user's row; kidney friendly and low oxalate wait in the add list. A store written before this field existed keeps all five (see validateStore).
     customPlannerFilters: [], // v023: the user's own Meal Planner filters [{ id, label, excludeWords, sodiumMax, sugarMax, proteinMin }]
-    plannerSnack: true, // v021: the standing Meal Planner snack choice
+    plannerSnack: true, // v021 legacy: the Meal Planner snack choice, kept for store shape
     lastBackupAt: "", // v005: ISO timestamp of the last backup file made in Backup & restore (download or share); blank means no backup file yet. The stamp lives in settings so the stamp survives validation, and a restored file carries the stamp of the copy the file was made from.
     portionMemory: {}, // v006: the portion last chosen for a food, keyed by the food's lowercased name: { serving, grams, protein, carbs, fat, calories, at }. Offered first the next time the food is picked. On this device only, like everything else in the store.
     strengthProgram: "", // v025: "" or the date the user joined the Strength preservation program
@@ -121,7 +126,6 @@ const DEFAULTS = {
     cardStatesDay: null, // v044: null, or { date, open: { card id: true or false } }, the explicit Show and Hide taps for one local day only. A stored date that is not the local today reads empty, and the next tap overwrites the map whole. A view, never a diary.
     cardStatesRoom: {}, // v044: explicit open and closed taps for the standing rooms (charts, calendars, Body details, the maintenance workshop), { surface id: true or false }. fitnessRows keeps its own name and meaning.
     movementFavorites: [], // v044: move names the person favorited in Edit moves; personalisation only, never a record
-    whatYouCanDoSeen: false, // v044: the one time What you can do sheet was seen. The doorway wave sets the flag for a person who predates the sheet; the data layer only holds the shape.
     macroBalance: { protein: 35, carbs: 33, fat: 32 }, // v051: the shipped Nutrition Balance; the Target balance line reads the stored balance, never a partial target set
     todayLayoutVersion: 0, // v044: 0 names a store that predates the quiet doorway. todayCards null keeps the v043 meaning until the doorway wave maps the layout once, with the notice.
     fiberGoal: "", // v044: optional daily fiber goal in grams; blank means none, no default, no judgment. The fiber line stands without a target until the person asks for one.
@@ -164,7 +168,8 @@ const COMPANION_AVATARS = {
   "sage": { label: "Sage lotus", filter: "avatar-sage", tile: false },
   "deep-gold": { label: "Deep gold lotus", filter: "avatar-deep-gold", tile: false }
 };
-const COMPANION_DEFAULT_NAME = "Wellness Companion";
+const COMPANION_DEFAULT_NAME = "Sasha"; // December 22, 2026: the default name Jessica chose; the user may set another name in Settings
+const COMPANION_LEGACY_DEFAULT = "Companion"; // v065: the app's own generic label, which an earlier build wrote into the setting as a default; the load path treats the value as no name saved
 function companionDisplayName() {
   const n = (store.settings.companionName || "").trim();
   return n ? n : COMPANION_DEFAULT_NAME;
@@ -276,9 +281,7 @@ function setCardRoomOpen(id, open) {
    draft is unfinished, so neither rides a backup, a snapshot, or the
    generation guard, and scroll never serializes the whole record. The
    demo and sandbox inherit their own LS_KEY by construction. */
-const RESUME_KEY = LS_KEY + ".resume.v1";
 const DRAFTS_KEY = LS_KEY + ".drafts.v1";
-const RESUME_PANELS = ["today", "progress", "shots", "weight", "journal", "side-effects", "recipes", "chat", "settings", "help"];
 function cleanPlainValues(v, depth) {
   if (!v || typeof v !== "object" || Array.isArray(v)) return {};
   const out = {};
@@ -291,45 +294,6 @@ function cleanPlainValues(v, depth) {
     else if (depth > 0 && typeof x === "object") out[k] = cleanPlainValues(x, depth - 1);
   }
   return out;
-}
-function cleanResumeState(v) {
-  if (!v || typeof v !== "object" || Array.isArray(v) || v.v !== 1) return null;
-  if (!Number.isFinite(v.leftAt) || v.leftAt <= 0 || !isValidDateStr(v.leftLocalDate)) return null;
-  if (!RESUME_PANELS.includes(v.panel)) return null;
-  const num = (x) => Number.isFinite(x) ? Math.max(-100000, Math.min(1000000, x)) : 0;
-  return {
-    v: 1, leftAt: v.leftAt, leftLocalDate: v.leftLocalDate,
-    reloadIntent: Number.isFinite(v.reloadIntent) && v.reloadIntent > 0 ? v.reloadIntent : null,
-    panel: v.panel,
-    viewedDate: isValidDateStr(v.viewedDate) ? v.viewedDate : v.leftLocalDate,
-    anchorId: typeof v.anchorId === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(v.anchorId) ? v.anchorId : "",
-    anchorOffset: num(v.anchorOffset), scrollY: Math.max(0, num(v.scrollY)),
-    room: cleanPlainValues(v.room, 1),
-    folds: Array.isArray(v.folds) ? v.folds.filter((f) => typeof f === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(f)).slice(0, 20) : [],
-  };
-}
-/* One pure decision, gated with a fake clock. v051 law, at
-   Jessica's direction: a saved place resumes exact, without
-   asking, however long the app stood closed and whatever day the
-   place was left on. The thirty minute doorway law stands retired.
-   A first launch carries no saved place and opens on Today plain,
-   and a damaged place opens on Today plain, so a damaged place can
-   never take a draft down. Drafts are read apart, and the draft
-   line stands wherever a draft waits. */
-function decideResume(state, nowMs, localDate, hasDraft) {
-  const draftLine = hasDraft === true;
-  const s = cleanResumeState(state);
-  if (!s || !Number.isFinite(nowMs) || !isValidDateStr(localDate))
-    return { action: "today", returnLine: false, draftLine, reason: "no-state" };
-  return { action: "resume", returnLine: false, draftLine, reason: "remembered-place" };
-}
-function readResumeState() {
-  try { return cleanResumeState(JSON.parse(localStorage.getItem(RESUME_KEY) || "null")); } catch { return null; }
-}
-function writeResumeState(state) {
-  const s = cleanResumeState(state);
-  if (!s) return false;
-  try { localStorage.setItem(RESUME_KEY, JSON.stringify(s)); return true; } catch { return false; }
 }
 function cleanDrafts(v) {
   if (!v || typeof v !== "object" || Array.isArray(v) || v.v !== 1 || !v.drafts || typeof v.drafts !== "object" || Array.isArray(v.drafts)) return null;
@@ -379,7 +343,7 @@ var V044_CLOSED = ["feel-card", "foods-card", "nutrient-week-card"];
 var V044_HAD_STORE = false; try { V044_HAD_STORE = localStorage.getItem(LS_KEY) !== null; } catch (e) {}
 var v044FeelUndo = null, v044FeelStatus = "", v044HiddenAt = null, v044Baselines = {}, v044SetupGrouped = false;
 function v044El(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
-function v044DayName(iso) { var p = String(iso).split("-"); var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); return d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }); }
+function v044DayName(iso) { var p = String(iso).split("-"); var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); return d.toLocaleDateString("en-US", { weekday: "long" }) + ", " + nbspDate(d.toLocaleDateString("en-US", { month: "long", day: "numeric" })); }
 function v044ApplySix() {
   store.settings.todayCards = { order: V044_SIX.concat(TODAY_CARD_IDS.filter(function (id) { return !V044_SIX.includes(id); })),
     hidden: TODAY_CARD_IDS.filter(function (id) { return !V044_SIX.includes(id) && !TODAY_CORE_IDS.includes(id); }) };
@@ -407,10 +371,12 @@ function v044EnsureDoorwayDom() {
   box.innerHTML = '<p class="greeting-line" id="greeting-line" aria-live="off"></p>' +
     '<div class="v044-host" id="v044-host"><p id="affirmation-text" aria-live="off"></p></div>' +
     '<p class="v044-affirmation-line" id="v044-affirmation-line" hidden></p>' +
+    '<p class="streak-line" id="streak-line" aria-live="off"></p>' +
     '<p class="v044-offline" id="v044-offline-line" role="status" hidden></p>' +
     '<div class="v044-line hidden" id="v044-return-line" role="status"></div>';
   var strip = document.getElementById("week-strip");
   if (strip && strip.parentNode === tab) strip.after(box); else tab.prepend(box);
+  if (typeof renderStreakLine === "function") renderStreakLine(); // v060: the streak line fills the moment its element stands
   window.addEventListener("online", v044OfflineSync); window.addEventListener("offline", v044OfflineSync);
 }
 function v044CardSummary(id) {
@@ -511,7 +477,7 @@ function v044FoldWords(cardId, roomId, label, ids) {
 }
 function v044WeightDetails() {
   v044FoldWords("weight-chart-card", "progress-details", "progress details", ["weight-milestones", "weight-per-week", "weight-goal-date", "weight-band-block"]);
-  v044FoldWords("med-level-card", "medication-details", "medication details", ["med-level-note", "med-level-more"]);
+  v044FoldWords("med-level-card", "medication-details", "medication details", ["med-level-more"]); // v060: the estimate sentence captions the graph and stands outside the fold (Jessica, Dec 20, 2026)
 }
 /* ----- the feel chooser: direct choice, clear never passes Severe ----- */
 function v044FeelWrite(symptom, level) {
@@ -594,7 +560,6 @@ var V044_FORMS = {
   "sideeffect-form": ["side-effects", "an unsaved side effect"], "strength-form": ["today", "an unsaved strength entry"],
   "recipe-form": ["recipes", "an unsaved recipe"], "paste-recipe-form": ["recipes", "an unsaved recipe"], "chat-form": ["chat", "a message to the Companion you did not send"]
 };
-var V044_PLACES = { progress: "Your week", shots: "Shots", weight: "Weight", journal: "your journal", "side-effects": "Side effects", recipes: "the Kitchen", chat: "the Companion", settings: "Settings", help: "Help" };
 function v044FormFields(form) {
   var out = {};
   form.querySelectorAll("input, textarea, select").forEach(function (f) {
@@ -611,29 +576,9 @@ function v044CaptureDraft(formId) {
   drafts[formId] = { at: Date.now(), localDate: todayStr(), editingId: "", fields: fields, baseline: base };
   writeDrafts(drafts);
 }
-function v044CurrentPanel() { var p = document.querySelector(".tab-panel.active"); var n = p ? p.id.replace("tab-", "") : "today"; return RESUME_PANELS.includes(n) ? n : "today"; }
-function v044CapturePlace(intent) {
+function v044CapturePlace() {
   if (window.__v044Wiped) return; /* a wipe is never resurrected by pagehide */
   Object.keys(V044_FORMS).forEach(function (id) { if (v044Baselines[id]) v044CaptureDraft(id); });
-  var anchor = "", off = 0;
-  document.querySelectorAll(".tab-panel.active .card[id], .tab-panel.active section[id]").forEach(function (c) {
-    var r = c.getBoundingClientRect(); if (!anchor && r.bottom > 0 && r.top <= 120) { anchor = c.id; off = Math.round(-r.top); }
-  });
-  var search = document.getElementById("kitchen-search-input");
-  writeResumeState({ v: 1, leftAt: Date.now(), leftLocalDate: todayStr(), reloadIntent: intent || null,
-    panel: v044CurrentPanel(), viewedDate: viewedDateStr(), anchorId: anchor, anchorOffset: off, scrollY: Math.round(window.scrollY),
-    room: search && search.value ? { kitchenSearch: search.value } : {}, folds: [] });
-}
-function v044RestorePlace(s) {
-  viewOffset = s.leftLocalDate === todayStr() ? daysBetween(todayStr(), s.viewedDate) : 0; if (viewOffset > 0) viewOffset = 0;
-  showTab(s.panel); if (s.panel === "today") renderToday();
-  var search = document.getElementById("kitchen-search-input");
-  if (search && s.room && s.room.kitchenSearch) { search.value = s.room.kitchenSearch; search.dispatchEvent(new Event("input", { bubbles: true })); }
-  requestAnimationFrame(function () { requestAnimationFrame(function () {
-    var a = s.anchorId && document.getElementById(s.anchorId);
-    if (a) window.scrollTo(0, Math.max(0, window.scrollY + a.getBoundingClientRect().top + (s.anchorOffset || 0)));
-    else window.scrollTo(0, s.scrollY || 0);
-  }); });
 }
 function v044DraftWhen(d) { return d.localDate === todayStr() ? "from earlier today" : d.localDate === todayStr(-1) ? "from yesterday" : "from " + formatDate(d.localDate); }
 function v044RenderDoorwayLine() {
@@ -670,19 +615,19 @@ function v044DoorwayStartup() {
   try {
     v044LayoutInit(); v044EnsureDoorwayDom(); v044BindDrafts();
     var setup = document.getElementById("setup-overlay");
-    if (setup && !setup.classList.contains("hidden")) return; /* setup outranks the doorway */
-    var s = readResumeState(), drafts = readDrafts();
-    var decision = decideResume(s, Date.now(), todayStr(), Object.keys(drafts.drafts).length > 0);
-    if (decision.action === "resume" && s) {
-      /* showTab touches late-script state (the read-aloud timer), so
-         the restore runs one tick after the script finishes, with
-         the calm shell held until the place stands. */
-      setTimeout(function () { try { v044RestorePlace(s); } catch (e) {} document.documentElement.classList.remove("app-loading"); v044RenderDoorwayLine(); }, 0);
-      return true;
-    }
-    else { viewOffset = 0; }
+    if (setup && !setup.classList.contains("hidden")) return false; /* setup outranks the doorway */
+    /* v063 cure round 11 (Dec 22, 2026, Jessica's word): the stored
+       place and its "You were in" card are gone. A cold start opens
+       fresh on Today at the top, and any stale place state a pre-cure
+       build left on the device is cleared, never read. The draft
+       doorway line stands apart and renders on its own. */
+    try { localStorage.removeItem(LS_KEY + ".resume.v1"); } catch (e) {}
+    viewOffset = 0;
+    try { history.scrollRestoration = "manual"; } catch (e) {}
+    window.scrollTo(0, 0);
     v044RenderDoorwayLine();
-  } catch (e) { window.__v044DoorwayError = String(e && e.message || e); /* a damaged place opens Today plain */ }
+  } catch (e) { window.__v044DoorwayError = String(e && e.message || e); }
+  return false;
 }
 function v044BindDrafts() {
   if (v044BindDrafts.done) return; v044BindDrafts.done = true;
@@ -700,23 +645,19 @@ function v044BindDrafts() {
     }, 350); });
   });
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "hidden") { v044HiddenAt = Date.now(); v044CapturePlace(null); }
-    else if (v044HiddenAt) {
-      var s = readResumeState(), d = decideResume(s, Date.now(), todayStr(), Object.keys(readDrafts().drafts).length > 0);
-      v044HiddenAt = null;
-      if (d.action !== "resume") { viewOffset = 0; showTab("today"); renderToday(); v044RenderDoorwayLine(); }
+    if (document.visibilityState === "hidden") { v044HiddenAt = Date.now(); v044CapturePlace(); return; }
+    if (document.visibilityState === "visible" && v044HiddenAt) {
+      var away = Date.now() - v044HiddenAt; v044HiddenAt = null;
+      /* v063 cure round 11: a return after 30 minutes away starts
+         fresh at the top nav on Today, in the page, with no stored
+         place reopened and no card. A shorter return keeps the live
+         in-page state exactly as it stands. */
+      if (away >= 1800000) { viewOffset = 0; showTab("today"); renderToday(); window.scrollTo(0, 0); }
     }
   });
-  /* v051: scrolling captures the place on a short debounce, so the
-     remembered position follows the person as the person moves. */
-  var v051ScrollTimer = null;
-  window.addEventListener("scroll", function () {
-    if (v051ScrollTimer) return;
-    v051ScrollTimer = setTimeout(function () { v051ScrollTimer = null; try { v044CapturePlace(null); } catch (e) {} }, 600);
-  }, { passive: true });
   window.addEventListener("pagehide", function () { v044CapturePlace(null); });
   var update = document.getElementById("update-now");
-  if (update) update.addEventListener("click", function () { v044CapturePlace(Date.now()); }, true);
+  if (update) update.addEventListener("click", function () { window.location.reload(); }, true);
 }
 
 function validateStore(parsed, strict) {
@@ -1103,6 +1044,19 @@ function validateStore(parsed, strict) {
     // on this device. A bad value falls back to the default.
     const cn = out.settings.companionName;
     out.settings.companionName = typeof cn === "string" ? cn.trim().slice(0, 60) : "";
+    /* v065 (Jessica, Dec 23, 2026, phone walk of v064: "Name
+       doesn't stand as Sasha"): the screen itself carried the
+       generic label "Companion" for the default name (the chat
+       header shows "Companion" whenever the name in force is the
+       default), and an earlier build's Settings save stored the
+       label the screen carried, so the stored setting on her
+       phone stands as "Companion" while the prose promises
+       Sasha. The label is no name saved: the
+       COMPANION_LEGACY_DEFAULT value clears here on load, so the
+       default Sasha governs the field, the greeting, and every
+       surface the name feeds. A name the person typed stands
+       untouched. */
+    if (out.settings.companionName.toLowerCase() === COMPANION_LEGACY_DEFAULT.toLowerCase()) out.settings.companionName = "";
     // v141: the My allergens picks; the shipped keys survive, and
     // v028 finding 8: the person's own allergen entries survive
     // with them, as long as the entries stand in the person's list.
@@ -1180,9 +1134,9 @@ function validateStore(parsed, strict) {
     // only where the person hid the row.
     out.settings.companionPromptsHidden = out.settings.companionPromptsHidden === true;
     out.settings.companionIncludeProfile = out.settings.companionIncludeProfile === true;
-    // v034 item 19: the Meal Planner card's remembered open
-    // choice. Only an exact true opens the card; a store
-    // written before this field existed reads closed.
+    // v034 item 19 legacy: the Meal Planner card's remembered open
+    // choice, validated so old stores keep their shape; the card
+    // was removed with the planner and nothing opens it now.
     out.settings.mealPlannerOpen = out.settings.mealPlannerOpen === true;
     // v023 item 39: the built-in filters in the user's chip row. A
     // store written before this field existed keeps all five
@@ -1252,7 +1206,6 @@ function validateStore(parsed, strict) {
         if (/^[a-z0-9][a-z0-9-]{0,63}$/.test(id) && typeof v === "boolean") out.settings.cardStatesRoom[id] = v;
     }
     out.settings.movementFavorites = Array.isArray(out.settings.movementFavorites) ? [...new Set(out.settings.movementFavorites.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 80)))].slice(0, 80) : [];
-    out.settings.whatYouCanDoSeen = out.settings.whatYouCanDoSeen === true;
     /* v052: the affirmation Hide apparatus stands removed whole.
        The validator deletes both retired flag keys from any stored
        settings, so the host line stands for every store, including a
@@ -1275,6 +1228,7 @@ function validateStore(parsed, strict) {
       lengths: qpLengths,
     };
     out.settings.companionVoice = typeof out.settings.companionVoice === "string" ? out.settings.companionVoice.slice(0, 200) : "";
+    out.settings.companionVoiceRate = Number.isFinite(Number(out.settings.companionVoiceRate)) ? Math.min(1.5, Math.max(0.5, Number(out.settings.companionVoiceRate))) : 1;
     // v050: borrowed weigh-in choices. An object whose keys are short
     // strings and whose values are exactly true survives, capped at
     // 128 entries; anything else becomes an empty map, so a crafted
@@ -1918,6 +1872,22 @@ window.addEventListener("storage", (e) => {
   if (read.kind !== "ok") return;
   let gen = loadedGen;
   try { gen = Number(localStorage.getItem(GEN_KEY)) || 0; } catch {}
+  /* v060: a delete in the other copy wins here too. The wipe leaves a
+     tombstone stamped with its generation; a copy that loaded before
+     the delete adopts the saved copy whole instead of merging its
+     stale entries back in. Without this check the merge below adopted
+     the delete's generation, and the stale copy's next save quietly
+     undid the delete (the V8 suite check caught the resurrection). */
+  let tombstoneGen = 0;
+  try { tombstoneGen = Number(localStorage.getItem("nct-store-tombstone")) || 0; } catch {}
+  if (tombstoneGen > 0 && loadedGen < tombstoneGen) {
+    store = read.store;
+    storeBaseRaw = raw;
+    loadedGen = gen;
+    showStorageWarning("Your data was deleted in another window or tab. This copy was cleared to match. The delete also removed the backups saved in the app, so the only copy left is a backup file you downloaded.");
+    repaintAfterMerge();
+    return;
+  }
   store = mergeStores(read.store, store);
   storeBaseRaw = raw;
   loadedGen = gen;
@@ -2363,7 +2333,7 @@ function formatDate(iso) {
   if (parts.length !== 3) return "";
   const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
   if (isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return nbspDate(d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }));
 }
 function formatDateShort(iso) {
   // Same as formatDate, without the year: "Nov 11". Used where space is
@@ -2373,7 +2343,7 @@ function formatDateShort(iso) {
   if (parts.length !== 3) return "";
   const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
   if (isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return nbspDate(d.toLocaleDateString("en-US", { month: "short", day: "numeric" }));
 }
 function formatDateWeekdayShort(iso) {
   // Same as formatDateShort, with the weekday: "Fri, Nov 13". Used where
@@ -2383,9 +2353,23 @@ function formatDateWeekdayShort(iso) {
   if (parts.length !== 3) return "";
   const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
   if (isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  return nbspDate(d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }));
 }
 
+
+function nbspDate(s) {
+  /* v063 (Jessica's phone walk of v061, Dec 21, 2026): a date never
+     splits across lines. The spaces inside a formatted date become
+     non-breaking spaces at the formatting choke points, so the
+     whole date moves to the next line as one piece in every context
+     the app renders one: text nodes, innerHTML, canvas labels, and
+     aria labels alike, with no markup change at any call site. A
+     non-breaking space renders as a space. Her Today screenshot
+     showed the refill line wrapping mid-date ("due in 2 days, Dec"
+     on one line, "23, 2026." on the next); her words named the
+     class: "Dec 21 shouldn't be on same line." */
+  return String(s == null ? "" : s).replace(/ /g, "\u00A0");
+}
 
 /* v035: the canvas charts read the brand tokens like every other
    surface; tokenColor resolves a CSS variable at draw time. */
@@ -2513,8 +2497,7 @@ function showTab(name, opts) {
   if (name === "settings") document.querySelectorAll("#tab-settings details.card").forEach((d) => d.removeAttribute("open"));
   if (name === "settings") { renderSnapshots(); renderPlaySubscription(); loadCoachMemory(); renderV025Settings(); }
   if (name === "recipes") renderRecipes();
-  /* v051: the place is captured as the person moves, so a relaunch
-     returns to this tab and position without asking. */
+  /* Form drafts are captured as the person moves between tabs. */
   try { if (typeof v044CapturePlace === "function") v044CapturePlace(null); } catch (e) {}
   try {
     if (window.__nctAnalyticsAllowed === false || typeof gtag !== "function") throw new Error("analytics off on this surface");
@@ -2760,7 +2743,7 @@ function progressFmtDate(dateStr) {
   const parts = String(dateStr || "").split("-");
   if (parts.length !== 3) return "";
   const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return nbspDate(d.toLocaleDateString("en-US", { month: "short", day: "numeric" }));
 }
 function progressWeightFor(dateStr) {
   const day = (store.weight || []).filter((e) => e.date === dateStr);
@@ -2965,7 +2948,7 @@ function renderWeekStrip() {
     const isViewed = iso === viewed;
     const isToday = iso === todayS;
     const isFuture = iso > todayS;
-    html += '<button type="button" class="week-day' + (isViewed ? " viewed" : "") + (isToday ? " today" : "") + '" data-week-day="' + iso + '"' + (isFuture ? " disabled" : "") + ' aria-label="' + letters[i] + " " + d.getDate() + ", " + d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) + '"' + (isViewed ? ' aria-current="date"' : "") + '><span class="week-letter">' + letters[i] + '</span><span class="week-num">' + d.getDate() + "</span>" + (logged.has(iso) ? '<span class="week-fill" aria-hidden="true"></span>' : "") + "</button>";
+    html += '<button type="button" class="week-day' + (isViewed ? " viewed" : "") + (isToday ? " today" : "") + '" data-week-day="' + iso + '"' + (isFuture ? " disabled" : "") + ' aria-label="' + letters[i] + " " + d.getDate() + ", " + nbspDate(d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })) + '"' + (isViewed ? ' aria-current="date"' : "") + '><span class="week-letter">' + letters[i] + '</span><span class="week-num">' + d.getDate() + "</span>" + (logged.has(iso) ? '<span class="week-fill" aria-hidden="true"></span>' : "") + "</button>";
   }
   strip.innerHTML = html;
   strip.classList.remove("filled");
@@ -3000,7 +2983,7 @@ function renderWeeklyDigest() {
   if (digestWeekStart > thisWeek) digestWeekStart = thisWeek;
   const start = new Date(digestWeekStart);
   const end = new Date(start); end.setDate(end.getDate() + 6);
-  const fmt = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const fmt = (d) => nbspDate(d.toLocaleDateString("en-US", { month: "short", day: "numeric" }));
   const isCurrent = dateStrOf(start) === dateStrOf(thisWeek);
   document.getElementById("digest-title").textContent = isCurrent
     ? "This week"
@@ -3052,6 +3035,14 @@ function renderWeeklyDigest() {
   const lines = [];
   lines.push("You showed up " + daysLogged.size + " of 7 days.");
   if (proteinTotal) lines.push("Protein averaged " + Math.round(proteinTotal / daysLogged.size) + " grams a day across the " + daysLogged.size + (daysLogged.size === 1 ? " day" : " days") + " you logged.");
+  /* v060: protein kept joins the digest. The line stands only
+     when at least one logged day met the goal, so the summary
+     never prints a zero and never reads as falling behind. */
+  const proteinGoal = Number(store.settings.proteinGoal) || 0;
+  if (proteinGoal > 0 && daysLogged.size > 0) {
+    const keptDays = days.filter((ds) => (store.protein || []).filter((e) => e.date === ds).reduce((t2, e) => t2 + (Number(e.grams) || 0), 0) >= proteinGoal).length;
+    if (keptDays > 0) lines.push("Protein goal kept on " + keptDays + " of the " + daysLogged.size + (daysLogged.size === 1 ? " day" : " days") + " you logged.");
+  }
   if (waterTotal) lines.push("Water averaged " + Math.round(waterTotal / daysLogged.size) + " ounces a day across the " + daysLogged.size + (daysLogged.size === 1 ? " day" : " days") + " you logged.");
   if (moveTotal) lines.push("Movement totaled " + moveTotal + " minutes.");
   if (shots) lines.push(shots + " shot" + (shots === 1 ? "" : "s") + " logged.");
@@ -3136,12 +3127,16 @@ function renderToday() {
   const dateEl = document.getElementById("today-date");
   const viewDate = new Date();
   viewDate.setDate(viewDate.getDate() + viewOffset);
-  const label = viewOffset === 0 ? "Today" : viewOffset === -1 ? "Yesterday"
-    : viewDate.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const wdName = nbspDate(viewDate.toLocaleDateString("en-US", { weekday: "long" }));
+  const label = viewOffset === 0 ? "Today" : viewOffset === -1 ? "Yesterday" : wdName;
   document.getElementById("today-heading").textContent = label;
-  dateEl.textContent = viewDate.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  // v063 cure: the line may wrap after the weekday word at large
+  // text; the date itself stands glued by nbspDate and never
+  // splits. The heading carries the weekday alone for other
+  // days; the full date stands in this line and in the aria.
+  dateEl.textContent = wdName + ", " + nbspDate(viewDate.toLocaleDateString("en-US", { month: "long", day: "numeric" }));
   const dateTap = document.getElementById("date-tap");
-  if (dateTap) dateTap.setAttribute("aria-label", label + ", " + dateEl.textContent + ". Change the date shown.");
+  if (dateTap) dateTap.setAttribute("aria-label", (dateEl.textContent.indexOf(label) === 0 ? dateEl.textContent : label + ", " + dateEl.textContent) + ". Change the date shown.");
 
   // Show/hide nav arrows
   document.getElementById("day-prev").style.visibility = "";
@@ -3173,6 +3168,7 @@ function renderToday() {
   renderTodayWeight();
 
   renderGreeting();
+  renderStreakLine();
   renderNextInjection();
   renderNextShotAddCal();
   renderMood();
@@ -3228,6 +3224,26 @@ function renderGreeting() {
   const part = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
   const name = (store.settings.yourName || "").trim();
   el.textContent = name ? part + ", " + name + "." : part + ".";
+}
+
+/* Gentle streaks (v012 design, restored v060): the Today line
+   reports the rolling last 7 days, never a running total a missed
+   day can break. A missed day lowers the count by one; a morning
+   before the first log costs nothing, because today counts only
+   once something stands logged. No line stands when the last 7
+   days are empty. The shot weeks count rides along from two
+   weeks, the record that never goes backward. */
+function renderStreakLine() {
+  const el = document.getElementById("streak-line");
+  if (!el) return;
+  const days = loggedDates();
+  let count = 0;
+  for (let o = 0; o > -7; o--) if (days.has(todayStr(o))) count++;
+  if (!count) { el.textContent = ""; return; }
+  let text = "You have logged " + count + " of the last 7 days.";
+  const weeks = shotWeeksThrough(new Date());
+  if (weeks >= 2) text += " " + weeks + " shot weeks logged so far.";
+  el.textContent = text;
 }
 
 
@@ -3548,6 +3564,13 @@ function renderMacros() {
   const totals = macroTotals(t);
   const targets = macroTargets();
   const total = totals.protein + totals.carbs + totals.fat;
+  /* v060: the all zero morning state carries one calm line, so
+     the card never opens a day reading as falling behind. The
+     line stands only while no food stands logged for the day
+     shown, and yields the moment the first food is logged,
+     because every log re-renders the card. */
+  const freshEl = document.getElementById("macro-fresh-line");
+  if (freshEl) freshEl.hidden = (store.protein || []).some((e) => e && e.date === t);
   // Nutrition Balance: the percentage split of the user's gram targets,
   // as % of target calories (protein and carbs 4 cal/g, fat 9 cal/g).
   // Updates whenever targets change, from the same render path.
@@ -3559,7 +3582,24 @@ function renderMacros() {
        carbs, 0% fat. The stored balance is the balance the person
        set, or the shipped default of 35, 33, and 32. */
     const bal = store.settings.macroBalance && Number.isFinite(Number(store.settings.macroBalance.protein)) && Number.isFinite(Number(store.settings.macroBalance.carbs)) && Number.isFinite(Number(store.settings.macroBalance.fat)) ? store.settings.macroBalance : { protein: 35, carbs: 33, fat: 32 };
-    balanceEl.textContent = "Target balance (share of target calories): " + Math.round(Number(bal.protein) || 0) + "% protein · " + Math.round(Number(bal.carbs) || 0) + "% carbs · " + Math.round(Number(bal.fat) || 0) + "% fat";
+    /* v063 (December 22, 2026): the shares a person reads on the
+       card are the shares of what the person ate, computed from
+       the day's actual grams (protein and carbs at 4 kcal a gram,
+       fat at 9) against the day's own calorie total, the same
+       total the Calories line carries. The settled target split
+       stands beside the shares, labeled as the target, never
+       dressed as the day's result. Jessica's figures prove the
+       arithmetic in the named check: 115 g protein, 116 g carbs,
+       and 50 g fat at 1,400 calories read 33, 33, and 32. */
+    const dayEntries = (store.protein || []).filter((e) => e.date === t);
+    const dayCals = dayEntries.reduce((sum, e) => sum + entryCalories(e), 0);
+    const targetText = "Target balance: " + Math.round(Number(bal.protein) || 0) + "% protein · " + Math.round(Number(bal.carbs) || 0) + "% carbs · " + Math.round(Number(bal.fat) || 0) + "% fat";
+    if (dayCals > 0) {
+      const share = (grams, kcal) => Math.round(100 * (Number(grams) || 0) * kcal / dayCals);
+      balanceEl.textContent = "Share of today's calories: " + share(totals.protein, 4) + "% protein · " + share(totals.carbs, 4) + "% carbs · " + share(totals.fat, 9) + "% fat. " + targetText + ".";
+    } else {
+      balanceEl.textContent = targetText + ".";
+    }
   }
   MACRO_KEYS.forEach((key) => {
     const loggedEl = document.getElementById("logged-" + key);
@@ -3569,10 +3609,11 @@ function renderMacros() {
     const pct = targets[key] > 0 ? Math.round(100 * totals[key] / targets[key]) : 0;
     const pctEl = document.getElementById("pct-" + key);
     if (pctEl) pctEl.textContent = macroProgressText(totals[key], targets[key]);
-    const barEl = document.getElementById("bar-" + key);
-    if (barEl) barEl.style.width = Math.min(100, targets[key] > 0 ? pct : macroDisplayPct(totals[key], targets[key])) + "%";
-    const barWrap = document.getElementById("macro-bar-" + key);
-    if (barWrap) { barWrap.setAttribute("aria-valuenow", String(totals[key])); barWrap.setAttribute("aria-valuetext", totals[key] + " grams"); }
+    const sliderEl = document.getElementById("macro-slider-" + key);
+    if (sliderEl) {
+      sliderEl.max = Math.max(999, targets[key] > 0 ? targets[key] * 2 : 0, totals[key]);
+      if (document.activeElement !== sliderEl) sliderEl.value = totals[key];
+    }
     const row = document.querySelector('.macro-row[data-macro="' + key + '"]');
     if (row) row.classList.toggle("selected", selectedMacro === key);
   });
@@ -3627,173 +3668,49 @@ function adjustMacroBy(key, delta) {
   renderToday();
 }
 
-/* Slide a macro row (v169, restored v048): horizontal slide on the
-   row's progress bar changes that macro's logged grams, 1 g per 8px,
-   the same step as the rings. The donut itself does not slide; tapping
-   a row still selects the macro. The row updates live while sliding;
-   the store is written once, on release, through adjustMacroBy, so
+/* The macro sliders (v063 cure round 11): the bars are native
+   goal-slider inputs in the Water slider's exact form, so one slider
+   language stands everywhere. The input event paints the row live;
+   the change event commits the difference through adjustMacroBy, so
    entries, snapshots, and the backup cap behave exactly as for a
-   stepper tap. Clamped at zero. */
+   stepper tap. The native control positions its thumb where the
+   track is pressed, against a maximum of twice the target, the same
+   scale the Water slider carries. Clamped at zero by the minimum. */
 let suppressMacroRowClick = false;
-function bindMacroSlide(key) {
-  const bar = document.getElementById("macro-bar-" + key);
-  if (!bar) return;
-  let sliding = false;
-  let startX = 0;
-  let startTotal = 0;
+function bindMacroSlider(key) {
+  const slider = document.getElementById("macro-slider-" + key);
+  if (!slider) return;
+  let startTotal = null;
   let liveTotal = 0;
-  let moved = false;
   function paintLive() {
     const totals = macroTotals(viewedDateStr());
     totals[key] = liveTotal;
     const targets = macroTargets();
     const loggedEl = document.getElementById("logged-" + key);
     if (loggedEl) loggedEl.textContent = liveTotal;
-    const pct = macroDisplayPct(liveTotal, targets[key]);
     const pctEl = document.getElementById("pct-" + key);
     if (pctEl) pctEl.textContent = macroProgressText(liveTotal, targets[key]);
-    const barEl = document.getElementById("bar-" + key);
-    if (barEl) barEl.style.width = Math.min(100, pct) + "%";
-    bar.setAttribute("aria-valuenow", String(liveTotal));
-    bar.setAttribute("aria-valuetext", liveTotal + " grams");
-    const slideTargetsSet = targets.protein > 0 || targets.carbs > 0 || targets.fat > 0;
     syncMacroAddLabels(totals, targets);
     renderCalories(totals);
   }
-  bar.addEventListener("pointerdown", (e) => {
-    sliding = true;
-    moved = false;
-    startX = e.clientX;
+  slider.addEventListener("pointerdown", () => {
     startTotal = macroTotals(viewedDateStr())[key];
     liveTotal = startTotal;
-    try { bar.setPointerCapture(e.pointerId); } catch {}
-    e.preventDefault();
   });
-  bar.addEventListener("pointermove", (e) => {
-    if (!sliding) return;
-    const next = Math.max(0, startTotal + Math.round((e.clientX - startX) / 8));
-    if (next !== liveTotal) moved = true;
-    liveTotal = next;
+  slider.addEventListener("input", () => {
+    if (startTotal === null) startTotal = macroTotals(viewedDateStr())[key];
+    liveTotal = Number(slider.value) || 0;
     paintLive();
   });
-  function endSlide(e) {
-    if (!sliding) return;
-    sliding = false;
-    const delta = liveTotal - startTotal;
-    /* The start moves to the live total before the write, so a
-       second end event for the same gesture (a touch end after a
-       pointer end) computes a zero delta and cannot apply the
-       change twice. */
-    startTotal = liveTotal;
-    if (delta !== 0) {
-      if (moved) suppressMacroRowClick = true;
-      adjustMacroBy(key, delta);
-    } else if (!moved && e && typeof e.clientX === "number") {
-      /* v028 finding 10: a plain tap on the bar, with a target
-         set, moves the value to the tapped share of the target. */
-      const target = macroTargets()[key] || 0;
-      const rect = bar.getBoundingClientRect();
-      if (target > 0 && rect.width > 0) {
-        const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-        const tapTotal = Math.round(frac * target);
-        const cur = macroTotals(viewedDateStr())[key];
-        if (tapTotal !== cur) { suppressMacroRowClick = true; adjustMacroBy(key, tapTotal - cur); return; }
-      }
-      renderToday();
-    } else {
-      renderToday();
-    }
-  }
-  bar.addEventListener("pointerup", endSlide);
-  bar.addEventListener("pointercancel", () => {
-    sliding = false;
-    renderToday();
-  });
-  /* v028 finding 10: WebKit on the owner's phone takes the drag
-     gesture for scrolling and cancels the pointer slide, so the
-     bar also listens for touch events directly, with the gesture
-     claimed (preventDefault on a non-passive listener) so the
-     page does not scroll mid-slide. The same state machine
-     serves both input families: a touch drag changes grams
-     exactly as a pointer drag does, and a plain tap with a
-     target set moves the value to the tapped share. */
-  let touchSliding = false;
-  bar.addEventListener("touchstart", (e) => {
-    if (!e.touches.length) return;
-    touchSliding = true;
-    moved = false;
-    startX = e.touches[0].clientX;
-    startTotal = macroTotals(viewedDateStr())[key];
-    liveTotal = startTotal;
-    e.preventDefault();
-  }, { passive: false });
-  bar.addEventListener("touchmove", (e) => {
-    if (!touchSliding || !e.touches.length) return;
-    e.preventDefault();
-    const next = Math.max(0, startTotal + Math.round((e.touches[0].clientX - startX) / 8));
-    if (next !== liveTotal) moved = true;
-    liveTotal = next;
-    paintLive();
-  }, { passive: false });
-  bar.addEventListener("touchend", (e) => {
-    if (!touchSliding) return;
-    touchSliding = false;
-    if (!moved && e.changedTouches && e.changedTouches.length) {
-      const target = macroTargets()[key] || 0;
-      const rect = bar.getBoundingClientRect();
-      if (target > 0 && rect.width > 0) {
-        const frac = Math.min(1, Math.max(0, (e.changedTouches[0].clientX - rect.left) / rect.width));
-        const tapTotal = Math.round(frac * target);
-        if (tapTotal !== startTotal) {
-          suppressMacroRowClick = true;
-          const d = tapTotal - startTotal;
-          startTotal = liveTotal = tapTotal;
-          adjustMacroBy(key, d);
-          return;
-        }
-      }
-    }
-    const delta = liveTotal - startTotal;
-    startTotal = liveTotal;
-    if (delta !== 0) {
-      if (moved) suppressMacroRowClick = true;
-      adjustMacroBy(key, delta);
-    } else {
-      renderToday();
-    }
-  });
-  bar.addEventListener("touchcancel", () => {
-    if (!touchSliding) return;
-    touchSliding = false;
-    renderToday();
-  });
-  bar.addEventListener("keydown", (e) => {
-    /* APG slider keys: Up and Right increase, Down and Left decrease,
-       PageUp and PageDown step by 10, Home sets 0, End sets the target.
-       aria-valuenow and aria-valuetext keep updating through
-       adjustMacroBy and renderToday, as before. */
-    const cur = macroTotals(viewedDateStr())[key];
-    let delta = null;
-    if (e.key === "ArrowUp" || e.key === "ArrowRight") delta = 1;
-    else if (e.key === "ArrowDown" || e.key === "ArrowLeft") delta = -1;
-    else if (e.key === "PageUp") delta = 10;
-    else if (e.key === "PageDown") delta = -10;
-    else if (e.key === "Home") delta = -cur;
-    else if (e.key === "End") delta = (macroTargets()[key] || 0) - cur;
-    if (delta === null || delta === 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    adjustMacroBy(key, delta);
+  slider.addEventListener("change", () => {
+    const base = startTotal === null ? macroTotals(viewedDateStr())[key] : startTotal;
+    const delta = liveTotal - base;
+    startTotal = null;
+    if (delta !== 0) { suppressMacroRowClick = true; adjustMacroBy(key, delta); }
+    else renderToday();
   });
 }
-MACRO_KEYS.forEach(bindMacroSlide);
-
-/* ---------- v058: subtle plus/minus steppers ---------- */
-/* One step at a time on the Today sliders, for people who find the
-   bar hard to control precisely. Water and movement go through
-   nudgeGoal, macros through adjustMacroBy, the same helpers the
-   sliders and the type-in rows use, so the store, snapshots, and the
-   backup cap behave exactly as before. Minus at zero is a no-op. */
+MACRO_KEYS.forEach(bindMacroSlider);
 function bindStepper(btnId, fn) {
   const b = document.getElementById(btnId);
   if (b) b.addEventListener("click", fn);
@@ -4405,7 +4322,7 @@ function renderFoodArchive() {
 
 /* fetch with a hard timeout (v153): a stalled connection never
    reaches a caller's catch block, so a flow could sit on its loading
-   message forever (the Companion typing dots, "Reading your plate...",
+   message forever (the Companion typing dots,
    "Connecting..."). An abort lands in the same catch as a failure, so
    every call ends in the plain-language failure state the caller
    already has. Default 15 seconds; slow calls pass their own limit. */
@@ -6396,57 +6313,12 @@ function plateFoodUsable(food) {
    gram weight of one serving, parsed from the words or derived
    from the per-serving and per-100 g values. Null when the record
    carries no serving data, so grams stand alone. */
-function foodServingInfo(food) {
-  if (!food) return null;
-  const label = String(food.servingSize || "").trim();
-  let grams = portionGramsFromServing(label);
-  if (!grams) {
-    const s = food.perServing || {}, h = food.per100 || {};
-    const ratio = (a, b) => (Number(a) > 0 && Number(b) > 0 ? Number(a) / Number(b) : null);
-    const r = ratio(s.protein, h.protein) || ratio(s.kcal, h.kcal) || ratio(s.carbs, h.carbs) || ratio(s.fat, h.fat);
-    if (r) grams = Math.round(r * 100);
-  }
-  if (!label && !grams) return null;
-  return { label, grams: grams || null };
-}
 /* The household measure a portion control leads with (v010):
    the record's serving words when they name a real household
    measure ("1 cup (240 g)", "2 slices"). A label that is only a
    gram weight ("150 g") is not a household measure; the gram
    field already says it, so the control keeps its gram lead and
    the count still shows as the equivalent. */
-function householdLeadLabel(food) {
-  const info = foodServingInfo(food);
-  if (!info || !info.label) return "";
-  if (/^\s*\d+(?:\.\d+)?\s*(g|grams?|ml)\s*$/i.test(info.label)) return "";
-  if (/\b(bag|package|box|packet|pouch|carton)\b/i.test(info.label)) return ""; // v042: a package is not a household measure
-  return info.label;
-}
-function householdCountText(grams, info) {
-  if (!info || !info.grams || !(grams > 0)) return "";
-  /* v042, December 10, 2026: the quantity inside the serving label
-     is part of the math, never dropped. A serving of "1/2 avocado
-     (68 g)" at 100 g is about three quarters of an avocado, never
-     1.5 avocados, which is what the owner's wrap draft said. A
-     package word (bag, box, package) is not a household measure:
-     20 g of microgreens read as half a bag helps nobody check a
-     plate, so grams stand alone there. */
-  const m = info.label.match(/^\s*(\d+(?:\.\d+)?(?:\s*\/\s*\d+)?)?\s*([a-zA-Z]+)/);
-  let unit = m ? m[2].toLowerCase() : "";
-  if (["bag", "package", "box", "packet", "pouch", "carton"].includes(unit)) return "";
-  let qty = 1;
-  if (m && m[1]) {
-    const parts = m[1].split("/").map((x) => Number(x.trim()));
-    qty = parts.length === 2 && parts[1] ? parts[0] / parts[1] : parts[0];
-    if (!(qty > 0)) qty = 1;
-  }
-  if (!unit || unit === "g" || unit === "gram" || unit === "grams" || unit === "ml") { unit = "serving"; qty = 1; }
-  const count = Math.round((grams / info.grams) * qty * 4) / 4;
-  if (!count) return "";
-  if (count === 1 && unit.endsWith("s") && unit.length > 3) unit = unit.slice(0, -1);
-  const plural = count === 1 || unit.endsWith("s") || ["oz", "tbsp", "tsp", "lb"].includes(unit) ? "" : "s";
-  return "≈ " + String(count) + " " + unit + plural;
-}
 
 /* Low-confidence flag for a plate draft item (v006): an item the
    matcher could not match confidently is flagged in the draft for
@@ -6454,29 +6326,6 @@ function householdCountText(grams, info) {
    the ones the scan itself carries: no database match at all, a
    low reading from a pasted recipe, or a match whose name shares
    nothing with the food the model named. */
-function plateItemFlag(item) {
-  if (item.needsAmount && !(Number(item.grams) > 0)) return "The scan was unsure of the amount. Add the amount from your plate before logging.";
-  if (!item.food) return "No database match. Check the name before logging.";
-  if (item.food.sanityFlag) return "The matched calories look off for this food. Check the values before logging.";
-  if (plateImplausible(item)) return "The matched values do not fit this kind of food. Check the match and the amount before logging.";
-  if (plateIsGarnish(item)) return "This looks like a garnish or seasoning, where a photo estimate is least reliable. Check the amount, or remove the line if the food was only styling on the plate.";
-  if (item.confidence === "low") return "The scan was unsure about this food. Check the name and portion before logging.";
-  /* v042, December 10, 2026: a single draft food carrying 400
-     calories or more is named for a check before logging, whatever
-     the food. The flag corrects nothing and hides nothing: the
-     estimate stands, the grams and the household measure stand
-     beside the flag, and the person settles the amount. The flag
-     exists because a 506 calorie half cup of pineapple reached the
-     log with no word of doubt on the draft. */
-  const itemKcal = plateDraftMacros(item).kcal;
-  if (itemKcal >= 400) return "This one food adds " + itemKcal + " calories, more than most single servings. Check the amount against your plate before logging.";
-  const want = String(item.name || "").toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2);
-  const got = ((item.food.name || "") + " " + (item.food.brand || "")).toLowerCase();
-  if (want.length && !want.some((t) => got.indexOf(t) !== -1)) {
-    return "Matched to " + (item.food.name || "a different food") + ", which may not be this food. Check before logging.";
-  }
-  return "";
-}
 
 /* A saved food in the standard food shape (v023, audit C1). The
    library record states the basis its values stand on, and the
@@ -6577,26 +6426,8 @@ function plateCategoryRanges(words) {
   if (c === "lettuce") return { kcal: [5, 35], portion: [5, 250] };
   return null;
 }
-function plateIsGarnish(item) {
-  const words = plateNameWords(item.name);
-  const c = plateCategoryFor(words);
-  const g = Number(item.grams) || 0;
-  if (c === "salt" || c === "microgreens") return true;
-  if (c === "seednut" && g > 0 && g <= 12) return true;
-  if (g > 0 && g <= 10 && words.some((w) => ["basil", "parsley", "cilantro", "chive", "dill", "mint", "pepper", "paprika"].includes(w))) return true;
-  return false;
-}
 /* Density and protein plausibility for the matched record itself,
    whatever source the record came from, a saved food included. */
-function plateImplausible(item) {
-  if (!item.food || !item.food.per100) return false;
-  const words = plateNameWords(item.name);
-  const range = plateKcalRangeFor(words);
-  const kcal = item.food.per100.kcal;
-  if (range && kcal !== null && kcal !== undefined && (kcal < range[0] || kcal > range[1])) return true;
-  if (plateCategoryFor(words) === "turkey" && Number(item.food.per100.protein) > 0 && Number(item.food.per100.protein) < 14) return true;
-  return false;
-}
 /* Confidence the draft shows is derived, never the model's word
    alone (v042): the wrap scan arrived at high confidence on every
    line, salt calories and flaxseed wrap included. No match, a
@@ -6605,16 +6436,6 @@ function plateImplausible(item) {
    carry whole, or a database record in place of a guarded plain
    food caps the line at medium. High needs the model, a clean
    match, and no flag standing. */
-function plateDerivedConfidence(item) {
-  if (!item.food || item.food.sanityFlag || plateImplausible(item) || plateIsGarnish(item)) return "low";
-  if (item.confidence === "low") return "low";
-  const want = plateNameWords(item.name).filter((t) => t.length > 2);
-  const got = plateNameWords((item.food.name || "") + " " + (item.food.brand || ""));
-  const whole = want.length && want.every((t) => got.includes(t));
-  if (item.boundFlag || plateItemFlag(item) || item.confidence === "medium") return "medium";
-  if (!item.food.guarded && !whole) return "medium";
-  return item.confidence === "high" ? "high" : "medium";
-}
 
 const PLATE_KCAL_RANGES = {
   avocado: [100, 230], egg: [110, 180], tomato: [8, 45], bread: [180, 350],
@@ -6654,12 +6475,7 @@ function plateKcalRangeFor(queryWords) {
   }
   return best ? best.range : null;
 }
-/* ---------- v023 scanner tables: bounds, guarded values, choices ----------
-   PLATE_MAX_GRAMS is the one portion ceiling, shared in name and
-   value with the Worker's model clamp (5 to 1500 g): no draft
-   portion, remembered portion, or hand-added portion passes it. */
-const PLATE_MAX_GRAMS = 1500;
-const PLATE_PHOTO_MAX_B64 = 9000000; // the Worker's photo size limit, in base64 characters
+/* ---------- v023 scanner tables: bounds, guarded values, choices ---------- */
 
 /* Plausible portion ranges in grams (item 27c), from USDA
    FoodData Central reference amounts for one portion of each food.
@@ -6667,54 +6483,9 @@ const PLATE_PHOTO_MAX_B64 = 9000000; // the Worker's photo size limit, in base64
    and flagged in plain words in the draft. The ranges are wide on
    purpose: the bound catches the impossible portion (a 1500 g
    tomato), never second-guesses a plausible one. */
-const PLATE_PORTION_RANGES = {
-  avocado: [30, 300], egg: [25, 150], tomato: [20, 400], bread: [10, 150],
-  lemon: [5, 60], mozzarella: [15, 300], cheese: [10, 300], beans: [30, 400],
-  "white beans": [30, 400], basil: [1, 30], chicken: [40, 450],
-  "chicken breast": [40, 450], rice: [30, 450], potato: [40, 450],
-  salmon: [50, 350], yogurt: [50, 400], "greek yogurt": [50, 400],
-  banana: [50, 250], apple: [50, 300], broccoli: [20, 300], spinach: [5, 200],
-  tofu: [30, 350], shrimp: [30, 300], hummus: [15, 200], beef: [40, 450],
-  "ground beef": [40, 450], pork: [40, 450],
-  mushroom: [10, 250], onion: [10, 250], carrot: [10, 250], cucumber: [20, 300],
-  milk: [100, 500], butter: [5, 60], "olive oil": [5, 60], oatmeal: [20, 150],
-  "pea shoots": [5, 60],
-  pineapple: [30, 350], strawberry: [20, 300], strawberries: [20, 300],
-  blueberry: [20, 250], blueberries: [20, 250], orange: [40, 300],
-  watermelon: [40, 500], mango: [30, 350], pear: [40, 300],
-  grape: [20, 300], grapes: [20, 300], peach: [40, 300], melon: [40, 500],
-};
-function plateRangeFor(table, queryWords) {
-  let best = null;
-  for (const key of Object.keys(table)) {
-    const kw = plateNameWords(key);
-    if (kw.every((w) => queryWords.includes(w)) && (!best || kw.length > best.kw.length)) {
-      best = { kw, range: table[key] };
-    }
-  }
-  return best ? best.range : null;
-}
-function platePortionRangeFor(queryWords) {
-  const cat = plateCategoryRanges(queryWords);
-  if (cat) return cat.portion;
-  return plateRangeFor(PLATE_PORTION_RANGES, queryWords);
-}
 /* Hold a draft portion inside the plausible range (item 27c). The
    ceiling applies to every portion; the per-food range applies to
    model estimates, never to the user's own remembered portion. */
-function applyPortionBounds(name, grams, applyRange) {
-  let g = Math.max(0, Math.round(Number(grams) || 0));
-  let flag = null;
-  if (g > PLATE_MAX_GRAMS) g = PLATE_MAX_GRAMS;
-  if (applyRange) {
-    const range = platePortionRangeFor(plateNameWords(name));
-    if (range) {
-      if (g > range[1]) { g = range[1]; flag = "high"; }
-      else if (g > 0 && g < range[0]) { g = range[0]; flag = "low"; }
-    }
-  }
-  return { grams: g, flag };
-}
 
 /* The guarded table (item 27h): per-100 g values for common plate
    foods, each verified against USDA FoodData Central before entry
@@ -6835,20 +6606,6 @@ const PLATE_ALTERNATIVES = {
   rice: ["rice, white, cooked", "rice, brown, cooked"],
   cheese: ["cheese, cheddar", "cheese, mozzarella"],
 };
-function plateAlternativesFor(name) {
-  const words = plateNameWords(name);
-  for (const key of Object.keys(PLATE_ALTERNATIVES)) {
-    const kw = plateNameWords(key);
-    if (kw.every((w) => words.includes(w))) return PLATE_ALTERNATIVES[key];
-  }
-  return null;
-}
-function plateItemAmbiguous(item) {
-  if (!item.food) return false;
-  if (!plateAlternativesFor(item.name)) return false;
-  if (item.food.sanityFlag) return true;
-  return plateFormPenalty(item.food.name, plateNameWords(item.matchedName || item.name)) > 0;
-}
 
 /* The calorie sanity check (v010): a candidate passes when its
    per-100 g calories sit inside the food's plausible range, or,
@@ -7276,7 +7033,7 @@ function renderMovementPresetEditor() {
     const rNote = document.createElement("p");
     rNote.className = "muted";
     rNote.style.cssText = "font-size:var(--fs-0_85rem);margin:0 0 var(--sp-4px)";
-    rNote.textContent = "Removing a recent removes the chip only. The logged movement stays in your history.";
+    rNote.textContent = "Removing a recent move removes the chip only. The logged movement stays in your history.";
     box.appendChild(rNote);
   }
   const actions = document.createElement("div");
@@ -7697,8 +7454,10 @@ function updateFitnessRowStatus() {
   const sEl = document.getElementById("strength-row-status");
   if (sEl) {
     const eff = effectiveStrengthRoutine();
+    /* v060: a day with no routine stands named as a rest day, the
+       same calm line the Strength detail and the week view use. */
     if (planDesignatesRestDay(date)) sEl.textContent = "Rest day";
-    else if (!eff) sEl.textContent = "No workout planned";
+    else if (!eff) sEl.textContent = "Rest day";
     else {
       const logged = (store.strength || []).filter((e) => e.date === date).length;
       /* v028 finding 9: the status rides as unbreakable segments,
@@ -9437,7 +9196,7 @@ function renderWeekView() {
     const thisMonday = weekMondayFor(todayStr(0));
     titleEl.textContent = (localDateStr(monday) === localDateStr(thisMonday))
       ? "This week"
-      : "Week of " + monday.toLocaleDateString("en-US", { month: "long", day: "numeric" });
+      : "Week of " + nbspDate(monday.toLocaleDateString("en-US", { month: "long", day: "numeric" }));
   }
   const daysWrap = document.getElementById("strength-week-days");
   const todayS = todayStr(0);
@@ -9452,7 +9211,7 @@ function renderWeekView() {
     const label = routine ? routine.name : "Rest";
     const isSelected = iso === weekViewDate;
     const isToday = iso === todayS;
-    html += '<button type="button" class="week-day' + (isSelected ? " viewed" : "") + (isToday ? " today" : "") + '" data-week-view-day="' + iso + '"' + (isSelected ? ' aria-current="date"' : "") + ' aria-label="' + d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) + ", " + label + '"><span class="week-letter">' + letters[weekday] + '</span><span class="week-num">' + d.getDate() + '</span><span class="week-plan-label">' + label + "</span></button>";
+    html += '<button type="button" class="week-day' + (isSelected ? " viewed" : "") + (isToday ? " today" : "") + '" data-week-view-day="' + iso + '"' + (isSelected ? ' aria-current="date"' : "") + ' aria-label="' + nbspDate(d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })) + ", " + label + '"><span class="week-letter">' + letters[weekday] + '</span><span class="week-num">' + d.getDate() + '</span><span class="week-plan-label">' + label + "</span></button>";
   }
   daysWrap.innerHTML = html;
   daysWrap.querySelectorAll("[data-week-view-day]").forEach((b) => b.addEventListener("click", () => {
@@ -9487,7 +9246,7 @@ function renderWeekViewDay() {
   const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
   const weekday = d.getDay();
   const dayKey = getStrengthPlan() + ":" + weekday;
-  const dayName = d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const dayName = nbspDate(d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }));
   const eff = effectiveRoutineForDate(iso, true);
   if (!eff) {
     title.textContent = dayName + ": Rest day";
@@ -9505,7 +9264,7 @@ function renderWeekViewDay() {
     const hasCustom = Object.keys(getStrengthCustom(dayKey)).length > 0;
     resetWrap.innerHTML = hasCustom ? '<button type="button" class="btn btn-small" id="strength-week-day-reset-btn">Reset routine</button>' : "";
     const rb = document.getElementById("strength-week-day-reset-btn");
-    if (rb) rb.addEventListener("click", () => resetRoutineDay(dayKey, d.toLocaleDateString("en-US", { weekday: "long" }), renderStrength));
+    if (rb) rb.addEventListener("click", () => resetRoutineDay(dayKey, nbspDate(d.toLocaleDateString("en-US", { weekday: "long" })), renderStrength));
   }
   const expandedSlot = expandedSlotFor(eff, iso);
   list.innerHTML = eff.exercises.map((item) => {
@@ -9906,7 +9665,7 @@ function renderMaintenanceBand() {
   if (form && !form.dataset.open) form.classList.add("hidden");
   if (!line) return;
   if (!band) {
-    line.textContent = "You can set a weight band: a range around the weight you are holding. This view then reads your seven day average against the band.";
+    line.textContent = "You can set a weight band: a range around the weight you are holding. This view then reads your seven-day average against the band.";
     return;
   }
   const st = maintenanceBandState();
@@ -9914,7 +9673,7 @@ function renderMaintenanceBand() {
     line.textContent = "Your band is " + fmtBandLbs(band.low) + " to " + fmtBandLbs(band.high) + " lbs. Log a weigh-in to see your average against the band.";
     return;
   }
-  const avgTxt = st.fromAverage ? "Your seven day average is " + st.value.toFixed(1) + " lbs." : "Your latest weigh-in is " + st.value.toFixed(1) + " lbs.";
+  const avgTxt = st.fromAverage ? "Your seven-day average is " + st.value.toFixed(1) + " lbs." : "Your latest weigh-in is " + st.value.toFixed(1) + " lbs.";
   line.textContent = avgTxt + " " + st.state + " your band of " + fmtBandLbs(band.low) + " to " + fmtBandLbs(band.high) + " lbs.";
 }
 /* The protein floor: the low end of the strength program range
@@ -9979,7 +9738,7 @@ function renderMaintenanceCheckin() {
   if (maintCheckinDraftDay !== todayStr()) { maintCheckinDraft = null; maintCheckinDraftDay = todayStr(); }
   if (!maintCheckinDraft) maintCheckinDraft = existing ? { hunger: existing.hunger, foodNoise: existing.foodNoise, energy: existing.energy } : { hunger: 3, foodNoise: 3, energy: 3 };
   let html = '<h4 style="margin:0 0 var(--sp-6px)">Daily check-in</h4>';
-  html += '<p class="muted" style="font-size:var(--fs-0_9rem);margin:0 0 var(--sp-8px)">' + (existing ? "Checked in today. New answers and Save change today's check-in." : "Thirty seconds: three quick answers about today.") + "</p>";
+  html += '<p class="muted" style="font-size:var(--fs-0_9rem);margin:0 0 var(--sp-8px)">' + (existing ? "Checked in today. Choosing new answers and tapping Save changes today's check-in." : "Thirty seconds: three quick answers about today.") + "</p>";
   MAINT_CHECKIN_ROWS.forEach((row) => {
     html += '<div style="display:flex;align-items:center;gap:var(--sp-6px);flex-wrap:wrap;margin:0 0 var(--sp-8px)"><span style="min-width:96px;font-weight:600">' + row.label + "</span>";
     for (let v = 1; v <= 5; v++) {
@@ -11616,7 +11375,7 @@ const foldOpenState = {};
 function foldMonthKey(date) { return String(date || "").slice(0, 7); }
 function foldMonthLabel(key) {
   const d = new Date(key + "-01T00:00:00");
-  return d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  return nbspDate(d.toLocaleDateString("en-US", { month: "long", year: "numeric" }));
 }
 function foldOpen(key, dflt) { return key in foldOpenState ? foldOpenState[key] : !!dflt; }
 function foldDetailsHtml(key, label, meta, inner, open) {
@@ -11811,7 +11570,7 @@ function renderInjections() {
     <div class="entry entry-row">
       <button type="button" class="entry-row-head" data-expand-row aria-expanded="false" aria-label="${inj.form === "pill" ? "Pill" : "Injection"}: ${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " " + doseUnitOf(inj) : ""} on ${escapeHtml(formatDate(inj.date))}. Tap to show actions.">
         <span class="entry-row-main">${escapeHtml(inj.medication)}${inj.dose ? " " + escapeHtml(inj.dose) + " " + doseUnitOf(inj) : ""}${inj.split ? " (one part of a split dose)" : ""}</span>
-        <span class="entry-row-sub">${escapeHtml(formatDate(inj.date))}&nbsp;&middot;&nbsp;${inj.form === "pill" ? "Daily pill" + (inj.time ? "&nbsp;&middot;&nbsp;" + escapeHtml(inj.time) : "") : escapeHtml(inj.site)}&nbsp;&middot;&nbsp;${escapeHtml(status)}</span>
+        <span class="entry-row-sub">${escapeHtml(formatDate(inj.date))} &middot; ${inj.form === "pill" ? "Daily pill" + (inj.time ? " &middot; " + escapeHtml(inj.time) : "") : escapeHtml(inj.site)} &middot; ${escapeHtml(status)}</span>
         <span class="entry-row-chev" aria-hidden="true">▸</span>
       </button>
       <div class="entry-expand hidden">
@@ -11981,12 +11740,12 @@ function getStartingWeight() {
   return sorted.length ? { value: Number(sorted[0].value), date: sorted[0].date } : null;
 }
 
-function weightRowHtml(w) {
+function weightRowHtml(w, isStart) {
   return `
       <div class="entry entry-row">
         <button type="button" class="entry-row-head" data-expand-row aria-expanded="false" aria-label="Weigh-in: ${escapeHtml(Number(w.value).toFixed(1))} lbs on ${escapeHtml(formatDate(w.date))}. Tap to show actions.">
           <span class="entry-row-main">${escapeHtml(Number(w.value).toFixed(1))} lbs</span>
-          <span class="entry-row-sub">${escapeHtml(formatDate(w.date))}</span>
+          <span class="entry-row-sub">${escapeHtml(formatDate(w.date))}${isStart ? " \u00B7 Starting weight" : ""}</span>
           <span class="entry-row-chev" aria-hidden="true">▸</span>
         </button>
         <div class="entry-actions hidden">
@@ -11995,6 +11754,25 @@ function weightRowHtml(w) {
         </div>
       </div>`;
 }
+/* v060: the three stat tiles stand as one line at reading size,
+   in the form Start, Lost, percent. The figures come from the
+   same records the tiles read: the frozen starting weight (K3),
+   or the earliest weigh-in where no freeze stands, and the
+   latest weigh-in. A gain reads as a gain, never as a negative
+   loss. */
+function renderWeightStatsLine() {
+  const el = document.getElementById("weight-stats-line");
+  if (!el) return;
+  const sorted = [...store.weight].sort(byDate);
+  if (!sorted.length) { el.textContent = ""; return; }
+  const frozen = getStartingWeight();
+  const startVal = frozen ? Number(frozen.value) : Number(sorted[0].value);
+  if (sorted.length < 2) { el.textContent = "Start " + startVal.toFixed(1) + " lbs"; return; }
+  const curVal = Number(sorted[sorted.length - 1].value);
+  const chg = startVal - curVal;
+  el.textContent = "Start " + startVal.toFixed(1) + " lbs \u00B7 " + (chg < 0 ? "Gained " : "Lost ") + Math.abs(chg).toFixed(1) + " lbs \u00B7 " + (Math.abs(chg) / startVal * 100).toFixed(1) + "%";
+}
+
 function renderWeight() {
   const sorted = [...store.weight].sort(byDate);
   const noteEl = document.getElementById("weight-change-note");
@@ -12008,15 +11786,13 @@ function renderWeight() {
     /* Starting weight is frozen (K3). It is read from settings, not from
        the earliest weigh-in, so deleting or backdating entries never
        moves it. */
-    document.getElementById("starting-weight").textContent = start ? Number(start.value).toFixed(1) : "-";
-    document.getElementById("starting-weight-date").textContent = start ? "Starting date: " + formatDate(start.date) : "";
+    renderWeightStatsLine();
   } else {
     const curWEl2 = document.getElementById("current-weight");
     if (curWEl2) curWEl2.textContent = "-";
     document.getElementById("weight-hero-value").textContent = "-";
     document.getElementById("weight-hero-date").textContent = "No weigh-ins yet";
-    document.getElementById("starting-weight").textContent = "-";
-    document.getElementById("starting-weight-date").textContent = "";
+    renderWeightStatsLine();
   }
   renderBMI();
   if (sorted.length >= 2) {
@@ -12030,16 +11806,10 @@ function renderWeight() {
     const gained = change < 0;
     const amount = Math.abs(change).toFixed(1);
     const pct = (Math.abs(change) / start * 100).toFixed(1);
-    document.getElementById("total-lost-label").textContent = gained ? "Total gained" : "Total lost";
-    document.getElementById("total-lost").textContent = amount;
-    document.getElementById("percent-lost-label").textContent = gained ? "Percent gained" : "Percent lost";
-    document.getElementById("percent-lost").textContent = pct;
+    renderWeightStatsLine();
     noteEl.textContent = "";
   } else {
-    document.getElementById("total-lost-label").textContent = "Total lost";
-    document.getElementById("total-lost").textContent = "-";
-    document.getElementById("percent-lost-label").textContent = "Percent lost";
-    document.getElementById("percent-lost").textContent = "-";
+    renderWeightStatsLine();
     noteEl.textContent = sorted.length === 1
       ? "Log another weigh-in to see your change."
       : "Log a weigh-in to get started.";
@@ -12057,8 +11827,17 @@ function renderWeight() {
   const olderWeights = desc.slice(10);
   const jumpClear = document.getElementById("weight-jump-clear");
   if (jumpClear) jumpClear.classList.toggle("hidden", !weightJumpDate);
+  /* v060: the starting date drops to the history. The weigh-in
+     the stats line reads as Start carries a Starting weight tag,
+     so the date stands with its record instead of alone on a
+     row of its own. */
+  const frozenForTag = getStartingWeight();
+  const startEntry = frozenForTag
+    ? sorted.find((w) => w.date === frozenForTag.date && Number(w.value) === Number(frozenForTag.value))
+    : (sorted.length ? sorted[0] : null);
+  const rowHtml = (w) => weightRowHtml(w, !!startEntry && w.id === startEntry.id);
   list.innerHTML = desc.length
-    ? (visibleWeight.map(weightRowHtml).join("") ) + foldWeightsHtml(olderWeights, weightRowHtml) + (weightJumpDate && !desc.some((w) => w.date === weightJumpDate) ? '<p class="empty-state">No weigh-ins on ' + escapeHtml(formatDate(weightJumpDate)) + '.</p>' : "")
+    ? (visibleWeight.map(rowHtml).join("") ) + foldWeightsHtml(olderWeights, rowHtml) + (weightJumpDate && !desc.some((w) => w.date === weightJumpDate) ? '<p class="empty-state">No weigh-ins on ' + escapeHtml(formatDate(weightJumpDate)) + '.</p>' : "")
     : '<p class="empty-state empty-state-slim">No weigh-ins yet.</p>';
 
   list.querySelectorAll("[data-edit-w]").forEach((b) => b.addEventListener("click", () => {
@@ -12210,7 +11989,7 @@ function buildDoctorSummary(fromDate, toDate) {
   const from = ok(fromDate) ? fromDate : todayStr(-30);
   const rangeLabel = formatDateShort(from) + " to " + formatDateShort(to);
   const inRange = (d) => d >= from && d <= to;
-  const lines = ["New Chapter GLP-1 Tracker - Visit summary", "Prepared " + formatDate(todayStr()), "Dates: " + formatDate(from) + " to " + formatDate(to) + ".", ""];
+  const lines = ["New Chapter GLP-1 Tracker - Visit summary", "Prepared " + formatDate(todayStr()), "Dates: " + formatDate(from) + " to " + formatDate(to) + ".", "This summary carries your dose, weight, exercise, and side effects for the dates above.", ""];
   // Weight
   const sortedW = [...(store.weight || [])].sort(byDate);
   const latest = sortedW[sortedW.length - 1];
@@ -12998,7 +12777,7 @@ function renderTrialReminder() {
     if (!isNaN(end)) {
       const ms = end.getTime() - Date.now();
       if (ms > 0 && ms <= 30 * 24 * 3600 * 1000) {
-        const when = end.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+        const when = nbspDate(end.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }));
         text.textContent = (ent.status === "trial"
           ? "Your trial ends on " + when + ", and the first charge lands that day unless you cancel before " + when + ". "
           : "Your yearly plan renews on " + when + ", and the next charge lands that day unless you cancel before " + when + ". ")
@@ -13405,7 +13184,7 @@ function renderJournal() {
   const monthKeys = Object.keys(groups).sort().reverse();
   list.innerHTML = monthKeys.map((key, idx) => {
     const chapterDate = new Date(key + "-01T00:00:00");
-    const title = chapterDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    const title = nbspDate(chapterDate.toLocaleDateString("en-US", { month: "long", year: "numeric" }));
     const fkey = "journal|" + key;
     return foldDetailsHtml(fkey, title, groups[key].length + (groups[key].length === 1 ? " entry" : " entries"), () => groups[key].map(entryHtml).join(""), foldOpen(fkey, idx === 0));
   }).join("");
@@ -14134,17 +13913,11 @@ let seLimit = 10; // entries shown; "show more" loads older ones in batches
 /* v044 Wave 3 symptoms history search. Copyright (c) 2026 Jessica A. Miller.
    Session-only question over the person's own records: no store field,
    no network, exact counts, compact entry rows. */
-let v044SeState = { q: "", symptom: "", severity: "", when: "all", shown: false };
+let v044SeState = { q: "", symptom: "", severity: "", shown: false };
 let v044DoctorSeFilter = null;
 function v044SeNorm(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
 function v044SeKey(s) { return String((s && s.symptom) || "").trim().toLowerCase(); }
 function v044SeSort(a, b) { return b.date.localeCompare(a.date) || String(a.symptom).localeCompare(String(b.symptom)) || String(a.id).localeCompare(String(b.id)); }
-function v044SeWhenOk(d, when) {
-  const t = todayStr();
-  if (when === "month") return d.slice(0, 7) === t.slice(0, 7) && d <= t;
-  if (when === "90") return d >= todayStr(-89) && d <= t;
-  return true;
-}
 function v044SeMatches(s, st, skip) {
   if (skip !== "symptom" && st.symptom && v044SeKey(s) !== st.symptom) return false;
   if (skip !== "severity" && st.severity && s.severity !== st.severity) return false;
@@ -14235,7 +14008,7 @@ function v044RenderSeResults() {
   if (!rows.length) {
     const choices = [];
     if (v044SeState.q.trim()) choices.push(["q", "Remove the word " + v044SeState.q.trim()]);
-    if (v044SeState.symptom) choices.push(["symptom", "Remove " + v044SeFilterLabel({ q: "", symptom: v044SeState.symptom, severity: "", when: "all" })]);
+    if (v044SeState.symptom) choices.push(["symptom", "Remove " + v044SeFilterLabel({ q: "", symptom: v044SeState.symptom, severity: "" })]);
     if (v044SeState.severity) choices.push(["severity", "Remove " + v044SeState.severity]);
     box.innerHTML = `<div class="empty-state"><p>${v044SeState.q.trim() ? "No symptom or note holds the word " + escapeHtml(v044SeState.q.trim()) + ". Check the spelling, or pick a symptom above." : "No entries match " + escapeHtml(v044SeFilterLabel()) + " together."} Your ${all.length} entries are unchanged.</p>
       <div class="v044-se-chips">${choices.map(([k, label]) => { const n = v044SeFiltered(v044SeState, k).length; return `<button type="button" class="btn btn-small" data-se-remove="${k}">${escapeHtml(label)}, ${n} ${n === 1 ? "entry" : "entries"}</button>`; }).join("")}
@@ -14260,7 +14033,7 @@ function v044RenderSeResults() {
   }));
   box.querySelectorAll("[data-se-remove]").forEach((b) => b.addEventListener("click", () => {
     const k = b.dataset.seRemove;
-    if (k === "all") v044SeState = { q: "", symptom: "", severity: "", when: "all", shown: true };
+    if (k === "all") v044SeState = { q: "", symptom: "", severity: "", shown: true };
     else v044SeState[k] = "";
     v044SeResetPage(); v044RenderSeList();
   }));
@@ -14317,7 +14090,7 @@ function v044RenderSeList() {
     const again = [...document.querySelectorAll(sel)].find((x) => x.dataset[Object.keys(b.dataset)[0]] === b.dataset[Object.keys(b.dataset)[0]]); if (again) again.focus(); }));
   wire("[data-se-chip]", (b) => { v044SeState.symptom = v044SeState.symptom === b.dataset.seChip ? "" : b.dataset.seChip; });
   wire("[data-se-severity]", (b) => { v044SeState.severity = b.dataset.seSeverity; });
-  document.getElementById("se-clear-all").addEventListener("click", () => { v044SeState = { q: "", symptom: "", severity: "", when: "all", shown: true }; v044SeResetPage(); v044RenderSeList();
+  document.getElementById("se-clear-all").addEventListener("click", () => { v044SeState = { q: "", symptom: "", severity: "", shown: true }; v044SeResetPage(); v044RenderSeList();
     const c = document.getElementById("se-count"); if (c) { c.textContent = "All " + all.length + " entries shown."; c.focus(); } });
   const door = document.getElementById("se-care-door");
   if (door) door.addEventListener("click", () => { showTab("help"); });
@@ -14326,52 +14099,9 @@ function v044RenderSeList() {
 document.addEventListener("click", (e) => { if (e.target && e.target.id === "doctor-se-all") { v044DoctorSeFilter = null; v044SyncDoctorFilterBtn(); rebuildDoctorText(); } });
 
 
-/* One side effect entry in the gentle timeline, shared by the Effects
-   tab and the Side effects section on the Journal tab (v169). */
-function seItemHtml(s) {
-  const badgeClass = { Mild: "badge-mild", Moderate: "badge-moderate", Severe: "badge-severe" };
-  const sevClass = { Mild: "se-sev-mild", Moderate: "se-sev-moderate", Severe: "se-sev-severe" };
-  return `
-    <div class="entry se-timeline-item ${sevClass[s.severity] || ""}">
-      <p class="entry-title">${escapeHtml(s.symptom)}<span class="badge ${badgeClass[s.severity] || ""}">${escapeHtml(s.severity)}</span></p>
-      <p class="entry-sub">${escapeHtml(formatDate(s.date))}</p>
-      ${s.notes ? `<p class="entry-notes">${escapeHtml(s.notes)}</p>` : ""}
-      <div class="entry-actions">
-        <button class="btn btn-small" data-edit-se="${s.id}" aria-label="Edit side effect: ${escapeHtml(s.symptom)} on ${escapeHtml(formatDate(s.date))}">Edit</button>
-        <button class="btn btn-small btn-danger" data-del-se="${s.id}" aria-label="Delete side effect: ${escapeHtml(s.symptom)} on ${escapeHtml(formatDate(s.date))}">Delete</button>
-      </div>
-    </div>`;
-}
-
 /* Edit and Delete for the side effect buttons inside one container.
    Edit opens the form on the Effects tab, so it works from the Journal
    tab too: the tab is shown first, then the form opens. */
-function bindSeButtons(container) {
-  container.querySelectorAll("[data-edit-se]").forEach((b) => b.addEventListener("click", () => {
-    const s = store.sideEffects.find((x) => x.id === b.dataset.editSe);
-    if (!s) {
-      setFormStatus(document.getElementById("se-saved-msg"), "That entry could not be found. It may already have been removed.", true);
-      return;
-    }
-    showTab("side-effects");
-    editingSeId = s.id;
-    seForm.querySelector("h3").textContent = "Edit Side Effect";
-    document.getElementById("se-date").value = s.date;
-    document.getElementById("se-symptom").value = s.symptom;
-    document.getElementById("se-severity").value = s.severity;
-    document.getElementById("se-notes").value = s.notes || "";
-    toggleForm(seForm, document.getElementById("show-sideeffect-form"), true);
-    window.scrollTo(0, 0);
-  }));
-  container.querySelectorAll("[data-del-se]").forEach((b) => b.addEventListener("click", () => {
-    if (!confirm("Delete this side effect entry?")) return;
-    markDeliberateShrink();
-    store.sideEffects = store.sideEffects.filter((x) => x.id !== b.dataset.delSe);
-    saveStore();
-    seLimit = 10;
-    renderSideEffects();
-  }));
-}
 
 /* ---------- Side effect trends (sandbox feature) ---------- */
 /* Last 30 days, grouped by symptom: how many times it happened and the
@@ -25554,8 +25284,6 @@ function kitchenQuickPool() {
    Tapping the card opens the recipe; the bookmark saves it. A heart
    beside the bookmark marks the recipe as a favorite. Our own words
    and layout, in our colors. */
-const BOOKMARK_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="stroke:var(--tone-ffffff)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>`;
-const BOOKMARK_SAVED_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" style="fill:var(--gold);stroke:var(--gold-deep)" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>`;
 const HEART_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="stroke:var(--tone-ffffff)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
 const HEART_FAVORITE_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" style="fill:var(--gold);stroke:var(--gold-deep)" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
 /* Recipe source line (v048): the American Heart Association recipes
@@ -25708,9 +25436,6 @@ function kitchenPoolFor(value, visible) {
   if (value === "fiber-8") return visible.filter((r) => typeof r.fiber === "number" && r.fiber >= 8);
   if (value === "low-fat") return visible.filter((r) => ["Breakfast","Lunch","Dinner","Light Meals","Snacks"].includes(r.category) && (Number(r.fat) || 0) <= 8);
   return visible.filter((r) => r.tags.includes(value) || r.category.toLowerCase().replace(/ /g, "-") === value);
-}
-function kitchenAnyFilter() {
-  return kitchenFilterMeal !== "all" || kitchenFilterSection !== "all" || kitchenDietary.size > 0;
 }
 function kitchenFiltered() { return kitchenFilteredWith(kitchenFilterMeal, kitchenFilterSection, kitchenDietary, kitchenSearch); }
 
@@ -26150,6 +25875,152 @@ function copyShoppingList(btn) {
     copyRecipeFallback(text, done);
   }
 }
+/* Print view (v063, Jessica's phone walk of v061, Dec 21, 2026):
+   both list prints open an on-screen print view, the sheet itself
+   shown on screen carrying a small toolbar, because the platform
+   print call alone is not a print path on the phone class Jessica
+   walks. On iOS 27.0 to 27.2 a home screen (standalone) web app
+   discards window.print() in silence: no print sheet, no print
+   event, no error (WebKit bugs 325259 and 327504), and the sheet
+   stood display none on screen, so the tap's total visible effect
+   was nothing at all, on the pantry list and the shopping list
+   alike. The view makes the tap visible in every context. The
+   toolbar's Print action calls window.print() deferred to the
+   next painted frame, so the print snapshot takes the settled
+   sheet; Share PDF builds a real PDF of the list with the
+   vendored jsPDF and hands the file to the system share sheet,
+   whose Print entry works in the standalone context the print
+   call does not; Done and afterprint run the cleanup the print
+   functions attach, so no print markup lingers. */
+function buildListPdf(title, groups) {
+  const jsPDFLib = window.jspdf && window.jspdf.jsPDF;
+  if (!jsPDFLib) return null;
+  try {
+    const doc = new jsPDFLib({ unit: "pt", format: "letter" });
+    const margin = 48;
+    let y = 60;
+    const line = (t, size, bold, x) => {
+      doc.setFont("helvetica", bold ? "bold" : "normal");
+      doc.setFontSize(size);
+      doc.text(String(t), x == null ? margin : x, y);
+      y += size + 6;
+    };
+    line(title, 16, true);
+    y += 4;
+    groups.forEach((g) => {
+      if (g.heading) { y += 6; line(g.heading, 12, true); }
+      (g.items || []).forEach((item) => {
+        if (y > doc.internal.pageSize.getHeight() - 48) { doc.addPage(); y = 60; }
+        let x = margin;
+        if (item.mark) {
+          doc.setLineWidth(1);
+          doc.rect(margin, y - 10, 10, 10);
+          if (item.mark === "have") {
+            doc.setLineWidth(1.4);
+            doc.lines([[2.5, 2.5], [4, -7]], margin + 2, y - 4, [1, 1], "S", false);
+          }
+          x = margin + 18;
+        }
+        line(item.text, 11, false, x);
+      });
+    });
+    return doc;
+  } catch (e) {
+    return null;
+  }
+}
+async function shareListPdf(title, groups, fileBase, report) {
+  const doc = buildListPdf(title, groups);
+  const name = fileBase + "-" + todayStr() + ".pdf";
+  if (!doc) {
+    /* v064: no silent branch stands in the print path. If the PDF
+       cannot be built, the press still answers: the status line
+       names the failure and the print sheet opens as the last
+       route. */
+    if (report) report("The PDF could not be built on this phone, so the print sheet opened instead.");
+    try { window.print(); } catch (e) {}
+    return false;
+  }
+  let outcome = "saved";
+  try {
+    const blob = doc.output("blob");
+    const file = new File([blob], name, { type: "application/pdf" });
+    if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: title });
+      outcome = "shared";
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") outcome = "closed";
+  }
+  if (outcome === "saved") doc.save(name);
+  if (report) {
+    if (outcome === "shared") report("The share sheet opened with " + name + ". Choose Print there to print the list.");
+    else if (outcome === "closed") report("The share sheet closed before a choice. Tap Print again when you are ready.");
+    else report("The PDF was saved as " + name + ". Open the saved file to print the list.");
+  }
+  return true;
+}
+function dressPrintView(sheet, cleanup, pdfTitle, pdfGroups, fileBase) {
+  sheet.classList.add("print-view");
+  const opener = document.activeElement;
+  const tools = document.createElement("div");
+  tools.className = "print-sheet-tools";
+  const note = document.createElement("p");
+  note.className = "print-sheet-note";
+  const standaloneMode = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  /* v064 (Jessica, Dec 23, 2026, phone walk of v063: "Can't
+     print."): the deferred window.print() call loses the tap
+     gesture, and iOS discards a print call made outside the
+     gesture in silence, in a browser tab as well as in the
+     installed shell (WebKit 325259 and 327504 name the
+     standalone half). On iOS, in either context, Print routes
+     to the PDF share sheet, started synchronously inside the
+     tap, and the status line under the toolbar reports every
+     outcome, so no press can end in silence. Off iOS, Print
+     calls window.print() synchronously inside the tap; the
+     deferred call stands removed. */
+  const iosDevice = /iPad|iPhone|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const pdfRoute = standaloneMode || iosDevice;
+  note.textContent = pdfRoute
+    ? "Print sends the list as a PDF to the share sheet, where Print stands, because this phone offers no print sheet to an installed app. Share PDF sends the same file."
+    : "Print opens the print sheet. Share PDF sends the list as a file, and the share sheet can print the file.";
+  const status = document.createElement("p");
+  status.className = "print-sheet-status";
+  status.setAttribute("role", "status");
+  const reportPrint = (msg) => { status.textContent = msg; };
+  const bar = document.createElement("div");
+  bar.className = "print-sheet-bar";
+  const printBtn = document.createElement("button");
+  printBtn.type = "button";
+  printBtn.className = "btn btn-primary";
+  printBtn.textContent = "Print";
+  printBtn.addEventListener("click", () => {
+    if (pdfRoute) { shareListPdf(pdfTitle, pdfGroups, fileBase, reportPrint); return; }
+    window.print();
+  });
+  const shareBtn = document.createElement("button");
+  shareBtn.type = "button";
+  shareBtn.className = "btn";
+  shareBtn.textContent = "Share PDF";
+  if (!(window.jspdf && window.jspdf.jsPDF)) shareBtn.hidden = true;
+  shareBtn.addEventListener("click", () => { shareListPdf(pdfTitle, pdfGroups, fileBase, reportPrint); });
+  const doneBtn = document.createElement("button");
+  doneBtn.type = "button";
+  doneBtn.className = "btn";
+  doneBtn.textContent = "Done";
+  doneBtn.addEventListener("click", () => {
+    cleanup();
+    if (opener && opener.isConnected && opener.focus) opener.focus();
+  });
+  bar.appendChild(printBtn);
+  bar.appendChild(shareBtn);
+  bar.appendChild(doneBtn);
+  tools.appendChild(note);
+  tools.appendChild(bar);
+  tools.appendChild(status);
+  sheet.insertBefore(tools, sheet.firstChild);
+  printBtn.focus();
+}
 function printShoppingList() {
   const list = loadShoppingList();
   if (!list.length) return;
@@ -26159,20 +26030,30 @@ function printShoppingList() {
   const groupHtml = (title, items) => {
     if (!items.length) return "";
     return "<h2>" + title + "</h2><ul>"
-      + items.map((x) => "<li>" + escapeHtml(x.text) + " <span style=\"color:var(--muted)\">(" + escapeHtml(x.recipe) + ")</span></li>").join("")
+      + items.map((x) => "<li>" + escapeHtml(x.text) + " <span class=\"shop-print-recipe\">(" + escapeHtml(x.recipe) + ")</span></li>").join("")
       + "</ul>";
   };
-  const win = window.open("", "_blank");
-  if (!win) return;
-  win.document.write("<!doctype html><html><head><title>Shopping list</title>"
-    + "<style>body{font-family:" + tokenColor("--font-body") + ";max-width:640px;margin:24px auto;padding:0 16px;color:" + tokenColor("--tone-222222") + "}h1{font-family:" + tokenColor("--font-heading") + ";font-size:" + tokenColor("--fs-1_375rem") + "}h2{font-family:" + tokenColor("--font-heading") + ";font-size:" + tokenColor("--fs-1rem") + ";margin:18px 0 6px}ul{margin:0;padding-left:20px}li{margin:4px 0}</style>"
-    + "</head><body><h1>Shopping list</h1>"
+  const old = document.getElementById("shopping-print-sheet");
+  if (old) old.remove();
+  document.body.classList.remove("printing-shopping");
+  const sheet = document.createElement("section");
+  sheet.id = "shopping-print-sheet";
+  sheet.setAttribute("aria-label", "Shopping list print view");
+  sheet.innerHTML = "<h1>Shopping list</h1>"
     + groupHtml("To buy", toBuy)
-    + groupHtml("Check your pantry", checkPantry)
-    + "</body></html>");
-  win.document.close();
-  win.focus();
-  win.print();
+    + groupHtml("Check your pantry", checkPantry);
+  document.body.appendChild(sheet);
+  document.body.classList.add("printing-shopping");
+  const cleanup = () => {
+    sheet.remove();
+    document.body.classList.remove("printing-shopping");
+    window.removeEventListener("afterprint", cleanup);
+  };
+  window.addEventListener("afterprint", cleanup);
+  const pdfGroups = [];
+  if (toBuy.length) pdfGroups.push({ heading: "To buy", items: toBuy.map((x) => ({ text: x.text + " (" + x.recipe + ")" })) });
+  if (checkPantry.length) pdfGroups.push({ heading: "Check your pantry", items: checkPantry.map((x) => ({ text: x.text + " (" + x.recipe + ")" })) });
+  dressPrintView(sheet, cleanup, "Shopping list", pdfGroups, "shopping-list");
 }
 /* Pantry copy and print. The plain text lists each staple on its own
    line, with a check mark for staples on hand and an empty box for
@@ -26200,16 +26081,26 @@ function copyPantry(btn) {
 function printPantry() {
   const staples = loadPantryStaples();
   if (!staples.length) return;
-  const win = window.open("", "_blank");
-  if (!win) return;
-  win.document.write("<!doctype html><html><head><title>Pantry staples</title>"
-    + "<style>body{font-family:" + tokenColor("--font-body") + ";max-width:640px;margin:24px auto;padding:0 16px;color:" + tokenColor("--tone-222222") + "}h1{font-family:" + tokenColor("--font-heading") + ";font-size:" + tokenColor("--fs-1_375rem") + "}ul{margin:0;padding-left:20px}li{margin:4px 0}</style>"
-    + "</head><body><h1>Pantry staples</h1><ul>"
+  const old = document.getElementById("pantry-print-sheet");
+  if (old) old.remove();
+  document.body.classList.remove("printing-pantry");
+  const sheet = document.createElement("section");
+  sheet.id = "pantry-print-sheet";
+  sheet.setAttribute("aria-label", "Pantry staples print view");
+  sheet.innerHTML = "<h1>Pantry staples</h1><ul>"
     + staples.map((s) => "<li>" + (s.have ? "✓ " : "☐ ") + escapeHtml(s.name) + "</li>").join("")
-    + "</ul></body></html>");
-  win.document.close();
-  win.focus();
-  win.print();
+    + "</ul>";
+  document.body.appendChild(sheet);
+  document.body.classList.add("printing-pantry");
+  const cleanup = () => {
+    sheet.remove();
+    document.body.classList.remove("printing-pantry");
+    window.removeEventListener("afterprint", cleanup);
+  };
+  window.addEventListener("afterprint", cleanup);
+  dressPrintView(sheet, cleanup, "Pantry staples",
+    [{ heading: null, items: staples.map((s) => ({ text: s.name, mark: s.have ? "have" : "not" })) }],
+    "pantry-staples");
 }
 /* v043: the Meal Planner is out, at Jessica's direction, because
    the library does not yet carry enough recipes for every dietary
@@ -27284,13 +27175,7 @@ function renderEscalationFraming() {
   }
   let html = "<h3 style=\"margin:0 0 var(--sp-6px)\">Where you are in the dose pattern</h3>" +
     "<p style=\"margin:0 0 var(--sp-8px)\">" + escapeHtml(context) + "</p>" +
-    "<p style=\"margin:0 0 var(--sp-8px)\">Doses rise no sooner than every 4 weeks, and side effects are most common in the weeks after a dose increase.</p>";
-  if (medFamily() === "tirzepatide") {
-    html += "<p style=\"margin:0 0 var(--sp-8px)\">In the trials behind the FDA label, nausea showed up in 25 to 29 percent of people, diarrhea in 19 to 23 percent, and constipation in 11 to 17 percent, and most of those events happened while the dose was rising.</p>" +
-      "<p class=\"muted\" style=\"margin:0;font-size:var(--fs-0_9rem)\">Source: Zepbound (tirzepatide) prescribing information, U.S. Food and Drug Administration label. This framing is information only. The GLP-1 Tracker does not give medical advice. Always share symptoms with your prescribing doctor.</p>";
-  } else {
-    html += "<p class=\"muted\" style=\"margin:0;font-size:var(--fs-0_9rem)\">This framing is information only. The GLP-1 Tracker does not give medical advice. Always share symptoms with your prescribing doctor.</p>";
-  }
+    "<p class=\"muted\" style=\"margin:0;font-size:var(--fs-0_9rem)\">Information only, never medical advice. The fuller picture stands in Help, under Side effects and dose rises.</p>";
   card.innerHTML = html;
   card.classList.remove("hidden");
 }
@@ -27632,7 +27517,11 @@ function renderSettings() {
   // v000: Companion name and avatar, Appearance theme and text size,
   // and the read-aloud setting.
   const nameInput = document.getElementById("set-companion-name");
-  if (nameInput) nameInput.value = s.companionName || "";
+  /* v065: the field itself stands as the name in force, Sasha on
+     a fresh start, so the field and the prose above the field
+     agree. The stored setting keeps the person's own name, and
+     blank still resolves to the default on every surface. */
+  if (nameInput) nameInput.value = companionDisplayName();
   const yourNameInput = document.getElementById("set-your-name");
   if (yourNameInput) yourNameInput.value = s.yourName || "";
   const avatarRadio = document.querySelector('input[name="companion-avatar"][value="' + (COMPANION_AVATARS[s.companionAvatar] ? s.companionAvatar : "gold") + '"]');
@@ -27643,6 +27532,28 @@ function renderSettings() {
   if (sizeRadio) sizeRadio.checked = true;
   const readAloudBox = document.getElementById("set-read-aloud");
   if (readAloudBox) readAloudBox.checked = s.readAloud === true;
+  const rateInput = document.getElementById("set-companion-voice-rate");
+  if (rateInput) rateInput.value = String(Number.isFinite(Number(s.companionVoiceRate)) ? Math.min(1.5, Math.max(0.5, Number(s.companionVoiceRate))) : 1);
+  const rateValue = document.getElementById("companion-voice-rate-value");
+  if (rateValue) rateValue.textContent = (Number.isFinite(Number(s.companionVoiceRate)) ? Math.min(1.5, Math.max(0.5, Number(s.companionVoiceRate))) : 1).toFixed(1) + "\u00D7";
+  const voiceNote = document.getElementById("companion-voice-note");
+  const consentState = document.getElementById("companion-consent-state");
+  if (consentState) consentState.textContent = companionConsentGranted()
+    ? "Companion messages stand allowed on this device."
+    : "Companion messages are not yet allowed on this device. The chat asks once before your first message.";
+  const consentWithdraw = document.getElementById("companion-consent-withdraw");
+  if (consentWithdraw) {
+    consentWithdraw.classList.toggle("hidden", !companionConsentGranted());
+    if (!consentWithdraw.dataset.bound) {
+      consentWithdraw.dataset.bound = "1";
+      consentWithdraw.addEventListener("click", () => {
+        try { localStorage.removeItem(COMPANION_CONSENT_KEY); } catch (e) {}
+        renderSettings();
+        syncCompanionConsentCard();
+      });
+    }
+  }
+  if (voiceNote) voiceNote.textContent = companionDisplayName() + " speaks with a voice on your phone. The reply text stays on your phone to be spoken, and the reply text goes to no speech service.";
   const promptsBox = document.getElementById("set-companion-prompts");
   if (promptsBox) promptsBox.checked = !(s.companionPromptsHidden === true);
   renderAllergenSettings();
@@ -27690,6 +27601,16 @@ function renderTodayRefillLine() {
    the voice list still fills itself in here. */
 if ("speechSynthesis" in window) {
   try { window.speechSynthesis.addEventListener("voiceschanged", populateVoicePicker); } catch {}
+  /* v063: a phone can deliver its voice list after the first
+     read, and the list grows when a downloaded voice finishes
+     installing, and a phone does not always fire voiceschanged
+     for the change. The picker asks again shortly after startup,
+     so a Premium voice the first read missed still reaches the
+     list. Settings opening asks again as well, through
+     renderSettings. */
+  try { availableVoices(); } catch {}
+  setTimeout(() => { try { populateVoicePicker(); } catch {} }, 600);
+  setTimeout(() => { try { populateVoicePicker(); } catch {} }, 2000);
 }
 
 /* v169: a blank or invalid macro target leaves the existing target
@@ -27725,10 +27646,12 @@ function syncMacroPctSliders() {
   const ps = document.getElementById("set-protein-pct-slider");
   const cs = document.getElementById("set-carbs-pct-slider");
   const fs = document.getElementById("set-fat-pct-slider");
-  // v057: paint each slider track with the macro color up to the thumb.
-  if (ps) { ps.value = p.protein; ps.style.setProperty("--fill-pct", p.protein + "%"); }
-  if (cs) { cs.value = p.carbs; cs.style.setProperty("--fill-pct", p.carbs + "%"); }
-  if (fs) { fs.value = p.fat; fs.style.setProperty("--fill-pct", p.fat + "%"); }
+  // v063: the percentage sliders stand as plain native goal
+  // sliders, the Water slider's own treatment; the value sync is
+  // all that stands here.
+  if (ps) ps.value = p.protein;
+  if (cs) cs.value = p.carbs;
+  if (fs) fs.value = p.fat;
 }
 function writeMacroPct(p) {
   document.getElementById("set-protein-pct").value = p.protein;
@@ -27886,6 +27809,8 @@ function collectSettingsFromForm(cardId) {
   if (promptsChecked) store.settings.companionPromptsHidden = promptsChecked.checked !== true;
   const voiceSelSave = document.getElementById("set-companion-voice");
   if (voiceSelSave) store.settings.companionVoice = voiceSelSave.value || "";
+  const rateSave = document.getElementById("set-companion-voice-rate");
+  if (rateSave) store.settings.companionVoiceRate = Math.min(1.5, Math.max(0.5, Number(rateSave.value) || 1));
   }
   }
 
@@ -27895,7 +27820,7 @@ document.getElementById("settings-form").addEventListener("submit", (e) => {
   const existingKey = getAuthToken();
   let tokenSaveFailed = false;
   let keySaved = false;
-  if (keyInput && keyInput !== maskToken(existingKey)) {
+  if (ACCESS_KEY_ENABLED && keyInput && keyInput !== maskToken(existingKey)) {
     if (existingKey && !confirm("Replace the companion key you already have saved? The old key will stop working here.")) {
       document.getElementById("set-companion-key").value = maskToken(existingKey);
       return;
@@ -28261,8 +28186,8 @@ function cacheEntitlementAnswer(status, endsAt, plan) {
 }
 function trialPlanWords(ent) {
   const plan = String((ent && ent.plan) || "").toLowerCase();
-  if (plan === "monthly") return "The monthly plan at $5.99 a month starts then unless you cancel.";
-  if (plan === "annual" || plan === "yearly") return "The annual plan at $39.99 a year starts then unless you cancel.";
+  if (plan === "monthly") return "The monthly plan at $4.99 a month starts then unless you cancel.";
+  if (plan === "annual" || plan === "yearly") return "The annual plan at $34.99 a year starts then unless you cancel.";
   return "Your paid plan starts then unless you cancel. Google Play shows the exact plan and price you chose.";
 }
 function isAndroidWrapper() { return typeof window.getDigitalGoodsService === "function" || /^android-app:/.test(document.referrer || ""); }
@@ -28336,7 +28261,7 @@ function renderLockState() {
       let dateText = "";
       if (lock.endsAt) {
         const d = new Date(lock.endsAt);
-        if (!isNaN(d)) dateText = " on " + d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+        if (!isNaN(d)) dateText = " on " + nbspDate(d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }));
       }
       dateEl.textContent = dateText;
     }
@@ -28577,7 +28502,7 @@ const PLAY_ENTITLEMENT_KEY = "newChapterTracker.sandbox.playEntitlement.v1";
 
 /* Both plans (v043, Jessica decided December 11, 2026: both plans,
    both trials). One Play subscription carries a monthly base plan
-   at $5.99 and a yearly base plan at $39.99, each with a 30-day
+   at $4.99 and a yearly base plan at $34.99, each with a 30-day
    trial offer. The exact base plan identifiers live in the Play
    Console, not in this file, so selection reads what Play itself
    returns: an offer whose base plan words or billing period name
@@ -28588,8 +28513,8 @@ const PLAY_ENTITLEMENT_KEY = "newChapterTracker.sandbox.playEntitlement.v1";
    Google reports, never the plan this device hoped for. A real
    Android purchase of each plan is the proof still owed. */
 const PLAY_PLANS = {
-  monthly: { plan: "monthly", price: "$5.99", period: "a month", iso: ["P1M"], words: /month/i },
-  yearly: { plan: "yearly", price: "$39.99", period: "a year", iso: ["P1Y", "P12M"], words: /year|annual/i },
+  monthly: { plan: "monthly", price: "$4.99", period: "a month", iso: ["P1M"], words: /month/i },
+  yearly: { plan: "yearly", price: "$34.99", period: "a year", iso: ["P1Y", "P12M"], words: /year|annual/i },
 };
 let playDetailCache = null;
 function playOffersOf(detail) {
@@ -28783,18 +28708,6 @@ function playCardEl() {
   return document.getElementById("play-subscription-card");
 }
 
-function formatPlayPrice(detail) {
-  if (!detail || !detail.price) return "";
-  const value = Number(detail.price.value);
-  const currency = detail.price.currency || "USD";
-  if (!isFinite(value)) return "";
-  try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency: currency }).format(value);
-  } catch {
-    return currency + " " + value;
-  }
-}
-
 // Fill the Play subscription card in Settings. Does nothing on the website
 // (no card content, no error) because getPlayService returns null there.
 // All failures inside Play are shown inside the card only, never as alerts.
@@ -28874,8 +28787,8 @@ async function renderPlaySubscription() {
     }
     statusLine.textContent = "You are not subscribed through Google Play yet. Choose your plan. Each plan starts with a 30-day free trial where Google Play offers the trial, and the Play sheet shows the exact plan, trial, and price before you confirm.";
     statusLine.style.color = "";
-    actionArea.innerHTML = '<button type="button" class="btn-primary" id="play-subscribe-yearly" style="margin-top:var(--sp-12px);width:100%;padding:var(--sp-16px);font-size:var(--fs-1_1rem)">Yearly · $39.99 a year</button>'
-      + '<button type="button" class="btn" id="play-subscribe-monthly" style="margin-top:var(--sp-8px);width:100%;padding:var(--sp-16px);font-size:var(--fs-1_1rem)">Monthly · $5.99 a month</button>'
+    actionArea.innerHTML = '<button type="button" class="btn-primary" id="play-subscribe-yearly" style="margin-top:var(--sp-12px);width:100%;padding:var(--sp-16px);font-size:var(--fs-1_1rem)">Yearly · $34.99 a year</button>'
+      + '<button type="button" class="btn" id="play-subscribe-monthly" style="margin-top:var(--sp-8px);width:100%;padding:var(--sp-16px);font-size:var(--fs-1_1rem)">Monthly · $4.99 a month</button>'
       + '<p class="muted">Cancel anytime before the trial ends and you will not be charged. Your records stay on this device either way.</p>'
       + '<button type="button" class="btn" id="play-restore-btn">Restore purchase</button>'
       + '<p class="muted" id="play-purchase-msg" style="min-height:1.2em"></p>';
@@ -29391,6 +29304,11 @@ function isStandaloneApp() {
    web page still needs its gate. The key flow, the token gate, and
    the fallback fold are untouched; only the rendering changes. */
 function applyAccessKeyCardVisibility() {
+  if (!ACCESS_KEY_ENABLED) {
+    const foldOff = document.getElementById("companion-key-fold");
+    if (foldOff) foldOff.classList.add("hidden");
+    return;
+  }
   let standalone = false;
   try {
     standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
@@ -29561,7 +29479,7 @@ function renderSnapshots() {
       try { localStorage.setItem("nct-setup-done", "1"); } catch {}
       const so = document.getElementById("setup-overlay"); if (so) so.classList.add("hidden");
       alert("Backup restored. What arrived: " + snapshotSummary(store) + ". Your records stand in the same place. A fresh backup from Settings is a kind next step, whenever you are ready.");
-    } catch { alert("That in app backup could not be read."); }
+    } catch { alert("That in-app backup could not be read."); }
   }));
 }
 
@@ -29592,17 +29510,6 @@ function lastBackupDate() {
   return null;
 }
 
-/* Distinct days with entries, the same day set the Today backup
-   nudge counts: a few days of entries is data worth protecting. */
-function loggedDayCount() {
-  const days = new Set();
-  ["water", "protein", "exercise", "weight", "injections", "journal", "sideEffects"].forEach((k) => {
-    (store[k] || []).forEach((e) => { if (e && e.date) days.add(e.date); });
-  });
-  Object.keys(store.moods || {}).forEach((d) => days.add(d));
-  return days.size;
-}
-
 /* Record a finished backup file: stamp the settings, keep the older
    day marker in step for the nudge, and save, so the stamp survives
    a reload. A save blocked by the damage guard leaves the stamp in
@@ -29617,7 +29524,7 @@ function markBackupDone() {
 }
 
 function backupDateLabel(d) {
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return nbspDate(d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }));
 }
 
 /* The stamp line and the quiet reminder in Backup & restore. The
@@ -29771,7 +29678,7 @@ function seMonthSeasons() {
   const seasons = Object.keys(byMonth).sort().reverse().map((m) => {
     const ds = byMonth[m];
     const d0 = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1);
-    return { kind: "month", name: d0.toLocaleDateString("en-US", { month: "long", year: "numeric" }), from: ds[0], to: ds[ds.length - 1] };
+    return { kind: "month", name: nbspDate(d0.toLocaleDateString("en-US", { month: "long", year: "numeric" })), from: ds[0], to: ds[ds.length - 1] };
   });
   if (future.length) seasons.unshift({ kind: "future", name: "Dated ahead", from: future[0], to: future[future.length - 1] });
   return seasons;
@@ -29873,7 +29780,7 @@ function seMonthSeasonsFor(section) {
   const seasons = Object.keys(byMonth).sort().reverse().map((m) => {
     const ds = byMonth[m];
     const d0 = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1);
-    return { kind: "month", name: d0.toLocaleDateString("en-US", { month: "long", year: "numeric" }), from: ds[0], to: ds[ds.length - 1] };
+    return { kind: "month", name: nbspDate(d0.toLocaleDateString("en-US", { month: "long", year: "numeric" })), from: ds[0], to: ds[ds.length - 1] };
   });
   if (future.length) seasons.unshift({ kind: "future", name: "Dated ahead", from: future[0], to: future[future.length - 1] });
   return seasons;
@@ -30417,8 +30324,8 @@ function renderDatePick() {
   const grid = document.getElementById("date-pick-grid");
   const title = document.getElementById("date-pick-month");
   if (!grid || !title) return;
-  title.textContent = new Date(datePickYear, datePickMonth, 1)
-    .toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  title.textContent = nbspDate(new Date(datePickYear, datePickMonth, 1)
+    .toLocaleDateString("en-US", { month: "long", year: "numeric" }));
   const limit = datePickLimit();
   const startDow = new Date(datePickYear, datePickMonth, 1).getDay();
   const daysInMonth = new Date(datePickYear, datePickMonth + 1, 0).getDate();
@@ -30642,7 +30549,7 @@ function showSetupStep(n) {
 }
 /* The protein target (v013): computed from the current weight at
    1.1 grams per kilogram, the middle of the 1.0 to 1.2 grams per
-   kilogram range in the canonical facts for protecting muscle
+   kilogram range in the canonical facts for supporting muscle
    during weight loss. Prefilled only while the field is blank, so
    a number the user typed is never overwritten. */
 function setupProteinPrefill() {
@@ -30656,32 +30563,11 @@ function setupProteinPrefill() {
   }
   const grams = Math.round(lbs / 2.20462 * 1.1);
   if (!input.value) input.value = grams;
-  if (note) note.textContent = "From your weight of " + lbs + " lbs, your target is about " + grams + " grams a day, at 1.1 grams per kilogram of body weight, the middle of the 1.0 to 1.2 range for protecting muscle during weight loss. Change it to anything you like.";
+  if (note) note.textContent = "From your weight of " + lbs + " lbs, your target is about " + grams + " grams a day, at 1.1 grams per kilogram of body weight, the middle of the 1.0 to 1.2 range for supporting muscle during weight loss. Change it to anything you like.";
 }
 /* The plan reveal (v013): the user's own answers, read back as a
    set-up tracker, so the personalisation is visible before the
    trial screen. */
-function renderSetupPlan() {
-  const el = document.getElementById("setup-plan-reveal");
-  if (!el) return;
-  const val = (id) => { const n = document.getElementById(id); return n ? n.value.trim() : ""; };
-  const lines = [];
-  const medRaw = val("setup-med"), med = medRaw === "__other__" ? val("setup-med-other") : medRaw, dose = val("setup-dose");
-  if (med) lines.push("Medication: " + med + (dose ? ", " + dose + " mg" : ""));
-  const day = val("setup-shot-day");
-  if (day) lines.push("Shot day: " + day);
-  const watch = [...document.querySelectorAll('input[name="setup-watch"]:checked')].map((b) => b.value);
-  if (watch.length) lines.push("Watching for: " + watch.join(", "));
-  const cw = val("setup-weight");
-  if (cw) lines.push("Starting weight: " + cw + " lbs, logged as your first weigh-in");
-  const pg = val("setup-protein-goal");
-  if (pg) lines.push("Protein target: " + pg + " grams a day");
-  const gw = val("setup-goal-weight");
-  if (gw) lines.push("Goal weight: " + gw + " lbs");
-  el.innerHTML = lines.length
-    ? "<ul style=\"margin:0;padding-left:var(--sp-20px)\">" + lines.map((l) => "<li style=\"margin:0 0 var(--sp-8px)\">" + escapeHtml(l) + "</li>").join("") + "</ul><p class=\"muted\" style=\"margin:var(--sp-12px) 0 0\">Every answer can be changed later in Settings.</p>"
-    : "<p class=\"muted\" style=\"margin:0\">You left the answers blank, and that is fine. Your tracker is ready, and every answer can be set later in Settings.</p>";
-}
 function finishSetup(save) {
   if (save) {
     const name = document.getElementById("setup-name").value.trim().slice(0, 60);
@@ -30808,7 +30694,7 @@ function wipeDeviceData(firstRun) {
   // v044: the appearance mirror, the resume place, and every draft
   // go with the delete in both scopes. A journal draft surviving
   // Delete all your data would break the deletion promise.
-  try { Object.keys(localStorage).filter((k) => k === APPEARANCE_KEY || k === RESUME_KEY || k.indexOf(DRAFTS_KEY) === 0).forEach((k) => localStorage.removeItem(k)); } catch {}
+  try { Object.keys(localStorage).filter((k) => k === APPEARANCE_KEY || k === LS_KEY + ".resume.v1" || k.indexOf(DRAFTS_KEY) === 0).forEach((k) => localStorage.removeItem(k)); } catch {}
   localStorage.removeItem("nct-snapshots.corrupt");
   localStorage.removeItem("nct-sandbox-last-snapshot-day");
   localStorage.removeItem("nc_custom_activities");
@@ -30831,7 +30717,7 @@ function wipeDeviceData(firstRun) {
 
 document.getElementById("clear-all-data").addEventListener("click", () => {
   if (!confirm("Delete all your data on this device? Your entries, settings, goals, chat history, and the backups saved in the app will be gone. The deletion cannot be undone.")) return;
-  if (!confirm("One more check. Your Companion access stays connected, and your Companion memory stays saved unless you remove the memory with Forget me in the Companion. Delete everything on this device now?")) return;
+  if (!confirm("One more check. Your Companion access stays connected, and your Companion memory stays saved unless you remove the memory with Forget me in Settings, under Your Companion. Delete everything on this device now?")) return;
   // No safety copy (v154): delete.html and the privacy policy promise
   // that deleting removes the backups saved in the app too, so the
   // delete takes the snapshot store with everything else.
@@ -30955,29 +30841,29 @@ function loadCustomActivities() {
   getCustomActivities();
 }
 
-/* v114: Azure voices for the Companion. Five Azure neural voices
-   offered in the picker. v118: Azure voices only; the phone's
-   built-in voices are no longer listed.
-   They speak through the Azure TTS Worker; the reply text is sent
-   to Microsoft Azure only to be spoken, and Azure does not store
-   it. If the Worker is unreachable, read-aloud falls back to the
-   phone voice so it never goes silent. Stored as
-   "azure:en-US-JennyNeural" in the companionVoice setting, so the
-   picker can tell them apart from phone voice names. */
-const AZURE_TTS_URL = "https://website-agent-tts.millrjess.workers.dev/api/speak";
-const AZURE_VOICES = [
-  { name: "Aria", voice: "en-US-AriaNeural" },
-  { name: "Ava", voice: "en-US-AvaNeural" },
-  { name: "Guy", voice: "en-US-GuyNeural" },
-  { name: "Jenny", voice: "en-US-JennyNeural" },
-  { name: "Nancy", voice: "en-US-NancyNeural" },
-];
-const AZURE_PREFIX = "azure:";
-function azureVoiceFor(value) {
-  if (typeof value !== "string" || value.indexOf(AZURE_PREFIX) !== 0) return null;
-  const voice = value.slice(AZURE_PREFIX.length);
-  return AZURE_VOICES.find((v) => v.voice === voice) || null;
-}
+/* v062: the cloud voice path stands retired, on Jessica's
+   December 21, 2026 decision. The Companion speaks with a voice on
+   the phone itself, through speechSynthesis: no speech service, no
+   account, and no character pool, so the voice stays free at any
+   size. A stored value from before the switch never matches a
+   phone voice name; the picker and the speak path resolve the
+   stored value to the best voice the phone offers. */
+/* The voice build constants stand here, ahead of the startup
+   renders, because the renders reach the picker and the speak path
+   during startup, and a constant declared later in the file would
+   still stand uninitialized at that moment. SPEAK_CHUNK_MAX caps
+   one spoken chunk. NOVELTY_VOICE_NAMES lists the novelty and
+   effect voices the picker never offers. */
+const SPEAK_CHUNK_MAX = 180;
+const NOVELTY_VOICE_NAMES = ["albert", "bahh", "bad news", "bells", "boing", "bubbles", "cellos", "deranged", "fred", "good news", "hysterical", "jester", "junior", "organ", "pipe organ", "superstar", "trinoids", "whisper", "wobble", "zarvox"];
+/* v063 (December 22, 2026): the Companion voice backend stands
+   behind this one switch. The shipped backend is the phone's
+   own voices ("device"); no served-voice call, endpoint, or key stands
+   anywhere in the app. A future return to a served voice is a
+   single deliberate change at this switch, on Jessica's word,
+   never a silent one. */
+const COMPANION_VOICE_BACKEND = "device";
+
 
 /* v005: ask the browser to keep this app's storage, so the records
    are not first in line when the browser frees space. Silent and
@@ -31216,6 +31102,9 @@ document.getElementById("forget-me").addEventListener("click", async () => {
 });
 
 const CHAT_KEY = "newChapterTracker.sandbox.chat.v1";
+const CHAT_STARTED_KEY = "nct-chat-started"; // v060: the date of the day's first sent message; the morning check-in card yields on it
+const CHAT_DAYS_KEY = "nct-chat-days"; // v060: the recent dates the person has talked with the Companion (dates only; times the memory invitation)
+const MEMORY_INVITE_KEY = "nct-memory-invite-dismissed"; // v060: once the memory invitation is dismissed, the invitation never returns
 let chatHistory = loadChatHistory();
 
 // Capture the auth token from the buyer link (?key=...) on first visit,
@@ -31224,7 +31113,7 @@ let chatHistory = loadChatHistory();
   try {
     const params = new URLSearchParams(window.location.search);
     const key = params.get("key");
-    if (key && key.length >= 16) {
+    if (key && key.length >= 16 && ACCESS_KEY_ENABLED) {
       localStorage.setItem(TOKEN_KEY, key);
       // Only scrub the key from the address bar when running as an installed
       // app. In a browser tab, keep it so Share > Add to Home Screen carries it.
@@ -31262,6 +31151,28 @@ function saveChatHistory() {
   } catch {
     /* storage unavailable; chat works for this session */
   }
+}
+
+/* v060: the day's first sent message starts the conversation for
+   the day. The started flag lets the morning check-in card yield,
+   and the day joins the record of chat days (dates only, never
+   message content) that times the memory invitation. */
+function markChatActivity() {
+  try {
+    const today = todayStr();
+    localStorage.setItem(CHAT_STARTED_KEY, today);
+    let days = chatDaysRecord();
+    if (!days.includes(today)) {
+      days.push(today);
+      localStorage.setItem(CHAT_DAYS_KEY, JSON.stringify(days.slice(-30)));
+    }
+  } catch (e) { /* storage unavailable; the chat works for this session */ }
+}
+function chatDaysRecord() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CHAT_DAYS_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((d) => typeof d === "string") : [];
+  } catch (e) { return []; }
 }
 
 function renderMarkdown(text) {
@@ -31323,6 +31234,12 @@ function renderMorningCheckin() {
   const now = new Date();
   const h = now.getHours();
   if (h < 5 || h >= 12) { card.classList.add("hidden"); return; }
+  /* v060: the card yields once the conversation has started today,
+     so the chat takes the room back. The card returns fresh the
+     next morning. */
+  let startedToday = false;
+  try { startedToday = localStorage.getItem(CHAT_STARTED_KEY) === todayStr(); } catch (e) { startedToday = false; }
+  if (startedToday) { card.classList.add("hidden"); return; }
   const dayOfYear = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
   const q = MORNING_CHECKIN_QUESTIONS[dayOfYear % MORNING_CHECKIN_QUESTIONS.length];
   document.getElementById("morning-checkin-q").textContent = q;
@@ -31384,148 +31301,346 @@ function speakCompanion(text, events) {
   if (!clean) return false;
   return speakWithVoice(store.settings.companionVoice || "", clean, events);
 }
-/* v114: one place that picks how a reply is spoken. An Azure choice
-   goes through the TTS Worker; anything else uses the phone's own
-   speech, exactly as before. */
-function speakWithVoice(value, clean, events) {
-  const azure = azureVoiceFor(value);
-  if (azure) return speakWithAzure(azure.voice, clean, events);
-  return speakWithPhone(clean, value ? phoneVoiceByName(value) : null, events);
+/* One place that speaks a reply, behind the one backend
+   switch. The device backend resolves the stored choice through
+   the fallback chain, so a reply speaks in the best voice the
+   phone offers and Listen never stands silent for want of a
+   Premium voice. */
+function speakWithVoice(value, clean, events, retried) {
+  if (COMPANION_VOICE_BACKEND === "device") {
+    if (!retried && ("speechSynthesis" in window) && !availableVoices().length) {
+      voicesReady().then(() => { speakWithVoice(value, clean, events, true); });
+      return true;
+    }
+    return speakWithPhone(clean, phoneVoiceByName(value), events);
+  }
+  if (events && events.onFail) events.onFail("failed");
+  return false;
+}
+/* The reading pace: the calm rate the Companion has always used,
+   scaled by the speed the user set in Settings (1 stands for the
+   calm pace itself). */
+function companionVoiceRate() {
+  const r = Number(store.settings.companionVoiceRate);
+  const m = Number.isFinite(r) && r >= 0.5 && r <= 1.5 ? r : 1;
+  return Math.round(0.9 * m * 100) / 100;
 }
 let pendingSpeakTimer = null;
+let speakQueue = null;
+/* v062: long replies are cut into sentence-sized chunks before the
+   chunks are spoken. iOS stops a single long utterance partway
+   through; a queue of short utterances speaks the whole reply.
+   Each chunk stays under the length a phone voice reads steadily,
+   and a sentence longer than the cap is split at a word edge. */
+function speakChunks(text) {
+  const sentences = String(text || "").match(/[^.!?\u2026]+[.!?\u2026]*["']?\s*|[^.!?\u2026]+$/g) || [String(text || "")];
+  const chunks = [];
+  let current = "";
+  const push = (piece) => {
+    let rest = piece.trim();
+    while (rest.length > SPEAK_CHUNK_MAX) {
+      let cut = rest.lastIndexOf(" ", SPEAK_CHUNK_MAX);
+      if (cut < 40) cut = SPEAK_CHUNK_MAX;
+      chunks.push(rest.slice(0, cut).trim());
+      rest = rest.slice(cut).trim();
+    }
+    if (rest) chunks.push(rest);
+  };
+  sentences.forEach((s) => {
+    const sentence = s.trim();
+    if (!sentence) return;
+    if (current && (current + " " + sentence).length > SPEAK_CHUNK_MAX) { push(current); current = sentence; }
+    else current = current ? current + " " + sentence : sentence;
+  });
+  if (current) push(current);
+  return chunks.filter(Boolean);
+}
 function speakWithPhone(clean, voice, events) {
   if (!("speechSynthesis" in window)) { if (events && events.onFail) events.onFail(); return false; }
+  /* v063: the resolved voice is null only where the phone
+     offers no admitted voice at all; the failure then carries
+     its own reason, and the caller's line names the free route
+     to a voice instead of the generic failure. */
+  if (!voice) { if (events && events.onFail) events.onFail(availableVoices().length ? "failed" : "novoice"); return false; }
   try {
     stopSpeaking();
     /* v023: cancel and speak are separated by a beat. On iOS a speak
        issued in the same tick as the cancel can drop the first
        utterance, so the speak waits a short moment. stopSpeaking
        clears the wait, so a Stop tap in the window cancels cleanly. */
+    const chunks = speakChunks(clean);
+    if (!chunks.length) { if (events && events.onFail) events.onFail(); return false; }
+    const session = { chunks, index: 0, voice, events, started: false, stopped: false };
+    speakQueue = session;
     pendingSpeakTimer = setTimeout(() => {
       pendingSpeakTimer = null;
-      try {
-        const u = new SpeechSynthesisUtterance(clean);
-        if (voice) u.voice = voice;
-        u.rate = 0.9; // v004: a slightly slower read, so the Companion sounds calm and relaxed.
-        currentUtterance = u;
-        u.onstart = () => { if (events && events.onStart) events.onStart(); };
-        u.onend = () => { if (currentUtterance === u) currentUtterance = null; };
-        u.onerror = () => { if (currentUtterance === u) currentUtterance = null; if (events && events.onFail) events.onFail(); };
-        window.speechSynthesis.speak(u);
-      } catch { if (events && events.onFail) events.onFail(); }
+      if (speakQueue === session && !session.stopped) speakNextChunk(session);
     }, 60);
     return true;
   } catch { if (events && events.onFail) events.onFail(); return false; }
 }
-/* v114: speak through the Azure TTS Worker. Fetches MP3 audio and
-   plays it. On any failure, falls back to the phone default voice.
-   The Listen button listens for "error" on the audio, so the
-   fallback fires it first to reset the button. */
-function speakWithAzure(voiceName, clean, events) {
-  if (typeof Audio === "undefined") return speakWithPhone(clean, null, events);
-  stopSpeaking();
-  const audio = new Audio();
-  currentUtterance = audio;
-  audio.addEventListener("playing", () => { if (events && events.onStart) events.onStart(); });
-  audio.onended = () => { if (currentUtterance === audio) currentUtterance = null; };
-  audio.onerror = () => { if (currentUtterance === audio) currentUtterance = null; };
-  fetchWithTimeout(AZURE_TTS_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: clean, voice: voiceName, rate: "-10%" }), // v114: -10% matches the 0.9 calm rate used for phone voices
-  }, 20000).then((resp) => {
-    if (!resp.ok) throw new Error("tts " + resp.status);
-    return resp.blob();
-  }).then((blob) => {
-    if (!blob || !blob.size) throw new Error("tts empty");
-    if (currentUtterance !== audio) return;
-    audio.src = URL.createObjectURL(blob);
-    return audio.play();
-  }).catch(() => {
-    if (currentUtterance !== audio) return;
-    try { audio.dispatchEvent(new Event("error")); } catch {}
-    speakWithPhone(clean, null, events);
-  });
-  return true;
+function speakNextChunk(session) {
+  if (!session || session.stopped || speakQueue !== session) return;
+  if (session.index >= session.chunks.length) {
+    speakQueue = null;
+    currentUtterance = null;
+    if (session.events && session.events.onEnd) session.events.onEnd();
+    return;
+  }
+  try {
+    const u = new SpeechSynthesisUtterance(session.chunks[session.index]);
+    if (session.voice) u.voice = session.voice;
+    u.rate = companionVoiceRate(); // v004: a slightly slower read, so the Companion sounds calm and relaxed; v063: scaled by the Settings speed
+    currentUtterance = u;
+    u.onstart = () => {
+      if (!session.started) { session.started = true; if (session.events && session.events.onStart) session.events.onStart(); }
+    };
+    u.onend = () => {
+      if (session.stopped || speakQueue !== session) return;
+      session.index += 1;
+      speakNextChunk(session);
+    };
+    u.onerror = () => {
+      if (session.stopped || speakQueue !== session) return;
+      speakQueue = null;
+      if (currentUtterance === u) currentUtterance = null;
+      if (session.events && session.events.onFail) session.events.onFail();
+    };
+    window.speechSynthesis.speak(u);
+  } catch {
+    if (speakQueue === session) speakQueue = null;
+    if (session.events && session.events.onFail) session.events.onFail();
+  }
 }
+
 function stopSpeaking() {
   if (pendingSpeakTimer) { clearTimeout(pendingSpeakTimer); pendingSpeakTimer = null; }
-  if (currentUtterance && typeof currentUtterance.pause === "function") {
-    try { currentUtterance.pause(); } catch {}
-  }
+  if (speakQueue) { speakQueue.stopped = true; speakQueue = null; }
   if ("speechSynthesis" in window) {
     try { window.speechSynthesis.cancel(); } catch {}
   }
   currentUtterance = null;
 }
-
-/* v001: Companion voice picker. Lists the phone's built-in speech
-   voices (speechSynthesis), on-device and free. The chosen voice name
-   is stored in settings; blank means the phone default. Voices load
-   asynchronously, so the picker refills on voiceschanged. Only the
-   best voices are offered: premium/enhanced first, compact voices
-   dropped, so the list never shows the jerky robotic ones. */
+/* v062, narrowed in v063 (Jessica, December 22, 2026: "Use only
+   premium voices"): Companion voice picker. The Companion speaks
+   with a voice on the phone itself (speechSynthesis), on-device
+   and free. The chosen voice name is stored in settings; the
+   stored name resolves against the voices the phone offers now.
+   Voices load asynchronously, so the picker refills on
+   voiceschanged and again whenever Settings renders. Only
+   Premium voices are offered: a voice the phone marks Premium,
+   in its name or its voice URI, and no other voice of any tier.
+   Novelty voices, legacy voices, Enhanced voices, and standard
+   voices are never listed, and no lesser voice stands in as a
+   substitute where no Premium voice stands downloaded: the
+   picker then names the moment, and the line under the picker
+   names the free download path. */
+/* The phone's voice list can arrive empty on the first read and fill
+   only when the voices finish loading (the voiceschanged event). One
+   bounded wait covers the load, so the speak path never answers
+   no-voice against a list the phone has not delivered yet. */
+function voicesReady() {
+  return new Promise((resolve) => {
+    if (availableVoices().length) { resolve(true); return; }
+    let settled = false;
+    const finish = () => { if (!settled) { settled = true; resolve(availableVoices().length > 0); } };
+    try { speechSynthesis.addEventListener("voiceschanged", finish); } catch (e) {}
+    setTimeout(finish, 700);
+  });
+}
 function availableVoices() {
   if (!("speechSynthesis" in window)) return [];
   try { return window.speechSynthesis.getVoices() || []; } catch { return []; }
 }
-/* Best voices only, in preference order: voices matching the device
-   language; among those, premium/enhanced voices if any exist;
-   otherwise all but the compact ones; if that leaves none, all
-   voices for the language, so the picker is never empty. */
-function bestVoices(voices) {
-  const list = voices || [];
+/* The tier a voice carries, from its name or URI: Premium
+   first, then Enhanced, then a Google voice, then a standard
+   voice, then a compact voice. The tier orders the picker and
+   the fallback chain; the tier never bars a voice by itself. */
+function isPremiumVoice(v) {
+  const name = String(v.name || "").toLowerCase();
+  const uri = String(v.voiceURI || "").toLowerCase();
+  return uri.indexOf("premium") !== -1 || name.indexOf("premium") !== -1;
+}
+function voiceTierOf(v) {
+  const name = String(v.name || "").toLowerCase();
+  const uri = String(v.voiceURI || "").toLowerCase();
+  if (uri.indexOf("premium") !== -1 || name.indexOf("premium") !== -1) return 0;
+  if (uri.indexOf("enhanced") !== -1 || name.indexOf("enhanced") !== -1) return 1;
+  if (uri.indexOf("google") !== -1 || name.indexOf("google") !== -1) return 2;
+  if (uri.indexOf("compact") !== -1 || name.indexOf("compact") !== -1) return 4;
+  return 3;
+}
+/* v063 (December 22, 2026, evening): the voice law as Jessica
+   restated the day the Premium-only picker left Listen with
+   nothing to play on her phone: "Fall back to the phone's
+   default voice and offer Premium as an upgrade." The morning's
+   Premium-only narrowing (cure rounds 8 and 8b) stands
+   superseded. The picker admits the voices the phone offers,
+   with two classes excluded by name and by class: the novelty
+   voices (the NOVELTY_VOICE_NAMES list, which gained Wobble and
+   Junior in this round) and the legacy low-quality class (Kathy
+   and Ralph). Premium voices stand first, then Enhanced, then
+   the phone's other voices. The selected voice is never a
+   novelty or legacy voice: a stored name that is excluded or
+   gone resolves down the fallback chain, and the chain ends at
+   the phone's default voice, so Listen has a voice to play
+   wherever the phone offers any voice at all. Where the phone
+   offers no voice at all, the speak path reports the moment
+   with its own reason and the caller's line names the free
+   route to a voice. One platform limit stands proven and is
+   named in the Settings line, not hidden: on an iPhone the web
+   speech enumeration can withhold a downloaded Premium voice
+   from web apps entirely (WebKit bug 290497), so a downloaded
+   voice may never reach this list on that phone class; the
+   fallback chain carries the reply on the best voice the phone
+   does offer. */
+const LEGACY_VOICE_NAMES = ["kathy", "ralph"];
+function isAdmittedVoice(v) {
+  const key = String(v.name || "").trim().toLowerCase();
+  if (!key) return false;
+  if (NOVELTY_VOICE_NAMES.indexOf(key) !== -1) return false;
+  if (LEGACY_VOICE_NAMES.indexOf(key) !== -1) return false;
+  return true;
+}
+/* The voices the picker offers, best first: the admitted voices
+   for the device language where the language carries any (the
+   language family next, then every admitted voice), ordered by
+   tier with the phone's own order kept inside a tier, duplicates
+   by name removed. */
+function curatedVoices(voices) {
+  const list = (voices || []).filter(isAdmittedVoice);
   const lang = (navigator.language || "en").toLowerCase();
   const prefix = lang.split("-")[0];
   let same = list.filter((v) => (v.lang || "").toLowerCase() === lang);
   if (!same.length) same = list.filter((v) => (v.lang || "").toLowerCase().split("-")[0] === prefix);
-  if (!same.length) same = list;
-  const uri = (v) => String(v.voiceURI || "").toLowerCase();
-  const premium = same.filter((v) => uri(v).indexOf("premium") !== -1 || uri(v).indexOf("enhanced") !== -1);
-  if (premium.length) return premium;
-  const nonCompact = same.filter((v) => uri(v).indexOf("compact") === -1);
-  if (nonCompact.length) return nonCompact;
-  return same;
+  if (!same.length) same = list.slice();
+  const seen = new Set();
+  const kept = [];
+  same.forEach((v) => {
+    const name = String(v.name || "").trim();
+    if (!name) return;
+    const key = name.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    kept.push(v);
+  });
+  kept.sort((a, b) => voiceTierOf(a) - voiceTierOf(b));
+  return kept;
 }
-/* v114: the phone voice for a stored name, or null for the phone
-   default. A stored Azure value ("azure:...") never matches a
-   phone voice, so it returns null and the Azure path is used. */
+/* The fallback chain, best first: the first Premium voice, then
+   the first Enhanced voice, then the voice the phone marks as
+   its default, then the first admitted voice. Null only where
+   the phone offers no admitted voice at all. */
+function bestDeviceVoice() {
+  const voices = curatedVoices(availableVoices());
+  if (!voices.length) return null;
+  const premium = voices.find((v) => voiceTierOf(v) === 0);
+  if (premium) return premium;
+  const enhanced = voices.find((v) => voiceTierOf(v) === 1);
+  if (enhanced) return enhanced;
+  const dflt = voices.find((v) => v.default === true);
+  if (dflt) return dflt;
+  return voices[0];
+}
+/* The phone voice for a stored name. A stored name the phone
+   still offers as an admitted voice stands. A blank value, a
+   name the phone no longer offers, and any stored name in the
+   excluded classes resolve to the best voice the fallback chain
+   offers. */
 function phoneVoiceByName(name) {
-  if (!name || azureVoiceFor(name)) return null;
-  const voices = bestVoices(availableVoices());
-  return voices.find((v) => v.name === name) || voices[0] || null;
+  const voices = curatedVoices(availableVoices());
+  if (name) {
+    const found = voices.find((v) => v.name === name);
+    if (found) {
+      /* v064 (Jessica, Dec 23, 2026: "Premium is better."
+         "Force to choose premium."): where the phone offers a
+         Premium or Enhanced voice, no lesser voice stands
+         selected, in the picker or on the speak path. A stored
+         Premium or Enhanced choice stands. Where the phone
+         offers neither tier, the platform branch, the fallback
+         chain carries the reply on the best voice the phone
+         does offer, and the picker names the Premium step as
+         the upgrade. */
+      const topTier = voices.reduce((m, v) => Math.min(m, voiceTierOf(v)), 99);
+      if (topTier <= 1 && voiceTierOf(found) > topTier) return bestDeviceVoice();
+      return found;
+    }
+  }
+  return bestDeviceVoice();
 }
-/* v118: Azure voices only. The phone's built-in voices and the
-   "Phone default voice" option are no longer listed, per Jessica's
-   call: the picker offers only the five Azure neural voices.
-   Jenny is the default. A stored value that is not an Azure voice
-   (for example an old phone voice name) is reset to Jenny. The
-   phone-voice fallback in the read-aloud path is unchanged. */
+/* v062, narrowed in v063: the picker offers the Premium voices
+   on the phone, best first. A stored value the phone still
+   offers as a Premium voice stays chosen. A stored name that is
+   not a Premium voice on the phone resolves to the best Premium
+   voice, and the setting is updated to match. Where the phone
+   carries no Premium voice yet, the picker names the moment in
+   place of a list, no lesser voice stands offered, and a line
+   under the picker names the free download path in the phone's
+   own Settings. */
 function populateVoicePicker() {
   const sel = document.getElementById("set-companion-voice");
   if (!sel) return;
   const current = store.settings.companionVoice || "";
+  const voices = curatedVoices(availableVoices());
   sel.innerHTML = "";
-  AZURE_VOICES.forEach((v) => {
+  if (!voices.length) {
     const o = document.createElement("option");
-    o.value = AZURE_PREFIX + v.voice;
-    o.textContent = v.name + " (Azure)";
+    o.value = "";
+    o.textContent = "No voice on this phone yet";
     sel.appendChild(o);
-  });
-  const known = !!azureVoiceFor(current);
-  sel.value = known ? current : AZURE_PREFIX + (AZURE_VOICES.find((v) => v.name === "Jenny") || AZURE_VOICES[0]).voice;
-  if (sel.value !== current) store.settings.companionVoice = sel.value;
+    sel.value = "";
+    if (current) store.settings.companionVoice = "";
+  } else {
+    voices.forEach((v) => {
+      const o = document.createElement("option");
+      o.value = v.name;
+      o.textContent = v.name;
+      sel.appendChild(o);
+    });
+    const known = voices.some((v) => v.name === current);
+    let chosen = known ? current : bestDeviceVoice().name;
+    /* v064: the picker forces the Premium tier. Where a Premium
+       or Enhanced voice stands offered, the selection is a voice
+       of that tier, and the stored setting is rewritten to
+       match, so no compact or default voice stands selected
+       while the tier stands offered. */
+    const topTier = voices.reduce((m, v) => Math.min(m, voiceTierOf(v)), 99);
+    const chosenVoice = voices.find((v) => v.name === chosen);
+    if (topTier <= 1 && chosenVoice && voiceTierOf(chosenVoice) > topTier) chosen = bestDeviceVoice().name;
+    sel.value = chosen;
+    if (sel.value !== current) store.settings.companionVoice = sel.value;
+  }
+  const hint = document.getElementById("set-companion-voice-hint");
+  if (hint) {
+    const all = availableVoices();
+    const hasPremium = all.some((v) => isPremiumVoice(v));
+    const ua = navigator.userAgent || "";
+    const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (hasPremium) {
+      hint.hidden = true;
+    } else {
+      hint.textContent = "For a more natural sound, download an enhanced voice in your phone's settings."
+        + (isIOS ? " If you don't see a Premium voice in the list after downloading one, the iPhone has not offered the downloaded voice to web apps." : "");
+      hint.hidden = false;
+    }
+  }
 }
-/* v114: Preview the voice. Speaks a sample line in the voice
-   currently chosen in the picker, Azure or phone, so you can hear
-   it before saving. */
+/* v062: Preview the voice. Speaks a sample line in the voice
+   currently chosen in the picker, so a person can hear the voice
+   before saving. The preview uses the same speak path and the same
+   calm rate as the real read-aloud. */
 const voicePreviewBtn = document.getElementById("companion-voice-preview");
 if (voicePreviewBtn) voicePreviewBtn.addEventListener("click", () => {
   const sel = document.getElementById("set-companion-voice");
   const name = sel ? sel.value : "";
-  speakWithVoice(name, "Hello. I am your Wellness Companion. I am here to help you stay strong while the medicine works.");
+  speakWithVoice(name, "Hello. I am " + companionDisplayName() + ". I am here to help you stay strong while the medicine works.");
 });
-function isSpeaking() { return currentUtterance !== null; }
+const voiceRateInput = document.getElementById("set-companion-voice-rate");
+if (voiceRateInput) voiceRateInput.addEventListener("input", () => {
+  const rv = document.getElementById("companion-voice-rate-value");
+  if (rv) rv.textContent = Number(voiceRateInput.value).toFixed(1) + "\u00D7";
+});
+function isSpeaking() { return currentUtterance !== null || speakQueue !== null; }
 let lastSpokenReply = "";
 function maybeReadAloud() {
   // v000: when read-aloud is on, a new Companion reply is read aloud
@@ -31740,40 +31855,141 @@ function openReportSheet(replyText, linkEl) {
    protein, movement, feeling, water; the teaching set fills any
    open slots, and a new user (or a day with no state) gets the
    teaching set unchanged. The wording is encouragement and
-   logging help only. */
-const COMPANION_TEACHING_PROMPTS = ["How can I get more protein today?", "What is a good walk to try?", "I feel tired today"];
-function companionPromptChoices() {
-  const picks = [];
+   logging help only.
+   v060: the meal log itself and a weigh-in today join the
+   moments, and the chips also ride in a started conversation. */
+/* v063 cure round 13 (Dec 22, 2026, Jessica's direction): the
+   Companion's starter prompts are one small fixed set, offered on a
+   new or empty conversation and stepping aside for good once the
+   person writes a message of their own. The set's exact wording is
+   Jessica's to approve; the drafted texts stand in the build record
+   and the chain report, and the set ships empty until her word
+   fills it, so no prompt wording ships on the team's own word.
+   v064 (Dec 23, 2026, her tap: "Approve the starter prompt
+   set."): the set stands filled with the four approved prompts,
+   verbatim, in her approved order. */
+let STARTER_PROMPTS = [
+  "What is a gentle dinner idea for tonight?",
+  "How can I reach my protein goal today?",
+  "Today feels hard. I could use some encouragement.",
+  "Help me get ready for my refill visit."
+];
+/* v060: the memory invitation. One calm line inside the chat
+   flow at a fitting moment: the conversation has stood on two or
+   more different days, Companion Memory stands off, and the
+   invitation has never been dismissed. Not now sets a permanent
+   device flag, so the invitation never returns as a nag. Open
+   Settings lands on the Companion memory card itself. */
+function renderMemoryInvite(box) {
   try {
-    const today = todayStr();
-    const hour = new Date().getHours();
-    const s = store.settings || {};
-    const protein = sumForDate(store.protein, today, "grams");
-    const proteinGoal = Number(s.proteinGoal) || 0;
-    if (hour >= 12 && proteinGoal > 0 && protein < proteinGoal / 2) picks.push("What protein can I add to my next meal?");
-    const mins = sumForDate(store.exercise, today, "minutes");
-    let restDay = false;
-    try { restDay = !routineForWeekday(new Date().getDay()); } catch (e) { restDay = false; }
-    if (restDay) picks.push("What is a gentle walk I can try today?");
-    else if (hour >= 17 && mins === 0) picks.push("What is a good walk to try?");
-    const yesterday = todayStr(-1);
-    const shotRecent = (store.injections || []).some((i) => i && i.form !== "pill" && (i.date === today || i.date === yesterday));
-    const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    if (shotRecent || s.shotDay === dayNames[new Date().getDay()]) picks.push("I feel tired today");
-    const water = sumForDate(store.water, today, "oz");
-    const waterGoal = Number(s.waterGoal) || 0;
-    if (hour >= 12 && waterGoal > 0 && water < waterGoal * 0.4) picks.push("Help me keep up with my water today");
-  } catch (e) { /* a state that cannot be read offers no prompt */ }
-  const out = [];
-  for (const p of picks.concat(COMPANION_TEACHING_PROMPTS)) { if (!out.includes(p)) out.push(p); if (out.length >= 3) break; }
-  return out;
+    if (localStorage.getItem(MEMORY_INVITE_KEY) === "1") return;
+    const mt = document.getElementById("memory-toggle");
+    if (mt && mt.checked) return;
+    if (chatDaysRecord().length < 2) return;
+    const wrap = document.createElement("div");
+    wrap.className = "chat-memory-invite";
+    const line = document.createElement("p");
+    line.className = "muted";
+    line.style.cssText = "font-size:var(--fs-0_9rem);margin:0 0 var(--sp-8px)";
+    line.textContent = "Companion Memory can keep your goals and a note in your words, so our conversations continue from your own patterns. The choice lives in Settings, under Companion memory, and starts off.";
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:var(--sp-8px);flex-wrap:wrap";
+    const openBtn = document.createElement("button");
+    openBtn.type = "button";
+    openBtn.className = "btn btn-small";
+    openBtn.textContent = "Open Settings";
+    openBtn.addEventListener("click", () => {
+      showTab("settings");
+      const card = document.getElementById("memory-optin-card");
+      if (card) { card.open = true; card.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+    });
+    const noBtn = document.createElement("button");
+    noBtn.type = "button";
+    noBtn.className = "btn btn-small";
+    noBtn.textContent = "Not now";
+    noBtn.addEventListener("click", () => {
+      try { localStorage.setItem(MEMORY_INVITE_KEY, "1"); } catch (e) {}
+      renderChat();
+    });
+    row.appendChild(openBtn);
+    row.appendChild(noBtn);
+    wrap.appendChild(line);
+    wrap.appendChild(row);
+    box.appendChild(wrap);
+  } catch (e) { /* the invitation never breaks the chat */ }
 }
+
+/* v060: one builder for the Prompt ideas row, so the same row
+   rides in the empty state and at the end of a started
+   conversation, recomputed on every render so the chips rotate
+   with the moment. The row's behavior stands as the v028 design
+   set it: the chips start closed behind the slim bar, and Hide
+   removes the row until Settings brings it back. */
+function buildPromptChips() {
+  if (!STARTER_PROMPTS.length) return null;
+  if (store.settings && store.settings.companionPromptsHidden) return null;
+  const prompts = document.createElement("div");
+  prompts.className = "chat-prompts";
+  const bar = document.createElement("div");
+  bar.className = "chat-prompts-bar";
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "btn btn-small chat-prompts-toggle";
+  toggle.textContent = "Prompt ideas";
+  toggle.setAttribute("aria-expanded", "false");
+  const hide = document.createElement("button");
+  hide.type = "button";
+  hide.className = "btn btn-small chat-prompts-hide";
+  hide.textContent = "Hide";
+  hide.setAttribute("aria-label", "Hide the prompt ideas");
+  bar.appendChild(toggle);
+  bar.appendChild(hide);
+  const chips = document.createElement("div");
+  chips.className = "chat-prompt-chips";
+  chips.hidden = true;
+  STARTER_PROMPTS.forEach((p) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn btn-small chat-prompt";
+    b.textContent = p;
+    b.addEventListener("click", () => {
+      const input = document.getElementById("chat-input");
+      if (input) { input.value = p; input.focus(); growChatInput(); }
+    });
+    chips.appendChild(b);
+  });
+  toggle.addEventListener("click", () => {
+    const open = chips.hidden;
+    chips.hidden = !open;
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  hide.addEventListener("click", () => {
+    store.settings.companionPromptsHidden = true;
+    saveStore();
+    renderChat();
+  });
+  prompts.appendChild(bar);
+  prompts.appendChild(chips);
+  return prompts;
+}
+
 function renderChat() {
+  syncCompanionConsentCard();
   // v019 (real-estate audit C2): Clear chat history shows only
   // once the Companion is connected.
   const clearBtn = document.getElementById("chat-clear-btn");
   if (clearBtn && clearBtn.parentElement) clearBtn.parentElement.classList.toggle("hidden", !getAuthToken());
   renderMorningCheckin();
+  /* v065 (Jessica, Dec 23, 2026, phone walk of v064: "Why doesn't
+     this close? All that text"): the v063 plain-text disclosure
+     stood as a wall of four paragraphs over the conversation on
+     every visit, with no close control. The disclosure now stands
+     in the consent card, which closes on the person's choice, and
+     in the Privacy Policy, where the text already stands; the tab
+     carries one short line with the Privacy Policy link beside
+     the line, and the tab opens on the conversation. The consent
+     purpose stands carried by the card before the first message,
+     as before. */
   // v000: the chat header shows the Companion's chosen name and avatar.
   const title = document.getElementById("chat-title");
   if (title) title.textContent = companionDisplayName() === COMPANION_DEFAULT_NAME ? "Companion" : companionDisplayName();
@@ -31823,26 +32039,17 @@ function renderChat() {
           b.innerHTML = STOP_SVG + " Stop";
           b.classList.add("playing");
           b.setAttribute("aria-label", "Stop listening");
-          const u = currentUtterance;
-          if (u) {
-            /* v114: Azure playback is an Audio element, which fires
-               "ended" instead of "end". */
-            if (typeof u.play === "function") {
-              u.addEventListener("ended", resetBtn);
-              u.addEventListener("error", resetBtn);
-            } else {
-              u.addEventListener("end", resetBtn);
-              u.addEventListener("error", resetBtn);
-            }
-          }
         },
-        onFail: () => {
+        onEnd: () => { resetBtn(); },
+        onFail: (reason) => {
           resetBtn();
           if (b.parentNode && !b.parentNode.querySelector(".chat-voice-error")) {
             const line = document.createElement("p");
             line.className = "chat-voice-error muted";
             line.style.cssText = "flex-basis:100%;font-size:var(--fs-0_85rem);margin:var(--sp-6px) 0 0";
-            line.textContent = "The voice could not play. Check your connection, or pick a phone voice in Settings under Your Companion.";
+            line.textContent = reason === "novoice"
+              ? "No voice stands on this phone yet. Add a free voice in your phone's accessibility settings, then try again."
+              : "The voice could not play. Try again, or pick a voice in Settings under Your Companion.";
             b.parentNode.appendChild(line);
           }
         }
@@ -31875,51 +32082,9 @@ function renderChat() {
     // the row's Hide control removes the row until Settings
     // brings the prompts back. The hidden state is the person's
     // own setting and persists across sessions and updates.
-    if (!(store.settings && store.settings.companionPromptsHidden)) {
-      const prompts = document.createElement("div");
-      prompts.className = "chat-prompts";
-      const bar = document.createElement("div");
-      bar.className = "chat-prompts-bar";
-      const toggle = document.createElement("button");
-      toggle.type = "button";
-      toggle.className = "btn btn-small chat-prompts-toggle";
-      toggle.textContent = "Prompt ideas";
-      toggle.setAttribute("aria-expanded", "false");
-      const hide = document.createElement("button");
-      hide.type = "button";
-      hide.className = "btn btn-small chat-prompts-hide";
-      hide.textContent = "Hide";
-      hide.setAttribute("aria-label", "Hide the prompt ideas");
-      bar.appendChild(toggle);
-      bar.appendChild(hide);
-      const chips = document.createElement("div");
-      chips.className = "chat-prompt-chips";
-      chips.hidden = true;
-      companionPromptChoices().forEach((p) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "btn btn-small chat-prompt";
-        b.textContent = p;
-        b.addEventListener("click", () => {
-          const input = document.getElementById("chat-input");
-          if (input) { input.value = p; input.focus(); growChatInput(); }
-        });
-        chips.appendChild(b);
-      });
-      toggle.addEventListener("click", () => {
-        const open = chips.hidden;
-        chips.hidden = !open;
-        toggle.setAttribute("aria-expanded", open ? "true" : "false");
-      });
-      hide.addEventListener("click", () => {
-        store.settings.companionPromptsHidden = true;
-        saveStore();
-        renderChat();
-      });
-      prompts.appendChild(bar);
-      prompts.appendChild(chips);
-      box.appendChild(prompts);
-    }
+    const promptsEl = buildPromptChips();
+    if (promptsEl) box.appendChild(promptsEl);
+    renderMemoryInvite(box);
     return;
   }
   chatHistory.forEach((m) => {
@@ -31944,6 +32109,7 @@ function renderChat() {
     }
     box.appendChild(row);
   });
+  renderMemoryInvite(box);
   box.scrollTop = box.scrollHeight;
 }
 
@@ -31973,6 +32139,37 @@ document.getElementById("chat-clear-btn").addEventListener("click", () => {
   try { localStorage.removeItem(CHAT_KEY); } catch {}
   renderChat();
 });
+
+/* v063 cure round 14: the one-time Companion consent. Before a first
+   message can send, the chat asks permission once, naming the model
+   and what sending means. The state stands on this device only.
+   Declining leaves every other part of the app fully usable, and
+   Settings carries the withdrawal. */
+const COMPANION_CONSENT_KEY = LS_KEY + ".companion-consent.v1";
+function companionConsentGranted() {
+  try { return localStorage.getItem(COMPANION_CONSENT_KEY) === "granted"; } catch (e) { return false; }
+}
+function companionConsentNeeded() { return !companionConsentGranted(); }
+function syncCompanionConsentCard() {
+  const card = document.getElementById("companion-consent-card");
+  if (!card) return;
+  card.classList.toggle("hidden", !(companionConsentNeeded() && !!getAuthToken()));
+}
+(function bindCompanionConsent() {
+  const grant = document.getElementById("companion-consent-grant");
+  const decline = document.getElementById("companion-consent-decline");
+  if (grant) grant.addEventListener("click", () => {
+    try { localStorage.setItem(COMPANION_CONSENT_KEY, "granted"); } catch (e) {}
+    syncCompanionConsentCard();
+    renderSettings();
+    const input = document.getElementById("chat-input");
+    if (input) input.focus();
+  });
+  if (decline) decline.addEventListener("click", () => {
+    const line = document.getElementById("companion-consent-declined");
+    if (line) line.classList.remove("hidden");
+  });
+})();
 document.getElementById("chat-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   stopSpeaking(); // a new message stops any reply still being read aloud
@@ -31983,6 +32180,28 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
     input.focus();
     return;
   }
+  /* v063 cure round 16: the severe-language safety path stands
+     ahead of the consent gate. The path is fully local (the
+     standing human-path reply, no worker call), so no message
+     sends before consent; a first message in crisis meets the
+     safety reply, not the consent ask. */
+  if (v044SevereLanguage(text)) {
+    setFormStatus(document.getElementById("chat-msg"), "", false);
+    input.value = "";
+    growChatInput();
+    chatHistory.push({ role: "user", content: text });
+    saveChatHistory();
+    markChatActivity();
+    chatHistory.push({ role: "assistant", content: v044SevereReply() });
+    saveChatHistory(); renderChat(); maybeReadAloud(); return;
+  }
+  if (companionConsentNeeded()) {
+    syncCompanionConsentCard();
+    const cc = document.getElementById("companion-consent-card");
+    if (cc) cc.scrollIntoView({ block: "nearest" });
+    input.focus();
+    return;
+  }
   setFormStatus(document.getElementById("chat-msg"), "", false);
   input.value = "";
   growChatInput();
@@ -31990,9 +32209,10 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
   // Add user message
   chatHistory.push({ role: "user", content: text });
   saveChatHistory();
+  markChatActivity();
   renderChat();
 
-  if (v044SevereLanguage(text)) { chatHistory.push({ role: "assistant", content: v044SevereReply() }); saveChatHistory(); renderChat(); maybeReadAloud(); return; }
+  /* the severe-language path stands above the consent gate (cure round 16); the branch here is its earlier home. */
   // Play subscribers without a companion token cannot call the worker yet.
   // Show a Play specific message instead of the website welcome email message.
   if (playChatBlocked()) {
@@ -32311,7 +32531,6 @@ function v044EnsureMoveControls() {
 }
 
 /* ---------- The quiet room spine ---------- */
-const V044_STOP_COPY = "Stop and rest if you feel pain, dizziness, chest pain or pressure, trouble breathing, a racing or pounding heart, nausea getting worse, or anything that feels wrong. A gentle stretch should feel like mild tension, never sharp pain. You know your body. The app trusts you.";
 const V044_QUIET_SAFETY = "Stop and breathe naturally if you feel dizzy, lightheaded, short of breath, in pain, or more uneasy than when you began. Normal breathing is always allowed. Eyes open is always allowed. Never practice while driving. You know your body. The app trusts you.";
 const V044_RED_FLAGS = "Call your prescriber promptly, or seek urgent care, for severe or persistent stomach pain, pain that spreads to your back, vomiting or diarrhea that does not go away, trouble keeping fluids down, fainting, chest pain, trouble breathing, blood in stool or vomit, inability to pass stool or gas with pain, or symptoms that keep getting worse.";
 const V044_RED_FLAGS_NOTE = "Breathing and meditation are general wellness content. The rooms do not diagnose, treat, or replace your prescriber's guidance. The tracker is not a medical device.";
@@ -32336,7 +32555,7 @@ const V044_QUIET_PIECES = [
       return segs;
     } },
   { id: "bedtime-settling", name: "Bedtime Settling", line: "Slow breathing toward sleep. Nothing to finish, nothing to prove.", lengths: [5, 10], breathing: true, silentEnd: true,
-    roomLine: "Where reflux is active or a meal was recent, choose the propped chair or wait a while. Rise slowly, in stages, where you get up after.",
+    roomLine: "Where reflux is active or a meal was recent, choose the propped chair or wait a while. Rise slowly, in stages, when you get up afterward.",
     build(min) {
       const total = min * 60, half = total / 2, segs = [
         v044Seg("Build real comfort before anything else. Pillows where pillows help. A blanket within reach.", 20),
@@ -32698,7 +32917,7 @@ const V044_LOGGING_MANIFEST = {
     journal: "journal form, entry edit",
     sideEffects: "feel check-in chooser, side effects form, entry edit",
     recipes: "own recipe form, recipe builder, pasted recipe import, saved Kitchen copy",
-    maintCheckins: "maintenance thirty second check-in",
+    maintCheckins: "maintenance thirty-second check-in",
     savedMeals: "save a meal group",
     savedOnlineRecipes: "saved online recipe"
   },
@@ -32740,7 +32959,7 @@ function v044GateState() {
     if (typeof isPlayEntitled === "function" && isPlayEntitled()) return { gated: false, reason: "play" };
     /* Reviewer and support access keys land here: a key the Worker issued
        opens the store build whole, logging and Companion, with no purchase. */
-    if (typeof getAuthToken === "function" && getAuthToken()) return { gated: false, reason: "access-key" };
+    if (ACCESS_KEY_ENABLED && typeof getAuthToken === "function" && getAuthToken()) return { gated: false, reason: "access-key" };
     return { gated: true, reason: "store-trial" };
   }
   /* The web shape, named honestly in Help and Terms: the website tracker
@@ -33043,7 +33262,14 @@ function v044QuietInvitation() {
    words exact and in order. A paragraph carrying an id is a live surface
    another function rewrites, so the splitter never touches the paragraph. */
 function v044Sentences(text) {
-  return String(text).match(/[^.!?]+[.!?]+(?:["')\]]+)?\s*|[^.!?]+$/g) || [String(text)];
+  /* v064 (Dec 23, 2026, the independent review's finding): a
+     decimal point inside a figure is not a sentence end. The
+     splitter guards digit-point-digit sequences before it
+     splits and restores them after, so a price like $34.99 and
+     a name like Llama 3.3 stand whole in one reading chunk. */
+  const guard = String(text).replace(/(\d)\.(\d)/g, "$1\u0001$2");
+  const parts = guard.match(/[^.!?]+[.!?]+(?:["')\]]+)?\s*|[^.!?]+$/g) || [guard];
+  return parts.map((s) => s.replace(/\u0001/g, "."));
 }
 function v044EasyReading(root) {
   (root || document).querySelectorAll("p[id]").forEach((p) => {
@@ -33153,13 +33379,6 @@ function v044RedFlagsSync() {
   const severe = v044SevereOn(viewedDateStr());
   box.hidden = !severe; /* unfolded, outside the closed card body, at 2 AM */
   const door = document.getElementById("feel-care-door"); if (door) door.hidden = severe;
-}
-function v044OpenRoom(id) {
-  if (typeof v044EnsureMovementRooms === "function") v044EnsureMovementRooms();
-  if (typeof setMovementSectionOpen === "function") setMovementSectionOpen(true);
-  const door = document.querySelector('[data-room-door="' + id + '"]'), panel = document.getElementById("v044-room-" + id);
-  if (door && panel && panel.hidden) door.click();
-  if (panel) { panel.scrollIntoView({ block: "start" }); door.focus(); }
 }
 function v044OfflineSync() {
   const el = document.getElementById("v044-offline-line"); if (!el) return;
