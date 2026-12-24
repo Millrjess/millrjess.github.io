@@ -1215,7 +1215,22 @@ async function handleChat(request, env, auth) {
       );
     }
   } catch (e) {
+    // Fail closed on counter errors (December 19, 2026): this catch
+    // used to log the error and let the request through to the AI
+    // uncounted, so a counter outage silently lifted the 40 message
+    // daily cap. The chat now takes the posture checkPublicRateLimit
+    // and the Report limits already take: on a counter error it
+    // answers with the try-again reply and never calls the AI, so
+    // no message goes uncounted. The permanent named check is
+    // chat-counter-fails-closed in tests/chat-counter-fail-closed-checks.mjs.
     console.error("Rate limit KV error:", e);
+    return corsResponse(
+      JSON.stringify({
+        reply: "I am having trouble right now. Please try again in a moment.",
+      }),
+      request,
+      200
+    );
   }
 
   // Sanitize messages: only role + content, cap at last 20

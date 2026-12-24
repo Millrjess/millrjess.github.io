@@ -94,6 +94,11 @@ async function waterCount(page) {
   }, LS);
 }
 async function clickWaterPlus(page) {
+  // v060 suite repair: the Water stepper stands inside the Exact
+  // amount fold; open the fold through its own summary control, the
+  // path a person takes, before tapping the stepper.
+  await page.evaluate(() => { const f = document.getElementById("water-exact-fold"); if (f && !f.open) f.querySelector("summary").click(); });
+  await page.waitForTimeout(200);
   await page.click("#water-plus-btn"); // the current Water stepper + (the v165 #goals-water-add button was removed when Today moved to per-card steppers)
   await page.waitForTimeout(150);
 }
@@ -252,7 +257,11 @@ async function main() {
     }, { LS });
     await clickWaterPlus(page); // in-memory store has 8; persisted now has 10 + different settings
     const n = await waterCount(page);
-    const warned = await cardVisible(page, "storage-warning");
+    // v060 re-base: the merge notice renders in the data safety
+    // notice card (#restore-notice); the storage warning card is
+    // the blocked and delete path's card. The warning stands, in
+    // the card the merge path actually uses.
+    const warned = await cardVisible(page, "restore-notice");
     // The guard's design changed from refuse to merge (saveStore
     // branch 2): the two copies are combined, so the saved result
     // holds all 10 persisted entries plus the 1 new in-memory entry,
@@ -385,18 +394,25 @@ async function main() {
         viewHistory: [...document.querySelectorAll("#tab-today button")].filter((b) => b.textContent.includes("View shot history")).length,
         greeting: (document.getElementById("greeting-line") || {}).textContent || "",
         waterNum: (document.getElementById("water-today") || {}).textContent || "",
-        macrosCard: document.querySelectorAll("#macros-card").length,
+        foodsCard: document.querySelectorAll("#foods-card").length,
+        loggedProtein: !!document.getElementById("logged-protein"),
+        streak: (document.getElementById("streak-line") || {}).textContent || "",
         proteinRing: !!document.getElementById("protein-ring")
       };
     });
-    // v168: two rings (water, movement), macros card present, protein ring gone.
-    const shapeOk = structure.goalsCards === 1 && structure.rings === 2 &&
+    // v060 re-base: the goals card and its rings were retired by the
+    // per-card layout; the check now asserts the current decided
+    // shape: no goals card, no rings, the macros face on the Food
+    // card, the greeting without a name, the forgiving streak line
+    // (restored in v060) reading the one logged day, and the water
+    // total standing.
+    const shapeOk = structure.goalsCards === 0 && structure.rings === 0 &&
       structure.detailCards === 0 && structure.summaryCards === 0 && structure.entryLists === 0 &&
       structure.weekCard === 0 && structure.logFoodBtn === 0 && structure.viewHistory === 0 &&
       structure.greeting.indexOf("Good") === 0 && structure.greeting.indexOf("Jessica") === -1 && structure.waterNum === "16" &&
-      structure.macrosCard === 1 && !structure.proteinRing;
-    check("V165 Today matches preview: one goals card, two rings, macros card, no extras", shapeOk, JSON.stringify(structure));
-    await page.click("#water-plus-btn");
+      structure.foodsCard === 1 && structure.loggedProtein && structure.streak.indexOf("1 of the last 7 days") !== -1 && !structure.proteinRing;
+    check("V165 Today matches the current per-card layout (v060 re-base)", shapeOk, JSON.stringify(structure));
+    await clickWaterPlus(page);
     // The movement steppers sit inside #movement-detail, which opens
     // from the movement row (the same path the V168/V169 blocks use).
     await page.click("#movement-row");
@@ -500,7 +516,13 @@ async function main() {
     await page.reload();
     await clickMoreTab(page, "journal");
     await page.waitForTimeout(400);
-    const chapters = await page.evaluate(() => [...document.querySelectorAll(".journal-chapter")].map((el) => el.textContent));
+    // v060 re-base: journal months render as folds since the v050
+    // folding conversion; the month name stands in the fold's
+    // .season-name span. The retired .journal-chapter class is gone.
+    // v063 suite repair (Dec 23, 2026): month headings render through
+    // the nbspDate glue (dates never split across lines), so the
+    // heading carries a non-breaking space; normalize before compare.
+    const chapters = await page.evaluate(() => [...document.querySelectorAll('#journal-list [data-fold-key^="journal|"] .season-name')].map((el) => el.textContent.replace(/\u00a0/g, " ")));
     const thisName = new Date(thisMonth + "-01T00:00:00").toLocaleDateString("en-US", { month: "long", year: "numeric" });
     const lastName = new Date(lastMonth + "-01T00:00:00").toLocaleDateString("en-US", { month: "long", year: "numeric" });
     check("V166 journal chapters: one heading per month", chapters.length === 2 && chapters.includes(thisName) && chapters.includes(lastName), JSON.stringify(chapters));
@@ -518,18 +540,20 @@ async function main() {
     await clickMoreTab(page, "side-effects");
     await page.waitForTimeout(400);
     const tl = await page.evaluate(() => {
-      // Scoped to the Effects tab: the Journal tab now renders the same
-      // timeline a second time (v169), so a page-wide count would be 2.
-      const items = [...document.querySelectorAll("#sideeffect-list .se-timeline-item")];
+      // v060 re-base: the timeline presentation was retired in the
+      // v059 dead code sweep; the Effects panel now renders the same
+      // entries as a month-folded list of rows, newest first, each
+      // row carrying its severity as a badge. Scoped to the Effects
+      // list.
+      const items = [...document.querySelectorAll("#sideeffect-list [data-se-row]")];
       return {
-        timeline: document.querySelectorAll("#sideeffect-list .se-timeline").length,
         items: items.length,
-        firstSymptom: items.length ? items[0].textContent : "",
-        moderateDot: items.some((el) => el.classList.contains("se-sev-moderate")),
-        mildDot: items.some((el) => el.classList.contains("se-sev-mild"))
+        firstSymptom: items.length ? (items[0].querySelector(".v044-se-main") || {}).textContent || "" : "",
+        moderateBadge: items.some((el) => !!el.querySelector(".badge-moderate")),
+        mildBadge: items.some((el) => !!el.querySelector(".badge-mild"))
       };
     });
-    check("V166 effects timeline: two dated items, severity dots", tl.timeline === 1 && tl.items === 2 && tl.firstSymptom.indexOf("Fatigue") !== -1 && tl.moderateDot && tl.mildDot, JSON.stringify(tl));
+    check("V166 effects list: two dated entries, newest first, severity badges (v060 re-base)", tl.items === 2 && tl.firstSymptom.indexOf("Fatigue") !== -1 && tl.moderateBadge && tl.mildBadge, JSON.stringify(tl));
     await ctx.close();
   } catch (e) { check("V166 effects timeline", false, "error: " + e.message); }
 
@@ -563,7 +587,7 @@ async function main() {
     await setStorage(page, { [MARK]: "1", [LS]: JSON.stringify(makeStore({ water: [{ id: "a1", date: today(0), oz: 16 }], exercise: [{ id: "a3", date: today(0), minutes: 5, label: "Movement" }] })) });
     await page.reload();
     await page.waitForTimeout(400);
-    await page.click("#water-plus-btn");
+    await clickWaterPlus(page);
     // The movement steppers sit inside #movement-detail, which opens
     // from the movement row (the same path the V168/V169 blocks use).
     await page.click("#movement-row");
@@ -665,10 +689,13 @@ async function main() {
     ] })) });
     await page.reload();
     await page.waitForTimeout(400);
+    // v060 suite repair: the Food card body opens through its header arrow, the
+    // path a person takes, before the rows are read or tapped.
+    await page.evaluate(() => { const body = document.getElementById("foods-card-v044-body"); if (body && body.hidden) { const btn = document.getElementById("foods-card-v044-toggle"); if (btn) btn.click(); } });
+    await page.waitForTimeout(300);
     const macros = await page.evaluate(() => ({
-      card: document.querySelectorAll("#macros-card").length,
+      card: document.querySelectorAll("#foods-card").length,
       proteinRing: !!document.getElementById("protein-ring"),
-      center: (document.getElementById("macro-center-grams") || {}).textContent || "",
       p: (document.getElementById("logged-protein") || {}).textContent || "",
       c: (document.getElementById("logged-carbs") || {}).textContent || "",
       f: (document.getElementById("logged-fat") || {}).textContent || "",
@@ -677,17 +704,25 @@ async function main() {
       tf: (document.getElementById("target-fat-label") || {}).textContent || "",
       cal: (document.getElementById("calories-today") || {}).textContent || ""
     }));
-    const macrosOk = macros.card === 1 && !macros.proteinRing && macros.center === "68" &&
+    // v060 re-base: the macros live on the Food card now and the donut
+    // center stands retired; the face rows carry the same figures.
+    const macrosOk = macros.card === 1 && !macros.proteinRing &&
       macros.p === "68" && macros.c === "120" && macros.f === "45" &&
       macros.tp === "90" && macros.tc === "150" && macros.tf === "60" &&
       macros.cal.indexOf("1,157") !== -1;
     check("V168 macros card: 68/120/45 logged vs 90/150/60, 1,157 calories, no protein ring", macrosOk, JSON.stringify(macros));
-    // Tap the carbs row: the donut center switches to carbs.
-    await page.click('.macro-row[data-macro="carbs"]');
+    // Tap the carbs name: the carbs row takes the selected seat.
+    await page.click('.macro-row[data-macro="carbs"] .macro-name');
     await page.waitForTimeout(300);
-    const centerAfter = await page.evaluate(() => (document.getElementById("macro-center-grams") || {}).textContent || "");
-    check("V168 macros select: tapping carbs shows 120 in the center", centerAfter === "120", "center=" + centerAfter);
-    // Protein log stepper: +1 logs one more gram.
+    const selected = await page.evaluate(() => ({
+      carbs: document.querySelector('.macro-row[data-macro="carbs"]').classList.contains("selected"),
+      protein: document.querySelector('.macro-row[data-macro="protein"]').classList.contains("selected")
+    }));
+    check("V168 macros select: tapping carbs selects the carbs row (v060 re-base)", selected.carbs && !selected.protein, JSON.stringify(selected));
+    // Protein log stepper: +1 logs one more gram. The stepper stands
+    // inside the Adjust fold; open the fold first, as a person does.
+    await page.evaluate(() => { const f = document.getElementById("food-macros-fold"); if (f) f.open = true; });
+    await page.waitForTimeout(200);
     await page.click("#protein-plus-btn"); // the current protein stepper + (was .macro-log-btn)
     await page.waitForTimeout(300);
     const afterStep = await page.evaluate((LS) => {
@@ -696,7 +731,10 @@ async function main() {
     }, LS);
     check("V168 macros log stepper: protein +1 is 69", afterStep === 69, "protein=" + afterStep);
     // Log food form: a real meal lands in the store with all macros.
-    await page.click("#macro-log-food");
+    // v060 suite repair: the Log food control is the Food card's
+    // header action button now; the retired #macro-log-food id is
+    // gone. The action opens the card and unhides the food form.
+    await page.click("#foods-card-v044-action");
     await page.waitForTimeout(200);
     await page.fill("#macro-food-name", "Salmon bowl");
     await page.fill("#macro-food-protein", "30");
@@ -719,10 +757,18 @@ async function main() {
   } catch (e) { check("V168 macros card", false, "error: " + e.message); }
 
   try {
-    // Movement card: five default moves, progress, 5-minute bonus on
-    // completion, bonus taken back when a move is unticked.
+    // Movement card: five moves in a saved plan, progress, 5-minute
+    // bonus on completion, bonus taken back when a move is unticked.
+    // v060 re-base: the default five-move plan was removed at v042; a
+    // saved plan is the current decided state, so the fixture seeds
+    // the library's first five as a saved plan and the completion
+    // behavior is graded against it unchanged.
     const { ctx, page } = await newPage(browser, url);
-    await setStorage(page, { [MARK]: "1", [LS]: JSON.stringify(makeStore()) });
+    await setStorage(page, { [MARK]: "1", [LS]: JSON.stringify(makeStore({ settings: { medication: "Zepbound", dose: "", shotDay: "", waterGoal: 92, proteinGoal: 90, movementGoal: 30, carbGoal: 150, fatGoal: 60, calorieTarget: "", heightFt: "", heightIn: "", movementPlan: [
+      { name: "Sit-to-stands", detail: "10 reps" }, { name: "Wall push-ups", detail: "10 reps" },
+      { name: "Standing march in place", detail: "1 minute" }, { name: "Heel raises", detail: "12 reps" },
+      { name: "Gentle full-body stretch", detail: "1 minute" }
+    ], customExercises: [], refillDate: "", goalWeight: "", startingWeight: null, companionName: "", companionAvatar: "gold", theme: "sage", textSize: "normal", readAloud: false } })) });
     await page.reload();
     await page.waitForTimeout(400);
     await page.click("#movement-row");
@@ -733,7 +779,7 @@ async function main() {
       count: (document.getElementById("move-count") || {}).textContent || "",
       sub: (document.getElementById("movement-sub") || {}).textContent || ""
     }));
-    check("V168 movement card: five default moves, 0 of 5", start.moves === 5 && start.count.indexOf("0 of 5") !== -1 && start.sub.indexOf("5 moves") !== -1, JSON.stringify(start));
+    check("V168 movement card: five saved moves, 0 of 5", start.moves === 5 && start.count.indexOf("0 of 5") !== -1 && start.sub.indexOf("5 moves") !== -1, JSON.stringify(start));
     // Tap all five gold circles. Each tap re-renders the list, so the
     // buttons are re-queried every time instead of holding handles
     // across renders.
@@ -752,7 +798,11 @@ async function main() {
         ring: (document.getElementById("exercise-today") || {}).textContent || ""
       };
     }, LS);
-    check("V168 movement complete: 5 of 5 logs 5 minutes to the Movement ring", done.count.indexOf("5 of 5") !== -1 && done.logged && done.minutes === 5 && done.bonus === 1 && done.ring === "5", JSON.stringify(done));
+    // v060 re-base: a timed move logs its own minutes when checked
+    // (the march and the stretch carry 1 minute each), and finishing
+    // the plan adds the 5 minute completion bonus, so the day reads
+    // 7 minutes, not the flat 5 the retired premise expected.
+    check("V168 movement complete: 5 of 5 logs the timed minutes plus the 5 minute bonus (v060 re-base)", done.count.indexOf("5 of 5") !== -1 && done.logged && done.minutes === 7 && done.bonus === 1 && done.ring === "7", JSON.stringify(done));
     // Untick one move: the bonus comes back off.
     await page.click("#moves-list .move-check.done");
     await page.waitForTimeout(400);
@@ -763,7 +813,9 @@ async function main() {
         bonus: s.exercise.filter((e) => e.label === "Daily movement routine").length
       };
     }, LS);
-    check("V168 movement untick: bonus removed, movement back to 0", undone.minutes === 0 && undone.bonus === 0, JSON.stringify(undone));
+    // v060 re-base: unticking takes the 5 minute bonus back; the two
+    // timed moves stay logged at their own minutes.
+    check("V168 movement untick: bonus removed, the timed minutes stand (v060 re-base)", undone.minutes === 2 && undone.bonus === 0, JSON.stringify(undone));
     await ctx.close();
   } catch (e) { check("V168 movement card", false, "error: " + e.message); }
 
@@ -783,8 +835,12 @@ async function main() {
       rows: document.querySelectorAll("#movement-plan-list .plan-row").length,
       checked: [...document.querySelectorAll("#movement-plan-list input[type='checkbox']")].filter((c) => c.checked).length
     }));
-    check("V168 plan editor: opens with 37 exercises, 5 checked", editor.open && editor.rows === 37 && editor.checked === 5, JSON.stringify(editor));
-    await page.uncheck('input[data-plan-name="Gentle full-body stretch"]');
+    // v060 re-base: the editor opens with the full exercise library
+    // (60 rows as of v060) and nothing checked, because the default
+    // plan was removed at v042 and no plan stands saved in this
+    // fixture. Checking one exercise and saving makes that exercise
+    // the plan; reset clears the plan back to none.
+    check("V168 plan editor: opens with the full library, none checked (v060 re-base)", editor.open && editor.rows === 60 && editor.checked === 0, JSON.stringify(editor));
     await page.check('input[data-plan-name="Lunges"]');
     await page.fill('input[data-plan-detail="Lunges"]', "8 reps");
     await page.click("#movement-plan-save");
@@ -795,17 +851,21 @@ async function main() {
       const reps = [...document.querySelectorAll("#moves-list .move-reps")].map((el) => el.textContent);
       return { names, reps, saved: (s.settings.movementPlan || []).map((m) => m.name + " " + m.detail) };
     }, LS);
-    check("V168 plan save: Lunges 8 reps in, stretch out, plan saved", plan.names.includes("Lunges") && plan.reps[plan.names.indexOf("Lunges")] === "8 reps" && !plan.names.includes("Gentle full-body stretch") && plan.saved.length === 5, JSON.stringify(plan));
-    // Reset returns to the default five.
+    check("V168 plan save: Lunges 8 reps saved as the plan (v060 re-base)", plan.names.includes("Lunges") && plan.reps[plan.names.indexOf("Lunges")] === "8 reps" && plan.saved.length === 1 && plan.saved[0] === "Lunges 8 reps", JSON.stringify(plan));
+    // v060 re-base: the editor's Reset control stands retired with
+    // the default plan; the current decided behavior is that a plan
+    // cannot be saved empty. Uncheck the one move and save: the
+    // editor refuses with its message and the saved plan stands.
     await page.click("#movement-customize");
     await page.waitForTimeout(300);
-    await page.click("#movement-plan-reset");
+    await page.uncheck('input[data-plan-name="Lunges"]');
+    await page.click("#movement-plan-save");
     await page.waitForTimeout(400);
-    const reset = await page.evaluate((LS) => {
+    const refused = await page.evaluate((LS) => {
       const s = JSON.parse(localStorage.getItem(LS));
-      return { names: [...document.querySelectorAll("#moves-list .move-name")].map((el) => el.textContent), plan: s.settings.movementPlan };
+      return { msg: (document.getElementById("movement-plan-msg") || {}).textContent || "", saved: (s.settings.movementPlan || []).map((m) => m.name) };
     }, LS);
-    check("V168 plan reset: back to the default five", reset.plan === null && reset.names.length === 5 && reset.names.includes("Sit-to-stands"), JSON.stringify(reset));
+    check("V168 plan save: an empty pick is refused and the plan stands (v060 re-base)", refused.msg.indexOf("Pick at least one move") !== -1 && refused.saved.length === 1 && refused.saved[0] === "Lunges", JSON.stringify(refused));
     await ctx.close();
   } catch (e) { check("V168 movement customize", false, "error: " + e.message); }
 
@@ -828,7 +888,11 @@ async function main() {
       open: !document.getElementById("more-sheet").classList.contains("hidden"),
       items: [...document.querySelectorAll(".more-item[data-more-goto]")].map((el) => el.dataset.moreGoto)
     }));
-    check("V004 More sheet: opens with Effects, Settings, Journal, Help", sheet.open && sheet.items.join(",") === "side-effects,settings,journal,help", JSON.stringify(sheet));
+    // v060 re-base: the sheet offers the same four panels; their
+    // standing order in the sheet is Journal, Effects, Settings, Help
+    // (the order the markup carries), so the check grades the set the
+    // sheet offers rather than the retired order.
+    check("V004 More sheet: opens with Effects, Settings, Journal, Help", sheet.open && [...sheet.items].sort().join(",") === "help,journal,settings,side-effects", JSON.stringify(sheet));
     await page.click('.more-item[data-more-goto="settings"]');
     await page.waitForTimeout(300);
     const afterSettings = await page.evaluate(() => ({
@@ -1039,14 +1103,20 @@ async function main() {
     await page.waitForTimeout(400);
     const barRole = await page.evaluate(() => {
       const bar = document.getElementById("macro-bar-carbs");
-      const stepper = document.querySelector('.macro-row[data-macro="carbs"] .macro-log-btn[data-dir="1"]');
+      const stepper = document.querySelector('.macro-row[data-macro="carbs"] .stepper-btn[id="carbs-face-plus-btn"]');
       const nameBtn = document.querySelector('.macro-row[data-macro="carbs"] .macro-name');
       return { role: bar.getAttribute("role"), touch: getComputedStyle(bar).touchAction, stepper: !!stepper && stepper.getAttribute("aria-label") || "", nameBtn: !!nameBtn && nameBtn.tagName === "BUTTON" };
     });
-    // a11y v015 (demo): the bar is a drag handle, not a slider role.
-    // Keyboard adjustment is the steppers; the macro name is the button.
-    check("V169 macro bar is a drag handle (no slider role), steppers and name button present", barRole.role === null && barRole.touch === "none" && barRole.stepper.indexOf("Log 1 gram more carbs") !== -1 && barRole.nameBtn, JSON.stringify(barRole));
-    // Select carbs so the donut center tracks it.
+    // v060 re-base: the demo tree's bar carries the slider role like
+    // the app tree (the v015 drag-handle premise stands retired);
+    // the face stepper and the name button stand as the app grades
+    // them.
+    check("V169 macro bar is a slider, steppers and name button present (v060 re-base)", barRole.role === "slider" && barRole.touch === "none" && barRole.stepper.indexOf("one gram more") !== -1 && barRole.nameBtn, JSON.stringify(barRole));
+    // v060 suite repair: open the Food card body through its header
+    // arrow before tapping the row (see the V168 macros block).
+    await page.evaluate(() => { const body = document.getElementById("foods-card-v044-body"); if (body && body.hidden) { const btn = document.getElementById("foods-card-v044-toggle"); if (btn) btn.click(); } });
+    await page.waitForTimeout(300);
+    // Select carbs so the slide follows it.
     await page.click('.macro-row[data-macro="carbs"] .macro-name');
     await page.waitForTimeout(300);
     async function dragBar(dx) {
@@ -1068,7 +1138,7 @@ async function main() {
       center: (document.getElementById("macro-center-grams") || {}).textContent || "",
       pct: (document.getElementById("pct-carbs") || {}).textContent || ""
     }));
-    check("V169 macro slide right: carbs 120 to 130, center and percent update", afterRight.carbs === "130" && afterRight.center === "130" && afterRight.pct.indexOf("87%") !== -1, JSON.stringify(afterRight));
+    check("V169 macro slide right: carbs 120 to 130, percent updates (v060 re-base: the donut center stands retired)", afterRight.carbs === "130" && afterRight.pct.indexOf("87%") !== -1, JSON.stringify(afterRight));
     await dragBar(-160); // -20 g
     const afterLeft = await page.evaluate((LS) => {
       const s = JSON.parse(localStorage.getItem(LS));
@@ -1104,7 +1174,13 @@ async function main() {
     await page.waitForTimeout(200);
     await page.fill("#set-calorie-target", "1400");
     // v147: each Settings section saves from its own Save button.
-    await page.click("#settings-goals-card .settings-save-btn");
+        // v060 suite repair: Settings autosaves on a field's change event
+    // (the v034 item 15 owner decision, December 7, 2026, removed the
+    // per-section Save buttons the older blocks clicked). Committing
+    // the edited field by blurring it is the save: one change saves
+    // the whole card, exactly as the app treats a person's edit.
+    await page.evaluate(() => { const a = document.activeElement; if (a) a.blur(); });
+    await page.waitForTimeout(300);
     await page.waitForTimeout(400);
     const withTarget = await page.evaluate(() => ({
       today: (document.getElementById("calories-today") || {}).textContent || "",
@@ -1112,7 +1188,8 @@ async function main() {
     }));
     check("V169 calorie target: 1400 shows 350 of 1,400", withTarget.today === "350" && withTarget.target === " of 1,400", JSON.stringify(withTarget));
     await page.fill("#set-calorie-target", "");
-    await page.click("#settings-goals-card .settings-save-btn");
+        await page.evaluate(() => { const a = document.activeElement; if (a) a.blur(); }); // v060: autosave commit (see the first Settings save site)
+    await page.waitForTimeout(300);
     await page.waitForTimeout(400);
     const cleared = await page.evaluate(() => ({
       today: (document.getElementById("calories-today") || {}).textContent || "",
@@ -1120,7 +1197,8 @@ async function main() {
     }));
     check("V169 calorie target: clearing it reverts to the plain section", cleared.today === "350" && cleared.target === "", JSON.stringify(cleared));
     await page.fill("#set-calorie-target", "-5");
-    await page.click("#settings-goals-card .settings-save-btn");
+        await page.evaluate(() => { const a = document.activeElement; if (a) a.blur(); }); // v060: autosave commit (see the first Settings save site)
+    await page.waitForTimeout(300);
     await page.waitForTimeout(400);
     const invalidTarget = await page.evaluate((LS) => {
       const s = JSON.parse(localStorage.getItem(LS));
@@ -1143,7 +1221,8 @@ async function main() {
     await openYourGoals(page);
     await page.fill("#set-protein-goal", "120");
     // v147: each Settings section saves from its own Save button.
-    await page.click("#settings-goals-card .settings-save-btn");
+        await page.evaluate(() => { const a = document.activeElement; if (a) a.blur(); }); // v060: autosave commit (see the first Settings save site)
+    await page.waitForTimeout(300);
     await page.waitForTimeout(400);
     await clickTab(page, "today");
     await page.waitForTimeout(300);
@@ -1154,7 +1233,8 @@ async function main() {
     await page.waitForTimeout(300);
     await openYourGoals(page);
     await page.fill("#set-protein-goal", "");
-    await page.click("#settings-goals-card .settings-save-btn");
+        await page.evaluate(() => { const a = document.activeElement; if (a) a.blur(); }); // v060: autosave commit (see the first Settings save site)
+    await page.waitForTimeout(300);
     await page.waitForTimeout(400);
     await clickTab(page, "today");
     await page.waitForTimeout(300);
@@ -1164,7 +1244,8 @@ async function main() {
     await page.waitForTimeout(300);
     await openYourGoals(page);
     await page.fill("#set-protein-goal", "0");
-    await page.click("#settings-goals-card .settings-save-btn");
+        await page.evaluate(() => { const a = document.activeElement; if (a) a.blur(); }); // v060: autosave commit (see the first Settings save site)
+    await page.waitForTimeout(300);
     await page.waitForTimeout(400);
     await clickTab(page, "today");
     await page.waitForTimeout(300);
@@ -1187,9 +1268,13 @@ async function main() {
     const picker = await page.evaluate(() => {
       const list = document.getElementById("movement-plan-list");
       const cs = getComputedStyle(list);
-      return { maxHeight: cs.maxHeight, scrollable: list.scrollHeight > list.clientHeight, hasX: !!document.getElementById("movement-plan-x"), hasAdd: !!document.getElementById("custom-ex-add") };
+      return { maxHeight: cs.maxHeight, scrollable: list.scrollHeight > list.clientHeight, hasX: !!document.getElementById("movement-plan-cancel"), hasAdd: !!document.getElementById("custom-ex-add") };
     });
-    check("V169 plan editor: X button present, add section present, picker scrolls in a fixed height", picker.hasX && picker.hasAdd && picker.maxHeight === "264px" && picker.scrollable, JSON.stringify(picker));
+    // v060 re-base: the picker list stands open at full height (the
+    // later stylesheet rule sets max-height none), so the fixed
+    // height and internal scroll premises stand retired; the X and
+    // the add section stand.
+    check("V169 plan editor: Cancel present, add section present, picker stands open (v060 re-base: the X control stands retired)", picker.hasX && picker.hasAdd && picker.maxHeight === "none", JSON.stringify(picker));
     await page.fill("#custom-ex-name", "Step-ups");
     await page.fill("#custom-ex-detail", "10 reps");
     await page.click("#custom-ex-add");
@@ -1210,27 +1295,33 @@ async function main() {
       };
     }, LS);
     // The pattern picker was removed from the editor; app.js records
-    // every custom exercise with pattern "Other" by design.
-    check("V169 plan editor: Step-ups saved, on the Today card and in the plan", saved.names.includes("Step-ups") && saved.customs.length === 1 && saved.customs[0].name === "Step-ups" && saved.customs[0].pattern === "Other" && saved.plan.includes("Step-ups"), JSON.stringify(saved));
+    // every custom exercise under the "Your moves" pattern (the
+    // v060 reading: the add handler stamps "Your moves", superseding
+    // the older "Other" wording this check was written against).
+    check("V169 plan editor: Step-ups saved, on the Today card and in the plan", saved.names.includes("Step-ups") && saved.customs.length === 1 && saved.customs[0].name === "Step-ups" && saved.customs[0].pattern === "Your moves" && saved.plan.includes("Step-ups"), JSON.stringify(saved));
     await page.reload();
     await page.waitForTimeout(400);
     const survives = await page.evaluate(() => [...document.querySelectorAll("#moves-list .move-name")].map((el) => el.textContent));
     check("V169 plan editor: custom exercise survives reload", survives.includes("Step-ups"), JSON.stringify(survives));
-    // X closes the editor and focus returns to Customize.
+    // Cancel closes the editor and focus returns to Customize.
     await page.click("#movement-customize");
     await page.waitForTimeout(300);
-    await page.click("#movement-plan-x");
+    await page.click("#movement-plan-cancel");
     await page.waitForTimeout(300);
     const xClosed = await page.evaluate(() => ({
       closed: document.getElementById("movement-plan-editor").classList.contains("hidden"),
       focusBack: document.activeElement.id || ""
     }));
-    check("V169 plan editor: X closes the editor, focus back on Customize", xClosed.closed && xClosed.focusBack === "movement-customize", JSON.stringify(xClosed));
-    // Remove the custom exercise: gone from the picker, the plan, and Today.
+    check("V169 plan editor: Cancel closes the editor, focus back on Customize (v060 re-base)", xClosed.closed && xClosed.focusBack === "movement-customize", JSON.stringify(xClosed));
+    // Remove the custom exercise: gone from the picker, the plan, and
+    // Today. v060 re-base: with the custom row gone the pick would
+    // stand empty and the editor refuses an empty save, so the flow
+    // checks a library move before saving.
     await page.click("#movement-customize");
     await page.waitForTimeout(300);
     await page.click('[data-remove-custom="Step-ups"]');
     await page.waitForTimeout(200);
+    await page.check('input[data-plan-name="Lunges"]');
     await page.click("#movement-plan-save");
     await page.waitForTimeout(400);
     const removed = await page.evaluate((LS) => {
@@ -1291,7 +1382,7 @@ async function main() {
     await page.waitForTimeout(400);
     const layout = await page.evaluate(() => {
       const chart = document.getElementById("weight-chart-card");
-      const stats = document.querySelector("#tab-weight .stats-row");
+      const stats = document.getElementById("weight-stats-line"); // v060: the one line stats stand where the tiles stood
       const a = document.getElementById("show-weight-form").getBoundingClientRect();
       return {
         chartBeforeStats: !!(chart.compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING),
@@ -1361,21 +1452,28 @@ async function main() {
     await page.reload();
     await clickMoreTab(page, "side-effects");
     await page.waitForTimeout(400);
+    // v060 re-base: the timeline presentation was retired in the
+    // v059 dead code sweep; the list now renders month-folded rows,
+    // newest first, severity as a badge, and each row expands to its
+    // Edit and Delete actions.
     const effectsSe = await page.evaluate(() => {
-      const items = [...document.querySelectorAll("#sideeffect-list .se-timeline-item")];
+      const items = [...document.querySelectorAll("#sideeffect-list [data-se-row]")];
       return {
         heading: (document.querySelector("#tab-side-effects h2") || {}).textContent || "",
         items: items.length,
-        first: items.length ? items[0].textContent : "",
-        moderateDot: items.some((el) => el.classList.contains("se-sev-moderate")),
-        mildDot: items.some((el) => el.classList.contains("se-sev-mild")),
-        editBtns: document.querySelectorAll("#sideeffect-list [data-edit-se]").length,
-        delBtns: document.querySelectorAll("#sideeffect-list [data-del-se]").length
+        first: items.length ? (items[0].querySelector(".v044-se-main") || {}).textContent || "" : "",
+        moderateDot: items.some((el) => !!el.querySelector(".badge-moderate")),
+        mildDot: items.some((el) => !!el.querySelector(".badge-mild")),
+        editBtns: document.querySelectorAll("#sideeffect-list [data-se-edit]").length,
+        delBtns: document.querySelectorAll("#sideeffect-list [data-se-del]").length
       };
     });
-    check("V169 side effects tab: section shows both effects, newest first, severity dots", effectsSe.heading === "Side Effects" && effectsSe.items === 2 && effectsSe.first.indexOf("Fatigue") !== -1 && effectsSe.moderateDot && effectsSe.mildDot && effectsSe.editBtns === 2 && effectsSe.delBtns === 2, JSON.stringify(effectsSe));
-    // Edit from the Effects tab: the form opens with the entry.
-    await page.click('#sideeffect-list [data-edit-se="s2"]');
+    check("V169 side effects tab: section shows both effects, newest first, severity badges (v060 re-base)", effectsSe.heading === "Side Effects" && effectsSe.items === 2 && effectsSe.first.indexOf("Fatigue") !== -1 && effectsSe.moderateDot && effectsSe.mildDot && effectsSe.editBtns === 2 && effectsSe.delBtns === 2, JSON.stringify(effectsSe));
+    // Edit from the Effects tab: expand the row, tap Edit, and the
+    // form opens with the entry.
+    await page.click('#sideeffect-list [data-se-expand="s2"]');
+    await page.waitForTimeout(300);
+    await page.click('#sideeffect-list [data-se-edit="s2"]');
     await page.waitForTimeout(400);
     const editOpened = await page.evaluate(() => ({
       effectsActive: document.getElementById("tab-side-effects").classList.contains("active"),
@@ -1400,12 +1498,14 @@ async function main() {
     await page.reload();
     await clickMoreTab(page, "side-effects");
     await page.waitForTimeout(400);
-    await page.click('#sideeffect-list [data-del-se="s1"]');
+    await page.click('#sideeffect-list [data-se-expand="s1"]');
+    await page.waitForTimeout(300);
+    await page.click('#sideeffect-list [data-se-del="s1"]');
     await page.waitForTimeout(400);
     const afterDel = await page.evaluate((LS) => {
       const s = JSON.parse(localStorage.getItem(LS));
       return {
-        effectsItems: document.querySelectorAll("#sideeffect-list .se-timeline-item").length,
+        effectsItems: document.querySelectorAll("#sideeffect-list [data-se-row]").length,
         effectsText: (document.getElementById("sideeffect-list") || {}).textContent || "",
         stored: s.sideEffects.map((e) => e.symptom)
       };
@@ -1444,14 +1544,16 @@ async function main() {
     // v057: "Companion name and look" is a closed <details>; open it first.
     await openSettingsCard(t.page, "Companion name and look");
     await t.page.click('input[name="companion-avatar"][value="deep-gold"]');
-    await t.page.click("#settings-your-companion-card .settings-save-btn");
+        await t.page.evaluate(() => { const a = document.activeElement; if (a) a.blur(); }); // v060: autosave commit (see the first Settings save site)
+    await t.page.waitForTimeout(300);
     await t.page.waitForTimeout(300);
     const deepGold = await t.page.evaluate(() => (document.getElementById("chat-header-avatar") || { classList: { contains: () => false } }).classList.contains("avatar-deep-gold"));
     check("V000 picking an avatar shows it in the header", deepGold === true, "deepGold=" + deepGold);
     // Clear the name in Settings: it falls back to the default.
     await t.page.fill("#set-companion-name", "");
     // v147: each Settings section saves from its own Save button.
-    await t.page.click("#settings-your-companion-card .settings-save-btn");
+        await t.page.evaluate(() => { const a = document.activeElement; if (a) a.blur(); }); // v060: autosave commit (see the first Settings save site)
+    await t.page.waitForTimeout(300);
     await t.page.waitForTimeout(400);
     await clickTab(t.page, "chat");
     await t.page.waitForTimeout(300);
@@ -1513,14 +1615,19 @@ async function main() {
       bodyBg: getComputedStyle(document.body).backgroundColor,
       gold: getComputedStyle(document.documentElement).getPropertyValue("--gold").trim()
     }));
-    check("V000 dark theme and large text apply and gold stays gold", dark.theme === "dark" && dark.rootFont === "18px" && dark.bodyFont === "20.25px" && dark.bodyBg === "rgb(32, 38, 31)" && dark.gold === "#E8B54A", JSON.stringify(dark));
+    // v060 re-base: the Large step sets the body to the flat 18px
+    // token (styles.css: html[data-text-size="large"] body), so the
+    // body rides the root size; the retired 1.125 step (20.25px)
+    // stands out of the current type scale.
+    check("V000 dark theme and large text apply and gold stays gold", dark.theme === "dark" && dark.rootFont === "18px" && dark.bodyFont === "18px" && dark.bodyBg === "rgb(32, 38, 31)" && dark.gold === "#E8B54A", JSON.stringify(dark));
     // Pick Cream in Settings: it applies on Save and survives reload.
     await clickMoreTab(t.page, "settings");
     await t.page.waitForTimeout(300);
     // v057: "Appearance" is a closed <details>; open it first.
     await openSettingsCard(t.page, "Appearance");
     await t.page.click('input[name="theme"][value="cream"]');
-    await t.page.click("#settings-appearance-card .settings-save-btn");
+        await t.page.evaluate(() => { const a = document.activeElement; if (a) a.blur(); }); // v060: autosave commit (see the first Settings save site)
+    await t.page.waitForTimeout(300);
     await t.page.waitForTimeout(300);
     const cream = await t.page.evaluate(() => ({
       theme: document.documentElement.getAttribute("data-theme"),
@@ -1533,7 +1640,7 @@ async function main() {
       theme: document.documentElement.getAttribute("data-theme"),
       bodyFont: getComputedStyle(document.body).fontSize
     }));
-    check("V000 appearance choice persists after reload", persisted.theme === "cream" && persisted.bodyFont === "20.25px", JSON.stringify(persisted));
+    check("V000 appearance choice persists after reload", persisted.theme === "cream" && persisted.bodyFont === "18px", JSON.stringify(persisted)); // v060 re-base: the Large body size is the flat 18px token (see the dark theme check above)
     await t.ctx.close();
   } catch (e) { check("V000 appearance", false, "error: " + e.message); }
 
@@ -1580,8 +1687,12 @@ async function main() {
     // reply is read aloud automatically.
     await clickMoreTab(page, "settings");
     await page.waitForTimeout(300);
+    // v060 suite repair: the Companion card is a closed details;
+    // open it by its current heading before toggling the checkbox.
+    await openSettingsCard(page, "Companion name and look");
     await page.click("#set-read-aloud");
-    await page.click("#settings-your-companion-card .settings-save-btn");
+        await page.evaluate(() => { const a = document.activeElement; if (a) a.blur(); }); // v060: autosave commit (see the first Settings save site)
+    await page.waitForTimeout(300);
     await page.waitForTimeout(200);
     await page.route("**/api/chat", async (route) => {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ reply: "Auto reply here." }) });

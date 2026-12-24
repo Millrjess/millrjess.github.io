@@ -13,7 +13,7 @@
  * - Every answer comes from a fixed knowledge base drawn only from the
  *   approved sources: the in-app Help content, the sales page FAQ, the
  *   Terms of Service, the Privacy Policy, and the settled pricing
- *   ($5.99 a month or $39.99 a year, a 30-day free trial on each where Play offers the trial, store-only
+ *   ($4.99 a month or $34.99 a year, a 30-day free trial on each where Play offers the trial, store-only
  *   billing). The agent matches a question to a source answer and never
  *   generates text, so the agent cannot invent an answer.
  * - A question outside the sources is passed to Jessica, with the
@@ -120,7 +120,7 @@
       text: "Each plan starts with a 30-day free trial where Google Play offers the trial on the purchase sheet. " +
         "The store where you subscribe, Google Play or the App Store, shows the trial end date and the first charge date before you confirm. " +
         "Cancel in the store before the trial ends and you will not be charged. " +
-        "After the trial, the plan you chose runs at $5.99 a month or $39.99 a year until you cancel. The purchase sheet shows the exact plan, trial, and price before you confirm."
+        "After the trial, the plan you chose runs at $4.99 a month or $34.99 a year until you cancel. The purchase sheet shows the exact plan, trial, and price before you confirm."
     },
     {
       id: "cancel", source: "Terms, Cancelling; sales page FAQ",
@@ -153,7 +153,7 @@
     {
       id: "price", source: "Settled pricing; Terms, Price",
       patterns: [[/how much/, 2], [/price/, 2], [/cost/, 2], [/per month/, 1], [/per year/, 1], [/subscription (fee|price|cost)/, 3], [/is (it|the app|this) free/, 3], [/free version/, 2], [/how do i (pay|subscribe)/, 3]],
-      text: "The GLP-1 Tracker costs $5.99 a month or $39.99 a year, each plan with a 30-day free trial where Google Play offers the trial on the purchase sheet. " +
+      text: "The GLP-1 Tracker costs $4.99 a month or $34.99 a year, each plan with a 30-day free trial where Google Play offers the trial on the purchase sheet. " +
         "Subscriptions are sold only in the app stores: Google Play, with the Apple App Store release planned for February 2027. " +
         "The free demo shows the GLP-1 Tracker with sample data, with no sign-in and no credit card."
     },
@@ -162,7 +162,7 @@
       patterns: [[/access code/, 3], [/\bcode\b/, 1], [/connect (to )?(the |my )?companion/, 3], [/companion key/, 3], [/connect.*(does not|doesn't|won't|not) work/, 3], [/enter.*code/, 2], [/where.*code/, 2]],
       text: "Access runs on your subscription. Subscribe in the app first, then open Settings and tap Connect Companion, and the app checks your subscription with the store. " +
         "Store subscribers need no key: the subscription is the credential. " +
-        "An access key provided for review or support can be entered in Settings under Wellness Companion access. " +
+        "" +
         "Access codes are retired: the app no longer asks for a 6-digit code."
     },
     {
@@ -210,7 +210,7 @@
     {
       id: "platforms", source: "Terms, Price; sales page FAQ",
       patterns: [[/iphone/, 2], [/ios/, 2], [/android/, 2], [/google play/, 1], [/app store/, 1], [/which phones/, 3], [/available/, 1], [/when.*(launch|available|out)/, 2], [/download the app/, 2]],
-      text: "The GLP-1 Tracker launches on Google Play in December to early January, at $5.99 a month or $39.99 a year. The Apple App Store release is planned for February 2027. " +
+      text: "The GLP-1 Tracker launches on Google Play from December to early January, at $4.99 a month or $34.99 a year. The Apple App Store release is planned for February 2027. " +
         "The demo is free to try in a browser, with sample data and no sign-in."
     },
     {
@@ -290,7 +290,7 @@
       id: "doctorSummary", source: "Terms, What the app is; doctor summary sheet",
       patterns: [[/doctor/, 2], [/clinician/, 2], [/summary/, 2], [/appointment/, 1], [/visit/, 1]],
       text: "The GLP-1 Tracker builds a simple summary of your weight, shots, and side effects to show your clinician. " +
-        "Open the summary with Doctor visit summary on the Shots tab, then copy the summary, download the summary, or save the summary as a PDF and send the summary through your medical portal. " +
+        "Open the summary with Doctor visit summary on the Shots tab, then copy, download, or save the summary as a PDF and send the summary through your medical portal. " +
         "The summary is not medical advice."
     },
     {

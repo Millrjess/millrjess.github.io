@@ -35,7 +35,7 @@ Pure HTML, CSS, and JavaScript. No frameworks, no build step. Installable as a P
 
 ## Pricing
 
-$5.99/month or $39.99/year, sold only in the app stores (Google Play and the Apple App Store). Website subscriptions through Stripe ended on December 4, 2026, when sales moved to the stores only.
+$4.99/month or $34.99/year, sold only in the app stores (Google Play and the Apple App Store). Website subscriptions through Stripe ended on December 4, 2026, when sales moved to the stores only.
 
 ## Medical disclaimer
 

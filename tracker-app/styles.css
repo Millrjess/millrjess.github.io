@@ -81,6 +81,7 @@
   --alpha-black-12: rgba(0, 0, 0, 0.12);
   --fs-1_02rem: 1.02rem;
   --sp-28px: 28px;
+  --sp-32px: 32px;
   --fs-1_375rem: 1.375rem;
   --fs-1_5rem: 1.5rem;
   --alpha-shadow-6: rgba(78, 92, 70, 0.06);
@@ -159,6 +160,7 @@
   --sp-0_55em: .55em;
   --sp-0_4em: .4em;
   --sp-0_5em: .5em;
+  --sp-8em: 8em;
   --sp-7px: 7px;
   --fs-1_12rem: 1.12rem;
   --fs-0_88rem: .88rem;
@@ -447,40 +449,22 @@ input[aria-invalid="true"]:focus-visible {
 }
 .greeting-line:empty { display: none; }
 
+/* Gentle streak line (v060): quiet record text under the greeting
+   and the host line. Empty means no line stands. */
+.streak-line { font-size: var(--fs-0_9rem); color: var(--muted); margin: var(--sp-4px) 0 0; text-align: center; }
+.streak-line:empty { display: none; }
 
-/* Journal monthly chapters (v166): serif month headings. */
-.journal-chapter {
-  font-family: var(--font-heading);
-  color: var(--sage-deep);
-  font-size: var(--fs-1_125rem);
-  margin: var(--sp-18px) 0 var(--sp-8px);
-  padding-bottom: var(--sp-6px);
-  border-bottom: 1px solid var(--tone-ede9df);
-}
-.journal-chapter:first-child { margin-top: var(--sp-4px); }
+/* One line weight stats (v060): the three figures on one line at
+   reading size; the line never wraps, so the figures stand
+   together at every phone width and text size. */
+.weight-stats-line { font-size: var(--fs-16px); text-align: center; margin: var(--sp-12px) 0 0; white-space: nowrap; }
+.weight-stats-line:empty { display: none; }
 
-/* Side-effects timeline (v166): a quiet vertical line with a
-   severity-colored dot per entry, newest first. */
-.se-timeline {
-  border-left: 2px solid var(--tone-ede9df);
-  margin: var(--sp-4px) 0 0 var(--sp-8px);
-  padding-left: var(--sp-20px);
-}
-.se-timeline-item { position: relative; }
-.se-timeline-item::before {
-  content: "";
-  position: absolute;
-  left: -26px;
-  top: 22px;
-  width: var(--sp-12px);
-  height: var(--sp-12px);
-  border-radius: 50%;
-  background: var(--sage);
-  border: 2px solid var(--tone-ffffff);
-  box-shadow: 0 0 0 2px var(--tone-ede9df);
-}
-.se-timeline-item.se-sev-moderate::before { background: var(--gold); }
-.se-timeline-item.se-sev-severe::before { background: var(--gold-deep); box-shadow: 0 0 0 2px var(--gold-deep); }
+/* The Companion memory invitation (v060): one calm card inside
+   the chat flow, never a standing banner. */
+.chat-memory-invite { margin: var(--sp-12px) 0; padding: var(--sp-12px); border: 1px solid var(--border); border-radius: var(--radius-8px); background: var(--card-bg); }
+
+
 
 .btn {
   font: inherit;
@@ -847,9 +831,6 @@ label textarea {
    cards stand on the .card rule (margin 16px 0, padding 20px 18px)
    like every other card. */
 
-#tab-weight .stats-row {
-  gap: var(--sp-8px);
-}
 
 .badge {
   display: inline-block;
@@ -936,37 +917,11 @@ label textarea {
 
 html[data-theme="dark"] .feel-level-1 { color: var(--tone-a4aea0); }
 
-.stats-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-12px);
-}
 
-.stat-card {
-  flex: 1 1 140px;
-}
 
-.stat-label {
-  color: var(--muted);
-  font-size: var(--fs-0_85rem);
-  margin: 0 0 var(--sp-2px);
-}
 
-.stat-value {
-  font-size: var(--fs-1_5rem);
-  font-weight: 700;
-  margin: 0;
-}
 
-.stat-value.loss {
-  color: var(--sage);
-}
 
-.stat-unit {
-  font-size: var(--fs-1rem);
-  font-weight: 400;
-  color: var(--muted);
-}
 
 #weight-chart {
   width: 100%;
@@ -1138,6 +1093,7 @@ html.kb-open .tab-bar { display: none; }
   margin-bottom: var(--sp-12px);
 }
 .chat-msg {
+  overflow-wrap: break-word;
   max-width: 85%;
   padding: var(--sp-10px) var(--sp-14px);
   border-radius: var(--radius-16px);
@@ -1624,13 +1580,10 @@ button.macro-name:focus-visible { outline: 3px solid var(--focus); outline-offse
 /* v052: one short note under a food's macros, when something about
    it is worth a line. */
 .food-note { font-size: var(--fs-0_85em); color: var(--sage); margin-top: var(--sp-2px); }
-.macro-bar i::after { content: ""; position: absolute; right: -7px; top: 50%; transform: translateY(-50%); width: var(--sp-18px); height: var(--sp-18px); border-radius: 50%; background: var(--tone-ffffff); border: 2px solid var(--gold); box-shadow: 0 1px 3px var(--alpha-black-25); }
 
 /* v057: the thumb carries the macro color, so each row reads as one
    color from the name to the thumb. The base rule above is gold,
    which is the protein color. */
-.macro-row[data-macro="carbs"] .macro-bar i::after { border-color: var(--sage); }
-.macro-row[data-macro="fat"] .macro-bar i::after { border-color: var(--tone-c9b586); }
 .macro-row, .macro-bar { user-select: none; -webkit-user-select: none; }
 .macro-pct { font-size: var(--fs-0_85rem); color: var(--muted); }
 /* Log steppers on each macro row: change the day's logged grams by
@@ -1801,7 +1754,6 @@ html[data-theme="dark"] .modal-card label select,
 html[data-theme="dark"] .chat-form textarea { background: var(--tone-2b332a); }
 html[data-theme="dark"] label input, html[data-theme="dark"] label select, html[data-theme="dark"] label textarea, html[data-theme="dark"] .modal-card label input, html[data-theme="dark"] .modal-card label select, html[data-theme="dark"] .chat-form textarea, html[data-theme="dark"] #mood-select, html[data-theme="dark"] .field-group select { border-color: var(--tone-a4aea0); }
 html[data-theme="dark"] .btn-link { color: var(--tone-a4aea0); }
-html[data-theme="dark"] .se-timeline-item::before { border-color: var(--tone-2b332a); }
 /* v055 WCAG 2.2 AA: dark-theme contrast fixes (SC 1.4.3). The tab bar,
    More sheet, modals, and the selected macro row keep a light
    background in dark mode while their text goes light; give them a
@@ -1816,7 +1768,6 @@ html[data-theme="dark"] .recipe-modal-footer { background: var(--card-bg); }
 html[data-theme="dark"] .macro-row.selected { background: var(--gold-soft); }html[data-theme="dark"] .code-msg.success,
 html[data-theme="dark"] .greeting-line,
 html[data-theme="dark"] .move-logged,
-html[data-theme="dark"] .journal-chapter,
 html[data-theme="dark"] .bmi-line,
 html[data-theme="dark"] .bmi-healthy p,
 html[data-theme="dark"] .badge-mild,
@@ -1826,7 +1777,6 @@ html[data-theme="dark"] .progress-small,
 html[data-theme="dark"] .week-bar-val,
 html[data-theme="dark"] .stack-legend,
 html[data-theme="dark"] .food-note,
-html[data-theme="dark"] .stat-value.loss,
 html[data-theme="dark"] li.done-move .move-name { color: var(--tone-a4aea0); }
 html[data-theme="dark"] .movement-sub { color: var(--gold); }
 
@@ -1869,17 +1819,10 @@ html[data-text-size="large"] body { font-size: var(--fs-18px); }
   gap: var(--sp-4px);
 }
 .chat-row.assistant .chat-msg-wrap .chat-msg { max-width: none; }
-.chat-listen {
-  align-self: flex-start;
-  font-size: var(--fs-0_85rem);
-  padding: var(--sp-6px) var(--sp-12px);
-}
-.chat-listen svg { vertical-align: -2px; margin-right: var(--sp-2px); }
 .chat-mic svg { display: block; }
 /* v080: tappable prompts under the greeting in an empty chat. */
 .chat-prompts { display: flex; flex-direction: column; gap: var(--sp-8px); margin: var(--sp-4px) 0 var(--sp-12px); }
 .chat-prompt { align-self: flex-start; text-align: left; white-space: normal; }
-.chat-listen.playing { background: var(--gold); border-color: var(--gold-deep); color: var(--tone-2b2b28); font-weight: 700; }
 
 /* Mic button: visible Listening state while recording. */
 .chat-mic.listening {
@@ -1971,8 +1914,8 @@ html[data-text-size="large"] body { font-size: var(--fs-18px); }
 .recipe-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .recipe-ring-center b { font-size: var(--fs-1_5rem); line-height: 1; color: var(--ink); }
 .recipe-ring-center span { font-size: var(--fs-0_85rem); color: var(--muted); }
-.recipe-ring-macros { display: flex; flex-direction: column; gap: var(--sp-8px); }
-.recipe-ring-macro { display: flex; align-items: baseline; gap: var(--sp-6px); }
+.recipe-ring-macros { display: flex; flex-direction: column; gap: var(--sp-8px); flex: 1 1 auto; min-width: 0; }
+.recipe-ring-macro { display: flex; align-items: baseline; gap: var(--sp-6px); flex-wrap: wrap; }
 .recipe-ring-macro b { font-size: var(--fs-1_05em); }
 .recipe-ring-macro span { font-size: var(--fs-0_9rem); color: var(--muted); }
 .recipe-dot { width: var(--sp-10px); height: var(--sp-10px); border-radius: 50%; flex: none; align-self: center; }
@@ -1991,7 +1934,7 @@ canvas { max-width: 100%; height: auto; display: block; }
 
 /* Compact Today cards (v034): 7-day strip, meal rows, weight card. */
 .week-strip { display:flex; gap:var(--sp-4px); margin:var(--sp-8px) 0 var(--sp-4px); }
-.week-day { flex:1; border:1px solid var(--border); background:var(--card-bg); border-radius:var(--radius-8px); padding:var(--sp-4px) 0 var(--sp-3px); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:var(--sp-4px); font:inherit; }
+.week-day { flex:1; min-width:0; border:1px solid var(--border); background:var(--card-bg); border-radius:var(--radius-8px); padding:var(--sp-4px) 0 var(--sp-3px); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:var(--sp-4px); font:inherit; }
 
 /* v052: the week strip fills day by day. A logged day grows a short
    gold bar at its base, 0.35s ease, when the strip renders. */
@@ -2004,7 +1947,7 @@ canvas { max-width: 100%; height: auto; display: block; }
 .week-day.viewed { background:var(--sage); border-color:var(--sage); }
 .week-day.viewed .week-letter, .week-day.viewed .week-num { color:var(--tone-fdfbf7); }
 .week-day:disabled { opacity:.4; cursor:default; }
-.week-day .week-plan-label { font-size:var(--fs-0_65rem); color:var(--muted); line-height:1.25; text-align:center; }
+.week-day .week-plan-label { font-size:var(--fs-0_65rem); color:var(--muted); line-height:1.25; text-align:center; max-width:100%; }
 .week-day.viewed .week-plan-label { color:var(--tone-fdfbf7); }
 
 .meal-row { border-top:1px solid var(--border); padding:var(--sp-10px) 0 var(--sp-2px); }
@@ -2021,6 +1964,39 @@ canvas { max-width: 100%; height: auto; display: block; }
 .today-quick-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-8px); } /* v051: the four Next shot actions stand two by two, equal shares, at every width and text setting */
 .today-quick-actions .btn { width: 100%; min-width: 0; margin: 0; padding-left: var(--sp-6px); padding-right: var(--sp-6px); white-space: normal; }
 .today-quick-actions #goto-shot-day-btn { grid-column: 1 / -1; order: 5; padding-left: var(--sp-8px); padding-right: var(--sp-8px); }
+/* v056: with ordinary spaces in place of the non-breaking spaces, the two labels the v055 build found take the body-anchored type step var(--fs-0_8em), so each label stands on one line inside its box at every width and text setting; a wrapped label would leave a lone trailing word at 320px, which the button sweep forbids. The calendar button's side padding steps to var(--sp-2px) so its line fits its narrower box at the Large setting. */
+#strength-program-door { font-size: var(--fs-0_8em); }
+#next-shot-add-cal { font-size: var(--fs-0_8em); padding-left: var(--sp-2px); padding-right: var(--sp-2px); }
+/* v057: the Shots entry list's meta column (.entry-row-sub, flex: 1
+   with a zero basis) collapses beside a long entry title, and its
+   text paints past the card's right edge (Jessica's phone walk of
+   v056, December 18, 2026: the split-dose entry's date and site
+   clipped mid-word). The floor at the shared token var(--sp-104px)
+   makes the column a real participant in the row, the title column
+   shrinks (the title already carries min-width: 0 and overflow-wrap),
+   and the meta text wraps inside its column, with overflow-wrap as
+   the backstop for the non-breaking-space-joined chunks. Scoped to
+   the Shots list so no other list's rows move. */
+#injection-list .entry-row-sub { min-width: var(--sp-104px); overflow-wrap: break-word; }
+/* v058: the v057 floor at var(--sp-104px) still breaks the meta
+   column's widest unbreakable token mid-word (Jessica's phone walk
+   of v057, December 19, 2026: "Delayed" standing as "Delay" / "ed"
+   in both split-dose entries at her large text size). The meta
+   template joins its parts with non-breaking spaces, so the token
+   "Thigh · Delayed" carries no lawful break point and measures
+   7.36em of the meta font at its widest (genuine WebKit), over the
+   fixed 104px floor at every text size: a pixel floor cannot track
+   a token that scales with the text. The floor moves to the em
+   token var(--sp-8em), which resolves against the meta column's own
+   font size and so scales with the text size exactly as the token
+   widths do, standing about 0.64em clear of the widest token at
+   every setting; the title column yields (the title already carries
+   min-width: 0 and overflow-wrap), and the v057 rule's overflow-wrap
+   stands as the backstop for any longer out-of-fixture token. This
+   rule overrides the v057 rule's floor value only; the v057 rule
+   stands directly above as the base, scoped to the Shots list so no
+   other list's rows move. */
+#injection-list .entry-row-sub { min-width: var(--sp-8em); }
 
 /* Compact slider rows (v036): water and movement as one row with the
    big amount and the goal, a horizontal slider, and a slim progress
@@ -2031,18 +2007,13 @@ canvas { max-width: 100%; height: auto; display: block; }
 .slider-goal { color: var(--muted); font-size: var(--fs-0_9rem); white-space: normal; } /* v050 (audit item 10): the nowrap stands retired, so the goal wraps whole at the Large text setting. */
 .goal-slider { width: 100%; margin: var(--sp-10px) 0 var(--sp-8px); accent-color: var(--sage); height: var(--target-44px); display: block; }
 
-/* v057: the Settings macro percentage sliders fill with the macro
-   color up to the thumb, like the Today bars. The fill percentage
-   is set by syncMacroPctSliders in app.js. */
-#set-protein-pct-slider { --fill: #E8B54A; }
-#set-carbs-pct-slider { --fill: #5A6B52; }
-#set-fat-pct-slider { --fill: #DCC9A3; }
-.goal-slider.pct-fill { -webkit-appearance: none; appearance: none; background: transparent; }
-.goal-slider.pct-fill::-webkit-slider-runnable-track { height: var(--sp-6px); border-radius: var(--radius-3px); background: linear-gradient(to right, var(--fill) var(--fill-pct, 0%), var(--tone-edebe3) var(--fill-pct, 0%)); }
-.goal-slider.pct-fill::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: var(--sp-28px); height: var(--sp-28px); border-radius: 50%; background: var(--tone-ffffff); border: 2px solid var(--fill); box-shadow: 0 1px 3px var(--alpha-black-25); margin-top: var(--sp-neg11px); cursor: ew-resize; }
-.goal-slider.pct-fill::-moz-range-track { height: var(--sp-6px); border-radius: var(--radius-3px); background: var(--tone-edebe3); }
-.goal-slider.pct-fill::-moz-range-progress { height: var(--sp-6px); border-radius: var(--radius-3px); background: var(--fill); }
-.goal-slider.pct-fill::-moz-range-thumb { width: var(--sp-28px); height: var(--sp-28px); border-radius: 50%; background: var(--tone-ffffff); border: 2px solid var(--fill); box-shadow: 0 1px 3px var(--alpha-black-25); cursor: ew-resize; }
+/* v063 (Jessica, Dec 21, 2026: "I like the slider in water."
+   "It moves faster."): the Settings percentage sliders stand as
+   plain native .goal-slider controls, the Water slider's own
+   treatment, in design and in movement. The v057 percentage-fill custom
+   track and thumb stand retired; the macro colors stand on the
+   Today bars and the percentage number fields. */
+.print-sheet-status { margin: var(--sp-8px) 0 0; }
 .slider-amount .big-number { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; }
 
 /* Compact Today (v036): tighter cards on Today only, so the tab reads
@@ -2131,8 +2102,81 @@ canvas { max-width: 100%; height: auto; display: block; }
 .chat-header-compact .chat-header-avatar { width: var(--sz-26px); height: var(--sp-20px); }
 .chat-header-compact h2 { font-size: var(--fs-1_125rem); line-height: 1.3; }
 .chat-privacy { margin: var(--sp-8px) 0 var(--sp-12px); }
-.chat-privacy summary { font-size: var(--fs-0_85rem); color: var(--muted); cursor: pointer; line-height: 1.4; }
+.chat-privacy-line { font-size: var(--fs-0_85rem); color: var(--muted); line-height: 1.4; margin: 0 0 var(--sp-4px); }
 .chat-privacy summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Pantry staples print sheet (Dec 20, 2026, Jessica's phone walk
+   of v060): the sheet printPantry builds stands display none on
+   screen. Under print media, while the body carries the
+   printing-pantry class, every other top level element leaves the
+   layout entirely, so the printed page holds the sheet alone at
+   its head, one clean flow, and the doctor modal stays out of the
+   pantry print. */
+#pantry-print-sheet { display: none; }
+@media print {
+  body.printing-pantry > *:not(#pantry-print-sheet) { display: none !important; }
+  body.printing-pantry #pantry-print-sheet, body.printing-pantry #pantry-print-sheet * { visibility: visible; }
+  body.printing-pantry #pantry-print-sheet {
+    display: block;
+    font-family: var(--font-body);
+    color: var(--tone-222222);
+    background: var(--tone-ffffff);
+  }
+  body.printing-pantry #pantry-print-sheet h1 { font-family: var(--font-heading); font-size: var(--fs-1_375rem); margin: 0 0 var(--sp-12px); }
+  body.printing-pantry #pantry-print-sheet ul { margin: 0; padding-left: var(--sp-20px); }
+  body.printing-pantry #pantry-print-sheet li { margin: var(--sp-4px) 0; }
+}
+
+/* Shopping list print sheet (Dec 21, 2026): the same in-page cure
+   the pantry sheet took on Dec 20, 2026. The sheet
+   printShoppingList builds stands display none on screen. Under
+   print media, while the body carries the printing-shopping
+   class, every other top level element leaves the layout
+   entirely, so the printed page holds the sheet alone at its
+   head, and the doctor modal stays out of the shopping print. */
+#shopping-print-sheet { display: none; }
+@media print {
+  body.printing-shopping > *:not(#shopping-print-sheet) { display: none !important; }
+  body.printing-shopping #shopping-print-sheet, body.printing-shopping #shopping-print-sheet * { visibility: visible; }
+  body.printing-shopping #shopping-print-sheet {
+    display: block;
+    font-family: var(--font-body);
+    color: var(--tone-222222);
+    background: var(--tone-ffffff);
+  }
+  body.printing-shopping #shopping-print-sheet h1 { font-family: var(--font-heading); font-size: var(--fs-1_375rem); margin: 0 0 var(--sp-12px); }
+  body.printing-shopping #shopping-print-sheet h2 { font-family: var(--font-heading); font-size: var(--fs-1rem); margin: var(--sp-18px) 0 var(--sp-6px); }
+  body.printing-shopping #shopping-print-sheet ul { margin: 0; padding-left: var(--sp-20px); }
+  body.printing-shopping #shopping-print-sheet li { margin: var(--sp-4px) 0; }
+  body.printing-shopping #shopping-print-sheet .shop-print-recipe { color: var(--muted); }
+}
+
+/* Print view (v063, Jessica's phone walk of v061, Dec 21, 2026):
+   while a list print stands open, the sheet stands on screen as
+   its own view, a fixed full-page surface in the brand tokens,
+   with a small toolbar the print media hides. The view is the
+   print path the phone class Jessica walks can see: the platform
+   print call can pass in silence in a home screen app, and a
+   display none sheet gives the tap no visible answer. */
+@media screen {
+  #pantry-print-sheet.print-view, #shopping-print-sheet.print-view {
+    display: block; position: fixed; inset: 0; z-index: 200; overflow-y: auto;
+    background: var(--tone-ffffff); color: var(--tone-222222);
+    font-family: var(--font-body); padding: var(--sp-20px);
+  }
+  body.printing-pantry, body.printing-shopping { overflow: hidden; }
+}
+#pantry-print-sheet.print-view h1, #shopping-print-sheet.print-view h1 { font-family: var(--font-heading); font-size: var(--fs-1_375rem); margin: 0 0 var(--sp-12px); }
+#shopping-print-sheet.print-view h2 { font-family: var(--font-heading); font-size: var(--fs-1rem); margin: var(--sp-18px) 0 var(--sp-6px); }
+#pantry-print-sheet.print-view ul, #shopping-print-sheet.print-view ul { margin: 0; padding-left: var(--sp-20px); }
+#pantry-print-sheet.print-view li, #shopping-print-sheet.print-view li { margin: var(--sp-4px) 0; }
+#shopping-print-sheet.print-view .shop-print-recipe { color: var(--muted); }
+.print-sheet-tools { margin: 0 0 var(--sp-18px); }
+.print-sheet-note { font-size: var(--fs-0_9rem); color: var(--muted); margin: 0 0 var(--sp-10px); }
+.print-sheet-bar { display: flex; gap: var(--sp-8px); flex-wrap: wrap; }
+@media print {
+  .print-sheet-tools { display: none !important; }
+}
 
 /* Print fallback for the doctor summary (v046): when the PDF library
    is unavailable, the print dialog shows only the summary. */
@@ -2164,6 +2208,10 @@ canvas { max-width: 100%; height: auto; display: block; }
    glyph, no fill. 32px hit area, above the 24px WCAG minimum. */
 .slider-stepper-row { display: flex; align-items: center; gap: var(--sp-8px); }
 .slider-stepper-row .goal-slider { flex: 1; min-width: 0; }
+.macro-bar-line .goal-slider { flex: 1; min-width: 0; margin: 0; }
+.macro-row[data-macro="protein"] .macro-slider { accent-color: var(--gold-deep); }
+.macro-row[data-macro="carbs"] .macro-slider { accent-color: var(--sage); }
+.macro-row[data-macro="fat"] .macro-slider { accent-color: var(--tone-c9b586); }
 .macro-stepper-row { display: flex; align-items: center; gap: var(--sp-8px); }
 /* v048: the macro figures stand on the card face (Jessica's phone walk,
    Dec 13, 2026); the fold below the figures keeps the steppers and the
@@ -2174,15 +2222,20 @@ canvas { max-width: 100%; height: auto; display: block; }
 .macro-adjust-line { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8px); }
 .macro-adjust-name { font-weight: 700; font-size: var(--fs-1rem); }
 .stepper-btn {
-  flex: none; width: var(--sp-44px); height: var(--sp-44px); border-radius: 50%;
+  flex: none; width: var(--sp-32px); height: var(--sp-32px); border-radius: 50%;
   border: 1px solid var(--border); background: transparent; color: var(--sage);
-  font-family: inherit; font-size: var(--fs-1_125rem); font-weight: 400; line-height: 1; cursor: pointer;
+  font-family: inherit; font-size: var(--fs-1rem); font-weight: 400; line-height: 1; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; padding: 0;
   touch-action: manipulation;
 }
 .stepper-btn:active { background: var(--sage-soft); border-color: var(--sage); }
-/* v080: the Movement steppers are 44px, a comfortable tap target. */
-#fitness-card .stepper-btn { width: var(--sp-44px); height: var(--sp-44px); }
+/* v063 (December 22, 2026): every stepper carries the Water
+   slider's own end treatment, the subtle 32px hairline ring the
+   v058 design set beside the Today sliders, with no enlarged
+   circle around any minus or plus. The 44px base and the
+   Movement override stand retired; one treatment governs all
+   sixteen steppers. The 32px area stands above the 24px WCAG
+   2.2 AA target minimum. */
 .stepper-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* The macro steppers carry their row's color, darker for contrast. */
 .stepper-protein { color: var(--gold-deep); }
@@ -2191,6 +2244,14 @@ canvas { max-width: 100%; height: auto; display: block; }
 html[data-theme="dark"] .stepper-btn { color: var(--tone-a4aea0); }
 html[data-theme="dark"] .stepper-protein { color: var(--gold); }
 html[data-theme="dark"] .stepper-fat { color: var(--tone-dcc9a3); }
+/* v063 (Jessica, Dec 21, 2026, her phone walk of v061, verbatim:
+   "I like water slider and circles better all should match across
+   app and be consistent"; her precisions the same evening: "I like
+   the slider in water." "It moves faster."): the v060 and v061
+   circle removals stand reversed. The Water card's control is the
+   model for the app's one control language, in design and in
+   movement: the base .stepper-btn rule governs all sixteen
+   steppers again, circular beside the native slider. */
 
 /* Tap-to-type rows stay rendered when closed (collapsed, not
    display:none), so the input is focusable at tap time and iOS
@@ -2478,10 +2539,7 @@ input[type="date"] { min-width: 0; }
 .entry-row .entry-actions.hidden { display: none; }
 .entry-row-head { min-height: var(--target-48px); }
 /* W3: the stats row is one row of three compact tiles. */
-#tab-weight .stats-row { flex-wrap: nowrap; }
-#tab-weight .stat-card { flex: 1 1 0; min-width: 0; padding: var(--sp-10px) var(--sp-8px); }
-#tab-weight .stat-card .stat-value { font-size: var(--fs-1_05rem); }
-/* W2: the level range tabs return to one row. (v049: the row
+#tab-weight #tab-weight .stat-card /* W2: the level range tabs return to one row. (v049: the row
    stands on the grid in the v049 block below, and the button
    keeps the standard small-button padding; the v018 squeeze
    padding stands removed.) */
@@ -2553,9 +2611,7 @@ input[type="date"] { min-width: 0; }
    keeps 44px-plus of tap height at 10px of vertical padding, the
    actions keep 10px below the buttons, and Edit and Delete share
    the row evenly so no empty band sits beside them. */
-#tab-weight .stat-card { display: flex; flex-direction: column; }
-#tab-weight .stat-label { min-height: var(--sz-3_1em); }
-/* v026 finding 3: the stat cards' own rhythm inside the card.
+#tab-weight #tab-weight /* v026 finding 3: the stat cards' own rhythm inside the card.
    The global .card p margin (8px above and below) outranks the
    stat rules and stacked air between the label, the value, and
    the date; the stat paragraphs now keep the tight rhythm the
@@ -2563,8 +2619,7 @@ input[type="date"] { min-width: 0; }
    takes its natural single line instead of the top labels'
    alignment reserve, which only the top labels need. */
 #tab-weight .stat-card p { margin: 0; }
-#tab-weight .stat-card .stat-value { margin: var(--sp-2px) 0; }
-#tab-weight #starting-weight-date { min-height: 0; }
+#tab-weight .stat-card #tab-weight #starting-weight-date { min-height: 0; }
 .entry-row-head { padding: var(--sp-10px) var(--sp-14px); }
 .entry-row .entry-actions { padding: 0 var(--sp-14px) var(--sp-10px); }
 .entry-row .entry-actions .btn { width: 100%; min-width: 0; margin: 0; } /* v050: the equal-share line stands retired; the .entry-actions grid governs. */
@@ -2699,8 +2754,6 @@ details.card summary { line-height: 1.35; }
    stay on one line through the top labels' shared reserve, and
    the starting date rides its own full-width line under the
    row instead of stretching the first card. */
-#tab-weight .stats-row { align-items: flex-start; }
-.stat-date-line { margin: var(--sp-6px) var(--sp-2px) 0; font-size: var(--fs-0_9rem); color: var(--muted); min-height: var(--sz-1_2em); }
 /* Routine chips (finding 5): two on each line. */
 .routine-picker { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8px); }
 .routine-picker .routine-pick { width: 100%; }
@@ -2736,7 +2789,8 @@ details.card summary { line-height: 1.35; }
    never sized to its label. The top margin seam stands. */
 /* v055: the macro links tracks are minmax(0,1fr), the form-row discipline, so a button's min-content cannot push a track past its half at 200 percent text (the Copy yesterday overflow). */
 .macro-links { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-10px); margin: var(--sp-10px) 0 var(--sp-12px); }
-.macro-links .btn { width: 100%; margin: 0; }
+/* v056: the macro links buttons take the body-anchored type step var(--fs-0_9em), the same 0.9 size anchored to the body pixel size instead of the root, so at 200 percent text the word yesterday fits its button (the v055 review's named residual). Default and Large sizes compute identical to the root-anchored step. */
+.macro-links .btn { width: 100%; margin: 0; font-size: var(--fs-0_9em); }
 /* v046: the Log food search row spaces its controls with margins on
    the same discipline as the macro links row, never flex gap. */
 .food-search-row { display: flex; align-items: center; margin-top: var(--sp-8px); }
@@ -2749,9 +2803,7 @@ details.card summary { line-height: 1.35; }
    full width instead of squeezing into slivers, so each value
    stays readable and the row stays even. */
 @media (max-width: 240px) {
-  #tab-weight .stats-row { flex-direction: column; }
-  #tab-weight .stat-card { width: 100%; }
-}
+    #tab-weight }
 
 /* v028 form actions: the Save and Cancel pair wraps instead of
    running past the screen edge at the narrowest widths. */
@@ -2787,7 +2839,6 @@ select, label select, .field-group select, .modal-card label select,
   text-overflow: ellipsis;
 }
 label select, .field-group select, .modal-card label select, .kitchen-filter-field select, .form-grid select, #mood-select { width: 100%; }
-#set-companion-voice { background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' fill='none' stroke='%235A6B52' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-size: 12px 8px !important; background-position: right 12px center !important; }
 /* (4) Date and time controls, everywhere they stand. */
 input[type="date"], input[type="time"] {
   -webkit-appearance: none; appearance: none;
@@ -3499,7 +3550,6 @@ html[data-theme="dark"] .feel-level-1 { color: var(--ink); }
 .v044-stage { border: 1px solid var(--sage); border-radius: var(--radius-16px); padding: var(--sp-12px); margin: var(--sp-8px) 0; background: var(--card-bg); line-height: 1.7; }
 .v044-stage h4 { color: var(--sage-dark); line-height: 1.4; }
 .v044-quiet-caption { font-size: var(--fs-1_125rem); line-height: 1.7; overflow-wrap: break-word; }
-.v044-kinder { background: var(--sage-soft); border-radius: var(--radius-12px); padding: var(--sp-12px); line-height: 1.6; }
 .v044-quiet-shape { width: var(--sp-96px); height: var(--sp-96px); max-width: var(--sz-40vw); aspect-ratio: 1; border-radius: 50%; margin: var(--sp-8px) auto; background: var(--sage); border: 3px solid var(--sage); display: flex; align-items: center; justify-content: center; }
 /* v048: the painted gold lotus stands centered in the breathing circle
    (Jessica's phone walk, Dec 13, 2026: the empty circle). The shipped
@@ -3527,8 +3577,8 @@ html[data-theme="dark"] .feel-level-1 { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .v044-quiet-shape { transform: none !important; transition: none !important; } }
 /* v044 Wave 5: easy reading, gating dignity, feedback, empty rooms.
    (c) 2026 Jessica A. Miller. New Chapter GLP-1 Tracker(TM). Tokens only. */
-.help-fold p, .help-video-transcript p, #tab-settings p, .v044-read { line-height: 1.7; max-width: 68ch; }
-.help-fold p + p, .v044-read + .v044-read { margin-top: var(--sp-12px); }
+.help-fold p, .help-video-transcript p, #tab-settings p { line-height: 1.7; max-width: 68ch; }
+.help-fold p + p { margin-top: var(--sp-12px); }
 .help-fold h4 { color: var(--sage-dark); font-size: var(--fs-1_125rem); line-height: 1.4; margin: var(--sp-18px) 0 var(--sp-6px); }
 .help-fold h4:first-of-type { margin-top: var(--sp-12px); }
 .v044-gate-banner { border-left: 4px solid var(--gold); line-height: 1.7; }
@@ -3682,8 +3732,29 @@ p { margin: var(--paragraph-gap) 0; }
    pair above the row (Shot curve, Pill curve) is a designed pair
    and keeps its equal shares. Where :has is unsupported the
    earlier flex row stands. Tokens only. */
-.med-range-tabs:has(> .med-range-btn) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
-.med-range-tabs:has(> .med-range-btn) .med-range-btn { width: 100%; margin: 0; }
+/* v063 (Jessica's phone walk of v061, Dec 21, 2026): the range
+   group stands in one row of four at every width, so the graph
+   leads the medication card; the auto-fit grid wrapped the four
+   ranges two by two, and the extra row pushed the graph down the
+   card under three rows of controls. Her words: "the estimated
+   medication model itself graph should be seen. Content above
+   takes up too much visual space." */
+.med-range-tabs:has(> .med-range-btn) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.med-range-tabs:has(> .med-range-btn) .med-range-btn { width: 100%; margin: 0; font-size: var(--fs-0_85rem); padding-left: var(--sp-4px); padding-right: var(--sp-4px); }
+.med-range-tabs:has(> .med-form-btn) .med-form-btn { flex: 1 1 0; margin: 0; }
+#med-level-card .med-range-tabs { margin-bottom: var(--sp-4px); }
+/* v063 cure (Dec 22, 2026, the resumed chain): the medication
+   card's lift to its graph. The title's bottom margin slims to
+   the 6px step; at widths up to 360px, where the title wrapped
+   to two lines and pushed the graph 24px lower, the title steps
+   to the 1rem type step and stands on one line, and the range
+   buttons step to the 0.8rem step so the longest label stands
+   inside its equal cell. */
+#med-level-card h3 { margin-bottom: var(--sp-6px); }
+@media (max-width: 360px) {
+  #med-level-card h3 { font-size: var(--fs-1rem); }
+  .med-range-tabs:has(> .med-range-btn) .med-range-btn { font-size: var(--fs-0_8rem); padding-left: var(--sp-2px); padding-right: var(--sp-2px); }
+}
 /* v049 (phone walk, December 13, 2026): the Water card controls come
    down to the standard button size. The preset glasses stood 74px
    tall, labels wrapping at a wide flex basis, with the third button

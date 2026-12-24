@@ -39,7 +39,7 @@
  *   a waiting worker to take over, then reloads; it never unregisters.
  */
 
-const CACHE_NAME = "new-chapter-tracker-v000-features-065";
+const CACHE_NAME = "new-chapter-tracker-v000-features-066";
 const ASSETS = [
   "./",
   "./index.html",

@@ -94,13 +94,10 @@ const DEFAULTS = {
     refillDate: "",
     goalWeight: "",
     startingWeight: null, // { value, date } frozen from the first weigh-in (K3); null until the first weigh-in
-    companionName: "", // v000: the Companion's chosen name; blank means the default "Sasha", the name Jessica chose (December 22, 2026)
+    companionName: "", // v000: the Companion's chosen name; blank means the default "Companion"; each person may choose their own name (December 24, 2026)
     companionAvatar: "gold", // v000: gold | sage | deep-gold; a saved sage-tile reads as gold, the disc retired v044
     theme: "sage", // v000: sage | dark | cream
     textSize: "normal", // v000: normal | large
-    readAloud: false, // v000: read Companion replies aloud with the phone's own voice
-    companionVoice: "", // v001: the chosen speech voice name; v062: a voice on the phone itself; blank resolves to the best voice the phone offers
-    companionVoiceRate: 1, // v063: the voice speed multiplier on the calm reading pace; set in Settings under Your Companion
     yourName: "", // v004: your own first name, for the greeting on Today; blank means just "Good morning."
     watchSymptoms: [], // v013: the side effects the user chose to watch in onboarding; the picks lead the Side Effects lists. Names only.
     movementPresets: null, // v016: the user's own Quick add presets [{ label, minutes, intensity }]; null means the shipped set (Walk 10, 20, 30)
@@ -168,7 +165,7 @@ const COMPANION_AVATARS = {
   "sage": { label: "Sage lotus", filter: "avatar-sage", tile: false },
   "deep-gold": { label: "Deep gold lotus", filter: "avatar-deep-gold", tile: false }
 };
-const COMPANION_DEFAULT_NAME = "Sasha"; // December 22, 2026: the default name Jessica chose; the user may set another name in Settings
+const COMPANION_DEFAULT_NAME = "Companion"; // December 24, 2026: Jessica's word, the shipped default stands as Companion, not Sasha; each person may set their own name in Settings
 const COMPANION_LEGACY_DEFAULT = "Companion"; // v065: the app's own generic label, which an earlier build wrote into the setting as a default; the load path treats the value as no name saved
 function companionDisplayName() {
   const n = (store.settings.companionName || "").trim();
@@ -1053,7 +1050,7 @@ function validateStore(parsed, strict) {
        phone stands as "Companion" while the prose promises
        Sasha. The label is no name saved: the
        COMPANION_LEGACY_DEFAULT value clears here on load, so the
-       default Sasha governs the field, the greeting, and every
+       default governs the field, the greeting, and every
        surface the name feeds. A name the person typed stands
        untouched. */
     if (out.settings.companionName.toLowerCase() === COMPANION_LEGACY_DEFAULT.toLowerCase()) out.settings.companionName = "";
@@ -1187,7 +1184,6 @@ function validateStore(parsed, strict) {
     out.settings.theme = ["sage", "dark", "cream"].includes(th) ? th : "sage";
     const ts = out.settings.textSize;
     out.settings.textSize = ["normal", "large"].includes(ts) ? ts : "normal";
-    out.settings.readAloud = out.settings.readAloud === true;
     // v044 data layer. Each field drops to the default alone where the
     // value is damaged; no record is touched, an older backup restores
     // whole, and a restored daily card map from another day reads empty
@@ -1227,8 +1223,6 @@ function validateStore(parsed, strict) {
       stillScreen: qp.stillScreen === true, spokenCues: qp.spokenCues === true,
       lengths: qpLengths,
     };
-    out.settings.companionVoice = typeof out.settings.companionVoice === "string" ? out.settings.companionVoice.slice(0, 200) : "";
-    out.settings.companionVoiceRate = Number.isFinite(Number(out.settings.companionVoiceRate)) ? Math.min(1.5, Math.max(0.5, Number(out.settings.companionVoiceRate))) : 1;
     // v050: borrowed weigh-in choices. An object whose keys are short
     // strings and whose values are exactly true survives, capped at
     // 128 entries; anything else becomes an empty map, so a crafted
@@ -2444,9 +2438,6 @@ function showTab(name, opts) {
   // Every arrival at Settings finds every section fold closed.
   if (name === "more") { openMoreSheet(); return; }
   closeMoreSheet();
-  // v000: navigating away from the Companion stops any reply being
-  // read aloud.
-  if (name !== "chat") stopSpeaking();
   /* v079: "progress" (Your week) is a Today sub-view, so Today stays
      the active tab while viewing it. A More panel lights up More. */
   const activeTab = name === "progress" ? "today" : (MORE_TABS.includes(name) ? "more" : name);
@@ -27517,7 +27508,7 @@ function renderSettings() {
   // v000: Companion name and avatar, Appearance theme and text size,
   // and the read-aloud setting.
   const nameInput = document.getElementById("set-companion-name");
-  /* v065: the field itself stands as the name in force, Sasha on
+  /* v065: the field itself stands as the name in force, Companion on
      a fresh start, so the field and the prose above the field
      agree. The stored setting keeps the person's own name, and
      blank still resolves to the default on every surface. */
@@ -27530,13 +27521,6 @@ function renderSettings() {
   if (themeRadio) themeRadio.checked = true;
   const sizeRadio = document.querySelector('input[name="text-size"][value="' + (s.textSize === "large" ? "large" : "normal") + '"]');
   if (sizeRadio) sizeRadio.checked = true;
-  const readAloudBox = document.getElementById("set-read-aloud");
-  if (readAloudBox) readAloudBox.checked = s.readAloud === true;
-  const rateInput = document.getElementById("set-companion-voice-rate");
-  if (rateInput) rateInput.value = String(Number.isFinite(Number(s.companionVoiceRate)) ? Math.min(1.5, Math.max(0.5, Number(s.companionVoiceRate))) : 1);
-  const rateValue = document.getElementById("companion-voice-rate-value");
-  if (rateValue) rateValue.textContent = (Number.isFinite(Number(s.companionVoiceRate)) ? Math.min(1.5, Math.max(0.5, Number(s.companionVoiceRate))) : 1).toFixed(1) + "\u00D7";
-  const voiceNote = document.getElementById("companion-voice-note");
   const consentState = document.getElementById("companion-consent-state");
   if (consentState) consentState.textContent = companionConsentGranted()
     ? "Companion messages stand allowed on this device."
@@ -27553,11 +27537,9 @@ function renderSettings() {
       });
     }
   }
-  if (voiceNote) voiceNote.textContent = companionDisplayName() + " speaks with a voice on your phone. The reply text stays on your phone to be spoken, and the reply text goes to no speech service.";
   const promptsBox = document.getElementById("set-companion-prompts");
   if (promptsBox) promptsBox.checked = !(s.companionPromptsHidden === true);
   renderAllergenSettings();
-  populateVoicePicker();
   renderRefillCountdown();
   renderShotReminderMismatch();
 }
@@ -27597,21 +27579,7 @@ function renderTodayRefillLine() {
    saves the field's own card (collectSettingsFromForm reads the
    name, avatar, theme, text size, read-aloud, and voice), and
    the card's save refresh applies them: renderChat for the name
-   and avatar, applyAppearance for the theme and text size. Only
-   the voice list still fills itself in here. */
-if ("speechSynthesis" in window) {
-  try { window.speechSynthesis.addEventListener("voiceschanged", populateVoicePicker); } catch {}
-  /* v063: a phone can deliver its voice list after the first
-     read, and the list grows when a downloaded voice finishes
-     installing, and a phone does not always fire voiceschanged
-     for the change. The picker asks again shortly after startup,
-     so a Premium voice the first read missed still reaches the
-     list. Settings opening asks again as well, through
-     renderSettings. */
-  try { availableVoices(); } catch {}
-  setTimeout(() => { try { populateVoicePicker(); } catch {} }, 600);
-  setTimeout(() => { try { populateVoicePicker(); } catch {} }, 2000);
-}
+   and avatar, applyAppearance for the theme and text size. */
 
 /* v169: a blank or invalid macro target leaves the existing target
    unchanged; the default applies only when nothing was ever set.
@@ -27803,14 +27771,8 @@ function collectSettingsFromForm(cardId) {
   if (sizeChecked && ["normal", "large"].includes(sizeChecked.value)) store.settings.textSize = sizeChecked.value;
   }
   if (allCards || cardId === "settings-your-companion-card") {
-  const readAloudChecked = document.getElementById("set-read-aloud");
-  store.settings.readAloud = readAloudChecked ? readAloudChecked.checked === true : false;
   const promptsChecked = document.getElementById("set-companion-prompts");
   if (promptsChecked) store.settings.companionPromptsHidden = promptsChecked.checked !== true;
-  const voiceSelSave = document.getElementById("set-companion-voice");
-  if (voiceSelSave) store.settings.companionVoice = voiceSelSave.value || "";
-  const rateSave = document.getElementById("set-companion-voice-rate");
-  if (rateSave) store.settings.companionVoiceRate = Math.min(1.5, Math.max(0.5, Number(rateSave.value) || 1));
   }
   }
 
@@ -27873,7 +27835,6 @@ function saveSettingsCard(card) {
     renderToday();
     renderWeight();
   } else if (card.id === "settings-your-companion-card") {
-    if (!store.settings.readAloud && typeof stopSpeaking === "function") stopSpeaking();
     renderChat();
   } else if (card.id === "settings-appearance-card") {
     applyAppearance();
@@ -30841,27 +30802,7 @@ function loadCustomActivities() {
   getCustomActivities();
 }
 
-/* v062: the cloud voice path stands retired, on Jessica's
-   December 21, 2026 decision. The Companion speaks with a voice on
-   the phone itself, through speechSynthesis: no speech service, no
-   account, and no character pool, so the voice stays free at any
-   size. A stored value from before the switch never matches a
-   phone voice name; the picker and the speak path resolve the
-   stored value to the best voice the phone offers. */
-/* The voice build constants stand here, ahead of the startup
-   renders, because the renders reach the picker and the speak path
-   during startup, and a constant declared later in the file would
-   still stand uninitialized at that moment. SPEAK_CHUNK_MAX caps
-   one spoken chunk. NOVELTY_VOICE_NAMES lists the novelty and
-   effect voices the picker never offers. */
-const SPEAK_CHUNK_MAX = 180;
-const NOVELTY_VOICE_NAMES = ["albert", "bahh", "bad news", "bells", "boing", "bubbles", "cellos", "deranged", "fred", "good news", "hysterical", "jester", "junior", "organ", "pipe organ", "superstar", "trinoids", "whisper", "wobble", "zarvox"];
-/* v063 (December 22, 2026): the Companion voice backend stands
-   behind this one switch. The shipped backend is the phone's
-   own voices ("device"); no served-voice call, endpoint, or key stands
-   anywhere in the app. A future return to a served voice is a
-   single deliberate change at this switch, on Jessica's word,
-   never a silent one. */
+/* v066 (Jessica, Dec 24, 2026): the Companion voice stands removed in full. Her iPhone offers the web app one voice, Samantha, and she judged the voice horrible; the free cloud voices break the privacy promise and their allowances end at launch scale. The picker, the read-aloud toggle, the speed slider, the Listen controls, and the speak path are out. The Companion answers in text. The return condition stands as she set it: a voice worth hearing that reaches the app free. */
 const COMPANION_VOICE_BACKEND = "device";
 
 
@@ -31249,17 +31190,7 @@ function renderMorningCheckin() {
   const connectLine = document.getElementById("morning-checkin-connect");
   if (connectLine) connectLine.classList.toggle("hidden", connected);
   card.classList.remove("hidden");
-  // v000: when read-aloud is on, the morning question is read aloud
-  // once per day, using the phone's own voice.
-  if (store.settings.readAloud) {
-    const today = todayStr();
-    if (checkinSpokenDate !== today) {
-      checkinSpokenDate = today;
-      speakCompanion(q);
-    }
-  }
 }
-let checkinSpokenDate = "";
 document.getElementById("morning-checkin-reply").addEventListener("click", () => {
   // The check-in card sits on the Companion tab, so the button opens
   // the chat tab first, then focuses the input.
@@ -31292,372 +31223,9 @@ function applyAppearance() {
   try { localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ v: 1, theme, textSize: size })); } catch {}
 }
 
-/* v000: talking voice for the Companion. Uses the phone's built-in
-   speech (speechSynthesis), on-device and free; no server, no cost.
-   The voice is the phone's own system voice, not a custom voice. */
-let currentUtterance = null;
-function speakCompanion(text, events) {
-  const clean = String(text || "").replace(/[*#_`>\[\]()]/g, "").replace(/\s+/g, " ").trim();
-  if (!clean) return false;
-  return speakWithVoice(store.settings.companionVoice || "", clean, events);
-}
-/* One place that speaks a reply, behind the one backend
-   switch. The device backend resolves the stored choice through
-   the fallback chain, so a reply speaks in the best voice the
-   phone offers and Listen never stands silent for want of a
-   Premium voice. */
-function speakWithVoice(value, clean, events, retried) {
-  if (COMPANION_VOICE_BACKEND === "device") {
-    if (!retried && ("speechSynthesis" in window) && !availableVoices().length) {
-      voicesReady().then(() => { speakWithVoice(value, clean, events, true); });
-      return true;
-    }
-    return speakWithPhone(clean, phoneVoiceByName(value), events);
-  }
-  if (events && events.onFail) events.onFail("failed");
-  return false;
-}
-/* The reading pace: the calm rate the Companion has always used,
-   scaled by the speed the user set in Settings (1 stands for the
-   calm pace itself). */
-function companionVoiceRate() {
-  const r = Number(store.settings.companionVoiceRate);
-  const m = Number.isFinite(r) && r >= 0.5 && r <= 1.5 ? r : 1;
-  return Math.round(0.9 * m * 100) / 100;
-}
-let pendingSpeakTimer = null;
-let speakQueue = null;
-/* v062: long replies are cut into sentence-sized chunks before the
-   chunks are spoken. iOS stops a single long utterance partway
-   through; a queue of short utterances speaks the whole reply.
-   Each chunk stays under the length a phone voice reads steadily,
-   and a sentence longer than the cap is split at a word edge. */
-function speakChunks(text) {
-  const sentences = String(text || "").match(/[^.!?\u2026]+[.!?\u2026]*["']?\s*|[^.!?\u2026]+$/g) || [String(text || "")];
-  const chunks = [];
-  let current = "";
-  const push = (piece) => {
-    let rest = piece.trim();
-    while (rest.length > SPEAK_CHUNK_MAX) {
-      let cut = rest.lastIndexOf(" ", SPEAK_CHUNK_MAX);
-      if (cut < 40) cut = SPEAK_CHUNK_MAX;
-      chunks.push(rest.slice(0, cut).trim());
-      rest = rest.slice(cut).trim();
-    }
-    if (rest) chunks.push(rest);
-  };
-  sentences.forEach((s) => {
-    const sentence = s.trim();
-    if (!sentence) return;
-    if (current && (current + " " + sentence).length > SPEAK_CHUNK_MAX) { push(current); current = sentence; }
-    else current = current ? current + " " + sentence : sentence;
-  });
-  if (current) push(current);
-  return chunks.filter(Boolean);
-}
-function speakWithPhone(clean, voice, events) {
-  if (!("speechSynthesis" in window)) { if (events && events.onFail) events.onFail(); return false; }
-  /* v063: the resolved voice is null only where the phone
-     offers no admitted voice at all; the failure then carries
-     its own reason, and the caller's line names the free route
-     to a voice instead of the generic failure. */
-  if (!voice) { if (events && events.onFail) events.onFail(availableVoices().length ? "failed" : "novoice"); return false; }
-  try {
-    stopSpeaking();
-    /* v023: cancel and speak are separated by a beat. On iOS a speak
-       issued in the same tick as the cancel can drop the first
-       utterance, so the speak waits a short moment. stopSpeaking
-       clears the wait, so a Stop tap in the window cancels cleanly. */
-    const chunks = speakChunks(clean);
-    if (!chunks.length) { if (events && events.onFail) events.onFail(); return false; }
-    const session = { chunks, index: 0, voice, events, started: false, stopped: false };
-    speakQueue = session;
-    pendingSpeakTimer = setTimeout(() => {
-      pendingSpeakTimer = null;
-      if (speakQueue === session && !session.stopped) speakNextChunk(session);
-    }, 60);
-    return true;
-  } catch { if (events && events.onFail) events.onFail(); return false; }
-}
-function speakNextChunk(session) {
-  if (!session || session.stopped || speakQueue !== session) return;
-  if (session.index >= session.chunks.length) {
-    speakQueue = null;
-    currentUtterance = null;
-    if (session.events && session.events.onEnd) session.events.onEnd();
-    return;
-  }
-  try {
-    const u = new SpeechSynthesisUtterance(session.chunks[session.index]);
-    if (session.voice) u.voice = session.voice;
-    u.rate = companionVoiceRate(); // v004: a slightly slower read, so the Companion sounds calm and relaxed; v063: scaled by the Settings speed
-    currentUtterance = u;
-    u.onstart = () => {
-      if (!session.started) { session.started = true; if (session.events && session.events.onStart) session.events.onStart(); }
-    };
-    u.onend = () => {
-      if (session.stopped || speakQueue !== session) return;
-      session.index += 1;
-      speakNextChunk(session);
-    };
-    u.onerror = () => {
-      if (session.stopped || speakQueue !== session) return;
-      speakQueue = null;
-      if (currentUtterance === u) currentUtterance = null;
-      if (session.events && session.events.onFail) session.events.onFail();
-    };
-    window.speechSynthesis.speak(u);
-  } catch {
-    if (speakQueue === session) speakQueue = null;
-    if (session.events && session.events.onFail) session.events.onFail();
-  }
-}
-
-function stopSpeaking() {
-  if (pendingSpeakTimer) { clearTimeout(pendingSpeakTimer); pendingSpeakTimer = null; }
-  if (speakQueue) { speakQueue.stopped = true; speakQueue = null; }
-  if ("speechSynthesis" in window) {
-    try { window.speechSynthesis.cancel(); } catch {}
-  }
-  currentUtterance = null;
-}
-/* v062, narrowed in v063 (Jessica, December 22, 2026: "Use only
-   premium voices"): Companion voice picker. The Companion speaks
-   with a voice on the phone itself (speechSynthesis), on-device
-   and free. The chosen voice name is stored in settings; the
-   stored name resolves against the voices the phone offers now.
-   Voices load asynchronously, so the picker refills on
-   voiceschanged and again whenever Settings renders. Only
-   Premium voices are offered: a voice the phone marks Premium,
-   in its name or its voice URI, and no other voice of any tier.
-   Novelty voices, legacy voices, Enhanced voices, and standard
-   voices are never listed, and no lesser voice stands in as a
-   substitute where no Premium voice stands downloaded: the
-   picker then names the moment, and the line under the picker
-   names the free download path. */
-/* The phone's voice list can arrive empty on the first read and fill
-   only when the voices finish loading (the voiceschanged event). One
-   bounded wait covers the load, so the speak path never answers
-   no-voice against a list the phone has not delivered yet. */
-function voicesReady() {
-  return new Promise((resolve) => {
-    if (availableVoices().length) { resolve(true); return; }
-    let settled = false;
-    const finish = () => { if (!settled) { settled = true; resolve(availableVoices().length > 0); } };
-    try { speechSynthesis.addEventListener("voiceschanged", finish); } catch (e) {}
-    setTimeout(finish, 700);
-  });
-}
-function availableVoices() {
-  if (!("speechSynthesis" in window)) return [];
-  try { return window.speechSynthesis.getVoices() || []; } catch { return []; }
-}
-/* The tier a voice carries, from its name or URI: Premium
-   first, then Enhanced, then a Google voice, then a standard
-   voice, then a compact voice. The tier orders the picker and
-   the fallback chain; the tier never bars a voice by itself. */
-function isPremiumVoice(v) {
-  const name = String(v.name || "").toLowerCase();
-  const uri = String(v.voiceURI || "").toLowerCase();
-  return uri.indexOf("premium") !== -1 || name.indexOf("premium") !== -1;
-}
-function voiceTierOf(v) {
-  const name = String(v.name || "").toLowerCase();
-  const uri = String(v.voiceURI || "").toLowerCase();
-  if (uri.indexOf("premium") !== -1 || name.indexOf("premium") !== -1) return 0;
-  if (uri.indexOf("enhanced") !== -1 || name.indexOf("enhanced") !== -1) return 1;
-  if (uri.indexOf("google") !== -1 || name.indexOf("google") !== -1) return 2;
-  if (uri.indexOf("compact") !== -1 || name.indexOf("compact") !== -1) return 4;
-  return 3;
-}
-/* v063 (December 22, 2026, evening): the voice law as Jessica
-   restated the day the Premium-only picker left Listen with
-   nothing to play on her phone: "Fall back to the phone's
-   default voice and offer Premium as an upgrade." The morning's
-   Premium-only narrowing (cure rounds 8 and 8b) stands
-   superseded. The picker admits the voices the phone offers,
-   with two classes excluded by name and by class: the novelty
-   voices (the NOVELTY_VOICE_NAMES list, which gained Wobble and
-   Junior in this round) and the legacy low-quality class (Kathy
-   and Ralph). Premium voices stand first, then Enhanced, then
-   the phone's other voices. The selected voice is never a
-   novelty or legacy voice: a stored name that is excluded or
-   gone resolves down the fallback chain, and the chain ends at
-   the phone's default voice, so Listen has a voice to play
-   wherever the phone offers any voice at all. Where the phone
-   offers no voice at all, the speak path reports the moment
-   with its own reason and the caller's line names the free
-   route to a voice. One platform limit stands proven and is
-   named in the Settings line, not hidden: on an iPhone the web
-   speech enumeration can withhold a downloaded Premium voice
-   from web apps entirely (WebKit bug 290497), so a downloaded
-   voice may never reach this list on that phone class; the
-   fallback chain carries the reply on the best voice the phone
-   does offer. */
-const LEGACY_VOICE_NAMES = ["kathy", "ralph"];
-function isAdmittedVoice(v) {
-  const key = String(v.name || "").trim().toLowerCase();
-  if (!key) return false;
-  if (NOVELTY_VOICE_NAMES.indexOf(key) !== -1) return false;
-  if (LEGACY_VOICE_NAMES.indexOf(key) !== -1) return false;
-  return true;
-}
-/* The voices the picker offers, best first: the admitted voices
-   for the device language where the language carries any (the
-   language family next, then every admitted voice), ordered by
-   tier with the phone's own order kept inside a tier, duplicates
-   by name removed. */
-function curatedVoices(voices) {
-  const list = (voices || []).filter(isAdmittedVoice);
-  const lang = (navigator.language || "en").toLowerCase();
-  const prefix = lang.split("-")[0];
-  let same = list.filter((v) => (v.lang || "").toLowerCase() === lang);
-  if (!same.length) same = list.filter((v) => (v.lang || "").toLowerCase().split("-")[0] === prefix);
-  if (!same.length) same = list.slice();
-  const seen = new Set();
-  const kept = [];
-  same.forEach((v) => {
-    const name = String(v.name || "").trim();
-    if (!name) return;
-    const key = name.toLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
-    kept.push(v);
-  });
-  kept.sort((a, b) => voiceTierOf(a) - voiceTierOf(b));
-  return kept;
-}
-/* The fallback chain, best first: the first Premium voice, then
-   the first Enhanced voice, then the voice the phone marks as
-   its default, then the first admitted voice. Null only where
-   the phone offers no admitted voice at all. */
-function bestDeviceVoice() {
-  const voices = curatedVoices(availableVoices());
-  if (!voices.length) return null;
-  const premium = voices.find((v) => voiceTierOf(v) === 0);
-  if (premium) return premium;
-  const enhanced = voices.find((v) => voiceTierOf(v) === 1);
-  if (enhanced) return enhanced;
-  const dflt = voices.find((v) => v.default === true);
-  if (dflt) return dflt;
-  return voices[0];
-}
-/* The phone voice for a stored name. A stored name the phone
-   still offers as an admitted voice stands. A blank value, a
-   name the phone no longer offers, and any stored name in the
-   excluded classes resolve to the best voice the fallback chain
-   offers. */
-function phoneVoiceByName(name) {
-  const voices = curatedVoices(availableVoices());
-  if (name) {
-    const found = voices.find((v) => v.name === name);
-    if (found) {
-      /* v064 (Jessica, Dec 23, 2026: "Premium is better."
-         "Force to choose premium."): where the phone offers a
-         Premium or Enhanced voice, no lesser voice stands
-         selected, in the picker or on the speak path. A stored
-         Premium or Enhanced choice stands. Where the phone
-         offers neither tier, the platform branch, the fallback
-         chain carries the reply on the best voice the phone
-         does offer, and the picker names the Premium step as
-         the upgrade. */
-      const topTier = voices.reduce((m, v) => Math.min(m, voiceTierOf(v)), 99);
-      if (topTier <= 1 && voiceTierOf(found) > topTier) return bestDeviceVoice();
-      return found;
-    }
-  }
-  return bestDeviceVoice();
-}
-/* v062, narrowed in v063: the picker offers the Premium voices
-   on the phone, best first. A stored value the phone still
-   offers as a Premium voice stays chosen. A stored name that is
-   not a Premium voice on the phone resolves to the best Premium
-   voice, and the setting is updated to match. Where the phone
-   carries no Premium voice yet, the picker names the moment in
-   place of a list, no lesser voice stands offered, and a line
-   under the picker names the free download path in the phone's
-   own Settings. */
-function populateVoicePicker() {
-  const sel = document.getElementById("set-companion-voice");
-  if (!sel) return;
-  const current = store.settings.companionVoice || "";
-  const voices = curatedVoices(availableVoices());
-  sel.innerHTML = "";
-  if (!voices.length) {
-    const o = document.createElement("option");
-    o.value = "";
-    o.textContent = "No voice on this phone yet";
-    sel.appendChild(o);
-    sel.value = "";
-    if (current) store.settings.companionVoice = "";
-  } else {
-    voices.forEach((v) => {
-      const o = document.createElement("option");
-      o.value = v.name;
-      o.textContent = v.name;
-      sel.appendChild(o);
-    });
-    const known = voices.some((v) => v.name === current);
-    let chosen = known ? current : bestDeviceVoice().name;
-    /* v064: the picker forces the Premium tier. Where a Premium
-       or Enhanced voice stands offered, the selection is a voice
-       of that tier, and the stored setting is rewritten to
-       match, so no compact or default voice stands selected
-       while the tier stands offered. */
-    const topTier = voices.reduce((m, v) => Math.min(m, voiceTierOf(v)), 99);
-    const chosenVoice = voices.find((v) => v.name === chosen);
-    if (topTier <= 1 && chosenVoice && voiceTierOf(chosenVoice) > topTier) chosen = bestDeviceVoice().name;
-    sel.value = chosen;
-    if (sel.value !== current) store.settings.companionVoice = sel.value;
-  }
-  const hint = document.getElementById("set-companion-voice-hint");
-  if (hint) {
-    const all = availableVoices();
-    const hasPremium = all.some((v) => isPremiumVoice(v));
-    const ua = navigator.userAgent || "";
-    const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    if (hasPremium) {
-      hint.hidden = true;
-    } else {
-      hint.textContent = "For a more natural sound, download an enhanced voice in your phone's settings."
-        + (isIOS ? " If you don't see a Premium voice in the list after downloading one, the iPhone has not offered the downloaded voice to web apps." : "");
-      hint.hidden = false;
-    }
-  }
-}
-/* v062: Preview the voice. Speaks a sample line in the voice
-   currently chosen in the picker, so a person can hear the voice
-   before saving. The preview uses the same speak path and the same
-   calm rate as the real read-aloud. */
-const voicePreviewBtn = document.getElementById("companion-voice-preview");
-if (voicePreviewBtn) voicePreviewBtn.addEventListener("click", () => {
-  const sel = document.getElementById("set-companion-voice");
-  const name = sel ? sel.value : "";
-  speakWithVoice(name, "Hello. I am " + companionDisplayName() + ". I am here to help you stay strong while the medicine works.");
-});
-const voiceRateInput = document.getElementById("set-companion-voice-rate");
-if (voiceRateInput) voiceRateInput.addEventListener("input", () => {
-  const rv = document.getElementById("companion-voice-rate-value");
-  if (rv) rv.textContent = Number(voiceRateInput.value).toFixed(1) + "\u00D7";
-});
-function isSpeaking() { return currentUtterance !== null || speakQueue !== null; }
-let lastSpokenReply = "";
-function maybeReadAloud() {
-  // v000: when read-aloud is on, a new Companion reply is read aloud
-  // once. The guard keeps a re-render from speaking the same reply
-  // twice.
-  if (!store.settings.readAloud) return;
-  const last = chatHistory[chatHistory.length - 1];
-  if (last && last.role === "assistant" && last.content && last.content !== lastSpokenReply) {
-    lastSpokenReply = last.content;
-    speakCompanion(last.content);
-  }
-}
-
 // v080: the chat mic and speaker are inline SVG, matching the tab-bar
 // icons, instead of emoji.
 const MIC_SVG = '<svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>';
-const SPEAKER_SVG = '<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
 const STOP_SVG = '<svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>';
 /* Reply reports (December 2026): Google Play's AI-generated content
    policy asks apps with generative AI to let people report a
@@ -32006,8 +31574,7 @@ function renderChat() {
   if (!box) return;
   box.innerHTML = "";
   // v000: assistant messages sit in a row with the Companion's chosen
-  // avatar beside them, and a speaker button that reads the reply
-  // aloud with the phone's own voice.
+  // avatar beside them.
   const reportLink = (text) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -32016,46 +31583,6 @@ function renderChat() {
     b.setAttribute("aria-label", "Report this reply");
     b.style.cssText = "background:none;border:none;padding:var(--sp-2px) var(--sp-6px);margin-top:var(--sp-2px);font-size:var(--fs-0_8rem);color:var(--tone-6e6a5e);text-decoration:underline;cursor:pointer;align-self:flex-start";
     b.addEventListener("click", () => openReportSheet(text, b));
-    return b;
-  };
-  const listenBtn = (text) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "btn btn-small chat-listen";
-    b.setAttribute("aria-label", "Listen to this reply");
-    b.innerHTML = SPEAKER_SVG + " Listen";
-    b.dataset.text = text;
-    b.addEventListener("click", () => {
-      const resetBtn = () => { b.dataset.loading = ""; b.innerHTML = SPEAKER_SVG + " Listen"; b.classList.remove("playing"); b.setAttribute("aria-label", "Listen to this reply"); };
-      if (isSpeaking() || b.classList.contains("playing") || b.dataset.loading === "1") { stopSpeaking(); resetBtn(); return; }
-      /* v023: the button shows a loading state from the tap until
-         sound actually starts, so a slow voice never looks dead. */
-      b.dataset.loading = "1";
-      b.innerHTML = SPEAKER_SVG + " Starting\u2026";
-      b.setAttribute("aria-label", "Starting the voice");
-      const started = speakCompanion(text, {
-        onStart: () => {
-          b.dataset.loading = "";
-          b.innerHTML = STOP_SVG + " Stop";
-          b.classList.add("playing");
-          b.setAttribute("aria-label", "Stop listening");
-        },
-        onEnd: () => { resetBtn(); },
-        onFail: (reason) => {
-          resetBtn();
-          if (b.parentNode && !b.parentNode.querySelector(".chat-voice-error")) {
-            const line = document.createElement("p");
-            line.className = "chat-voice-error muted";
-            line.style.cssText = "flex-basis:100%;font-size:var(--fs-0_85rem);margin:var(--sp-6px) 0 0";
-            line.textContent = reason === "novoice"
-              ? "No voice stands on this phone yet. Add a free voice in your phone's accessibility settings, then try again."
-              : "The voice could not play. Try again, or pick a voice in Settings under Your Companion.";
-            b.parentNode.appendChild(line);
-          }
-        }
-      });
-      if (!started) resetBtn();
-    });
     return b;
   };
   if (chatHistory.length === 0) {
@@ -32072,7 +31599,6 @@ function renderChat() {
     welcome.className = "chat-msg assistant";
     welcome.textContent = welcomeText;
     wrap.appendChild(welcome);
-    wrap.appendChild(listenBtn(welcomeText));
     row.appendChild(wrap);
     box.appendChild(row);
     // v080: three tappable prompts under the greeting; tapping one
@@ -32098,7 +31624,6 @@ function renderChat() {
       div.className = "chat-msg assistant";
       div.innerHTML = renderMarkdown(m.content);
       wrap.appendChild(div);
-      wrap.appendChild(listenBtn(m.content));
       wrap.appendChild(reportLink(m.content));
       row.appendChild(wrap);
     } else {
@@ -32172,7 +31697,6 @@ function syncCompanionConsentCard() {
 })();
 document.getElementById("chat-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  stopSpeaking(); // a new message stops any reply still being read aloud
   const input = document.getElementById("chat-input");
   const text = input.value.trim();
   if (!text) {
@@ -32193,7 +31717,7 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
     saveChatHistory();
     markChatActivity();
     chatHistory.push({ role: "assistant", content: v044SevereReply() });
-    saveChatHistory(); renderChat(); maybeReadAloud(); return;
+    saveChatHistory(); renderChat(); return;
   }
   if (companionConsentNeeded()) {
     syncCompanionConsentCard();
@@ -32222,7 +31746,6 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
     });
     saveChatHistory();
     renderChat();
-    maybeReadAloud();
     return;
   }
 
@@ -32288,7 +31811,6 @@ document.getElementById("chat-form").addEventListener("submit", async (e) => {
 
   saveChatHistory();
   renderChat();
-  maybeReadAloud();
   sendBtn.disabled = false;
 });
 
@@ -32350,7 +31872,6 @@ function submitChatForm() {
   }
   micBtn.addEventListener("click", () => {
     if (listening) { try { rec.stop(); } catch {} return; }
-    stopSpeaking();
     try {
       rec = new SR();
     } catch { return; }
