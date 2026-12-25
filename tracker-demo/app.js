@@ -12,7 +12,7 @@
 
 /* Demo version: shown in Settings, About, so the version on the
    screen can be checked at a glance. Bump with every tracker-demo change. */
-const APP_VERSION = "v067";
+const APP_VERSION = "v068";
 
 const LS_KEY = "newChapterTracker.demo.v1";
 /* v044: the mirrored appearance key, up here with LS_KEY because
