@@ -12,3 +12,11 @@
 /services/technical-seo /webmaster-app/ 301
 /services/website-agents/ /webmaster-app/ 301
 /services/website-agents /webmaster-app/ 301
+/fee-schedule/ /webmaster-app/ 301
+/fee-schedule /webmaster-app/ 301
+/portfolio/ /work-and-credentials/ 301
+/portfolio /work-and-credentials/ 301
+/case-study-ai-cybersecurity-agents/ /ai-cybersecurity-agents-build-demonstration/ 301
+/case-study-ai-cybersecurity-agents /ai-cybersecurity-agents-build-demonstration/ 301
+/portfolio/archive/ /work-and-credentials/archive/ 301
+/portfolio/archive /work-and-credentials/archive/ 301

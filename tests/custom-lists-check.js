@@ -1,4 +1,4 @@
-/* v152: "Add your own" custom list entries — standalone verification.
+/* v152: "Add your own" custom list entries, standalone verification.
    Not part of the baseline suites (their totals are unchanged); run
    directly:
      node custom-lists-check.js [dir] [lsKey]

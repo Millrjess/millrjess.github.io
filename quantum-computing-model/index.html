@@ -404,7 +404,7 @@ function renderCircuit(){
     var det=mul(st[0],st[3]); var det2=mul(st[1],st[2]); var dd=cx(det.re-det2.re,det.im-det2.im); conc=2*Math.sqrt(dd.re*dd.re+dd.im*dd.im);
     document.getElementById('entVal').textContent=Math.min(1,conc).toFixed(2)+' / 1.00';
     document.getElementById('entLabel').textContent= conc>0.7?'Strongly entangled: qubits share one joint state': conc>0.05?'Partially entangled':'Not entangled: qubits can be described separately';
-  } else { document.getElementById('entVal').textContent='—'; document.getElementById('entLabel').textContent='Concurrence shown for 2-qubit circuits; check GHZ probabilities for 3-qubit entanglement (only |000⟩ and |111⟩ survive)'; }
+  } else { document.getElementById('entVal').textContent='Not set'; document.getElementById('entLabel').textContent='Concurrence shown for 2-qubit circuits; check GHZ probabilities for 3-qubit entanglement (only |000⟩ and |111⟩ survive)'; }
   var tb=document.getElementById('ampTable'); tb.innerHTML='';
   st.forEach(function(a,i){ var ph=Math.atan2(a.im,a.re)*180/Math.PI; var tr=document.createElement('tr'); tr.innerHTML='<td>'+basisLabel(i)+'</td><td>'+a.re.toFixed(3)+(a.im>=0?' + ':' − ')+Math.abs(a.im).toFixed(3)+'i</td><td>'+(probs[i]*100).toFixed(1)+'%</td><td>'+ph.toFixed(0)+'°</td>'; tb.appendChild(tr); });
   document.getElementById('shotsBox').innerHTML='';

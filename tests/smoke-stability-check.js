@@ -1,4 +1,4 @@
-/* v153/v154 stability smoke test — standalone, not part of the
+/* v153/v154 stability smoke test, standalone, not part of the
    baseline suites. Run:
      node smoke-stability-check.js [dir] [lsKey] [snapKey] [full]
    Defaults: the app copy, full mode. Demo/sandbox take their own dir

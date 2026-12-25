@@ -131,7 +131,7 @@
         <h2>The bench</h2>
         <p>Object on the left, lens at centre, image where the three principal rays meet.</p>
       </div>
-      <div class="verdict good" id="verdict">—</div>
+      <div class="verdict good" id="verdict">Not set</div>
     </div>
     <div class="canvas-wrap">
       <canvas id="bench" aria-label="Ray diagram: object, lens, focal points and traced rays"></canvas>
@@ -143,10 +143,10 @@
       <span><i style="background:repeating-linear-gradient(90deg,var(--muted) 0 5px,transparent 5px 9px)"></i>Virtual extension</span>
     </div>
     <div class="readout-strip">
-      <div><div class="lab">Focal length f</div><div class="val" id="rF">—</div><div class="sub" id="rPower">—</div></div>
-      <div><div class="lab">Image distance</div><div class="val" id="rDi">—</div><div class="sub" id="rDiType">—</div></div>
-      <div><div class="lab">Magnification</div><div class="val" id="rMag">—</div><div class="sub" id="rMagType">—</div></div>
-      <div><div class="lab">f-number</div><div class="val" id="rFnum">—</div><div class="sub" id="rAiry">—</div></div>
+      <div><div class="lab">Focal length f</div><div class="val" id="rF">Not set</div><div class="sub" id="rPower">Not set</div></div>
+      <div><div class="lab">Image distance</div><div class="val" id="rDi">Not set</div><div class="sub" id="rDiType">Not set</div></div>
+      <div><div class="lab">Magnification</div><div class="val" id="rMag">Not set</div><div class="sub" id="rMagType">Not set</div></div>
+      <div><div class="lab">f-number</div><div class="val" id="rFnum">Not set</div><div class="sub" id="rAiry">Not set</div></div>
     </div>
   </section>
 
@@ -234,14 +234,14 @@
   <section class="results" aria-label="Computed results">
     <h3>Specification plate: computed values</h3>
     <div class="rows">
-      <div class="row"><span>Signed radii R₁ / R₂</span><b id="tRadii">—</b></div>
-      <div class="row"><span>Lens power</span><b id="tPower">—</b></div>
-      <div class="row"><span>Image height hᵢ</span><b id="tHi">—</b></div>
-      <div class="row"><span>Image character</span><b id="tChar">—</b></div>
-      <div class="row"><span>Object position</span><b id="tObjPos">—</b></div>
-      <div class="row"><span>Airy disc diameter</span><b id="tAiry">—</b></div>
-      <div class="row"><span>Entrance aperture D</span><b id="tD">—</b></div>
-      <div class="row"><span>Equation residual</span><b id="tResid">—</b></div>
+      <div class="row"><span>Signed radii R₁ / R₂</span><b id="tRadii">Not set</b></div>
+      <div class="row"><span>Lens power</span><b id="tPower">Not set</b></div>
+      <div class="row"><span>Image height hᵢ</span><b id="tHi">Not set</b></div>
+      <div class="row"><span>Image character</span><b id="tChar">Not set</b></div>
+      <div class="row"><span>Object position</span><b id="tObjPos">Not set</b></div>
+      <div class="row"><span>Airy disc diameter</span><b id="tAiry">Not set</b></div>
+      <div class="row"><span>Entrance aperture D</span><b id="tD">Not set</b></div>
+      <div class="row"><span>Equation residual</span><b id="tResid">Not set</b></div>
     </div>
   </section>
 
@@ -530,9 +530,9 @@
     $("rPower").textContent = isFinite(c.f) ? fmt(power,2) + " dioptres" + (c.f < 0 ? " · diverging" : " · converging") : "afocal";
     $("rDi").textContent = c.atInfinity ? "∞" : fmt(c.di,1) + " mm";
     $("rDiType").textContent = c.atInfinity ? "object at focal point" : (c.di > 0 ? "real: light reaches it" : "virtual: same side as object");
-    $("rMag").textContent = c.atInfinity ? "—" : fmtSigned(c.m,2) + "×";
+    $("rMag").textContent = c.atInfinity ? "Not set" : fmtSigned(c.m,2) + "×";
     $("rMagType").textContent = c.atInfinity ? "collimated output" : (c.m < 0 ? "inverted" : "upright") + " · " + (Math.abs(c.m) >= 1 ? "enlarged" : "reduced");
-    $("rFnum").textContent = isFinite(c.N) ? "f/" + fmt(c.N,1) : "—";
+    $("rFnum").textContent = isFinite(c.N) ? "f/" + fmt(c.N,1) : "Not set";
     $("rAiry").textContent = isFinite(c.airy) ? "Airy Ø " + fmt(c.airy,2) + " µm" : "converging lenses only";
 
     var v = $("verdict");
@@ -544,12 +544,12 @@
     $("tPower").textContent = isFinite(c.f) ? fmt(power,2) + " D" : "0 D";
     $("tHi").textContent = c.atInfinity ? "∞" : fmt(c.hi,1) + " mm (" + fmtSigned(c.m,2) + "×)";
     $("tChar").textContent = c.atInfinity ? "At infinity" : (c.di > 0 ? "Real, " : "Virtual, ") + (c.m < 0 ? "inverted" : "upright");
-    var rel = !isFinite(c.f) ? "—" : (Math.abs(c.do - Math.abs(c.f)) < 1 ? "at F" : (c.do < Math.abs(c.f) ? "inside F" : (c.do < 2*Math.abs(c.f) ? "between F and 2F" : (Math.abs(c.do - 2*Math.abs(c.f)) < 2 ? "at 2F" : "beyond 2F"))));
+    var rel = !isFinite(c.f) ? "Not set" : (Math.abs(c.do - Math.abs(c.f)) < 1 ? "at F" : (c.do < Math.abs(c.f) ? "inside F" : (c.do < 2*Math.abs(c.f) ? "between F and 2F" : (Math.abs(c.do - 2*Math.abs(c.f)) < 2 ? "at 2F" : "beyond 2F"))));
     $("tObjPos").textContent = c.do.toFixed(0) + " mm: " + rel;
-    $("tAiry").textContent = isFinite(c.airy) ? fmt(c.airy,2) + " µm at " + c.lambda + " nm" : "—";
+    $("tAiry").textContent = isFinite(c.airy) ? fmt(c.airy,2) + " µm at " + c.lambda + " nm" : "Not set";
     $("tD").textContent = c.D.toFixed(0) + " mm" + (isFinite(c.N) ? " · f/" + fmt(c.N,1) : "");
     var resid = (isFinite(c.f) && isFinite(c.di)) ? (1/c.f - (1/c.do + 1/c.di)) : 0;
-    $("tResid").textContent = c.atInfinity ? "— (dᵢ = ∞)" : resid.toExponential(1) + " mm⁻¹ ≈ 0";
+    $("tResid").textContent = c.atInfinity ? "Not set (dᵢ = ∞)" : resid.toExponential(1) + " mm⁻¹ ≈ 0";
     $("checkOut").textContent = c.atInfinity ? "Check: dₒ = f, so 1/dᵢ = 0: the emergent beam is collimated." :
       "Check: 1/f − (1/dₒ + 1/dᵢ) = " + resid.toExponential(1) + " ≈ 0 · m = −dᵢ/dₒ = " + fmtSigned(c.m,3);
 

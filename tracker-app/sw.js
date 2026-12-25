@@ -39,12 +39,12 @@
  *   a waiting worker to take over, then reloads; it never unregisters.
  */
 
-const CACHE_NAME = "new-chapter-tracker-v068";
+const CACHE_NAME = "new-chapter-tracker-v069";
 const ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=068",
-  "./app.js?v=068",
+  "./styles.css?v=069",
+  "./app.js?v=069",
   "./support-agent.js?v=067",
   "./assets/js/zxing-browser.min.js",
   "./assets/js/jspdf.umd.min.js",

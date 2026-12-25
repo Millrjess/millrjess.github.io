@@ -100,12 +100,12 @@ async function main() {
   let allOk = true;
   for (const r of results) {
     if (r.passed === undefined) {
-      console.log(r.name + ": FAILED — " + r.reason);
+      console.log(r.name + ": FAILED: " + r.reason);
       allOk = false;
       continue;
     }
     const status = r.ok ? "OK" : "BELOW BASELINE";
-    console.log(r.name + ": " + r.passed + "/" + r.total + " passed (baseline " + r.baseline + ") — " + status + " (suite exit code " + r.exitCode + ")");
+    console.log(r.name + ": " + r.passed + "/" + r.total + " passed (baseline " + r.baseline + ") - " + status + " (suite exit code " + r.exitCode + ")");
     if (r.failing) console.log(r.name + " failing: " + r.failing);
     if (!r.ok) allOk = false;
   }

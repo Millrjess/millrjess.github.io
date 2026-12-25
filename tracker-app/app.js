@@ -14,7 +14,7 @@
    phone can be checked at a glance. Bump with every tracker-app change,
    together with CACHE_NAME in sw.js, the ?v= tokens in index.html, and
    version.json (the staleness check compares against this value). */
-const APP_VERSION = "v068";
+const APP_VERSION = "v069";
 
 const LS_KEY = "newChapterTracker.v1";
 /* v044: the mirrored appearance key, up here with LS_KEY because

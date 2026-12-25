@@ -36,9 +36,9 @@
 <style>@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;src:url('../assets/fonts/inter-latin.woff2') format('woff2')}
 
 :root{
-  --navy:#0f2340; --slate:#334155; --muted:#5B6B7F;
+  --navy:#0f2340; --slate:#30415a; /* slate: consulting navy #0F2340 mixed with 14 percent near-white #F8FAFC */ --muted:#606b79; /* muted: consulting navy #0B1A30 mixed with 36 percent near-white #F8FAFC */
   --accent:#0f2340; --accent-dark:#0b1a30; --accent-soft:#f7f3e8;
-  --bg:#edf1f6; --card:#ffffff; --border:#e2e8f0; --radius:14px;
+  --bg:#eceff3; /* bg: near-white #F8FAFC mixed with 5 percent consulting navy #0F2340 */ --card:#ffffff; --border:#dee2e7; /* border: near-white #F8FAFC mixed with 11 percent consulting navy #0F2340 */ --radius:14px;
   --font-body:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --font-head:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --shadow:0 14px 34px -18px rgba(15,35,64,.22);
@@ -332,7 +332,7 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 <h2>You approve every fix</h2>
 <p>The only human in the loop is the app owner, the subscriber. The subscriber approves every fix before a fix touches the subscriber's site. No Miller Web Care human reviews, approves, or touches a subscriber's site. I built the app, and I maintain and update the app. The app runs self-serve from end to end, and the subscriber's judgment stands at the approval queue.</p>
 <p>Existing website care agreements continue on the terms in those agreements. The Webmaster App is the website care offer for new subscribers.</p>
-<p>The app runs on the subscriber's own machine, and the app's records stay on that machine. Miller Web Care does not sell information to data brokers.</p>
+<p>The app runs in Miller Web Care's cloud account, and the app's records stand in the app engine's store in that account. Miller Web Care does not sell information to data brokers.</p>
 </section>
 <section class="wm-section wm-panel">
 <h2>Rollback stands behind every write</h2>
