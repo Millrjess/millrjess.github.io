@@ -170,7 +170,7 @@
       patterns: [[/sign ?in/, 2], [/log ?in/, 2], [/locked out/, 3], [/app (is )?locked/, 2], [/subscribe screen/, 2], [/does not recognize/, 2], [/not recognized/, 2], [/access (is )?gone/, 2]],
       text: "The GLP-1 Tracker checks your subscription with the store where you subscribed. " +
         "First, open the store app and confirm the subscription shows as active under your account, then reopen the GLP-1 Tracker. " +
-        "When a paid period ends, logging and the Companion pause, and your records never do: reading, search, every export, backup, restore of your own backup, and delete stay open forever, and rest, breathing and meditation stay open too, because kindness is not logging. Resubscribe anytime in the store and the same records stand in the same place. " +
+        "When a paid period ends, the Companion, the Kitchen depth, and Seasons pause, and logging and your records never do: reading, search, every export, backup, restore of your own backup, and delete stay open forever, and rest, breathing and meditation stay open too, because kindness is not logging. Resubscribe anytime in the store and the same records stand in the same place. " +
         "For Companion access after subscribing, open Settings and tap Connect Companion. " +
         "If the GLP-1 Tracker still shows the subscribe screen, email " + SUPPORT_EMAIL + "."
     },

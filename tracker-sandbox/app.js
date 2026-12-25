@@ -478,7 +478,6 @@ function v044WeightDetails() {
 }
 /* ----- the feel chooser: direct choice, clear never passes Severe ----- */
 function v044FeelWrite(symptom, level) {
-  if (typeof guardLocked === "function" && guardLocked()) return;
   var t = viewedDateStr(), e = feelEntryFor(t, symptom);
   v044FeelUndo = { date: t, symptom: symptom, prior: e ? JSON.parse(JSON.stringify(e)) : null };
   if (!level) { clearSideEffect(t, symptom); }
@@ -3243,7 +3242,6 @@ function renderStreakLine() {
    buttons, so the store, snapshots, and the backup cap behave exactly
    the same. */
 function nudgeGoal(key, field, extra, delta) {
-  if (guardLocked()) return;
   if (delta > 0) {
     store[key].push(Object.assign({ id: uid(), date: viewedDateStr() }, extra, { [field]: delta }));
   } else {
@@ -3285,7 +3283,6 @@ function trimDayEntries(key, field, date, amount) {
    maximum is twice the goal (or the current total, whichever is
    higher), so going past the goal still works. */
 function setDayTotal(key, field, extra, target) {
-  if (guardLocked()) return;
   target = Math.max(0, Math.round(Number(target) || 0));
   const current = sumForDate(store[key], viewedDateStr(), field);
   const delta = target - current;
@@ -3632,7 +3629,6 @@ document.querySelectorAll(".macro-row").forEach((row) => {
    or a fresh Quick add entry when the day has none yet, so one slide
    never spams the log with tiny entries. */
 function adjustMacroBy(key, delta) {
-  if (guardLocked()) return;
   if (!delta) return;
   const date = viewedDateStr();
   if (key === "protein") {
@@ -3777,7 +3773,6 @@ function syncFormCalories() {
 });
 document.getElementById("macro-food-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  if (guardLocked()) return;
   const msg = document.getElementById("macro-food-msg");
   const grams = Math.max(0, Math.round(Number(document.getElementById("macro-food-protein").value) || 0));
   const carbs = Math.max(0, Math.round(Number(document.getElementById("macro-food-carbs").value) || 0));
@@ -3832,7 +3827,6 @@ document.getElementById("macro-food-form").addEventListener("submit", (e) => {
    the same name and protein grams is skipped. Copy yesterday is the
    one-tap path; the day picker copies any earlier day. Foods only. */
 function copyFoodsFromDate(source, label) {
-  if (guardLocked()) return;
   const msg = document.getElementById("copy-yesterday-food-msg");
   const target = viewedDateStr();
   const sourceFoods = (store.protein || []).filter((e) => e.date === source);
@@ -6226,7 +6220,6 @@ function statedOrComputedKcal(stated, protein, carbs, fat) {
    is given, the log came from a barcode lookup (v095) and the Undo
    banner on Today offers to take it back. */
 function logScanForm(autoFood) {
-  if (guardLocked()) return;
   const food = document.getElementById("scan-food").value.trim() || "Scanned food";
   // Naming (audit L6): the log entry's "grams" field is protein
   // grams; the portion's weight in grams lives on plate drafts as
@@ -6850,7 +6843,6 @@ function dismissMovementRecent(entryId) {
   if (!cur.includes(entryId)) store.settings.movementRecentsDismissed = cur.concat(entryId).slice(-100);
 }
 function logMovementPreset(label, minutes) {
-  if (guardLocked()) return;
   store.exercise.push({ id: uid(), date: viewedDateStr(), minutes, label });
   saveStore();
   renderToday();
@@ -7097,7 +7089,6 @@ function renderMovementEntries() {
       saveBtn.className = "btn btn-small btn-primary";
       saveBtn.textContent = "Save";
       saveBtn.addEventListener("click", () => {
-        if (typeof guardLocked === "function" && guardLocked()) return;
         const mins = Math.round(Number(minsInput.value));
         if (!isFinite(mins) || mins < 0) return;
         e.minutes = mins;
@@ -7111,7 +7102,6 @@ function renderMovementEntries() {
       delBtn.className = "btn btn-small btn-danger";
       delBtn.textContent = "Delete";
       delBtn.addEventListener("click", () => {
-        if (typeof guardLocked === "function" && guardLocked()) return;
         if (!confirm("Delete this movement entry?")) return;
         markDeliberateShrink();
         store.exercise = store.exercise.filter((x) => x.id !== e.id);
@@ -7176,7 +7166,6 @@ function renderWaterEntries() {
       saveBtn.className = "btn btn-small btn-primary";
       saveBtn.textContent = "Save";
       saveBtn.addEventListener("click", () => {
-        if (typeof guardLocked === "function" && guardLocked()) return;
         const oz = Math.round(Number(ozInput.value));
         if (!isFinite(oz) || oz < 0) return;
         e.oz = oz;
@@ -7189,7 +7178,6 @@ function renderWaterEntries() {
       delBtn.className = "btn btn-small btn-danger";
       delBtn.textContent = "Delete";
       delBtn.addEventListener("click", () => {
-        if (typeof guardLocked === "function" && guardLocked()) return;
         if (!confirm("Delete this water entry?")) return;
         markDeliberateShrink();
         store.water = store.water.filter((x) => x.id !== e.id);
@@ -8388,7 +8376,6 @@ function routineDayComplete(eff, dateStr) {
 }
 const ROUTINE_COMPLETE_LINE = '<p class="routine-complete" style="margin:var(--sp-8px) 0 0;font-weight:600">✓ Workout complete.</p>';
 function logRoutineExercise(name, weightOverride) {
-  if (guardLocked()) return;
   const eff = effectiveStrengthRoutine();
   if (!eff) return;
   const item = eff.exercises.find((e) => e.ex.name === name);
@@ -10034,7 +10021,6 @@ function renderStrength() {
 }
 document.getElementById("strength-form").addEventListener("submit", (ev) => {
   ev.preventDefault();
-  if (guardLocked()) return;
   clearStrengthStatus();
   const name = document.getElementById("strength-name").value.trim();
   const sets = Math.round(Number(document.getElementById("strength-sets").value));
@@ -10074,7 +10060,6 @@ document.getElementById("strength-cancel").addEventListener("click", () => {
    being viewed, as new entries. Same duplicate rule as foods: an entry
    already copied today is skipped, so a second tap adds nothing. */
 function copyYesterdayExercises() {
-  if (guardLocked()) return;
   clearStrengthStatus();
   const msg = document.getElementById("copy-yesterday-exercise-msg");
   const target = viewedDateStr();
@@ -10113,7 +10098,6 @@ function copyYesterdayExercises() {
 document.getElementById("copy-yesterday-exercise").addEventListener("click", copyYesterdayExercises);
 
 function toggleMove(name) {
-  if (guardLocked()) return;
   const date = viewedDateStr();
   const plan = getMovementPlan();
   const state = movementDayState(date);
@@ -11044,7 +11028,6 @@ document.getElementById("cancel-injection").addEventListener("click", () => {
 
 injForm.addEventListener("submit", (e) => {
   e.preventDefault();
-  if (guardLocked()) return;
   const entry = {
     id: editingInjectionId || uid(),
     date: document.getElementById("inj-date").value,
@@ -11210,7 +11193,6 @@ document.getElementById("cancel-pill").addEventListener("click", () => {
 
 pillForm.addEventListener("submit", (e) => {
   e.preventDefault();
-  if (guardLocked()) return;
   const entry = {
     id: editingInjectionId || uid(),
     date: document.getElementById("pill-date").value,
@@ -11663,7 +11645,6 @@ document.getElementById("cancel-weight").addEventListener("click", () => {
 
 weightForm.addEventListener("submit", (e) => {
   e.preventDefault();
-  if (guardLocked()) return;
   const entry = {
     id: editingWeightId || uid(),
     date: document.getElementById("weight-date").value,
@@ -12654,7 +12635,6 @@ document.getElementById("cancel-measurement").addEventListener("click", () => {
 
 measForm.addEventListener("submit", (e) => {
   e.preventDefault();
-  if (guardLocked()) return;
   const num = (id) => {
     const v = Number(document.getElementById(id).value);
     return v > 0 ? v : null;
@@ -13106,7 +13086,6 @@ document.getElementById("cancel-journal").addEventListener("click", () => {
 
 journalForm.addEventListener("submit", (e) => {
   e.preventDefault();
-  if (guardLocked()) return;
   const entry = {
     id: editingJournalId || uid(),
     date: document.getElementById("journal-date").value,
@@ -13865,7 +13844,6 @@ document.getElementById("cancel-sideeffect").addEventListener("click", () => {
 
 seForm.addEventListener("submit", (e) => {
   e.preventDefault();
-  if (guardLocked()) return;
   const entry = {
     id: editingSeId || uid(),
     date: document.getElementById("se-date").value,
@@ -25194,7 +25172,6 @@ function v044KitchenUndo(entryId, name, date) {
   });
 }
 function addKitchenToToday(id, servings) {
-  if (guardLocked()) return;
   const r = KITCHEN_RECIPES.find((x) => x.id === id);
   if (!r) return;
   const n = servings || kitchenServings[id] || 1;
@@ -25326,6 +25303,9 @@ function kitchenIsFavorite(id) {
 }
 function toggleKitchenFavorite(id) {
   if (!KITCHEN_RECIPES.some((r) => r.id === id)) return;
+  /* v067: favorites ride the Kitchen depth. While the depth
+     stands paused the heart points at the pause note instead. */
+  if (typeof v067TrioPaused === "function" && v067TrioPaused()) { v067DepthNotice(); return; }
   if (!Array.isArray(store.favoriteKitchen)) store.favoriteKitchen = [];
   if (kitchenIsFavorite(id)) store.favoriteKitchen = store.favoriteKitchen.filter((x) => x !== id);
   else store.favoriteKitchen.push(id);
@@ -25771,6 +25751,9 @@ function pantryMatch(text) {
   return null;
 }
 function addRecipeToShoppingList(id) {
+  /* v067: the shopping list rides the Kitchen depth. While the
+     depth stands paused the add points at the pause note. */
+  if (typeof v067TrioPaused === "function" && v067TrioPaused()) { v067DepthNotice(); return 0; }
   const own = (store.recipes || []).find((x) => x.id === id);
   const r = KITCHEN_RECIPES.find((x) => x.id === id) || (own ? { name: own.title, ingredients: (Array.isArray(own.ingredients) ? own.ingredients : []).map((i) => typeof i === "string" ? i : i.name) } : null);
   if (!r || !Array.isArray(r.ingredients)) return 0;
@@ -26555,7 +26538,6 @@ function savedRecipeCalories(r) {
    the same path as the Kitchen Add to Today. Shared by the saved
    recipe list and the recipe modal. */
 function addSavedRecipeToToday(id) {
-  if (guardLocked()) return;
   const r = store.recipes.find((x) => x.id === id);
   if (!r) return;
   const se = { id: uid(), date: viewedDateStr(), grams: Number(r.protein) || 0, carbs: Number(r.carbs) || 0, fat: Number(r.fat) || 0, food: r.title, calories: savedRecipeCalories(r) }; ["fiber","sugar","sodium","saturatedFat"].forEach((k) => { if (typeof r[k] === "number" && Number.isFinite(r[k])) se[k] = r[k]; }); store.protein.push(se);
@@ -28194,61 +28176,19 @@ async function refreshSubscriptionStatus() {
   } catch { applyCachedEntitlementAnswer(); }
 }
 
-const LOCK_PANELS = ["tab-today"]; /* Wave 7: one banner, Today only */
+/* v067: the lock banner stands retired. A subscription ending
+   pauses the Companion, the Kitchen depth, and Seasons on their
+   own surfaces, and Today carries no banner for the ending:
+   logging and records stand open, and no guilt screen greets
+   the day. renderLockState remains the entitlement render hook
+   the app already calls: the chat gate, the Settings status
+   line, and the trio render all read the newest answer here. */
 function renderLockState() {
   const lock = getSubLock();
   document.body.classList.toggle("sub-locked", lock.locked);
-  if (lock.locked) { try { localStorage.setItem("newChapterTracker.paywallShownAt", String(Date.now())); } catch {} }
-  for (const id of LOCK_PANELS) {
-    const panel = document.getElementById(id);
-    if (!panel) continue;
-    let banner = panel.querySelector(":scope > .sub-lock-banner");
-    if (!banner) {
-      banner = document.createElement("div");
-      banner.className = "sub-lock-banner hidden";
-      banner.setAttribute("role", "status");
-      banner.innerHTML = '<p class="sub-lock-text"><strong>Your subscription ended<span class="sub-lock-date"></span>.</strong> Your entries are safe.</p>'
-        + '<p class="sub-lock-text">How to resubscribe, in Help.</p>'
-        + '<div class="sub-lock-actions">'
-        + '<button type="button" class="btn-primary sub-lock-resub">Resubscribe</button>'
-        + '<button type="button" class="btn sub-lock-backup">Download a backup</button>'
-        + '</div>';
-      banner.querySelector(".sub-lock-resub").addEventListener("click", () => openSettingsAt("settings-subscription-card"));
-      banner.querySelector(".sub-lock-backup").addEventListener("click", () => { const b = document.getElementById("backup-data"); if (b) b.click(); });
-      panel.insertBefore(banner, panel.firstChild);
-    }
-    const dateEl = banner.querySelector(".sub-lock-date");
-    if (dateEl) {
-      let dateText = "";
-      if (lock.endsAt) {
-        const d = new Date(lock.endsAt);
-        if (!isNaN(d)) dateText = " on " + nbspDate(d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }));
-      }
-      dateEl.textContent = dateText;
-    }
-    banner.classList.toggle("hidden", !lock.locked);
-  }
-  const chatInput = document.getElementById("chat-input");
-  const chatSend = document.getElementById("chat-send");
-  const chatMic = document.getElementById("chat-mic");
-  if (chatInput) chatInput.disabled = lock.locked;
-  if (chatSend) chatSend.disabled = lock.locked;
-  if (chatMic) chatMic.disabled = lock.locked;
-}
-
-/* While locked, a logging action does nothing but point at the
-   banner: no dead taps, and the reason is on screen. */
-function guardLocked() {
-  if (!subLocked()) return false;
-  const panel = document.querySelector(".tab-panel.active");
-  const banner = panel ? panel.querySelector(".sub-lock-banner") : null;
-  if (banner) {
-    banner.scrollIntoView({ block: "start" });
-    banner.classList.remove("sub-lock-pulse");
-    void banner.offsetWidth;
-    banner.classList.add("sub-lock-pulse");
-  }
-  return true;
+  renderChatGate();
+  updateSubscriptionStatus();
+  try { if (typeof v067RenderTrio === "function") v067RenderTrio(); } catch {}
 }
 
 
@@ -29793,6 +29733,16 @@ function renderSeasonsSection(section) {
   const show = days.length > 0;
   card.classList.toggle("hidden", !show);
   if (!show) return;
+  if (typeof v067TrioPaused === "function" && v067TrioPaused()) {
+    /* v067: Seasons pause with the trio. The card stands, the
+       folds stand down, and a plain note stands in their place.
+       The record search at the head of the Weight card is not
+       in this branch: search is history search, and history
+       search never pauses. */
+    const noteBox = document.getElementById(conf.list);
+    if (noteBox) noteBox.innerHTML = "<p style=\"margin:var(--sp-4px) 0\">Seasons stand paused while the subscription is off. Every record stands in full in its own list, and search, export, backup, restore, and delete stay open.</p>";
+    return;
+  }
   let grouping = section === "weight" ? seasonsGrouping : section === "shots" ? seasonsGroupingShots : section === "journal" ? seasonsGroupingJournal : seasonsGroupingEffects;
   if (grouping === "dose" && !seTakenDoses().length) grouping = "month";
   const doseBtn = document.getElementById(conf.dose);
@@ -32411,218 +32361,81 @@ function v044CalendarAction(date) {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
 })();
 
-/* v044 Wave 5: clean sweep, Gating Decision B, feedback dignity.
-   Copyright (c) 2026 Jessica A. Miller. New Chapter GLP-1 Tracker(TM).
-   Keywords: GLP-1 tracker, records forever, trial, feedback, easy reading.
-   Trial gates logging; records always open (Jessica, Dec 11, 2026, 10:33 AM).
-   The save-level backstop below is why no door can be left open by accident:
-   every logging surface in the app, present or future, writes through
-   saveStore, so the manifest is enforced where records are written, not
-   where buttons happen to stand. Deletions always pass. Restore and import
-   of the person's own backup always pass. Settings and personalisation
-   always pass. Only new or changed logging records pause. */
+/* v067: the free core entitlement (Jessica, Dec 22, 2026, carried
+   into code on her word Dec 24, 2026). Copyright (c) 2026
+   Jessica A. Miller. New Chapter GLP-1 Tracker(TM).
+   Keywords: GLP-1 tracker, free core, subscription, Companion,
+   Kitchen depth, Seasons, records forever.
+   Logging stands open without a subscription. A subscription
+   covers three things only: the Companion, the Kitchen depth,
+   and Seasons. When paid time ends, the three pause and logging
+   never does: every logging tab, records, history search, the
+   archive, the doctor visit summary, export in all forms,
+   backup, restore of your own backup, and delete stay open
+   forever, subscribed or not. The v044 logging gate stands
+   removed whole: no save is ever reverted for want of a
+   subscription, and no logging door checks one. What stands
+   below is the trio gate: one state, read from the same
+   entitlement answers the app already trusts (a live Play
+   purchase, a connected subscription token, or the Worker's
+   cached word that a trial or plan stands active or in grace),
+   rendered onto the three surfaces. Silence from the store or
+   the Worker never strips a standing proof: the cached answer
+   carries no expiry, and only a positive ended answer clears
+   one. A session with no proof at all stands paused on the
+   three, and a live purchase or a reconnected token opens
+   them at once. */
 const V044_TREE = "sandbox";
-const V044_LOGGING_MANIFEST = {
-  /* Every collection a person can log into, with the doors that write it.
-     A collection added to COLLECTION_KEYS without a line here fails the
-     Wave 5 gate until Jessica decides where the collection stands. */
-  collections: {
-    water: "Today water slider, quick adds, inline add, entry edit",
-    protein: "food form, search, barcode, Kitchen add, saved meals, copy day, inline adds, entry edit",
-    exercise: "Movement presets and slider, walk one-taps, entry edit",
-    strength: "workout cards, routines, Log an exercise, entry edit",
-    injections: "Log shot, Log pill, calendar day, entry edit",
-    weight: "weigh-in form, Today weight, entry edit",
-    measurements: "measurement form, entry edit",
-    photos: "progress photo add",
-    journal: "journal form, entry edit",
-    sideEffects: "feel check-in chooser, side effects form, entry edit",
-    recipes: "own recipe form, recipe builder, pasted recipe import, saved Kitchen copy",
-    maintCheckins: "maintenance thirty-second check-in",
-    savedMeals: "save a meal group",
-    savedOnlineRecipes: "saved online recipe"
-  },
-  maps: {
-    moods: "mood check-in",
-    steps: "steps row",
-    movementDone: "movement done marks",
-    foodLibrary: "Your foods, saved from search and scan"
-  },
-  /* Forever open, subscribed or not. Named here so the gate can prove it. */
-  forever: ["records", "archive and Seasons view", "history search", "export in all forms",
-    "backup", "restore and import of your own backup", "delete", "Settings",
-    "Kitchen browsing", "rest today", "breathing and meditation", "Help and support"],
-  companion: "chat form, gated with logging; support chat never gated"
+const V067_DEPTH_MANIFEST = {
+  /* The Kitchen depth line, as the sales page states the free
+     core. Open unpaid: browsing the library, recipe search,
+     reading a recipe, adding a recipe to today, hiding a
+     recipe, copying a recipe, and the whole My recipes room (a
+     person's own recipes are logging, and logging never
+     pauses). The depth, gated by the trio: the recipe filters,
+     favorites, Cook tonight, meal ideas, and the shopping
+     list. */
+  kitchenDepth: ["recipe filters", "favorites", "Cook tonight", "meal ideas", "shopping list"],
+  seasons: "the grouped season folds on the Shots, Weight, Journal, and Side Effects tabs; the record search at the head of the Weight card is history search and stays open",
+  companion: "the chat form; support chat is a different form and is never gated"
 };
-let v044GateBypassUntil = 0;
-let v044GateBaseline = null;
-function v044Clone(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
-function v044GateSlices() {
-  const out = {};
-  Object.keys(V044_LOGGING_MANIFEST.collections).concat(Object.keys(V044_LOGGING_MANIFEST.maps))
-    .forEach((k) => { out[k] = v044Clone(store[k]); });
-  return out;
+function v067Entitled() {
+  if (V044_TREE === "demo") return true;
+  if (typeof isPlayEntitled === "function" && isPlayEntitled()) return true;
+  if (typeof getAuthToken === "function" && getAuthToken()) return true;
+  const ent = typeof cachedEntitlementAnswer === "function" ? cachedEntitlementAnswer() : null;
+  if (ent && (ent.status === "trial" || ent.status === "active" || ent.status === "grace")) return true;
+  return false;
 }
-function v044IsAndroidStore() {
-  return (typeof isAndroidWrapper === "function" && isAndroidWrapper())
-    || typeof window.getDigitalGoodsService === "function";
+function v067TrioPaused() { return !v067Entitled(); }
+function v067RenderTrio() {
+  const paused = v067TrioPaused();
+  document.body.classList.toggle("v067-trio-paused", paused);
+  const note = document.getElementById("kitchen-depth-note");
+  if (note) note.classList.toggle("hidden", !paused);
+  if (typeof renderSeasons === "function") { try { renderSeasons(); } catch {} }
+  return paused;
 }
-function v044GateState() {
-  if (V044_TREE === "demo") return { gated: false, reason: "demo" };
-  /* A positive ended answer, fresh or cached, is the only lapse. Offline
-     silence never locks: the Play cache has no expiry and the Worker cache
-     keeps the last word given, so a plane ride cannot take records hostage. */
-  /* A live Play purchase outranks a remembered lapse: resubscribing
-     opens the same records at once, with no second door to knock on. */
-  if (typeof isPlayEntitled === "function" && isPlayEntitled()) return { gated: false, reason: "play" };
-  if (typeof subLocked === "function" && subLocked()) return { gated: true, reason: "lapsed" };
-  if (v044IsAndroidStore()) {
-    if (typeof isPlayEntitled === "function" && isPlayEntitled()) return { gated: false, reason: "play" };
-    /* Reviewer and support access keys land here: a key the Worker issued
-       opens the store build whole, logging and Companion, with no purchase. */
-    if (ACCESS_KEY_ENABLED && typeof getAuthToken === "function" && getAuthToken()) return { gated: false, reason: "access-key" };
-    return { gated: true, reason: "store-trial" };
-  }
-  /* The web shape, named honestly in Help and Terms: the website tracker
-     keeps logging open unless a subscription on this device is known to
-     have ended. Store builds carry the trial. */
-  return { gated: false, reason: "web" };
+function v067DepthNotice() {
+  const note = document.getElementById("kitchen-depth-note");
+  if (note) { note.scrollIntoView({ block: "start" }); }
 }
-function v044GateWords(reason) {
-  return reason === "store-trial"
-    ? { title: "Your 30-day free trial opens logging and the Companion.",
-        body: "Look around as long as you wish. Your records, exports, backups, and deletes are yours forever, trial or no trial.",
-        action: "Start the free trial" }
-    : { title: "Logging is paused. Your records are not.",
-        body: "Every entry stays here to read, search, export, back up, restore, or delete. Resubscribe whenever you wish and the same records stand in the same place. No guilt, no price trick.",
-        action: "Rejoin" };
-}
-function v044RenderGate() {
-  const state = v044GateState(), words = v044GateWords(state.reason);
-  document.body.classList.toggle("v044-gated", state.gated);
-  ["tab-today"].forEach((id) => { /* Wave 7: one lapse banner, never eight rooms greeting a person with the bill */
-    const panel = document.getElementById(id); if (!panel) return;
-    const old = panel.querySelector(":scope > .sub-lock-banner");
-    if (old && state.gated) old.classList.add("hidden"); /* one voice, never two banners */
-    let b = panel.querySelector(":scope > .v044-gate-banner");
-    if (!b) {
-      b = document.createElement("div");
-      b.className = "card v044-gate-banner"; b.setAttribute("role", "status");
-      b.innerHTML = '<h3 class="v044-gate-title"></h3><p class="v044-gate-body"></p>'
-        + '<p class="v044-gate-note" role="status"></p><div class="v044-gate-actions">'
-        + '<button type="button" class="btn btn-primary v044-gate-go"></button>'
-        + '<button type="button" class="btn v044-gate-backup">Download a backup</button></div>';
-      b.querySelector(".v044-gate-go").addEventListener("click", () => {
-        /* Rejoin in two taps where the app can: Settings opens with the
-           Subscription section already open and the plan door first;
-           in the store wrapper the Play card below carries both plans. */
-        if (typeof openSettingsAt === "function") openSettingsAt("settings-subscription-card");
-        const plans = document.getElementById("resubscribe-plans"); if (plans) plans.classList.remove("hidden");
-        const rb = document.getElementById("resubscribe-btn"); if (rb) rb.setAttribute("aria-expanded", "true");
-      });
-      b.querySelector(".v044-gate-backup").addEventListener("click", () => {
-        const x = document.getElementById("backup-data"); if (x) x.click();
-      });
-      panel.insertBefore(b, panel.firstChild);
-    }
-    b.querySelector(".v044-gate-title").textContent = words.title;
-    b.querySelector(".v044-gate-body").textContent = words.body;
-    b.querySelector(".v044-gate-go").textContent = words.action;
-    b.hidden = !state.gated;
-  });
-  return state;
-}
-function v044GateNotice() {
-  v044RenderGate();
-  const words = "That entry was not saved, because logging is paused. Nothing you already recorded was touched.";
-  const b = document.querySelector("#tab-today .v044-gate-banner:not([hidden])");
-  if (b) b.querySelector(".v044-gate-note").textContent = words;
-  const panel = document.querySelector(".tab-panel.active");
-  if (!panel || panel.id === "tab-today") { if (b) b.scrollIntoView({ block: "start" }); return; }
-  let n = document.getElementById("v044-gate-note-live"); if (n) n.remove();
-  n = document.createElement("div"); n.id = "v044-gate-note-live"; n.className = "v044-undo-toast";
-  n.setAttribute("role", "status"); n.setAttribute("aria-live", "polite");
-  const p = document.createElement("p"); p.textContent = words;
-  const go = document.createElement("button"); go.type = "button"; go.className = "btn btn-small btn-primary"; go.textContent = "Rejoin";
-  go.addEventListener("click", () => { n.remove(); if (typeof openSettingsAt === "function") openSettingsAt("settings-subscription-card"); });
-  const d = document.createElement("button"); d.type = "button"; d.className = "btn btn-small"; d.textContent = "Dismiss";
-  d.addEventListener("click", () => n.remove());
-  n.append(p, go, d); document.body.appendChild(n);
-}
-/* Deletions pass; new and changed records return to the baseline. Entry
-   identity is the entry id where one stands, the whole entry otherwise. */
-function v044GateArray(now, before) {
-  if (!Array.isArray(now)) return { value: now, blocked: false };
-  const old = new Map(), oldPlain = new Map();
-  (Array.isArray(before) ? before : []).forEach((e) => {
-    if (e && e.id) old.set(String(e.id), e); else oldPlain.set(JSON.stringify(e), (oldPlain.get(JSON.stringify(e)) || 0) + 1);
-  });
-  let blocked = false; const out = [];
-  now.forEach((e) => {
-    if (e && e.id && old.has(String(e.id))) {
-      if (JSON.stringify(e) !== JSON.stringify(old.get(String(e.id)))) blocked = true;
-      out.push(v044Clone(old.get(String(e.id))));
-    } else if (!(e && e.id) && oldPlain.get(JSON.stringify(e)) > 0) {
-      oldPlain.set(JSON.stringify(e), oldPlain.get(JSON.stringify(e)) - 1); out.push(e);
-    } else blocked = true;
-  });
-  return { value: out, blocked };
-}
-function v044GateMap(now, before) {
-  if (!now || typeof now !== "object" || Array.isArray(now)) return { value: now, blocked: false };
-  let blocked = false; const out = {};
-  Object.keys(now).forEach((k) => {
-    if (before && Object.prototype.hasOwnProperty.call(before, k)) {
-      if (JSON.stringify(now[k]) !== JSON.stringify(before[k])) blocked = true;
-      out[k] = v044Clone(before[k]);
-    } else blocked = true;
-  });
-  return { value: out, blocked };
-}
-(function v044InstallGate() {
-  if (typeof saveStore !== "function") return;
-  v044GateBaseline = v044GateSlices();
-  const inner = saveStore;
-  saveStore = function () {
-    let blocked = false;
-    const state = v044GateState();
-    if (state.gated && Date.now() > v044GateBypassUntil && v044GateBaseline) {
-      Object.keys(V044_LOGGING_MANIFEST.collections).forEach((k) => {
-        const r = v044GateArray(store[k], v044GateBaseline[k]);
-        store[k] = r.value; blocked = blocked || r.blocked;
-      });
-      Object.keys(V044_LOGGING_MANIFEST.maps).forEach((k) => {
-        const r = v044GateMap(store[k], v044GateBaseline[k]);
-        store[k] = r.value; blocked = blocked || r.blocked;
-      });
-    }
-    const result = inner.apply(this, arguments);
-    /* The baseline follows what truly stands, deletions and restores
-       included, so the next save is judged against the real records. */
-    v044GateBaseline = v044GateSlices();
-    if (blocked) setTimeout(v044GateNotice, 0);
-    return result;
-  };
-  /* Restore of the person's own backup, snapshot restore, and the setup
-     doorway write whole. The window covers the file read and the confirm. */
-  document.addEventListener("click", (e) => {
-    if (e.target.closest && e.target.closest("#restore-input, [data-restore-snap], #setup-overlay .btn-primary, #setup-next"))
-      v044GateBypassUntil = Date.now() + 180000;
-  }, true);
-  document.addEventListener("change", (e) => {
-    if (e.target && e.target.id === "restore-input") v044GateBypassUntil = Date.now() + 180000;
-  }, true);
-  /* The Companion pauses with logging. Support chat is a different form
-     and is never touched here. */
+(function v067InstallTrio() {
+  /* The Companion pauses with the trio: a submit from the chat
+     form stands down while the trio stands paused, and the
+     closed-card wording already printed on the Chat tab carries
+     the way back. Support chat is a different form and is never
+     touched here. Severe language still reaches the Companion:
+     safety never stands behind a paywall. */
   document.addEventListener("submit", (e) => {
-    if (e.target && e.target.id === "chat-form" && v044GateState().gated && !v044SevereLanguage((document.getElementById("chat-input") || {}).value)) { /* safety never behind a paywall */
-      e.preventDefault(); e.stopImmediatePropagation(); v044GateNotice();
+    if (e.target && e.target.id === "chat-form" && v067TrioPaused() && !v044SevereLanguage((document.getElementById("chat-input") || {}).value)) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const card = document.getElementById("chat-not-connected");
+      if (card) card.scrollIntoView({ block: "start" });
     }
   }, true);
-  if (typeof renderLockState === "function") {
-    const innerLock = renderLockState;
-    renderLockState = function () { const r = innerLock.apply(this, arguments); v044RenderGate(); return r; };
-  }
+  const goBtn = document.getElementById("kitchen-depth-note-go");
+  if (goBtn) goBtn.addEventListener("click", () => { if (typeof openSettingsAt === "function") openSettingsAt("settings-subscription-card"); });
 })();
 
 /* ---------- Feedback, with dignity (Jessica, Dec 11, 2026, 10:37 AM) ----------
@@ -32658,7 +32471,7 @@ function v044FeedbackContext() {
   return {
     now: Date.now(),
     severeToday: (store.sideEffects || []).some((e) => e.date === today && e.severity === "Severe"),
-    gated: v044GateState().gated,
+    gated: typeof v067TrioPaused === "function" ? v067TrioPaused() : false,
     modalOpen: !!document.querySelector(".modal-overlay:not(.hidden), .more-sheet:not(.hidden)"),
     logging: !!document.querySelector("form :focus")
   };
@@ -32825,7 +32638,7 @@ function v044EasyReading(root) {
 }
 (function v044Wave5Start() {
   const start = () => {
-    v044BuildFeedback(); v044RenderGate(); v044EasyReading(document); v044QuietInvitation();
+    v044BuildFeedback(); v067RenderTrio(); v044EasyReading(document); v044QuietInvitation();
     let queued = false;
     new MutationObserver(() => {
       if (queued) return; queued = true;
@@ -32854,8 +32667,10 @@ function v044HostSync() {
   if (!wrap || !line) return;
   if (typeof renderGreeting === "function") renderGreeting();
   const today = todayStr();
-  const gated = typeof v044GateState === "function" && v044GateState().gated;
-  const silent = viewOffset !== 0 || v044SevereOn(today) || gated;
+  /* v067: a paused subscription no longer silences the host
+     line. The silences that stand: a past day on screen, and a
+     Severe symptom day. */
+  const silent = viewOffset !== 0 || v044SevereOn(today);
   wrap.hidden = silent;
   /* v049 (phone walk, December 13, 2026): the day's affirmation keeps
      a home of its own. On an ordinary day the host line carries the
@@ -32863,8 +32678,8 @@ function v044HostSync() {
      back day the host line carries that message and the affirmation
      stands on the line directly under the host line, so the day's
      affirmation stands on Today every day the host line stands. The
-     silences stand whole: a Severe symptom day, a past day, and a
-     paused subscription silence both lines. */
+     silences stand whole: a Severe symptom day and a past day
+     silence both lines. */
   const affLine = document.getElementById("v044-affirmation-line");
   if (silent) { line.textContent = ""; if (affLine) { affLine.hidden = true; affLine.textContent = ""; } return; }
   const maint = store.settings.maintenanceMode;

@@ -3567,11 +3567,6 @@ html[data-theme="dark"] .feel-level-1 { color: var(--ink); }
 .help-fold p + p { margin-top: var(--sp-12px); }
 .help-fold h4 { color: var(--sage-dark); font-size: var(--fs-1_125rem); line-height: 1.4; margin: var(--sp-18px) 0 var(--sp-6px); }
 .help-fold h4:first-of-type { margin-top: var(--sp-12px); }
-.v044-gate-banner { border-left: 4px solid var(--gold); line-height: 1.7; }
-.v044-gate-banner h3 { color: var(--sage-dark); line-height: 1.4; margin: 0 0 var(--sp-8px); }
-.v044-gate-banner p { margin: 0 0 var(--paragraph-gap); max-width: 68ch; }
-.v044-gate-note:empty { display: none; }
-.v044-gate-note { font-weight: 700; color: var(--sage-dark); }
 .v044-gate-actions { display: flex; flex-wrap: wrap; gap: var(--sp-10px); align-items: center; margin-top: var(--sp-12px); }
 .v044-gate-actions .btn { flex: 1 1 10rem; }
 .v044-feedback p, .v044-feedback-quiet p { line-height: 1.7; max-width: 68ch; }
@@ -3593,8 +3588,7 @@ html[data-theme="dark"] .feel-level-1 { color: var(--ink); }
 .v044-empty-slim { margin: 0; }
 .chat-messages:empty { min-height: 0; padding: 0; }.header-lotus, .chat-header-avatar { border: 0; box-shadow: none; }/* Dark: every v044 sage-dark word takes the established dark light-sage,
    measured in the Wave 5 gate (sage-dark on the dark card was 1.53:1). */
-html[data-theme="dark"] .help-fold h4, html[data-theme="dark"] .v044-gate-banner h3,
-html[data-theme="dark"] .v044-gate-note, html[data-theme="dark"] .v044-feedback-form label, html[data-theme="dark"] .v044-feel-status,
+html[data-theme="dark"] .help-fold h4, html[data-theme="dark"] .v044-feedback-form label, html[data-theme="dark"] .v044-feel-status,
 html[data-theme="dark"] .kitchen-card-category, html[data-theme="dark"] .history-filter label,
 html[data-theme="dark"] .v044-se-choice > span, html[data-theme="dark"] .v044-fiber-line,
 html[data-theme="dark"] .v044-move-room, html[data-theme="dark"] .v044-move-tags,
@@ -3770,3 +3764,18 @@ label:has(> input[type="checkbox"]) { min-height: var(--target-44px); }
 .fold-day { border-top: 1px solid var(--border); padding: var(--sp-4px) 0; }
 .fold-day-summary { cursor: pointer; display: flex; align-items: center; min-height: var(--target-44px); font-weight: 600; }
 .fold-day-body { margin-top: var(--sp-4px); }
+
+/* v067: the Kitchen depth and the Seasons toggles stand down
+   while the trio stands paused. The surfaces themselves carry
+   the pause notes; no control is left standing that cannot act.
+   Copyright (c) 2026 Jessica A. Miller. */
+.v067-trio-paused #kitchen-filters-toggle,
+.v067-trio-paused #kitchen-filters,
+.v067-trio-paused #cook-tonight,
+.v067-trio-paused #meal-ideas,
+.v067-trio-paused #shopping-list-section,
+.v067-trio-paused #kitchen-shopping-jump,
+.v067-trio-paused [data-kitchen-favorite],
+.v067-trio-paused [data-modal-kitchen-favorite],
+.v067-trio-paused [data-modal-kitchen-shop],
+.v067-trio-paused .seasons-toggle { display: none; }
