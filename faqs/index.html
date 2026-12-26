@@ -222,7 +222,7 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 /* faqs */
 .faq{border:1px solid var(--border); border-radius:12px; margin:1em 0; background:#fff}
 .faq>summary{list-style:none; cursor:pointer; padding:.9em 1.1em; font-weight:600; color:var(--navy); display:flex; justify-content:space-between; gap:1em; align-items:baseline}
-.faq>summary h2{font-size:1.12rem; margin:0; font-weight:600; color:inherit}
+.faq>summary h2{font-size:1.12rem; margin:0; font-weight:600; color:inherit; min-width:0; overflow-wrap:break-word}
 .faq>summary::-webkit-details-marker{display:none}
 .faq>summary::after{content:"+"; font-weight:700; flex:none}
 .faq[open]>summary::after{content:"\2212"}

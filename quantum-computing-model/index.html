@@ -34,17 +34,18 @@ button{min-height:44px}
 .hero-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 .pill{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:.86rem;font-weight:600;box-shadow:var(--shadow)}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 5px color-mix(in srgb,var(--green) 18%,transparent)}
-h1{font-family:"Newsreader",serif;font-weight:600;font-size:clamp(2.6rem,6vw,4.6rem);line-height:.95;letter-spacing:-.02em;margin:18px 0 14px;max-width:800px}
+h1{font-family:"Newsreader",serif;font-weight:600;font-size:clamp(2.6rem,6vw,4.6rem);line-height:.95;letter-spacing:-.02em;margin:18px 0 14px;max-width:800px;overflow-wrap:break-word}
+:focus-visible{outline:3px solid var(--violet2);outline-offset:2px}
 h1 em{font-style:italic;color:var(--violet2)}
 .lede{font-size:clamp(1.05rem,2vw,1.25rem);color:var(--muted);max-width:720px;margin:0}
 .lede strong{color:var(--ink)}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:26px 0 8px}
-.kpi{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
-.kpi b{font-size:1.5rem;display:block;line-height:1;font-family:"IBM Plex Mono",monospace}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
+.kpi b{font-size:1.5rem;display:block;line-height:1;font-family:"IBM Plex Mono",monospace;overflow-wrap:anywhere}
 .kpi span{font-size:.86rem;color:var(--muted);font-weight:600}
 @media(max-width:700px){.kpis{grid-template-columns:1fr 1fr}}
 section{margin-top:28px}
-.sec-head{display:flex;gap:16px;align-items:flex-start;margin-bottom:14px}
+.sec-head{display:flex;gap:16px;align-items:flex-start;margin-bottom:14px}.sec-head>div{min-width:0}.sec-head h2{overflow-wrap:break-word}
 .num{flex:0 0 auto;width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-family:"IBM Plex Mono",monospace;font-weight:700}
 .sec-head h2{margin:2px 0 4px;font-size:1.6rem;line-height:1.1;letter-spacing:-.02em}
 .sec-head p{margin:0;color:var(--muted);max-width:680px}
@@ -207,7 +208,7 @@ footer{color:var(--muted);font-size:.9rem;text-align:center;padding:26px 10px 0}
           <div class="insight"><b id="entropyVal">0.00 bits</b><span>Shannon entropy of the outcome distribution</span></div>
         </div>
         <div id="shotsBox"></div>
-        <details><summary>Show the full state vector: every complex amplitude</summary><div style="overflow-x:auto"><table><thead><tr><th>Basis state</th><th>Amplitude α</th><th>|α|²</th><th>Phase</th></tr></thead><tbody id="ampTable"></tbody></table></div><p style="color:var(--muted);font-size:.9rem">Probabilities are |α|². Phases look invisible here, until gates make amplitudes interfere. That interference is the engine of quantum speedups.</p></details>
+        <details><summary>Show the full state vector: every complex amplitude</summary><div style="overflow-x:auto"><table><thead><tr><th scope="col">Basis state</th><th scope="col">Amplitude α</th><th scope="col">|α|²</th><th scope="col">Phase</th></tr></thead><tbody id="ampTable"></tbody></table></div><p style="color:var(--muted);font-size:.9rem">Probabilities are |α|². Phases look invisible here, until gates make amplitudes interfere. That interference is the engine of quantum speedups.</p></details>
       </div>
     </div>
   </section>
