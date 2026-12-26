@@ -114,9 +114,9 @@
       max-width: 720px;
     }
     .hero-copy > p { color: var(--muted); font-size: clamp(1.19rem, 1.9vw, 1.35rem); max-width: 630px; }
-    .app-brand { display: flex; align-items: center; gap: 16px; margin: 0 0 14px; }
+    .app-brand { display: flex; align-items: center; gap: 16px; margin: 0 0 14px; flex-wrap: wrap; }
     .app-brand-mark { height: 60px; width: 60px; }
-    .app-brand-name { font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 1.35rem; color: var(--sage-dark); }
+    .app-brand-name { font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 1.35rem; color: var(--sage-dark); flex: 1 1 12ch; min-width: 0; overflow-wrap: break-word; }
     .hero-copy strong { color: var(--ink); }
     .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
     .cta-note { margin-top: 14px; font-size: .95rem; color: var(--muted); }

@@ -242,11 +242,11 @@ hr{border:0; border-top:1px solid var(--border); margin:2.2em 0}
 .wm-status{display:inline-flex; align-items:center; gap:.55em; margin:1.1em 0 0; padding:.32em .95em; border:1px solid rgba(240,223,174,.55); border-radius:999px; color:#f0dfae; font-size:.85rem; font-weight:600}
 .wm-status .wm-dot{width:8px; height:8px; border-radius:50%; background:#f0dfae; flex:none}
 .wm-hero-copy{min-width:0}
-.app-brand{display:flex; align-items:center; gap:16px; margin:0 0 1em}
+.app-brand{display:flex; align-items:center; gap:16px; margin:0 0 1em; flex-wrap:wrap}
 .app-brand-mark{height:64px; width:64px; border-radius:0}
-.app-brand-text{display:flex; flex-direction:column; gap:2px}
-.app-brand-name{font-family:var(--font-head); font-weight:600; font-size:1.05rem; color:#fff}
-.app-brand-sub{font-family:var(--font-body); font-weight:500; font-size:.72rem; letter-spacing:.36em; color:var(--gold)}
+.app-brand-text{display:flex; flex-direction:column; gap:2px; flex:1 1 12ch; min-width:0}
+.app-brand-name{font-family:var(--font-head); font-weight:600; font-size:1.05rem; color:#fff; overflow-wrap:break-word}
+.app-brand-sub{font-family:var(--font-body); font-weight:500; font-size:.72rem; letter-spacing:.36em; color:var(--gold); overflow-wrap:break-word}
 .wm-shot{justify-self:center; min-width:0; width:min(280px,78vw); background:#fff; border:9px solid var(--accent-dark); border-radius:36px; overflow:hidden; box-shadow:var(--shadow); transform:rotate(2deg)}
 .wm-shot img{display:block; width:100%; height:auto; border-radius:0}
 @media (max-width:860px){
