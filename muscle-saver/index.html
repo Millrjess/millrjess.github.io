@@ -18,14 +18,18 @@
 <meta name="author" content="Jessica A. Miller">
 <meta name="copyright" content="© 2026 Jessica A. Miller">
 <link rel="canonical" href="https://millerwebcare.com/muscle-saver/">
-<link rel="icon" type="image/png" sizes="96x96" href="../assets/img/lotus-96.png">
-<link rel="icon" type="image/png" sizes="32x32" href="../assets/img/lotus-favicon-32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="../assets/img/lotus-favicon-16.png">
-<link rel="apple-touch-icon" href="../assets/img/lotus-touch-icon.png">
+<link rel="icon" type="image/png" sizes="96x96" href="../assets/img/apps/muscle-saver/favicon-96.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../assets/img/apps/muscle-saver/icon-192.png">
+<link rel="apple-touch-icon" href="../assets/img/apps/muscle-saver/icon-180.png">
 <meta property="og:title" content="GLP-1 Muscle-Saver™ | A New Chapter">
 <meta property="og:description" content="GLP-1 Muscle-Saver: an A New Chapter app in design. The app tracks the dose, protein grams, two strength sessions a week, and side effects, and builds a weekly muscle-saver summary. $4.99 a month or $34.99 a year.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://millerwebcare.com/muscle-saver/">
+<meta property="og:image" content="https://millerwebcare.com/assets/img/apps/muscle-saver/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="GLP-1 Muscle-Saver™ | A New Chapter">
+<meta name="twitter:image" content="https://millerwebcare.com/assets/img/apps/muscle-saver/og.png">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="GLP-1 Muscle-Saver™ | A New Chapter">
 <meta name="twitter:description" content="GLP-1 Muscle-Saver: an A New Chapter app in design. The app tracks the dose, protein grams, two strength sessions a week, and side effects, and builds a weekly muscle-saver summary. $4.99 a month or $34.99 a year.">
@@ -39,36 +43,36 @@
       color-scheme: light dark;
       --bg: #FDFBF7;
       --surface: #ffffff;
-      --surface-soft: #eef1e7;
-      --surface-deep: #e3e8da;
-      --ink: #233027;
-      --muted: #4a554c;
-      --sage: #5A6B52;
-      --sage-dark: #44503E;
-      --sage-pale: #EBEDEA;
+      --surface-soft: #EAEFEB; /* teal #0F6A5C mixed with 92 percent cream #FDFBF7 */
+      --surface-deep: #D7E4DE; /* teal #0F6A5C mixed with 84 percent cream #FDFBF7 */
+      --ink: #0A4A40; /* teal ink #0A4A40, the Muscle-Saver kit text color */
+      --muted: #47766E; /* teal ink #0A4A40 mixed with 25 percent cream #FDFBF7 */
+      --sage: #0F6A5C; /* teal #0F6A5C, the Muscle-Saver kit primary */
+      --sage-dark: #0A4A40;
+      --sage-pale: #EAEFEB;
       --gold: #E8B54A;
-      --gold-deep: #87692B;
+      --gold-deep: #637544; /* wellness gold #E8B54A mixed with 60 percent teal ink #0A4A40 */
       --gold-pale: #FCF4E4;
-      --line: #d5dccf;
-      --shadow: 0 24px 70px rgba(50, 66, 48, .13);
+      --line: #CBDDD6; /* teal #0F6A5C mixed with 80 percent cream #FDFBF7 */
+      --shadow: 0 24px 70px rgba(10, 74, 64, .13);
       --serif: "Libre Baskerville", Georgia, serif;
       --sans: "DM Sans", system-ui, sans-serif;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #151a16;
-        --surface: #1d251e;
-        --surface-soft: #252f27;
-        --surface-deep: #2c392d;
+        --bg: #031512; /* teal ink #0A4A40 mixed with 72 percent black */
+        --surface: #04211D; /* teal ink #0A4A40 mixed with 55 percent black */
+        --surface-soft: #062B25; /* teal ink #0A4A40 mixed with 42 percent black */
+        --surface-deep: #062B25;
         --ink: #f4f2e9;
-        --muted: #bdc7bc;
-        --sage: #ACB3A5;
-        --sage-dark: #C6C8C0;
-        --sage-pale: #283025;
+        --muted: #B9CFC9; /* teal #0F6A5C mixed with 72 percent cream #FDFBF7 */
+        --sage: #629D92; /* teal #0F6A5C mixed with 35 percent cream #FDFBF7 */
+        --sage-dark: #92BAB1; /* teal #0F6A5C mixed with 55 percent cream #FDFBF7 */
+        --sage-pale: #062B25;
         --gold: #F3D8A1;
         --gold-deep: #C2B291;
-        --gold-pale: #3A2D12;
-        --line: #3b473c;
+        --gold-pale: #2E2A12;
+        --line: #062A25; /* teal #0F6A5C mixed with 60 percent black */
         --shadow: 0 24px 70px rgba(0, 0, 0, .28);
       }
     }
@@ -110,6 +114,9 @@
       max-width: 720px;
     }
     .hero-copy > p { color: var(--muted); font-size: clamp(1.19rem, 1.9vw, 1.35rem); max-width: 630px; }
+    .app-brand { display: flex; align-items: center; gap: 16px; margin: 0 0 14px; }
+    .app-brand-mark { height: 60px; width: 60px; }
+    .app-brand-name { font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 1.35rem; color: var(--sage-dark); }
     .hero-copy strong { color: var(--ink); }
     .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
     .cta-note { margin-top: 14px; font-size: .95rem; color: var(--muted); }
@@ -297,7 +304,7 @@
         <div class="hero-copy">
           <div class="eyebrow">An A New Chapter app in design</div>
           <h1>A narrow diary for protein and strength</h1>
-          <p style="font-family:var(--serif);font-size:1.3rem;color:var(--sage-dark);margin-bottom:10px">GLP-1 Muscle-Saver™</p>
+          <p class="app-brand"><img class="app-brand-mark" src="../assets/img/apps/muscle-saver/mark.svg" alt="" aria-hidden="true" width="60" height="60"><span class="app-brand-name">GLP-1 Muscle-Saver™</span></p>
           <p class="subhead">Muscle-Saver tracks four things only: the dose, the protein grams, two simple strength sessions a week, and side effects. Each week the app builds one summary of protein and strength adherence. Nothing else competes for your attention.</p>
           <div class="actions">
             <a href="https://muscle-saver-demo.pages.dev/" class="button primary">Walk through the design demo <span aria-hidden="true">→</span></a>

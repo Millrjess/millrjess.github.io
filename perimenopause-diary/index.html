@@ -18,14 +18,18 @@
 <meta name="author" content="Jessica A. Miller">
 <meta name="copyright" content="© 2026 Jessica A. Miller">
 <link rel="canonical" href="https://millerwebcare.com/perimenopause-diary/">
-<link rel="icon" type="image/png" sizes="96x96" href="../assets/img/lotus-96.png">
-<link rel="icon" type="image/png" sizes="32x32" href="../assets/img/lotus-favicon-32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="../assets/img/lotus-favicon-16.png">
-<link rel="apple-touch-icon" href="../assets/img/lotus-touch-icon.png">
+<link rel="icon" type="image/png" sizes="96x96" href="../assets/img/apps/menopause-diary/favicon-96.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../assets/img/apps/menopause-diary/icon-192.png">
+<link rel="apple-touch-icon" href="../assets/img/apps/menopause-diary/icon-180.png">
 <meta property="og:title" content="Menopause Doctor-Visit Diary™ | A New Chapter">
 <meta property="og:description" content="Menopause Doctor-Visit Diary: an A New Chapter app in design. A 20-second daily symptom log that turns 90 days of entries into a one-page PDF to take to a clinician. No account, nothing leaves the phone. $4.99 a month or $34.99 a year.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://millerwebcare.com/perimenopause-diary/">
+<meta property="og:image" content="https://millerwebcare.com/assets/img/apps/menopause-diary/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Menopause Doctor-Visit Diary™ | A New Chapter">
+<meta name="twitter:image" content="https://millerwebcare.com/assets/img/apps/menopause-diary/og.png">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Menopause Doctor-Visit Diary™ | A New Chapter">
 <meta name="twitter:description" content="Menopause Doctor-Visit Diary: an A New Chapter app in design. A 20-second daily symptom log that turns 90 days of entries into a one-page PDF to take to a clinician. No account, nothing leaves the phone. $4.99 a month or $34.99 a year.">
@@ -39,36 +43,36 @@
       color-scheme: light dark;
       --bg: #FDFBF7;
       --surface: #ffffff;
-      --surface-soft: #eef1e7;
-      --surface-deep: #e3e8da;
-      --ink: #233027;
-      --muted: #4a554c;
-      --sage: #5A6B52;
-      --sage-dark: #44503E;
-      --sage-pale: #EBEDEA;
+      --surface-soft: #EEE9E7; /* deep plum #3D1530 mixed with 92 percent cream #FDFBF7 */
+      --surface-deep: #DED6D7; /* deep plum #3D1530 mixed with 84 percent cream #FDFBF7 */
+      --ink: #2A0B1E; /* plum ink #2A0B1E, the Diary kit text color */
+      --muted: #69535F; /* plum ink #2A0B1E mixed with 30 percent cream #FDFBF7 */
+      --sage: #3D1530; /* deep plum #3D1530, the Diary kit primary */
+      --sage-dark: #2A0B1E;
+      --sage-pale: #EEE9E7;
       --gold: #E8B54A;
-      --gold-deep: #87692B;
+      --gold-deep: #926936; /* wellness gold #E8B54A mixed with 45 percent plum ink #2A0B1E */
       --gold-pale: #FCF4E4;
-      --line: #d5dccf;
-      --shadow: 0 24px 70px rgba(50, 66, 48, .13);
+      --line: #DCD0D3; /* deep plum #3D1530 mixed with 82 percent cream #FDFBF7 */
+      --shadow: 0 24px 70px rgba(42, 11, 30, .13);
       --serif: "Libre Baskerville", Georgia, serif;
       --sans: "DM Sans", system-ui, sans-serif;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #151a16;
-        --surface: #1d251e;
-        --surface-soft: #252f27;
-        --surface-deep: #2c392d;
+        --bg: #0C0308; /* plum ink #2A0B1E mixed with 72 percent black */
+        --surface: #14050E; /* plum ink #2A0B1E mixed with 52 percent black */
+        --surface-soft: #1A0914; /* deep plum #3D1530 mixed with 58 percent black */
+        --surface-deep: #1A0914;
         --ink: #f4f2e9;
-        --muted: #bdc7bc;
-        --sage: #ACB3A5;
-        --sage-dark: #C6C8C0;
-        --sage-pale: #283025;
+        --muted: #C9BCC2; /* plum ink #2A0B1E mixed with 72 percent cream #FDFBF7 */
+        --sage: #937C8A; /* deep plum #3D1530 mixed with 45 percent cream #FDFBF7 */
+        --sage-dark: #ADA0A5; /* plum ink #2A0B1E mixed with 62 percent cream #FDFBF7 */
+        --sage-pale: #1A0914;
         --gold: #F3D8A1;
         --gold-deep: #C2B291;
-        --gold-pale: #3A2D12;
-        --line: #3b473c;
+        --gold-pale: #2E2116;
+        --line: #1B0916; /* deep plum #3D1530 mixed with 55 percent black */
         --shadow: 0 24px 70px rgba(0, 0, 0, .28);
       }
     }
@@ -110,6 +114,9 @@
       max-width: 720px;
     }
     .hero-copy > p { color: var(--muted); font-size: clamp(1.19rem, 1.9vw, 1.35rem); max-width: 630px; }
+    .app-brand { display: flex; align-items: center; gap: 16px; margin: 0 0 14px; }
+    .app-brand-mark { height: 60px; width: 60px; }
+    .app-brand-name { font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 1.35rem; color: var(--sage-dark); }
     .hero-copy strong { color: var(--ink); }
     .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
     .cta-note { margin-top: 14px; font-size: .95rem; color: var(--muted); }
@@ -297,7 +304,7 @@
         <div class="hero-copy">
           <div class="eyebrow">An A New Chapter app in design</div>
           <h1>Ninety days of notes, one page for the doctor</h1>
-          <p style="font-family:var(--serif);font-size:1.3rem;color:var(--sage-dark);margin-bottom:10px">Menopause Doctor-Visit Diary™</p>
+          <p class="app-brand"><img class="app-brand-mark" src="../assets/img/apps/menopause-diary/mark.svg" alt="" aria-hidden="true" width="60" height="60"><span class="app-brand-name">Menopause Doctor-Visit Diary™</span></p>
           <p class="subhead">A 20-second daily log: hot flushes, sleep, mood, bleeding, and medication taken. After 90 days, the diary turns the entries into a one-page PDF to take to a clinician. No articles, no community, no classes. The diary keeps the record, and the record makes the appointment count.</p>
           <div class="actions">
             <a href="https://perimenopause-diary-demo.pages.dev/" class="button primary">Walk through the design demo <span aria-hidden="true">→</span></a>
