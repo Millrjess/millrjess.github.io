@@ -1,0 +1,3 @@
+Site-push token renewal proof, December 28, 2026.
+Copyright 2026 Jessica A. Miller.
+Proof commit on a separate branch. Main stands untouched.
