@@ -1,4 +1,9 @@
 User-agent: *
+Disallow: /assets/jessica-miller-resume.pdf
+Disallow: /assets/miller-web-care-webmaster-app-one-sheet.pdf
+Disallow: /assets/presentations/ai-cybersecurity-agents-executive-deck.pdf
+Disallow: /fee-schedule/
+Disallow: /archive/
 Allow: /
 
 Sitemap: https://millerwebcare.com/sitemap.xml
