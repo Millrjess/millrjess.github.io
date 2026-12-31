@@ -1,0 +1,10 @@
+Archived symlink record, December 31, 2026
+Copyright 2026 Jessica A. Miller. All rights reserved.
+Keywords: Miller Web Care, Jessica A. Miller, GitHub Pages build cure
+
+Original path: tests/node_modules
+Original mode: 120000 symlink
+Original blob: 92b95ab78f6bcd0e9501c12a321413359392ae04
+Original target: /home/hatch/workspace/webkit-leg/node_modules
+
+The symlink pointed outside the repository to a local machine path. The symlink entry was removed from tests/node_modules so GitHub Pages can build. The original remains in repository history and this record preserves the exact target.
